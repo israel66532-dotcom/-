@@ -12,7 +12,7 @@ import { makeVault, samePassword, validIsraeliId, limiter, csvCell } from './lib
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8' };
+  '.woff2': 'font/woff2', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8' };
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const VIDEO_MAX = 300 * 1024 * 1024;
 
@@ -249,7 +249,7 @@ export function createApp(env = process.env) {
     if (p === '/legal') return file(req, res, path.join(PUBLIC, 'legal.html'), 'no-cache');
     m = /^\/media\/([a-z0-9-]+\.(?:mp4|webm))$/.exec(p);
     if (m) return file(req, res, path.join(media, m[1]), 'public, max-age=86400');
-    if (/^\/(fonts\/)?[\w-]+\.(css|js|woff2|txt|html)$/.test(p)) return file(req, res, path.join(PUBLIC, p), p.endsWith('.woff2') ? 'public, max-age=31536000, immutable' : 'no-cache');
+    if (/^\/(fonts\/|img\/)?[\w-]+\.(css|js|woff2|webp|txt|html)$/.test(p)) return file(req, res, path.join(PUBLIC, p), p.endsWith('.woff2') ? 'public, max-age=31536000, immutable' : 'no-cache');
     throw new Bad('הדף לא נמצא', 404);
   }
 

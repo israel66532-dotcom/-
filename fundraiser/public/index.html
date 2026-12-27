@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>כרימון: קמפיין תרומות</title>
-<meta name="description" content="דף קמפיין לגיוס תרומות. כל תרומה ממלאת גרעין ברימון.">
+<title>אביטה: קמפיין תרומות</title>
+<meta name="description" content="קמפיין התרומות של אביטה. כל תרומה מדליקה כוכבים מעל האוהל.">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
 <p class="demo" id="demo" hidden>האתר במצב הדגמה: הקמפיין והתורמים לדוגמה, ואין חיוב אמיתי.</p>
 <header class="top">
-  <a class="brand" href="/"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M10 1l3 6 3-6 3 6 3-6 1 9H9z"/><circle cx="16" cy="22" r="13"/></svg><span id="org"></span></a>
+  <a class="brand" href="/"><img src="/img/logo.webp" width="86" height="58" alt=""><span id="org" class="sr"></span></a>
   <nav aria-label="ניווט ראשי"><a href="#story">הסיפור</a><a href="#ambassadors" id="navAmb">שגרירים</a><a href="#donors">התורמים</a><a href="#questions">שאלות</a></nav>
 </header>
 <main id="main">
@@ -25,7 +25,7 @@
         <div class="share"><button type="button" id="wa">שיתוף בוואטסאפ</button><button type="button" id="copy">העתקת הקישור</button><span role="status" id="copied"></span></div>
       </div>
       <div class="give">
-        <svg id="fruit" viewBox="0 0 400 440" role="img" aria-labelledby="fruitT"><title id="fruitT"></title><g id="seeds"></g></svg>
+        <svg id="sky" viewBox="0 0 520 430" role="img" aria-labelledby="skyT"><title id="skyT"></title><g id="stars"></g><image href="/img/tent.webp" x="110" y="238" width="300" height="190"/></svg>
         <p class="sum"><strong id="raised"></strong> <span id="ofGoal"></span></p>
         <dl class="facts" id="facts"></dl>
         <p class="match" id="match" hidden></p>
@@ -37,11 +37,11 @@
   </section>
 
   <section class="band" id="story" aria-labelledby="storyH"><div class="wrap two">
-    <div><h2 id="storyH">הסיפור שלנו</h2><div class="prose" id="storyText"></div></div>
+    <div><h2 id="storyH">הסיפור שלנו</h2><div class="tale"><div class="prose" id="storyText"></div><img src="/img/girl.webp" width="252" height="761" alt="" loading="lazy"></div></div>
     <div><h2>מה התרומה עושה</h2><ul class="levels" id="levels"></ul></div>
   </div></section>
 
-  <section class="band blush" id="ambassadors" aria-labelledby="ambH"><div class="wrap">
+  <section class="band mist" id="ambassadors" aria-labelledby="ambH"><div class="wrap">
     <h2 id="ambH">השגרירים</h2>
     <p class="lead">כל שגריר מגייס ליעד אישי. תרומה דרך הדף שלו נספרת גם אצלו וגם בקמפיין.</p>
     <ol class="ambs" id="ambs"></ol>
@@ -56,9 +56,9 @@
     <button class="more" type="button" id="more" hidden>עוד תורמים</button>
   </div></section>
 
-  <section class="band rind" id="tax" aria-labelledby="taxH" hidden><div class="wrap two">
+  <section class="band night" id="tax" aria-labelledby="taxH" hidden><div class="wrap two">
     <div><h2 id="taxH">זיכוי ממס לפי סעיף 46</h2>
-      <p>לעמותה אישור כמוסד ציבורי לעניין תרומות. יחיד שתרם בשנת המס יותר מהסף הקבוע בחוק יכול לקבל בחזרה 35% מסכום התרומה, כל עוד יש לו מס לשלם ובכפוף לתקרה השנתית.</p>
+      <p>לאביטה אישור כמוסד ציבורי לעניין תרומות. יחיד שתרם בשנת המס יותר מהסף הקבוע בחוק יכול לקבל בחזרה 35% מסכום התרומה, כל עוד יש לו מס לשלם ובכפוף לתקרה השנתית.</p>
       <p>צריך למסור מספר זהות בעת התרומה. בלעדיו אי אפשר לשייך אליכם את התרומה במערכת תרומות ישראל של רשות המסים.</p></div>
     <div class="calc"><label for="calcIn">סך התרומות שלי השנה</label><div class="money"><input id="calcIn" type="text" inputmode="numeric" value="1000"><span>₪</span></div>
       <p aria-live="polite" id="calcOut"></p><small>הערכה ליחיד. הסף לשנת 2026 הוא 207 ₪, והסכומים מתעדכנים מדי שנה. אין כאן ייעוץ מס.</small></div>
@@ -66,8 +66,8 @@
 
   <section class="band" id="questions" aria-labelledby="faqH"><div class="wrap narrow"><h2 id="faqH">שאלות לפני שתורמים</h2>
     <details><summary>איך מחלקים תרומה לכמה חודשים?</summary><p>בטופס בוחרים "כל חודש", ממלאים סכום חודשי ומספר חודשים. לפני האישור רואים את הסכום הכולל, והוא זה שנספר בקמפיין.</p></details>
-    <details><summary>אפשר לתרום בעילום שם?</summary><p>כן. מסמנים "בלי לפרסם את שמי", ובקיר התורמים יופיע "תורם אנונימי". השם נשאר גלוי לעמותה.</p></details>
-    <details><summary>מתי מקבלים קבלה?</summary><p>מיד אחרי התרומה מוצג אישור. הקבלה הרשמית נשלחת מהעמותה בנפרד, ומופיעה גם בדף האישור.</p></details>
+    <details><summary>אפשר לתרום בעילום שם?</summary><p>כן. מסמנים "בלי לפרסם את שמי", ובקיר התורמים יופיע "תורם אנונימי". השם נשאר גלוי לצוות אביטה.</p></details>
+    <details><summary>מתי מקבלים קבלה?</summary><p>מיד אחרי התרומה מוצג אישור. הקבלה הרשמית נשלחת בנפרד, ומופיעה גם בדף האישור.</p></details>
     <details><summary>האם פרטי האשראי נשמרים כאן?</summary><p>לא. את הכרטיס מקלידים בדף המאובטח של חברת הסליקה, והוא לא עובר דרך האתר.</p></details>
   </div></section>
 </main>

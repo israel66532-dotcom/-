@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const nis = n => `${Number(n).toLocaleString('he-IL')} ₪`;
 const digits = v => { const s = String(v).replace(/[\s,₪]/g, ''); return /^\d{1,9}(\.0{1,2})?$/.test(s) ? Number(s) : 0; };
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-const api = window.KARIMON_API ?? (async (path, body) => {
+const api = window.AVITA_API ?? (async (path, body) => {
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     .catch(() => { throw new Error('אין חיבור לשרת. בדקו את הרשת ונסו שוב'); });
   const j = await r.json().catch(() => ({ error: 'השרת החזיר תשובה לא תקינה' }));
@@ -14,19 +14,22 @@ const slug = /^\/a\/([\w-]+)$/.exec(location.pathname)?.[1] ?? '';
 const thanksToken = /^\/thanks\/([\w-]+)$/.exec(location.pathname)?.[1];
 let C, me, pick = 0, token = '', shown = 0, ambSig = '';
 
-// The pomegranate: hexagonally packed seeds inside a circle, filled from the bottom up.
-const SEEDS = [];
-for (let row = 0, y = 78; y < 436; y += 19, row++)
-  for (let x = 14 + (row % 2) * 11; x < 392; x += 22)
-    if (Math.hypot(x - 200, y - 256) < 168) SEEDS.push([x, y]);
-SEEDS.sort((a, b) => b[1] - a[1] || Math.abs(a[0] - 200) - Math.abs(b[0] - 200));
+// The night sky over Abraham's tent: a jittered grid of stars, lit from the horizon up.
 const NS = 'http://www.w3.org/2000/svg';
 const shape = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
-$('seeds').append(
-  shape('path', { d: 'M150 84C160 62 152 34 140 6L176 40L200 0L224 40L260 6C248 34 240 62 250 84Z', fill: '#ff4d64' }),
-  shape('circle', { cx: 200, cy: 256, r: 184, fill: '#ff4d64' }), shape('circle', { cx: 200, cy: 256, r: 175, fill: '#430a1f' }));
-const dots = SEEDS.map(([x, y], i) => shape('ellipse', { cx: x, cy: y, rx: 8.6, ry: 9.8, class: 's', transform: `rotate(${(i * 47) % 50 - 25} ${x} ${y})` }));
-$('seeds').append(...dots);
+const rnd = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+const star = (x, y, r, turn) => 'M' + Array.from({ length: 10 }, (_, k) => {
+  const a = turn + k * Math.PI / 5, d = k % 2 ? r * .46 : r; return `${(x + d * Math.sin(a)).toFixed(1)} ${(y - d * Math.cos(a)).toFixed(1)}`;
+}).join('L') + 'Z';
+const STARS = [];
+for (let row = 0, i = 0; row < 11; row++) for (let col = 0; col < 16; col++, i++) {
+  const x = 20 + col * 32 + (row % 2) * 14 - 7 + rnd(i) * 13 - 6, y = 16 + row * 31 + rnd(i + 500) * 13 - 6;
+  if (Math.abs(x - 260) < 172 - Math.max(0, 300 - y) * 1.7 && y > 208) continue; // behind the tent
+  STARS.push([x, y, 7.5 + rnd(i + 900) * 4.5, rnd(i + 300)]);
+}
+STARS.sort((a, b) => b[1] - a[1]);
+const dots = STARS.map(([x, y, r, t]) => shape('path', { d: star(x, y, r, t), class: 's' }));
+$('stars').append(...dots);
 
 const matchOf = amount => {
   const room = C.matchCap > 0 ? Math.max(0, C.matchCap - C.matched) : Infinity;
@@ -35,7 +38,7 @@ const matchOf = amount => {
 const total = () => C.donated + C.matched;
 const goal = () => C.bonusGoal > C.goal && total() >= C.goal ? C.bonusGoal : C.goal;
 
-function drawFruit() {
+function drawSky() {
   const per = goal() / dots.length, full = Math.min(dots.length, total() ? Math.max(1, Math.round(total() / per)) : 0);
   const share = total() ? C.matched / total() : 0;
   const add = pick ? Math.max(1, Math.round((pick + matchOf(pick)) / per)) : 0;
@@ -45,7 +48,7 @@ function drawFruit() {
     if (i < full) { acc += share; c += ' on'; if (acc >= 1) { acc--; c += ' m'; } } else if (i < full + add) c += ' new';
     d.setAttribute('class', c);
   });
-  $('fruitT').textContent = `גויסו ${nis(total())} מתוך ${nis(goal())}, ${Math.floor(total() / goal() * 100)} אחוז`;
+  $('skyT').textContent = `גויסו ${nis(total())} מתוך ${nis(goal())}, ${Math.floor(total() / goal() * 100)} אחוז`;
 }
 const ended = () => C.endsAt && Date.parse(C.endsAt) < Date.now();
 
@@ -61,9 +64,9 @@ function choose(amount) {
   pick = amount;
   for (const b of $('quick').children) b.setAttribute('aria-pressed', Number(b.dataset.v) === amount);
   const m = amount ? matchOf(amount) : 0;
-  $('hint').textContent = amount ? (m ? `עם ההכפלה: ${nis(amount + m)} לקמפיין` : 'הגרעינים הצהובים הם התרומה שלכם') : 'בחרו סכום וראו מה הוא ממלא';
+  $('hint').textContent = amount ? (m ? `עם ההכפלה: ${nis(amount + m)} לקמפיין` : 'הכוכבים הצהובים הם התרומה שלכם') : 'בחרו סכום וראו כמה כוכבים הוא מדליק';
   $('heroCta').textContent = ended() ? 'הקמפיין הסתיים' : amount ? `לתרום ${nis(amount)}` : 'לתרומה';
-  drawFruit();
+  drawSky();
 }
 function video(url) {
   const box = $('video'); let src = '';
@@ -74,7 +77,7 @@ function video(url) {
       if (/^[\w-]{6,20}$/.test(id)) src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
     } else if (/(^|\.)vimeo\.com$/.test(u.hostname)) src = `https://player.vimeo.com/video/${/\d+/.exec(u.pathname)[0]}?autoplay=1`;
   } catch { /* shown as missing */ }
-  const tri = '<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="42" fill="#ff4d64"/><path d="M34 26l26 16-26 16z" fill="#fff"/></svg>';
+  const tri = '<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="42" fill="#ffcf4a"/><path d="M34 26l26 16-26 16z" fill="#0d3559"/></svg>';
   if (url?.startsWith('/media/')) { const v = el('video'); Object.assign(v, { src: url, controls: true, preload: 'metadata', playsInline: true }); box.replaceChildren(v); }
   else if (src) {
     const b = el('button', 'play'); b.type = 'button'; b.innerHTML = tri; b.append('לצפייה בסרטון');
@@ -131,7 +134,7 @@ async function wall(reset) {
     });
     reset ? $('wall').replaceChildren(...items) : $('wall').append(...items);
     shown += items.length; $('more').hidden = shown >= r.total;
-    $('empty').hidden = r.total > 0; $('empty').textContent = $('q').value.trim() ? 'לא נמצאו תורמים בשם הזה. נסו חלק מהשם.' : 'עוד אין תרומות. הגרעין הראשון מחכה לכם.';
+    $('empty').hidden = r.total > 0; $('empty').textContent = $('q').value.trim() ? 'לא נמצאו תורמים בשם הזה. נסו חלק מהשם.' : 'עוד אין תרומות. הכוכב הראשון מחכה לכם.';
   } catch (e) { if (run === wallRun) { $('empty').hidden = false; $('empty').textContent = e.message; } }
 }
 
@@ -170,14 +173,14 @@ $('form').onsubmit = async e => {
 };
 function thank(d) {
   const paid = d.status === 'paid';
-  $('thH').textContent = paid ? 'תודה. הרימון התמלא עוד קצת.' : d.status === 'pending' ? 'ממתינים לאישור מחברת הסליקה' : d.status === 'refunded' ? 'התרומה בוטלה' : 'התשלום לא הושלם';
+  $('thH').textContent = paid ? 'תודה. השמיים שלנו מוארים יותר.' : d.status === 'pending' ? 'ממתינים לאישור מחברת הסליקה' : d.status === 'refunded' ? 'התרומה בוטלה' : 'התשלום לא הושלם';
   $('thP').textContent = paid ? `${d.name}, קיבלנו את תרומתך על סך ${nis(d.amount)}${d.months > 1 ? ` (${nis(d.monthly)} לחודש, ${d.months} חודשים)` : ''}.${d.matched ? ` עם ההכפלה נוספו לקמפיין ${nis(d.amount + d.matched)}.` : ''}`
-    : d.status === 'pending' ? 'זה לוקח בדרך כלל כמה שניות. הדף יתעדכן לבד.' : d.status === 'refunded' ? 'לשאלות אפשר לפנות לעמותה.' : 'לא נרשמה תרומה. אפשר לסגור ולנסות שוב.';
+    : d.status === 'pending' ? 'זה לוקח בדרך כלל כמה שניות. הדף יתעדכן לבד.' : d.status === 'refunded' ? 'לשאלות אפשר לפנות אלינו.' : 'לא נרשמה תרומה. אפשר לסגור ולנסות שוב.';
   const r = $('thR'); r.replaceChildren(); $('thShare').hidden = !paid;
   if (paid) {
     if (d.demo) r.textContent = 'זו תרומת הדגמה: לא היה חיוב ולא תופק קבלה.';
     else if (d.receiptNo) { r.textContent = `קבלה מספר ${d.receiptNo}${d.allocationNo ? `, מספר הקצאה ${d.allocationNo}` : ''}. `; if (/^https:\/\//.test(d.receiptUrl)) { const a = el('a', '', 'להורדת הקבלה'); a.href = d.receiptUrl; r.append(a); } }
-    else r.textContent = 'זהו אישור על התרומה ולא קבלה. הקבלה הרשמית תישלח מהעמותה, ותופיע גם בדף הזה.';
+    else r.textContent = 'זהו אישור על התרומה ולא קבלה. הקבלה הרשמית תישלח בנפרד, ותופיע גם בדף הזה.';
   }
   if (!dlg.open) dlg.showModal(); view('thanks');
 }

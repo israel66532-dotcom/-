@@ -5,7 +5,7 @@ import { createApp } from '../server.js';
 import { validIsraeliId, csvCell, makeVault } from '../lib/security.js';
 import { getProvider } from '../lib/payments.js';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'karimon-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avita-'));
 const PORT = 38471, B = `http://localhost:${PORT}`;
 const ENV = { PORT, DATA_DIR: dir, DATA_KEY: 'ab'.repeat(32), ADMIN_PASSWORD: 'correct horse battery' };
 let app, cookie = '';

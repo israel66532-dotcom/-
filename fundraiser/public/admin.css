@@ -1,6 +1,6 @@
 .login{max-width:380px;margin:12vh auto;padding:20px}.login h1{margin-bottom:20px;font-size:34px}
-.top strong{font:400 22px Suez,serif}.top nav{display:flex;align-items:center}.top button{background:none;border:0;color:#fff;font-weight:600;padding:8px 0}
-#msg{position:sticky;top:0;z-index:3;margin:0;text-align:center;font-weight:700;background:var(--blush)}#msg:not(:empty){padding:10px}#msg.bad{background:var(--bad);color:#fff}
+.top strong{font:400 22px Suez,serif}.top nav{display:flex;align-items:center}.top button{background:none;border:0;color:inherit;font-weight:600;padding:8px 0}
+#msg{position:sticky;top:0;z-index:3;margin:0;text-align:center;font-weight:700;background:var(--mist)}#msg:not(:empty){padding:10px}#msg.bad{background:var(--bad);color:#fff}
 main section{margin:44px 0}.kpis{display:flex;flex-wrap:wrap;gap:16px 56px;margin:32px 0 0}.kpis dt{color:var(--soft)}.kpis dd{margin:0;font:400 34px/1.2 Suez,serif}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 56px}form label:not(.check){display:block;font-weight:600;margin-bottom:12px}form label input:not([type=checkbox]),form select,textarea{margin-top:4px;font-weight:400}
 .cta{width:auto;min-width:200px;font-size:19px;min-height:50px}.login .cta{width:100%}.note{color:var(--soft)}.more{margin:0;text-decoration:none}.tools .check{margin:0}
