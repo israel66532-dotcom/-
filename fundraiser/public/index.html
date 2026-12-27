@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כרימון: קמפיין תרומות</title>
+<meta name="description" content="דף קמפיין לגיוס תרומות. כל תרומה ממלאת גרעין ברימון.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן</a>
+<p class="demo" id="demo" hidden>האתר במצב הדגמה: הקמפיין והתורמים לדוגמה, ואין חיוב אמיתי.</p>
+<header class="top">
+  <a class="brand" href="/"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M10 1l3 6 3-6 3 6 3-6 1 9H9z"/><circle cx="16" cy="22" r="13"/></svg><span id="org"></span></a>
+  <nav aria-label="ניווט ראשי"><a href="#story">הסיפור</a><a href="#ambassadors" id="navAmb">שגרירים</a><a href="#donors">התורמים</a><a href="#questions">שאלות</a></nav>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="title">
+    <div class="wrap">
+      <div class="tell">
+        <p class="via" id="via" hidden></p>
+        <h1 id="title"></h1>
+        <p class="sub" id="sub"></p>
+        <div class="video" id="video"></div>
+        <div class="share"><button type="button" id="wa">שיתוף בוואטסאפ</button><button type="button" id="copy">העתקת הקישור</button><span role="status" id="copied"></span></div>
+      </div>
+      <div class="give">
+        <svg id="fruit" viewBox="0 0 400 440" role="img" aria-labelledby="fruitT"><title id="fruitT"></title><g id="seeds"></g></svg>
+        <p class="sum"><strong id="raised"></strong> <span id="ofGoal"></span></p>
+        <dl class="facts" id="facts"></dl>
+        <p class="match" id="match" hidden></p>
+        <div class="quick" id="quick" role="group" aria-label="בחירת סכום"></div>
+        <p class="hint" id="hint" aria-live="polite"></p>
+        <button class="cta" type="button" data-give id="heroCta">לתרומה</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="story" aria-labelledby="storyH"><div class="wrap two">
+    <div><h2 id="storyH">הסיפור שלנו</h2><div class="prose" id="storyText"></div></div>
+    <div><h2>מה התרומה עושה</h2><ul class="levels" id="levels"></ul></div>
+  </div></section>
+
+  <section class="band blush" id="ambassadors" aria-labelledby="ambH"><div class="wrap">
+    <h2 id="ambH">השגרירים</h2>
+    <p class="lead">כל שגריר מגייס ליעד אישי. תרומה דרך הדף שלו נספרת גם אצלו וגם בקמפיין.</p>
+    <ol class="ambs" id="ambs"></ol>
+  </div></section>
+
+  <section class="band" id="donors" aria-labelledby="donH"><div class="wrap">
+    <div class="rowhead"><h2 id="donH">התורמים</h2>
+      <div class="tools"><label for="q">חיפוש</label><input id="q" type="search" placeholder="שם או הקדשה" autocomplete="off">
+      <label for="sort">סדר</label><select id="sort"><option value="new">החדשות קודם</option><option value="high">הגבוהות קודם</option><option value="old">הישנות קודם</option></select></div></div>
+    <ul class="wall" id="wall"></ul>
+    <p id="empty" hidden></p>
+    <button class="more" type="button" id="more" hidden>עוד תורמים</button>
+  </div></section>
+
+  <section class="band rind" id="tax" aria-labelledby="taxH" hidden><div class="wrap two">
+    <div><h2 id="taxH">זיכוי ממס לפי סעיף 46</h2>
+      <p>לעמותה אישור כמוסד ציבורי לעניין תרומות. יחיד שתרם בשנת המס יותר מהסף הקבוע בחוק יכול לקבל בחזרה 35% מסכום התרומה, כל עוד יש לו מס לשלם ובכפוף לתקרה השנתית.</p>
+      <p>צריך למסור מספר זהות בעת התרומה. בלעדיו אי אפשר לשייך אליכם את התרומה במערכת תרומות ישראל של רשות המסים.</p></div>
+    <div class="calc"><label for="calcIn">סך התרומות שלי השנה</label><div class="money"><input id="calcIn" type="text" inputmode="numeric" value="1000"><span>₪</span></div>
+      <p aria-live="polite" id="calcOut"></p><small>הערכה ליחיד. הסף לשנת 2026 הוא 207 ₪, והסכומים מתעדכנים מדי שנה. אין כאן ייעוץ מס.</small></div>
+  </div></section>
+
+  <section class="band" id="questions" aria-labelledby="faqH"><div class="wrap narrow"><h2 id="faqH">שאלות לפני שתורמים</h2>
+    <details><summary>איך מחלקים תרומה לכמה חודשים?</summary><p>בטופס בוחרים "כל חודש", ממלאים סכום חודשי ומספר חודשים. לפני האישור רואים את הסכום הכולל, והוא זה שנספר בקמפיין.</p></details>
+    <details><summary>אפשר לתרום בעילום שם?</summary><p>כן. מסמנים "בלי לפרסם את שמי", ובקיר התורמים יופיע "תורם אנונימי". השם נשאר גלוי לעמותה.</p></details>
+    <details><summary>מתי מקבלים קבלה?</summary><p>מיד אחרי התרומה מוצג אישור. הקבלה הרשמית נשלחת מהעמותה בנפרד, ומופיעה גם בדף האישור.</p></details>
+    <details><summary>האם פרטי האשראי נשמרים כאן?</summary><p>לא. את הכרטיס מקלידים בדף המאובטח של חברת הסליקה, והוא לא עובר דרך האתר.</p></details>
+  </div></section>
+</main>
+<footer><div class="wrap"><p id="footOrg"></p><p id="footContact"></p><p><a href="/legal#terms">תקנון וביטול תרומה</a> <a href="/legal#privacy">פרטיות</a> <a href="/legal#access">נגישות</a></p></div></footer>
+<div class="stick" id="stick"><button class="cta" type="button" data-give>לתרומה</button></div>
+
+<dialog id="dlg" aria-labelledby="dlgH"><div class="sheet">
+  <button type="button" class="x" id="x" aria-label="סגירה">✕</button>
+  <form id="form" novalidate>
+    <h2 id="dlgH">התרומה שלי</h2>
+    <fieldset class="seg"><legend class="sr">תדירות</legend>
+      <label><input type="radio" name="freq" id="freqOnce" value="once" checked><span>פעם אחת</span></label>
+      <label><input type="radio" name="freq" id="freqMonth" value="month"><span>כל חודש</span></label></fieldset>
+    <div class="field"><label for="monthly" id="amtL">סכום</label><div class="money"><input id="monthly" type="text" inputmode="numeric" autocomplete="off"><span>₪</span></div><p class="err" id="monthly-e"></p></div>
+    <div class="field" id="monthsF" hidden><label for="months">למשך</label><select id="months"><option value="6">6 חודשים</option><option value="12" selected>12 חודשים</option><option value="24">24 חודשים</option></select></div>
+    <p class="total" id="total" aria-live="polite"></p>
+    <div class="field"><label for="name">שם מלא</label><input id="name" autocomplete="name"><p class="err" id="name-e"></p></div>
+    <div class="pair"><div class="field"><label for="email">דוא״ל</label><input id="email" type="email" dir="ltr" autocomplete="email"><p class="err" id="email-e"></p></div>
+    <div class="field"><label for="phone">טלפון (לא חובה)</label><input id="phone" type="tel" dir="ltr" autocomplete="tel"><p class="err" id="phone-e"></p></div></div>
+    <div class="box" id="box46"><label class="check"><input type="checkbox" id="wants46" checked><span>אני רוצה קבלה לפי סעיף 46</span></label>
+      <div id="idF"><div class="pair"><div class="field"><label for="idType">התורם</label><select id="idType"><option value="person">אדם פרטי</option><option value="company">חברה או עמותה</option></select></div>
+      <div class="field"><label for="idNumber" id="idL">מספר תעודת זהות</label><input id="idNumber" inputmode="numeric" maxlength="9" dir="ltr" autocomplete="off"><p class="err" id="idNumber-e"></p></div></div><small>משמש רק לקבלה ולדיווח לרשות המסים, ונשמר מוצפן.</small></div></div>
+    <div class="field"><label for="publicName">השם שיופיע בקיר (לא חובה)</label><input id="publicName" maxlength="60"></div>
+    <label class="check"><input type="checkbox" id="anonymous"><span>בלי לפרסם את שמי</span></label>
+    <div class="field"><label for="dedication">הקדשה (לא חובה, תוצג לכולם)</label><input id="dedication" maxlength="140"></div>
+    <div class="field" id="viaF"><label for="ambassador">דרך שגריר</label><select id="ambassador"></select></div>
+    <label class="check"><input type="checkbox" id="terms"><span>קראתי ואני מסכים או מסכימה ל<a href="/legal#terms" target="_blank">תקנון</a> ול<a href="/legal#privacy" target="_blank">מדיניות הפרטיות</a></span></label><p class="err" id="terms-e"></p>
+    <p class="err" id="form-e" role="alert"></p>
+    <button class="cta" id="submit">המשך לתשלום</button>
+  </form>
+  <div id="pay" hidden><h2 tabindex="-1">תשלום לדוגמה</h2><p>כאן ייפתח הדף המאובטח של חברת הסליקה. כרגע האתר בהדגמה, ולכן אין כרטיס ואין חיוב.</p><p class="total" id="payT"></p><p class="err" id="pay-e" role="alert"></p><button class="cta" type="button" id="payOk">אישור תרומה לדוגמה</button></div>
+  <div id="thanks" hidden><h2 tabindex="-1" id="thH"></h2><p id="thP"></p><p id="thR"></p><button class="cta" type="button" id="thShare">לספר לחברים בוואטסאפ</button></div>
+</div></dialog>
+<script src="/app.js" defer></script>
+</body>
+</html>

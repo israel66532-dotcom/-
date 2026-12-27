@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>ניהול הקמפיין</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/admin.css"></head><body>
+<form id="login" class="login" hidden><h1>ניהול הקמפיין</h1><div class="field"><label for="password">סיסמה</label><input id="password" type="password" autocomplete="current-password"></div><p class="err" id="login-e" role="alert"></p><button class="cta">כניסה</button></form>
+<div id="app" hidden>
+<header class="top"><strong>ניהול הקמפיין</strong><nav><a href="/" target="_blank">צפייה באתר</a><button id="logout" type="button">יציאה</button></nav></header>
+<p class="demo" id="demo" hidden>מצב הדגמה. כשתחובר סליקה אמיתית ייעלמו כל התרומות שנרשמו עד אז, גם הידניות. שגרירים שהוספתם יישארו.</p>
+<p id="msg" role="status"></p>
+<main class="wrap">
+<dl class="kpis" id="kpis"></dl>
+<section><div class="rowhead"><h2>תרומות</h2><div class="tools"><input id="filter" type="search" aria-label="חיפוש תרומה" placeholder="שם, דוא״ל או טלפון"><label class="check"><input type="checkbox" id="noReceipt"><span>רק בלי קבלה</span></label><a class="more" href="/api/admin/export.csv" download>הורדת CSV</a></div></div>
+<p class="note">הקובץ כולל מספרי זהות גלויים. שמרו אותו במקום מוגן ומחקו אחרי השימוש.</p>
+<div class="scroll"><table><thead><tr><th>תאריך</th><th>תורם</th><th>סכום</th><th>אמצעי</th><th>קבלה</th><th>הקצאה</th><th>קישור לקבלה</th><th>פעולות</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div class="cols">
+<section><h2>רישום תרומה ידנית</h2><form id="manual"><div class="pair"><label>שם מלא<input name="name" required></label><label>סכום בש״ח<input name="monthly" type="number" min="1" required></label><label>אמצעי<select name="method"><option value="cash">מזומן</option><option value="bank">העברה בנקאית</option><option value="check">צ׳ק</option><option value="bit">ביט</option></select></label><label>שגריר<select name="ambassador" id="mAmb"></select></label><label>דוא״ל<input name="email" type="email" dir="ltr"></label><label>טלפון<input name="phone" dir="ltr"></label><label>סוג תורם<select name="idType"><option value="none">בלי קבלת 46</option><option value="person">אדם פרטי</option><option value="company">חברה או עמותה</option></select></label><label>מספר זהות / תאגיד<input name="idNumber" maxlength="9" dir="ltr"></label></div><label>הקדשה<input name="dedication" maxlength="140"></label><label class="check"><input type="checkbox" name="anonymous"><span>בלי לפרסם את השם</span></label><button class="cta">רישום התרומה</button></form></section>
+<section><h2>שגרירים</h2><ul id="ambs" class="alist"></ul><form id="amb"><div class="pair"><label>שם<input name="name" required></label><label>יעד בש״ח<input name="goal" type="number" min="1" value="5000" required></label></div><label>משפט אישי<input name="message" maxlength="200"></label><button class="cta">הוספת שגריר</button></form></section>
+</div>
+<section><h2>סרטון</h2><p>העלו קובץ MP4 (עד 300MB), או הדביקו קישור בהגדרות למטה.</p><input type="file" id="videoFile" accept="video/mp4,video/webm" aria-label="קובץ סרטון"><progress id="prog" max="100" value="0" hidden></progress></section>
+<section><h2>הגדרות הקמפיין</h2><form id="settings">
+<div class="pair"><label>שם העמותה<input name="orgName" required></label><label>מספר עמותה<input name="orgNumber" maxlength="9" dir="ltr"></label><label>דוא״ל ליצירת קשר<input name="contactEmail" dir="ltr"></label><label>טלפון<input name="contactPhone" dir="ltr"></label></div>
+<label class="check"><input type="checkbox" name="has46"><span>לעמותה יש אישור בתוקף לפי סעיף 46</span></label>
+<label>כותרת<input name="title" maxlength="120" required></label><label>משפט פתיחה<textarea name="subtitle" rows="2" maxlength="300"></textarea></label><label>הסיפור<textarea name="story" rows="8"></textarea></label><label>קישור לסרטון<input name="video" dir="ltr"></label>
+<div class="pair"><label>יעד בש״ח<input name="goal" type="number" min="1" required></label><label>יעד בונוס (0 = אין)<input name="bonusGoal" type="number" min="0"></label><label>מועד סיום<input name="endsAt" type="datetime-local"></label><label>מכפיל (1 = בלי הכפלה)<input name="matchFactor" type="number" min="1" max="10" step="0.5"></label><label>תקרת הכפלה בש״ח (0 = אין)<input name="matchCap" type="number" min="0"></label><label>מי מכפיל<input name="matchBy"></label></div>
+<p class="note">הפעילו הכפלה רק כשיש תורם שהתחייב לסכום. היא חלה על תרומות מרגע ההפעלה.</p>
+<label>רמות תרומה, שורה לכל רמה: סכום, רווח, תיאור<textarea name="levels" rows="5"></textarea></label>
+<button class="cta">שמירת ההגדרות</button></form></section>
+</main></div><script src="/admin.js" defer></script></body></html>
