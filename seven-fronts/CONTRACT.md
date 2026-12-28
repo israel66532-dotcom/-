@@ -58,3 +58,9 @@ Beyond the map edge the terrain continues ~100 units and dissolves in haze (neve
  trail(kind) -> { add(x,y,z), end() } kinds 'interceptor' (long luminous white-orange, lingering smoke), 'missile','rocket','ballistic','drone'(faint),'cruise','jet' (thin contrail/afterburner) ; smooth ribbon or dense sprites, no gaps at 100 units/s
  debris(x,y,z,n,colorHex,power) tumbling chunks ; ring(x,y,z,r,colorHex,life) ground pulse e.g. order marker / EW pulse ; wake(x,z,yaw,size) ; paraFlash etc. optional ; shake() -> current camera shake amount (decays)
  update(dt, camera) ; dispose().  Fixed pools, zero per-frame allocation, 8000+ particles on 'ultra', <3 ms CPU per frame in a heavy battle. Constant number of dynamic lights.
+
+## Surface upgrade (models v2 + unitMat)
+buildModel / DECOR geometry gains a 5th attribute `surf` (float, constant per part): 0 painted armour, 1 bare metal, 2 concrete/plaster, 3 glass, 4 rubber/tracks, 5 fabric/canvas/skin, 6 asphalt/ground slab,
+7 foliage, 8 bark/wood. Normals are now authored: smooth across curved surfaces, hard at real edges, with small bevels that catch light. world.js `unitMat` reads `surf` (missing attribute = 0) and derives
+roughness, metalness and object-space procedural detail from it in the shader (no uv): fine grain, panel lines, dust near the ground, edge wear, streaks, concrete mottling, glass reflection from the environment map.
+Detail must be anchored in OBJECT space of each mesh so that it does not swim when units move or turrets turn.
