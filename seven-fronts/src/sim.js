@@ -41,9 +41,9 @@ export class Sim {
     for (const f of m.foes) {
       const b = this.addB(f.k, f.x, f.z, 1), l = b.def.launch;
       if (l) b.next = (l.every * (.6 + this.rnd() * .7) + (l.cls === 'ballistic' ? 200 : l.cls === 'drone' ? 80 : 35)) * this.D.wave;
-      if (b.def.e) b.hp = b.mhp = Math.round(b.def.hp * (1.15 + m.n * .07) * (this.diff === 'easy' ? .85 : 1));
+      if (b.def.e) b.hp = b.mhp = Math.round(b.def.hp * (1.5 + m.n * .1) * (this.diff === 'easy' ? .85 : 1));
       const guard = { ehq: ['militant', 'kornet', 'militant', 'technical'], ebunker: ['kornet', 'militant', 'technical', 'militant'], erocket: ['militant'], eballistic: ['militant', 'technical'], eworkshop: ['militant'], esam: ['militant'], edrone: ['militant'] }[f.k] || [];
-      for (let i = 0; i < Math.min(5, 1 + m.n * .7 | 0); i++) if (!f.k.startsWith('etower')) { const L = Object.keys(m.mix).filter(k => k !== 'boat' && k !== 'grad'); guard.push(L[(i * 3 + b.id) % L.length]); }
+      for (let i = 0; i < Math.min(7, 2 + m.n); i++) if (!f.k.startsWith('etower')) { const L = Object.keys(m.mix).filter(k => k !== 'boat' && k !== 'grad'); guard.push(L[(i * 3 + b.id) % L.length]); }
       guard.forEach((k, i) => { const a = i * 1.7 + 1, r = b.def.r + 4, u = this.addU(k, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 1); u.home = [u.x, u.z]; });
     }
     const st = (k, dx, dz) => this.addU(k, px + dx, pz + dz, 0);

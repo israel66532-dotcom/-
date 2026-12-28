@@ -1,0 +1,206 @@
+// Seven Fronts — combat FX: ground decals.
+// Instanced grids draped over the terrain in the vertex shader (height texture), so scorch marks
+// hug slopes and expanding rings ripple over hills. Premultiplied blending lets the same draw call
+// darken the ground (soot), add dust rings and add light (heat glow, order pulses, embers).
+import * as THREE from 'three';
+import { RingUpload, GLSL_COMMON, GLSL_VERT, GLSL_TONE } from './fx-core.js';
+
+const STRIDE = 16;
+export const D_SCORCH = 0, D_SHOCK = 1, D_GLOW = 2, D_PULSE = 3, D_FOAM = 4, D_DUST = 5;
+
+const VERT = /* glsl */`
+attribute vec4 aD0;   // x, z, radius at birth, radius at death
+attribute vec4 aD1;   // birth, life, rotation, type
+attribute vec4 aD2;   // colour, strength
+attribute vec4 aD3;   // flat height (or < -9000: drape on terrain), seed, p1, p2
+uniform vec2 uRingN; uniform vec2 uRingC;
+varying vec2 vL;
+varying vec3 vLight;
+varying float vFog;
+flat varying vec4 vCol;
+flat varying vec4 vP;    // life fraction, age, seed, type
+flat varying vec4 vQ;    // radius, p1, p2, envelope
+
+void main() {
+  float age = uTime - aD1.x;
+  float t = age / aD1.y;
+  if (age < 0.0 || t >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  float u = 1.0 - t;
+  float grow = 1.0 - u * u * u;
+  float rad = mix(aD0.z, aD0.w, grow);
+  vec2 l = position.xy;
+  float cs = cos(aD1.z), sn = sin(aD1.z);
+  vec2 rl = vec2(cs * l.x - sn * l.y, sn * l.x + cs * l.y) * rad;
+  vec3 P = vec3(aD0.x + rl.x, 0.0, aD0.y + rl.y);
+  P.y = (aD3.x > -9000.0 ? aD3.x : max(groundH(P.xz), uWaterY)) + 0.045;
+  vec4 mv = viewMatrix * vec4(P, 1.0);
+  mv.xyz *= 1.0 - 0.14 / max(length(mv.xyz), 1.0);        // slide a touch towards the eye: no z-fighting, no visible parallax
+  gl_Position = projectionMatrix * mv;
+
+  float id = float(gl_InstanceID);
+  float rs = 0.0, rn = uRingN.x, rc = uRingC.x;
+  if (id >= uRingN.x) { rs = uRingN.x; rn = uRingN.y; rc = uRingC.y; }
+  float press = clamp(mod(id - rs - rc + rn, rn) / (rn * 0.12), 0.0, 1.0);
+
+  vec3 fl, fd; flashLight(P + vec3(0.0, 0.5, 0.0), fl, fd);
+  vLight = mix(uAmbGnd, uAmbSky, 0.85) + uSunCol * max(uSunDir.y, 0.0) + fl * 0.6;
+  vL = l;
+  vFog = fogFactor(-mv.z);
+  vCol = aD2;
+  vP = vec4(t, age, aD3.y, aD1.w);
+  vQ = vec4(rad, aD3.z, aD3.w, press);
+}
+`;
+
+const FRAG = /* glsl */`
+uniform highp sampler3D uNoise;
+varying vec2 vL;
+varying vec3 vLight;
+varying float vFog;
+flat varying vec4 vCol;
+flat varying vec4 vP;
+flat varying vec4 vQ;
+
+void main() {
+  vec2 l = vL; float r2 = dot(l, l);
+  if (r2 >= 1.0) discard;
+  float r = sqrt(r2), t = vP.x, age = vP.y, seed = vP.z, type = vP.w, env = vQ.w;
+  vec3 rgb = vec3(0.0); float alpha = 0.0;
+  float efog = 1.0 - vFog;
+  if (type < 0.5) {
+    // ---- scorch: soot blasted outwards in rays, embers dying in the middle ----
+    vec4 n = texture(uNoise, vec3(l * 0.42 + seed * vec2(3.1, 7.7), seed * 3.0));
+    vec4 n2 = texture(uNoise, vec3(l * 1.25 + seed * vec2(5.3, 1.9), seed * 7.0));
+    float ang = atan(l.y, l.x) * 0.159155;
+    float rays = texture(uNoise, vec3(ang * 3.0, r * 0.22 + seed, seed * 5.0)).a;
+    float rays2 = texture(uNoise, vec3(ang * 7.0, r * 0.1 + seed * 2.0, seed * 9.0)).a;
+    float edge = r + (n.a - 0.5) * 0.36 + ((rays - 0.5) * 0.62 + (rays2 - 0.5) * 0.3) * smoothstep(0.1, 0.7, r);
+    float soot = 1.0 - smoothstep(0.3, 0.98, edge);
+    soot *= 0.62 + 0.38 * n2.r;
+    soot *= 1.0 - smoothstep(0.82, 1.0, r);
+    float fin = smoothstep(0.0, 0.35, age), fout = 1.0 - smoothstep(0.82, 1.0, t);
+    alpha = soot * vCol.a * fin * fout * env;
+    vec3 col = vCol.rgb * vLight;
+    rgb = mix(col, uFogCol, vFog) * alpha;
+    float hotT = vQ.y > 0.0 ? max(0.0, 1.0 - age / vQ.y) : 0.0;
+    if (hotT > 0.0) {
+      float spots = smoothstep(0.5, 0.2, n2.r) * (0.4 + 0.6 * n.a);
+      float core = 1.0 - smoothstep(0.1, 0.72, r);
+      float fl = 0.8 + 0.2 * sin(age * 7.0 + n.a * 30.0);
+      float T = hotT * hotT * (spots * 0.9 + core * 0.25) * core * fl;
+      rgb += fireRamp(T * 0.95) * (0.9 * fout * env * efog * uGain);
+    }
+  } else if (type < 1.5) {
+    // ---- shock ring: a wall of dust racing outwards ----
+    vec4 n = texture(uNoise, vec3(l * 1.4 * (0.4 + vQ.x * 0.07) + seed * 9.0, seed * 3.0 + age * 0.3));
+    float x = (r - 0.84) / 0.095;
+    float I = exp(-x * x) * (0.45 + 0.9 * n.r);
+    float fade = pow(1.0 - t, 1.25) * smoothstep(0.0, 0.06, t);
+    alpha = I * vCol.a * fade * env;
+    rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
+    float y = (r - 0.9) / 0.03;
+    rgb += vec3(0.55, 0.52, 0.48) * (exp(-y * y) * fade * fade * env * efog * 0.55) * (vLight + 0.03);
+  } else if (type < 2.5) {
+    // ---- light pool ----
+    float f = 1.0 - r2;
+    float I = f * f * (0.55 + 0.9 * exp(-r2 * 7.0));
+    float dec = pow(1.0 - t, vQ.y > 0.0 ? vQ.y : 2.0);
+    rgb = vCol.rgb * (I * dec * vCol.a * env * efog * uGain);
+  } else if (type < 3.5) {
+    // ---- order / EW pulse ----
+    float w = clamp(vQ.y / max(vQ.x, 0.01), 0.004, 0.2);
+    float x = (r - (1.0 - w * 2.0)) / w;
+    float line = exp(-x * x);
+    float inner = step(r, 1.0 - w * 2.0);
+    float fill = pow(r, 3.0) * 0.2 * inner;
+    float e2 = (r - 0.74) / (w * 0.7);
+    float echo = exp(-e2 * e2) * 0.3;
+    float fade = pow(1.0 - t, 1.15) * smoothstep(0.0, 0.07, t);
+    rgb = vCol.rgb * ((line * 1.0 + fill + echo) * fade * vCol.a * env * efog * uGain);
+  } else if (type < 4.5) {
+    // ---- foam on water ----
+    vec4 n = texture(uNoise, vec3(l * 0.6 * (0.5 + vQ.x * 0.12) + seed * vec2(4.1, 2.3), seed * 5.0 + age * 0.1));
+    float x = (r - 0.72) / 0.2;
+    float shape = mix(1.0 - r, exp(-x * x), vQ.y);
+    float er = mix(0.12, 0.74, t);
+    float d = smoothstep(er, er + 0.28, shape * (0.42 + 0.85 * n.r));
+    float fade = pow(1.0 - t, 1.2) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.85, 1.0, r));
+    alpha = d * vCol.a * fade * env;
+    rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
+  } else {
+    // ---- dust stain / ejecta apron ----
+    vec4 n = texture(uNoise, vec3(l * 0.5 + seed * vec2(1.7, 6.1), seed * 4.0));
+    float ang = atan(l.y, l.x) * 0.159155;
+    float rays = texture(uNoise, vec3(ang * 5.0, r * 0.18 + seed, seed * 2.0)).a;
+    float edge = r + (n.a - 0.5) * 0.3 + (rays - 0.5) * 0.7 * r;
+    float d = (1.0 - smoothstep(0.25, 0.95, edge)) * (0.5 + 0.5 * n.r) * (1.0 - smoothstep(0.82, 1.0, r));
+    float fade = smoothstep(0.0, 0.4, age) * (1.0 - smoothstep(0.75, 1.0, t));
+    alpha = d * vCol.a * fade * env;
+    rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
+  }
+  if (alpha + rgb.r + rgb.g + rgb.b < 0.0012) discard;
+  gl_FragColor = vec4(rgb, alpha);
+  ${GLSL_TONE}
+}
+`;
+
+export class Decals {
+  constructor(tier, common, renderOrder) {
+    const L = tier.decalLong, S = tier.decalShort, n = this.count = L + S;
+    this.array = new Float32Array(n * STRIDE);
+    for (let i = 0; i < n; i++) { this.array[i * STRIDE + 4] = -1e6; this.array[i * STRIDE + 5] = 1; }
+    const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
+    ib.setUsage(THREE.DynamicDrawUsage);
+    this.rings = [new RingUpload(ib, STRIDE, 0, L), new RingUpload(ib, STRIDE, L, S)];
+    ib.onUpload(() => { this.rings[0].uploaded(); this.rings[1].uploaded(); });
+
+    const G = 10, nv = (G + 1) * (G + 1), pos = new Float32Array(nv * 3), idx = new Uint16Array(G * G * 6);
+    for (let j = 0, k = 0; j <= G; j++) for (let i = 0; i <= G; i++, k += 3) { pos[k] = i / G * 2 - 1; pos[k + 1] = j / G * 2 - 1; }
+    for (let j = 0, k = 0; j < G; j++) for (let i = 0; i < G; i++, k += 6) {
+      const a = j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1;
+      idx[k] = a; idx[k + 1] = c; idx[k + 2] = b; idx[k + 3] = b; idx[k + 4] = c; idx[k + 5] = d;
+    }
+    const geo = this.geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const names = ['aD0', 'aD1', 'aD2', 'aD3'];
+    for (let i = 0; i < 4; i++) geo.setAttribute(names[i], new THREE.InterleavedBufferAttribute(ib, 4, i * 4));
+    geo.instanceCount = n;
+    this.uRingC = new THREE.Vector2();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { ...common, uRingN: { value: new THREE.Vector2(L, S) }, uRingC: { value: this.uRingC } },
+      defines: { NFL: tier.nfl },
+      vertexShader: GLSL_COMMON + GLSL_VERT + VERT,
+      fragmentShader: GLSL_COMMON + FRAG,
+      transparent: true, premultipliedAlpha: true, blending: THREE.NormalBlending, depthWrite: false, depthTest: true,
+      side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const mesh = this.mesh = new THREE.Mesh(geo, this.mat);
+    mesh.frustumCulled = false; mesh.renderOrder = renderOrder; mesh.matrixAutoUpdate = false; mesh.name = 'fx-decals';
+    this.time = 0; this.seedState = 0.71;
+  }
+
+  // long: true for marks that stay (scorch), false for transient pulses
+  spawn(type, long, x, z, r0, r1, delay, life, rot, r, g, b, strength, flatY, p1, p2) {
+    const o = this.rings[long ? 0 : 1].alloc() * STRIDE, A = this.array;
+    let s = this.seedState + 0.6180339887; if (s >= 1) s -= 1; this.seedState = s;
+    A[o] = x; A[o + 1] = z; A[o + 2] = r0; A[o + 3] = r1;
+    A[o + 4] = this.time + delay; A[o + 5] = life; A[o + 6] = rot; A[o + 7] = type;
+    A[o + 8] = r; A[o + 9] = g; A[o + 10] = b; A[o + 11] = strength;
+    A[o + 12] = flatY; A[o + 13] = s; A[o + 14] = p1; A[o + 15] = p2;
+  }
+
+  flush() {
+    const a = this.rings[0].flush(), b = this.rings[1].flush();
+    if (a || b) this.ib.needsUpdate = true;
+    this.uRingC.set(this.rings[0].cursor, this.rings[1].cursor);
+  }
+
+  rebase(dt) {
+    const A = this.array;
+    for (let i = 4, n = A.length; i < n; i += STRIDE) A[i] = A[i] < -1e5 ? -1e6 : A[i] - dt;
+    this.rings[0].pending = this.rings[0].size; this.rings[1].pending = this.rings[1].size;
+  }
+
+  dispose() { this.geo.dispose(); this.mat.dispose(); }
+}
