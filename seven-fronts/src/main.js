@@ -3,7 +3,7 @@ import { MISSIONS, UNITS, BLDS, POWERS, UPGRADES, DIFF, RANK_NAMES } from './dat
 import { Sim } from './sim.js'; import { View, renderIcons } from './view.js'; import { createWorld } from './world.js'; import { createFx } from './fx.js'; import { createGlobe } from './globe.js'; import * as audio from './audio.js'; import { Hud, $, el } from './ui.js';
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('sf-' + k) || '{}') }; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sf-' + k, JSON.stringify(v)); } catch {} } };
-const cfg = store.get('cfg', { q: 'high', master: .8, sfx: .8, music: .55, siren: .4, scroll: 1, edge: true, shake: true, voice: true }), prog = store.get('prog', { stars: {}, diff: 'normal' });
+const cfg = store.get('cfg', { q: 'high', master: .8, sfx: .8, music: .55, siren: .4, scroll: 1, edge: true, shake: true, voice: true, flip: false }), prog = store.get('prog', { stars: {}, diff: 'normal' });
 const canvas = $('#gl'), ov = $('#ov'), octx = ov.getContext('2d'), ui = $('#ui'), globeEl = $('#globe');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 let icons = null, globe = null, game = null, screen = 'boot', W = 0, H = 0, free = false;
@@ -31,7 +31,7 @@ function campaign() {
 function dialog(h, on) { const v = el(`<div class="veil"><div class="dlg">${h}</div></div>`); v.onclick = e => { const a = e.target.closest('[data-x]')?.dataset.x; if (a) { audio.sfx('click'); on?.(a, v); if (a !== 'stay') v.remove(); } }; ui.append(v); return v; }
 function settings() {
   const r = (k, n) => `<label>${n}<input type="range" min="0" max="1" step=".05" data-k="${k}" value="${cfg[k]}"></label>`, c = (k, n) => `<label>${n}<input type="checkbox" data-k="${k}" ${cfg[k] ? 'checked' : ''}></label>`;
-  const v = dialog(`<h2>הגדרות</h2><label>איכות גרפיקה</label><div class="seg">${[['low', 'נמוכה'], ['med', 'בינונית'], ['high', 'גבוהה'], ['ultra', 'אולטרה']].map(([k, n]) => `<button data-q="${k}" class="${cfg.q === k ? 'on' : ''}">${n}</button>`).join('')}</div>${r('master', 'עוצמה כללית')}${r('sfx', 'אפקטים')}${r('music', 'מוזיקה')}${r('siren', 'אזעקות')}<label>מהירות גלילה<input type="range" min=".4" max="2" step=".1" data-k="scroll" value="${cfg.scroll}"></label>${c('edge', 'גלילה בקצה המסך')}${c('shake', 'רעידת מצלמה')}${c('voice', 'הודעות קוליות (אם מותקן קול עברי)')}<button class="btn" data-x="ok">סגור</button>`);
+  const v = dialog(`<h2>הגדרות</h2><label>איכות גרפיקה</label><div class="seg">${[['low', 'נמוכה'], ['med', 'בינונית'], ['high', 'גבוהה'], ['ultra', 'אולטרה']].map(([k, n]) => `<button data-q="${k}" class="${cfg.q === k ? 'on' : ''}">${n}</button>`).join('')}</div>${r('master', 'עוצמה כללית')}${r('sfx', 'אפקטים')}${r('music', 'מוזיקה')}${r('siren', 'אזעקות')}<label>מהירות גלילה<input type="range" min=".4" max="2" step=".1" data-k="scroll" value="${cfg.scroll}"></label>${c('flip', 'מפה בצד שמאל, בנייה בצד ימין')}${c('edge', 'גלילה בקצה המסך')}${c('shake', 'רעידת מצלמה')}${c('voice', 'הודעות קוליות (אם מותקן קול עברי)')}<button class="btn" data-x="ok">סגור</button>`);
   v.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; cfg[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; vol(); store.set('cfg', cfg); });
   v.addEventListener('click', e => { const q = e.target.dataset.q; if (!q) return; cfg.q = q; store.set('cfg', cfg); v.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === q)); resize(); if (game) game.hud.msg('איכות הצללים והאפקטים תתעדכן בקרב הבא'); });
 }
@@ -49,7 +49,7 @@ const CURS = { n: `${CUR('#f1ead2', 'M5 4l19 9-8 3-3 8z')} 5 4,default`, atk: `$
 
 class Game {
   constructor(m, diff) {
-    this.audio = audio; this.world = createWorld(renderer, m, cfg.q); this.fx = createFx(this.world.scene, this.world, cfg.q); this.cam = new THREE.PerspectiveCamera(38, W / H, 1, 700);
+    this.audio = audio; this.cfg = cfg; this.world = createWorld(renderer, m, cfg.q); this.fx = createFx(this.world.scene, this.world, cfg.q); this.cam = new THREE.PerspectiveCamera(38, W / H, 1, 700);
     this.view = null; this.sel = []; this.groups = {}; this.mode = null; this.speed = 1; this.paused = false; this.pings = []; this.keys = {}; this.mouse = { x: W / 2, y: H / 2, in: true }; this.drag = null; this.hover = null; this.tut = ''; this.tt = 0; this.t = 0;
     this.f = new THREE.Vector3(m.player[0], 0, m.player[1]); this.goal = { x: m.player[0], z: m.player[1], d: 62, yaw: 0 }; this.c = { ...this.goal, d: 95 };
     this.sim = new Sim({ mission: m, diff, world: this.world, fx: this.fx, snd: (n, x, z, g) => audio.sfx(n, x, z, g), on: (n, ...a) => this.event(n, ...a), seed: Date.now() % 9973 });
