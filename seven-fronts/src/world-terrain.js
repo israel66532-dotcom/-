@@ -1,0 +1,886 @@
+// Deterministic CPU terrain generator for Seven Fronts. No three.js here: plain typed arrays, runs in node too.
+// Pipeline: sites -> coarse relief (2 u) -> road routing -> stream-power erosion -> pads -> 0.5 u height grid with detail,
+// carved roads / wadis / exact pads -> nav masks -> decor placement -> baked sun shadow volume -> zone maps -> minimap.
+import { BLDS } from './data.js';
+import { hash2i, hash2f, gnoise, fbm, ridged, smoothstep, clamp, lerp, MinHeap } from './world-noise.js';
+
+export const MAP = 240, NAV = 120, CELL = 2, EXT = 104;
+export const CS = 2, CN = 225, C0 = -EXT;            // coarse design grid
+export const HS = 0.5, HN = 897;                      // height grid over [-EXT, MAP+EXT]
+export const FMARG = 40, W0 = (EXT - FMARG) / HS, WN = (MAP + 2 * FMARG) / HS + 1;   // detail window: 128, 641
+const NN = NAV * NAV;
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+// decor type ids (shared with world-decor)
+export const DECOR_TYPES = ['pine', 'cypress', 'olive', 'palm', 'bush', 'rock'];
+export const DSTRIDE = 10; // x,y,z,scale,yaw,r,g,b,rank,flags(1=blocks a nav cell)
+
+const BIOME = {
+  //        base   lowland        mountains (cover of land, amp*hills, noise wavelengths, front width, ridge wl, outside boost)
+  steppe:  { base: 1.9, low: 0.34, lowWL: 95, cover: 0, mAmp: 0, mWLx: 80, mWLz: 80, mW: 0.3, rWL: 30, edge: 0, mesa: 0,
+             er: [5, 0.05, 0.55, 0], wadi: [70, 0.42], micro: 0.07, crag: 0, ridges: 0.34, dune: [1.0, 11, 30], terrace: 0,
+             asphalt: 1, farm: 1, forest: 0.05, slopeTrees: 0.3, bush: 0.16, rocks: 0.03, boulder: 0.004,
+             trees: [0.2, 0.3, 0.3, 0.2], veg: 0.5 },
+  green:   { base: 2.0, low: 0.2, lowWL: 72, cover: 0.23, mAmp: 0.86, mWLx: 110, mWLz: 60, mW: 0.3, rWL: 36, edge: 0.45, mesa: 0,
+             er: [8, 0.07, 0.8, 3.4], wadi: [90, 0.4], micro: 0.085, crag: 0.5, ridges: 0, dune: [0.6, 10, 9], terrace: 0.8,
+             asphalt: 1, farm: 0.6, forest: 0.085, slopeTrees: 0.62, bush: 0.26, rocks: 0.07, boulder: 0.006,
+             trees: [0.52, 0.14, 0.3, 0.04], veg: 0.82 },
+  basalt:  { base: 2.6, low: 0.15, lowWL: 88, cover: 0, mAmp: 0, mWLx: 80, mWLz: 80, mW: 0.3, rWL: 30, edge: 0.12, mesa: 0,
+             er: [4, 0.035, 0.4, 0.8], wadi: [120, 0.28], micro: 0.1, crag: 0.3, ridges: 0, dune: [0, 10, 0], terrace: 0,
+             asphalt: 1, farm: 0.3, forest: 0.04, slopeTrees: 0.14, bush: 0.2, rocks: 0.22, boulder: 0.03,
+             trees: [0.3, 0.1, 0.58, 0.02], veg: 0.66, cones: 7, scarp: 1.25 },
+  desert:  { base: 2.0, low: 0.11, lowWL: 100, cover: 0.115, mAmp: 0.66, mWLx: 64, mWLz: 64, mW: 0.05, rWL: 40, edge: 0.22, mesa: 1,
+             er: [6, 0.06, 0.6, 1.2], wadi: [46, 0.5], micro: 0.055, crag: 0.22, ridges: 0, dune: [1.35, 12.5, 0], terrace: 0,
+             asphalt: 0, farm: 0, forest: 0.012, slopeTrees: 0.0, bush: 0.07, rocks: 0.07, boulder: 0.012,
+             trees: [0, 0, 0.3, 0.7], veg: 0.07, duneField: 1 },
+  redsand: { base: 1.7, low: 0.09, lowWL: 80, cover: 0.3, mAmp: 0.86, mWLx: 78, mWLz: 78, mW: 0.29, rWL: 34, edge: 0.55, mesa: 0,
+             er: [9, 0.08, 0.7, 4.2], wadi: [56, 0.55], micro: 0.065, crag: 0.62, ridges: 0, dune: [0.8, 11, 16], terrace: 0,
+             asphalt: 0, farm: 0.12, forest: 0.03, slopeTrees: 0.02, bush: 0.09, rocks: 0.1, boulder: 0.014,
+             trees: [0, 0, 0.36, 0.64], veg: 0.14, inland: 0.2 },
+  coast:   { base: 1.8, low: 0.3, lowWL: 100, cover: 0, mAmp: 0, mWLx: 80, mWLz: 80, mW: 0.3, rWL: 30, edge: 0, mesa: 0,
+             er: [4, 0.04, 0.4, 0], wadi: [110, 0.3], micro: 0.06, crag: 0, ridges: 0.3, dune: [0.9, 10, 20], terrace: 0,
+             asphalt: 1, farm: 1, forest: 0.06, slopeTrees: 0.3, bush: 0.17, rocks: 0.02, boulder: 0.002,
+             trees: [0.32, 0.3, 0.26, 0.12], veg: 0.7 },
+  mount:   { base: 2.7, low: 0.085, lowWL: 72, cover: 0.3, mAmp: 0.9, mWLx: 88, mWLz: 88, mW: 0.27, rWL: 38, edge: 0.62, mesa: 0,
+             er: [10, 0.085, 0.8, 5.2], wadi: [64, 0.5], micro: 0.08, crag: 0.8, ridges: 0, dune: [0, 10, 0], terrace: 0,
+             asphalt: 0, farm: 0.1, forest: 0.03, slopeTrees: 0.1, bush: 0.1, rocks: 0.16, boulder: 0.02,
+             trees: [0.42, 0.5, 0.08, 0], veg: 0.3 },
+};
+
+// ------------------------------------------------------------------ farmland parcels (mirrored 1:1 in GLSL)
+export function makeHashTab(seed) {
+  const t = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) t[i] = hash2i(i, 77, seed) & 255;
+  return t;
+}
+// out: {id, edge, cx, cz, qx, qy, type}
+export function parcelAt(x, z, P, out) {
+  const dx = x - P.ox, dz = z - P.oz;
+  const qx = dx * P.cos + dz * P.sin, qy = -dx * P.sin + dz * P.cos;
+  const r = Math.floor(qy / P.rowH);
+  const h1 = P.tab[(r * 37 + P.salt) & 255] / 255;
+  const colW = P.wMin + (P.wMax - P.wMin) * h1, off = h1 * 53;
+  const c = Math.floor((qx + off) / colW);
+  const id = P.tab[(r * 37 + c * 101 + P.salt * 13) & 255];
+  const fx = qx + off - c * colW, fy = qy - r * P.rowH;
+  out.edge = Math.min(fx, colW - fx, fy, P.rowH - fy);
+  out.id = id; out.qx = qx; out.qy = qy;
+  const cqx = (c + 0.5) * colW - off, cqy = (r + 0.5) * P.rowH;
+  out.cx = P.ox + cqx * P.cos - cqy * P.sin; out.cz = P.oz + cqx * P.sin + cqy * P.cos;
+  out.type = id < 62 ? 0 : id < 112 ? 1 : id < 152 ? 2 : id < 190 ? 3 : id < 226 ? 4 : 5; // green, ploughed, stubble, orchard, fallow, rows
+  return out;
+}
+
+// ------------------------------------------------------------------ small grid helpers
+function bilin(a, n, fx, fy) {
+  if (fx < 0) fx = 0; else if (fx > n - 1.0001) fx = n - 1.0001;
+  if (fy < 0) fy = 0; else if (fy > n - 1.0001) fy = n - 1.0001;
+  const ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, i = iy * n + ix;
+  const p = a[i], q = a[i + 1], r = a[i + n], s = a[i + n + 1];
+  return (p + (q - p) * tx) * (1 - ty) + (r + (s - r) * tx) * ty;
+}
+const DX8 = [1, -1, 0, 0, 1, 1, -1, -1], DZ8 = [0, 0, 1, -1, 1, -1, 1, -1], DD8 = [1, 1, 1, 1, 1.41421, 1.41421, 1.41421, 1.41421];
+
+// Priority-flood + implicit stream-power erosion on an n*n grid (cell = CS). Sea / border cells are base level.
+function erode(h, n, iters, kdt, cap, wantFlow) {
+  const N = n * n, heap = new MinHeap(N + 16);
+  const fh = new Float32Array(N), rcv = new Int32Array(N), order = new Int32Array(N), area = new Float32Array(N), closed = new Uint8Array(N);
+  const h0 = Float32Array.from(h);
+  for (let it = 0; it < iters; it++) {
+    closed.fill(0); heap.clear(); let cnt = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const c = j * n + i;
+      if (i === 0 || j === 0 || i === n - 1 || j === n - 1 || h[c] <= 0) { closed[c] = 1; fh[c] = h[c]; rcv[c] = c; heap.push(h[c], c); }
+    }
+    while (heap.n > 0) {
+      const c = heap.pop(); order[cnt++] = c;
+      const ci = c % n, cj = (c / n) | 0, fc = fh[c];
+      for (let k = 0; k < 8; k++) {
+        const ni = ci + DX8[k], nj = cj + DZ8[k];
+        if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+        const q = nj * n + ni; if (closed[q]) continue;
+        closed[q] = 1;
+        const e = fc + 0.0015 * DD8[k];
+        fh[q] = h[q] > e ? h[q] : e; rcv[q] = c; heap.push(fh[q], q);
+      }
+    }
+    // prefer the steepest descent neighbour when there is one
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const c = j * n + i; if (rcv[c] === c) continue;
+      let best = rcv[c], bs = 0; const f = fh[c];
+      { const d = best - c; const diag = (d === n + 1 || d === n - 1 || d === -n + 1 || d === -n - 1); bs = (f - fh[best]) / (diag ? 1.41421 : 1); }
+      for (let k = 0; k < 8; k++) { const q = (j + DZ8[k]) * n + i + DX8[k]; const s = (f - fh[q]) / DD8[k]; if (s > bs * 1.0001) { bs = s; best = q; } }
+      rcv[c] = best;
+    }
+    area.fill(1);
+    for (let i = cnt - 1; i >= 0; i--) { const c = order[i], r = rcv[c]; if (r !== c) area[r] += area[c]; }
+    for (let i = 0; i < cnt; i++) {
+      const c = order[i], r = rcv[c]; if (r === c) continue;
+      const d = c - r, diag = (d === n + 1 || d === n - 1 || d === -n + 1 || d === -n - 1);
+      const f = kdt * Math.pow(area[c], 0.45) / (diag ? 1.41421 : 1);
+      let hn = (fh[c] + f * h[r]) / (1 + f);
+      const fl = h0[c] - cap[c]; if (hn < fl) hn = fl;
+      if (hn < h[r] + 0.0008) hn = h[r] + 0.0008;
+      h[c] = hn;
+    }
+  }
+  return wantFlow ? { area, rcv } : null;
+}
+
+// ------------------------------------------------------------------ main entry
+export function generateTerrain(mission, sunDir) {
+  const prof = {}; let tp = now(); const t00 = tp;
+  const mark = (k) => { const t = now(); prof[k] = +(t - tp).toFixed(1); tp = t; };
+  const seed = (Math.imul((mission.seed | 0) + 17, 7919) ^ 0x5bd1e995) | 0;
+  const B = BIOME[mission.biome] || BIOME.steppe;
+  const biome = BIOME[mission.biome] ? mission.biome : 'steppe';
+  const hills = +mission.hills || 5;
+  const waterY = 0;
+  const sea = mission.sea && mission.sea.side ? mission.sea : null;
+  const seaSide = sea ? sea.side : '';
+  const R = (k) => hash2f(k, 911, seed);          // indexed deterministic random
+
+  // ---------------- sites
+  const sites = [];
+  const addSite = (kind, x, z, r0, r1, key) => sites.push({ kind, x, z, r0, r1, key: key || '', h: 0 });
+  addSite('player', mission.player[0], mission.player[1], 17, 46);
+  for (const t of mission.towns || []) addSite('town', t[0], t[1], 21, 35);
+  for (const t of mission.vill || []) addSite('vill', t[0], t[1], 18, 30);
+  for (const t of mission.piles || []) addSite('pile', t[0], t[1], 6.5, 15);
+  for (const f of mission.foes || []) { const s = (BLDS[f.k] || { s: [8, 8] }).s; const r0 = Math.hypot(s[0], s[1]) / 2 + 3.2; addSite('foe', f.x, f.z, r0, r0 + 9.5, f.k); }
+  for (const t of mission.edge || []) addSite('edge', t[0], t[1], 7, 17);
+  const seaPts = [].concat(mission.ships || [], mission.boats ? [mission.boats] : []);
+
+  // ---------------- coast
+  const uOf = (x, z) => seaSide === 'w' ? x : seaSide === 'e' ? MAP - x : seaSide === 'n' ? z : MAP - z;
+  const vOf = (x, z) => (seaSide === 'w' || seaSide === 'e') ? z : x;
+  const coastFix = [];
+  function coastRaw(x, z) {
+    const u = uOf(x, z), v = vOf(x, z);
+    const c = sea.w + 6.5 * gnoise(v / 55, 3.7, seed + 11) + 3.0 * gnoise(v / 21, 9.1, seed + 12) + 1.1 * gnoise(v / 8, 1.3, seed + 13);
+    return u - c + 2.2 * gnoise(x / 17, z / 17, seed + 14) + 0.8 * gnoise(x / 6.5, z / 6.5, seed + 15);
+  }
+  function coastDist(x, z) {
+    if (!sea) return 999;
+    let d = coastRaw(x, z);
+    for (let i = 0; i < coastFix.length; i++) { const f = coastFix[i]; const q = Math.hypot(x - f[0], z - f[1]); if (q < f[3]) d += f[2] * (1 - smoothstep(f[3] * 0.35, f[3], q)); }
+    return d;
+  }
+  if (sea) {
+    for (const p of seaPts) { const d = coastRaw(p[0], p[1]); if (d > -15) coastFix.push([p[0], p[1], -15 - d, 46]); }
+    for (const s of sites) { const d = coastRaw(s.x, s.z), need = s.r1 + 6; if (d < need) coastFix.push([s.x, s.z, need - d, s.r1 + 34]); }
+  }
+
+  // ---------------- coarse pass 1: masks and raw mountain noise
+  const CN2 = CN * CN;
+  const dCoast = new Float32Array(CN2), sPad = new Float32Array(CN2), padSumW = new Float32Array(CN2), padSumH = new Float32Array(CN2);
+  const sSup = new Float32Array(CN2), mraw = new Float32Array(CN2), outF = new Float32Array(CN2);
+  for (let si = 0; si < sites.length; si++) {
+    const s = sites[si], rr = s.r1 + 18;
+    const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS));
+    const j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z), c = j * CN + i;
+      const ws = 1 - smoothstep(s.r1 * 0.75, rr, d); if (ws > sSup[c]) sSup[c] = ws;
+    }
+  }
+  // volcanic cones (basalt)
+  const cones = [];
+  if (B.cones) {
+    let tries = 0;
+    while (cones.length < B.cones && tries < 400) {
+      const k = tries++; const x = -30 + R(k * 3 + 1) * 300, z = -30 + R(k * 3 + 2) * 300, r = 12 + R(k * 3 + 3) * 9;
+      let ok = true;
+      for (const s of sites) if (Math.hypot(x - s.x, z - s.z) < s.r1 + r + 6) { ok = false; break; }
+      for (const c of cones) if (Math.hypot(x - c.x, z - c.z) < c.r + r + 14) { ok = false; break; }
+      if (ok) cones.push({ x, z, r, h: hills * (0.55 + 0.45 * R(k * 3 + 77)), crater: R(k * 3 + 78) > 0.35 });
+    }
+  }
+  const sMtn = seed + 1000;
+  function mtnNoise(x, z) {
+    if (biome === 'green') { const wx = 0.3 * gnoise(x / 64, z / 64, sMtn + 7); return fbm(x / B.mWLx + wx, z / B.mWLz - wx, 3, sMtn); }
+    if (biome === 'mount') return 0.62 * fbm(x / B.mWLx, z / B.mWLz, 3, sMtn) + 0.38 * (ridged(x / 125, z / 125, 2, sMtn + 5) * 2 - 1);
+    if (biome === 'redsand') return fbm(x / B.mWLx, z / B.mWLz, 3, sMtn) + clamp((uOf(x, z) - 118) / 120, -0.45, 0.55);
+    if (biome === 'desert') return fbm(x / B.mWLx, z / B.mWLz, 3, sMtn);
+    return -2;
+  }
+  for (let j = 0; j < CN; j++) {
+    const z = C0 + j * CS;
+    for (let i = 0; i < CN; i++) {
+      const x = C0 + i * CS, c = j * CN + i;
+      const d = sea ? coastDist(x, z) : 999; dCoast[c] = d;
+      const dOut = Math.max(-x, x - MAP, -z, z - MAP, 0); const o = smoothstep(4, 74, dOut); outF[c] = o;
+      let m = -2;
+      if (B.cover > 0) {
+        m = mtnNoise(x, z) + B.edge * o - 1.7 * sSup[c];
+        if (sea) m -= 1.3 * (1 - smoothstep(8, 32, d));
+      }
+      mraw[c] = m;
+    }
+  }
+  // calibrate the mountain threshold on in-map land
+  let thr = 9;
+  if (B.cover > 0) {
+    const tmp = [];
+    for (let j = 52; j <= 172; j += 1) for (let i = 52; i <= 172; i += 1) { const c = j * CN + i; if (dCoast[c] > 6) tmp.push(mraw[c] + 1.7 * sSup[c] * 0.0); }
+    const arr = Float32Array.from(tmp).sort();
+    thr = arr[Math.min(arr.length - 1, Math.floor(arr.length * (1 - B.cover)))];
+  }
+  mark('masks');
+
+  // ---------------- roads: MST + loops, A* on the nav grid, each road cell owned by one polyline
+  const cost = new Float32Array(NN);
+  for (let cz = 0; cz < NAV; cz++) for (let cx = 0; cx < NAV; cx++) {
+    const c0 = (cz + 52) * CN + cx + 52;
+    const mr = (mraw[c0] + mraw[c0 + 1] + mraw[c0 + CN] + mraw[c0 + CN + 1]) * 0.25;
+    const dc = Math.min(dCoast[c0], dCoast[c0 + 1], dCoast[c0 + CN], dCoast[c0 + CN + 1]);
+    let k = 1 + 0.3 * hash2f(cx, cz, seed + 31);
+    if (B.cover > 0) { const p = smoothstep(thr - (B.mesa ? 0.2 : 0.34), thr + 0.08, mr); k += 16 * p * p; }
+    const x = cx * 2 + 1, z = cz * 2 + 1;
+    for (const co of cones) { const d = Math.hypot(x - co.x, z - co.z); if (d < co.r + 3) k += 12 * (1 - d / (co.r + 3)); }
+    if (B.scarp) { const sn = fbm(x / 50, z / 50, 2, seed + 61); k += 3 * (1 - smoothstep(0.0, 0.09, Math.abs(sn - 0.06))) + 3 * (1 - smoothstep(0.0, 0.09, Math.abs(sn + 0.3))); }
+    if (dc < 5.5) k = Infinity; else if (dc < 12) k += 2.5 * (1 - (dc - 5.5) / 6.5);
+    if (cx < 1 || cz < 1 || cx > NAV - 2 || cz > NAV - 2) k += 3;
+    cost[cz * NAV + cx] = k;
+  }
+  const cellOfXZ = (x, z) => clamp(z / CELL | 0, 0, NAV - 1) * NAV + clamp(x / CELL | 0, 0, NAV - 1);
+  const roadCell = new Int16Array(NN).fill(-1);           // polyline index owning the cell
+  const gArr = new Float32Array(NN), came = new Int32Array(NN), heap = new MinHeap(NN * 2);
+  function astar(a, b) {
+    gArr.fill(Infinity); heap.clear(); gArr[a] = 0; came[a] = -1; heap.push(0, a);
+    const bx = b % NAV, bz = (b / NAV) | 0;
+    while (heap.n > 0) {
+      const c = heap.pop(); if (c === b) break;
+      const cx = c % NAV, cz = (c / NAV) | 0, gc = gArr[c];
+      if (heap.lastKey > gc + 0.32 * Math.hypot(cx - bx, cz - bz) + 1e-3) continue;
+      const kc = roadCell[c] >= 0 ? 0.32 : cost[c];
+      for (let k = 0; k < 8; k++) {
+        const nx = cx + DX8[k], nz = cz + DZ8[k]; if (nx < 0 || nz < 0 || nx >= NAV || nz >= NAV) continue;
+        const q = nz * NAV + nx; const kq = roadCell[q] >= 0 ? 0.32 : cost[q]; if (kq === Infinity && q !== b) continue;
+        const g = gc + DD8[k] * (kc + (kq === Infinity ? 40 : kq)) * 0.5;
+        if (g < gArr[q]) { gArr[q] = g; came[q] = c; heap.push(g + 0.32 * Math.hypot(nx - bx, nz - bz), q); }
+      }
+    }
+    if (gArr[b] === Infinity) return null;
+    const path = []; for (let c = b; c !== -1; c = came[c]) path.push(c); path.reverse(); return path;
+  }
+  // graph
+  const nodes = sites.map((s) => ({ x: s.x, z: s.z, site: s }));
+  { // exit road towards the nearest non-sea map edge from the player
+    const p = sites[0]; const cand = [['w', p.x], ['e', MAP - p.x], ['n', p.z], ['s', MAP - p.z]].filter((c) => c[0] !== seaSide).sort((a, b) => a[1] - b[1]);
+    const side = cand[0][0];
+    const ex = side === 'w' ? 3 : side === 'e' ? MAP - 3 : p.x, ez = side === 'n' ? 3 : side === 's' ? MAP - 3 : p.z;
+    nodes.push({ x: ex, z: ez, exit: side });
+  }
+  for (const s of sites) if (s.kind === 'edge') { // edge spawn points also continue off-map
+    const cand = [['w', s.x], ['e', MAP - s.x], ['n', s.z], ['s', MAP - s.z]].filter((c) => c[0] !== seaSide).sort((a, b) => a[1] - b[1]);
+    const side = cand[0][0];
+    nodes.push({ x: side === 'w' ? 3 : side === 'e' ? MAP - 3 : s.x, z: side === 'n' ? 3 : side === 's' ? MAP - 3 : s.z, exit: side, from: s });
+  }
+  const nn = nodes.length, inTree = new Uint8Array(nn), parent = new Int32Array(nn).fill(-1), best = new Float32Array(nn).fill(1e9);
+  const edges = [];
+  const civ = (n) => !!n.exit || (n.site && (n.site.kind === 'player' || n.site.kind === 'town' || n.site.kind === 'vill' || n.site.kind === 'edge'));
+  inTree[0] = 1;
+  for (let i = 1; i < nn; i++) { best[i] = nodes[i].from ? (nodes[i].from === sites[0] ? 0 : 1e8) : Math.hypot(nodes[i].x - nodes[0].x, nodes[i].z - nodes[0].z); parent[i] = 0; }
+  for (let it = 1; it < nn; it++) {
+    let bi = -1, bd = 1e10; for (let i = 0; i < nn; i++) if (!inTree[i] && best[i] < bd) { bd = best[i]; bi = i; }
+    if (bi < 0) break; inTree[bi] = 1; edges.push([parent[bi], bi]);
+    for (let i = 0; i < nn; i++) if (!inTree[i]) {
+      let d = Math.hypot(nodes[i].x - nodes[bi].x, nodes[i].z - nodes[bi].z);
+      if (nodes[i].from) d = nodes[i].from === nodes[bi].site ? 0 : 1e8;      // off-map stubs hang on their own site only
+      else if (nodes[bi].exit) d = 1e8;
+      if (d < best[i]) { best[i] = d; parent[i] = bi; }
+    }
+  }
+  { // loops: pairs with a long detour through the tree
+    const adj = nodes.map(() => []); for (const [a, b] of edges) { const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); adj[a].push([b, d]); adj[b].push([a, d]); }
+    const cand = [];
+    for (let a = 0; a < nn; a++) {
+      if (nodes[a].exit) continue;
+      const dist = new Float32Array(nn).fill(-1); dist[a] = 0; const st = [a];
+      while (st.length) { const c = st.pop(); for (const [q, d] of adj[c]) if (dist[q] < 0) { dist[q] = dist[c] + d; st.push(q); } }
+      for (let b = a + 1; b < nn; b++) { if (nodes[b].exit) continue; const e = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); if (e > 26 && e < 100 && dist[b] / e > 2.3) cand.push([dist[b] / e, a, b]); }
+    }
+    cand.sort((p, q) => q[0] - p[0]);
+    const used = []; const maxLoops = clamp(Math.round(nn / 5), 1, 4);
+    for (const [, a, b] of cand) {
+      if (used.length >= maxLoops) break;
+      let near = false;
+      for (const [ua, ub] of used) { const dd = (i, j) => Math.hypot(nodes[i].x - nodes[j].x, nodes[i].z - nodes[j].z); if (Math.min(dd(a, ua), dd(a, ub)) < 34 && Math.min(dd(b, ua), dd(b, ub)) < 34) near = true; }
+      if (near) continue; used.push([a, b]); edges.push([a, b]);
+    }
+  }
+  const asphaltOK = !!B.asphalt;
+  edges.sort((p, q) => ((civ(nodes[q[0]]) && civ(nodes[q[1]])) ? 1 : 0) - ((civ(nodes[p[0]]) && civ(nodes[p[1]])) ? 1 : 0));
+  const roads = [];   // {pts: Float32Array [x,z,...] 1 u apart, hs: Float32Array, type 1 dirt 2 asphalt, hw, ha, hb (end heights or NaN), ja, jb junction refs}
+  function nearestOnRoads(x, z, maxD) {
+    let bd = maxD * maxD, br = -1, bi = -1;
+    for (let r = 0; r < roads.length; r++) { const p = roads[r].pts; for (let i = 0; i < p.length; i += 2) { const dx = p[i] - x, dz = p[i + 1] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; br = r; bi = i >> 1; } } }
+    return br < 0 ? null : [br, bi];
+  }
+  function chaikin(pts, it) {
+    for (let k = 0; k < it; k++) {
+      const o = [pts[0], pts[1]];
+      for (let i = 0; i + 3 < pts.length; i += 2) { const ax = pts[i], az = pts[i + 1], bx = pts[i + 2], bz = pts[i + 3]; o.push(ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25, ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75); }
+      o.push(pts[pts.length - 2], pts[pts.length - 1]); pts = o;
+    }
+    return pts;
+  }
+  function resample(pts, step) {
+    const o = [pts[0], pts[1]]; let acc = 0;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      let ax = pts[i], az = pts[i + 1]; const bx = pts[i + 2], bz = pts[i + 3]; let L = Math.hypot(bx - ax, bz - az);
+      while (acc + L >= step) { const t = (step - acc) / L; ax += (bx - ax) * t; az += (bz - az) * t; o.push(ax, az); L = Math.hypot(bx - ax, bz - az); acc = 0; }
+      acc += L;
+    }
+    const lx = pts[pts.length - 2], lz = pts[pts.length - 1];
+    if (Math.hypot(lx - o[o.length - 2], lz - o[o.length - 1]) > 0.3) o.push(lx, lz); else { o[o.length - 2] = lx; o[o.length - 1] = lz; }
+    return Float32Array.from(o);
+  }
+  function addRoad(raw, type, endA, endB) { // raw [x,z..]; ends: {site} | {junction:[r,i]} | {free:true}
+    if (raw.length < 4) return;
+    const pts = resample(chaikin(raw, 3), 1.0);
+    if (pts.length < 4) return;
+    roads.push({ pts, hs: new Float32Array(pts.length >> 1), type, hw: type === 2 ? 2.35 : 1.55, a: endA, b: endB });
+  }
+  for (const [ia, ib] of edges) {
+    const A = nodes[ia], Bn = nodes[ib];
+    const type = (asphaltOK && civ(A) && civ(Bn)) ? 2 : 1;
+    const path = astar(cellOfXZ(A.x, A.z), cellOfXZ(Bn.x, Bn.z));
+    if (!path) continue;
+    // split into runs not yet owned by a road
+    let run = null;
+    const flush = (endIdx) => {
+      if (!run) return;
+      const first = run[0], last = run[run.length - 1];
+      const raw = []; let ea, eb;
+      const pi0 = path.indexOf(first), pi1 = path.indexOf(last);
+      if (pi0 === 0) { raw.push(A.x, A.z); ea = A.site ? { site: A.site } : { free: true }; }
+      else { const pc = path[pi0 - 1]; const j = nearestOnRoads((pc % NAV) * 2 + 1, ((pc / NAV) | 0) * 2 + 1, 5); if (j) { const p = roads[j[0]].pts; raw.push(p[j[1] * 2], p[j[1] * 2 + 1]); ea = { junction: j }; } else { raw.push((pc % NAV) * 2 + 1, ((pc / NAV) | 0) * 2 + 1); ea = { free: true }; } }
+      const cells = run;
+      for (let i = (pi0 === 0 ? 1 : 0); i < cells.length - (pi1 === path.length - 1 ? 1 : 0); i++) { if (i % 3 !== 1 && cells.length > 5) continue; const c = cells[i]; raw.push((c % NAV) * 2 + 1, ((c / NAV) | 0) * 2 + 1); }
+      if (pi1 === path.length - 1) { raw.push(Bn.x, Bn.z); eb = Bn.site ? { site: Bn.site } : { free: true }; }
+      else { const nc = path[pi1 + 1]; const j = nearestOnRoads((nc % NAV) * 2 + 1, ((nc / NAV) | 0) * 2 + 1, 5); if (j) { const p = roads[j[0]].pts; raw.push(p[j[1] * 2], p[j[1] * 2 + 1]); eb = { junction: j }; } else { raw.push((nc % NAV) * 2 + 1, ((nc / NAV) | 0) * 2 + 1); eb = { free: true }; } }
+      // off-map continuation of exit roads
+      if (Bn.exit && pi1 === path.length - 1) { const ox = Bn.exit === 'w' ? -1 : Bn.exit === 'e' ? 1 : 0, oz = Bn.exit === 'n' ? -1 : Bn.exit === 's' ? 1 : 0; raw.push(Bn.x + ox * 22, Bn.z + oz * 22 + ox * 5, Bn.x + ox * 58 + oz * 9, Bn.z + oz * 58 - ox * 8); }
+      const ri = roads.length; addRoad(raw, type, ea, eb);
+      if (roads.length > ri) for (const c of cells) roadCell[c] = ri;
+      run = null;
+    };
+    for (let i = 0; i < path.length; i++) { const c = path[i]; if (roadCell[c] >= 0) flush(); else (run || (run = [])).push(c); }
+    flush();
+  }
+  mark('roads');
+
+  // road influence on the coarse grid (valleys / passes follow the roads)
+  const rInf = new Float32Array(CN2);
+  for (const rd of roads) { const p = rd.pts; for (let k = 0; k < p.length; k += 4) {
+    const x = p[k], z = p[k + 1]; const i0 = Math.max(0, Math.floor((x - 13 - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((x + 13 - C0) / CS)), j0 = Math.max(0, Math.floor((z - 13 - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((z + 13 - C0) / CS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - x, C0 + j * CS - z); const w = 1 - smoothstep(3.5, 13, d); const c = j * CN + i; if (w > rInf[c]) rInf[c] = w; }
+  } }
+
+  // ---------------- coarse pass 2: compose relief
+  const hC = new Float32Array(CN2), Mc = new Float32Array(CN2), sandC = new Float32Array(CN2), capC = new Float32Array(CN2), flatC = new Float32Array(CN2);
+  for (let j = 0; j < CN; j++) {
+    const z = C0 + j * CS;
+    for (let i = 0; i < CN; i++) {
+      const x = C0 + i * CS, c = j * CN + i, d = dCoast[c], o = outF[c];
+      const sup = Math.max(sSup[c], 0.8 * rInf[c]); flatC[c] = sup;
+      let M = 0, h = B.base + hills * B.low * fbm(x / B.lowWL, z / B.lowWL, 3, seed + 21);
+      if (B.cover > 0) {
+        const mr = mraw[c] - 1.5 * 0.8 * rInf[c] * (1 - sSup[c]);
+        if (B.mesa) {
+          M = smoothstep(thr, thr + B.mW, mr);
+          h += hills * B.mAmp * (M * (0.9 + 0.1 * gnoise(x / 9, z / 9, seed + 22)) + 0.2 * smoothstep(thr - 0.24, thr, mr)) * (1 + 0.5 * o);
+        } else {
+          M = smoothstep(thr - B.mW, thr + B.mW, mr);
+          const rel = ridged(x / B.rWL, z / B.rWL, 4, seed + 23);
+          h += hills * B.mAmp * Math.pow(M, 1.25) * (0.4 + 0.6 * rel) * (1 + 0.5 * o);
+        }
+      }
+      if (B.ridges) { const u = sea ? uOf(x, z) : x, v = sea ? vOf(x, z) : z; const rg = ridged(u / 36, v / 150, 2, seed + 24); h += hills * B.ridges * rg * rg * rg * (1 - 0.85 * sup); }
+      if (B.inland) h += hills * B.inland * clamp((uOf(x, z) - 66) / 170, 0, 1.3);
+      for (let k = 0; k < cones.length; k++) {
+        const co = cones[k], dd = Math.hypot(x - co.x, z - co.z); if (dd > co.r) continue;
+        const t = dd / co.r; let ch = co.h * Math.pow(1 - smoothstep(0, 1, t), 1.15);
+        if (co.crater) ch -= co.h * 0.34 * (1 - smoothstep(0, 0.3, t));
+        h += ch; M = Math.max(M, smoothstep(0.02, 0.4, ch / co.h));
+      }
+      if (B.scarp) { const sn = fbm(x / 50, z / 50, 2, seed + 61) + 0.035 * gnoise(x / 7, z / 7, seed + 62); const k = (1 - 0.9 * sup); h += B.scarp * k * (smoothstep(0.03, 0.09, sn) + smoothstep(-0.33, -0.27, sn)); }
+      let sand = 0;
+      if (B.duneField) sand = smoothstep(0.02, 0.3, fbm(x / 78 + 31, z / 78, 2, seed + 25)) * (1 - smoothstep(0.0, 0.25, M)) * (1 - sup);
+      if (sea) {
+        if (d < 0) { h = -5.4 * (1 - Math.exp(d / 15)) + 0.35 * gnoise(x / 14, z / 14, seed + 26) * smoothstep(0, -8, d); if (h > -0.02) h = -0.02 + d * 0.01; M = 0; }
+        else { const beach = Math.min(1.35, 0.155 * d); h = lerp(beach, Math.max(h, 1.0), smoothstep(1.5, 14, d)); if (B.dune[2] > 0) sand = Math.max(sand, (1 - smoothstep(B.dune[2] * 0.45, B.dune[2], d)) * (1 - 0.8 * sup)); M *= smoothstep(4, 20, d); }
+      }
+      hC[c] = h; Mc[c] = M; sandC[c] = sand;
+      capC[c] = (B.er[2] + M * B.er[3]) * (1 - 0.9 * sSup[c]);
+    }
+  }
+  mark('compose');
+
+  // ---------------- erosion
+  const hPre = Float32Array.from(hC);
+  const flow = erode(hC, CN, B.er[0], B.er[1], capC, true);
+  { // soften the incised V's a little
+    const t = Float32Array.from(hC);
+    for (let j = 1; j < CN - 1; j++) for (let i = 1; i < CN - 1; i++) { const c = j * CN + i; if (t[c] <= 0) continue; hC[c] = t[c] * 0.6 + (t[c - 1] + t[c + 1] + t[c - CN] + t[c + CN]) * 0.1; }
+  }
+  mark('erosion');
+
+  // ---------------- pad heights (unify overlapping pads), blend on coarse
+  for (const s of sites) {
+    const rr = Math.max(5, s.r0 * 0.8); let sum = 0, n = 0;
+    const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z) <= rr) { sum += hC[j * CN + i]; n++; }
+    s.h = Math.max(n ? sum / n : B.base, 1.05);
+  }
+  for (let pass = 0; pass < 4; pass++) for (let a = 0; a < sites.length; a++) for (let b = a + 1; b < sites.length; b++) {
+    const A = sites[a], Bs = sites[b]; if (Math.hypot(A.x - Bs.x, A.z - Bs.z) < A.r0 + Bs.r0 + 2.5 && Math.abs(A.h - Bs.h) > 1e-4) { const m = (A.h * A.r0 + Bs.h * Bs.r0) / (A.r0 + Bs.r0); A.h = Bs.h = m; }
+  }
+  for (const s of sites) {
+    const rr = s.r1; const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z); const w = 1 - smoothstep(s.r0, s.r1, d); if (w <= 0) continue; const c = j * CN + i; padSumW[c] += w; padSumH[c] += w * s.h; if (w > sPad[c]) sPad[c] = w; }
+  }
+  for (let c = 0; c < CN2; c++) if (sPad[c] > 0 && hC[c] > 0) hC[c] = lerp(hC[c], padSumH[c] / padSumW[c], sPad[c]);
+
+  // ---------------- road profiles
+  const hAtC = (x, z) => bilin(hC, CN, (x - C0) / CS, (z - C0) / CS);
+  for (const rd of roads) {
+    const p = rd.pts, n = p.length >> 1, hs = rd.hs;
+    for (let i = 0; i < n; i++) hs[i] = Math.max(0.5, hAtC(p[i * 2], p[i * 2 + 1]));
+    const endH = (e) => e.site ? e.site.h : e.junction ? roads[e.junction[0]].hs[e.junction[1]] : NaN;
+    const ha = endH(rd.a), hb = endH(rd.b);
+    const tmp = new Float32Array(n);
+    for (let pass = 0; pass < 3; pass++) {
+      if (!isNaN(ha)) hs[0] = ha; if (!isNaN(hb)) hs[n - 1] = hb;
+      for (let i = 0; i < n; i++) { let s = 0, w = 0; for (let k = -5; k <= 5; k++) { const q = i + k; if (q < 0 || q >= n) continue; s += hs[q]; w++; } tmp[i] = s / w; }
+      hs.set(tmp);
+    }
+    if (!isNaN(ha)) { for (let i = 0; i < Math.min(n, 9); i++) hs[i] = lerp(ha, hs[i], smoothstep(0, 8, i)); }
+    if (!isNaN(hb)) { for (let i = 0; i < Math.min(n, 9); i++) hs[n - 1 - i] = lerp(hb, hs[n - 1 - i], smoothstep(0, 8, i)); }
+    const g = 0.19;
+    for (let i = 1; i < n; i++) hs[i] = clamp(hs[i], hs[i - 1] - g, hs[i - 1] + g);
+    if (!isNaN(hb)) hs[n - 1] = hb;
+    for (let i = n - 2; i >= 0; i--) hs[i] = clamp(hs[i], hs[i + 1] - g, hs[i + 1] + g);
+  }
+  mark('pads+profiles');
+
+  // ---------------- upsample to the 0.5 u grid (cubic B-spline, separable)
+  const H = new Float32Array(HN * HN);
+  {
+    const WT = [];
+    for (let p = 0; p < 4; p++) { const t = p / 4, t2 = t * t, t3 = t2 * t; WT.push([(1 - 3 * t + 3 * t2 - t3) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]); }
+    const tmp = new Float32Array(CN * HN);
+    for (let j = 0; j < CN; j++) { const ro = j * CN, to = j * HN; for (let I = 0; I < HN; I++) { const i = I >> 2, w = WT[I & 3]; const a = i > 0 ? i - 1 : 0, b = i, c = i < CN - 1 ? i + 1 : CN - 1, d = i < CN - 2 ? i + 2 : CN - 1; tmp[to + I] = hC[ro + a] * w[0] + hC[ro + b] * w[1] + hC[ro + c] * w[2] + hC[ro + d] * w[3]; } }
+    for (let J = 0; J < HN; J++) { const j = J >> 2, w = WT[J & 3]; const a = (j > 0 ? j - 1 : 0) * HN, b = j * HN, c = (j < CN - 1 ? j + 1 : CN - 1) * HN, d = (j < CN - 2 ? j + 2 : CN - 1) * HN, o = J * HN; const w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3]; for (let I = 0; I < HN; I++) H[o + I] = tmp[a + I] * w0 + tmp[b + I] * w1 + tmp[c + I] * w2 + tmp[d + I] * w3; }
+  }
+  mark('upsample');
+
+  // coarse slope (for terraces / strata / decor)
+  const slopeC = new Float32Array(CN2);
+  for (let j = 1; j < CN - 1; j++) for (let i = 1; i < CN - 1; i++) { const c = j * CN + i; slopeC[c] = Math.hypot(hC[c + 1] - hC[c - 1], hC[c + CN] - hC[c - CN]) / (2 * CS); }
+
+  // ---------------- rasterise roads into the detail window (distance, profile height, type, direction)
+  const WN2 = WN * WN;
+  const rDist = new Float32Array(WN2).fill(99), rAccH = new Float32Array(WN2), rAccW = new Float32Array(WN2), rType = new Uint8Array(WN2), rHw = new Float32Array(WN2);
+  const rDx = new Float32Array(WN2), rDz = new Float32Array(WN2);
+  const WX0 = -FMARG;                                   // world x of window node 0
+  const RS = 8.5;
+  for (const rd of roads) {
+    const p = rd.pts, n = p.length >> 1, hs = rd.hs;
+    for (let s = 0; s < n - 1; s++) {
+      const ax = p[s * 2], az = p[s * 2 + 1], bx = p[s * 2 + 2], bz = p[s * 2 + 3], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1e-6;
+      const il = 1 / Math.sqrt(L2), tx = ex * il, tz = ez * il;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - RS - WX0) / HS)), i1 = Math.min(WN - 1, Math.ceil((Math.max(ax, bx) + RS - WX0) / HS));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - RS - WX0) / HS)), j1 = Math.min(WN - 1, Math.ceil((Math.max(az, bz) + RS - WX0) / HS));
+      for (let j = j0; j <= j1; j++) { const z = WX0 + j * HS; for (let i = i0; i <= i1; i++) {
+        const x = WX0 + i * HS; let t = ((x - ax) * ex + (z - az) * ez) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = x - (ax + ex * t), dz = z - (az + ez * t), d2 = dx * dx + dz * dz; if (d2 > RS * RS) continue;
+        const d = Math.sqrt(d2), c = j * WN + i, hh = hs[s] + (hs[s + 1] - hs[s]) * t, w = Math.exp(-d2 * 0.11) + 1e-5;
+        rAccH[c] += w * hh; rAccW[c] += w;
+        if (d < rDist[c]) { rDist[c] = d; rType[c] = rd.type; rHw[c] = rd.hw; rDx[c] = tx; rDz[c] = tz; }
+      } }
+    }
+  }
+  mark('roadRaster');
+
+  // ---------------- wadis from the drainage network
+  const wad = new Float32Array(WN2);
+  {
+    const A0 = B.wadi[0], area = flow.area, rcv = flow.rcv;
+    for (let j = 34; j < CN - 34; j++) for (let i = 34; i < CN - 34; i++) {
+      const c = j * CN + i, a = area[c]; if (a < A0 || hC[c] <= 0.25) continue;
+      const r = rcv[c]; if (r === c) continue;
+      const jx = (k, q) => (hash2f(k % CN, (k / CN) | 0, seed + q) - 0.5) * 1.5;
+      const ax = C0 + i * CS + jx(c, 71), az = C0 + j * CS + jx(c, 72), bx = C0 + (r % CN) * CS + jx(r, 71), bz = C0 + ((r / CN) | 0) * CS + jx(r, 72);
+      const lg = Math.log2(a / A0), hw = Math.min(3.4, 1.0 + 0.5 * lg), str = Math.min(1, 0.45 + 0.16 * lg);
+      const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1e-6, rs = hw + 0.5;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - rs - WX0) / HS)), i1 = Math.min(WN - 1, Math.ceil((Math.max(ax, bx) + rs - WX0) / HS));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - rs - WX0) / HS)), j1 = Math.min(WN - 1, Math.ceil((Math.max(az, bz) + rs - WX0) / HS));
+      for (let jj = j0; jj <= j1; jj++) { const z = WX0 + jj * HS; for (let ii = i0; ii <= i1; ii++) {
+        const x = WX0 + ii * HS; let t = ((x - ax) * ex + (z - az) * ez) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const d = Math.hypot(x - (ax + ex * t), z - (az + ez * t)); if (d > hw) continue;
+        const v = str * (1 - smoothstep(hw * 0.28, hw, d)); const q = jj * WN + ii; if (v > wad[q]) wad[q] = v;
+      } }
+    }
+  }
+  mark('wadis');
+
+  // ---------------- fine detail inside the window
+  const padW = new Float32Array(WN2);                   // exact pad weight (max over sites)
+  const padT = new Float32Array(WN2);                   // weighted target height
+  { const sw = new Float32Array(WN2);
+    for (const s of sites) {
+      const rr = s.r1; const i0 = Math.max(0, Math.floor((s.x - rr - WX0) / HS)), i1 = Math.min(WN - 1, Math.ceil((s.x + rr - WX0) / HS)), j0 = Math.max(0, Math.floor((s.z - rr - WX0) / HS)), j1 = Math.min(WN - 1, Math.ceil((s.z + rr - WX0) / HS));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(WX0 + i * HS - s.x, WX0 + j * HS - s.z); const w = 1 - smoothstep(s.r0, s.r1, d); if (w <= 0) continue; const c = j * WN + i; sw[c] += w; padT[c] += w * s.h; if (w > padW[c]) padW[c] = w; }
+    }
+    for (let c = 0; c < WN2; c++) if (sw[c] > 0) padT[c] /= sw[c];
+  }
+  const sFine = seed + 3000;
+  const windAng = 0.6 + R(5) * 1.2, dwx = Math.cos(windAng), dwz = Math.sin(windAng);
+  const terrT = 1.25;
+  for (let j = 0; j < WN; j++) {
+    const z = WX0 + j * HS, Jh = j + W0, cz = (z - C0) / CS;
+    const ez = Math.min(j, WN - 1 - j) * HS;
+    for (let i = 0; i < WN; i++) {
+      const x = WX0 + i * HS, c = j * WN + i, hi = Jh * HN + i + W0, cx = (x - C0) / CS;
+      let h = H[hi];
+      if (h <= -0.02) continue;                                   // sea floor stays smooth
+      const edgeFade = smoothstep(0, 6, Math.min(ez, Math.min(i, WN - 1 - i) * HS));
+      const M = bilin(Mc, CN, cx, cz), pw = padW[c];
+      const rw = rDist[c] < 90 ? 1 - smoothstep(rHw[c], rHw[c] + 3.5, rDist[c]) : 0;
+      const keep = (1 - pw) * (1 - rw) * edgeFade;
+      let det = 0;
+      if (keep > 0.003) {
+        det = B.micro * (1 + 2.6 * M) * (0.66 * gnoise(x / 7.3, z / 7.3, sFine) + 0.34 * gnoise(x / 3.1, z / 3.1, sFine + 1));
+        if (B.crag > 0 && M > 0.03) det += hills * B.crag * 0.075 * M * (ridged(x / 9.5, z / 9.5, 3, sFine + 2) - 0.42) * 2;
+        const sand = bilin(sandC, CN, cx, cz);
+        if (sand > 0.02 && B.dune[0] > 0) {
+          const ph = (x * dwx + z * dwz) / B.dune[1] + 1.5 * gnoise(x / 37, z / 37, sFine + 5) + 0.45 * gnoise(x / 13, z / 13, sFine + 6);
+          const p = ph - Math.floor(ph);
+          const pr = p < 0.72 ? Math.sin(1.5708 * p / 0.72) : Math.pow((1 - p) / 0.28, 1.3);
+          det += sand * B.dune[0] * (0.55 + 0.45 * gnoise(x / 23, z / 23, sFine + 7)) * pr;
+        }
+        const sl = bilin(slopeC, CN, cx, cz);
+        if (B.terrace > 0 && sl > 0.26) {
+          const tw = B.terrace * smoothstep(0.26, 0.42, sl) * (1 - smoothstep(0.95, 1.3, sl)) * smoothstep(-0.25, 0.1, gnoise(x / 31, z / 31, sFine + 8));
+          if (tw > 0.01) { const q = (h + det) / terrT, f = q - Math.floor(q); det += tw * ((Math.floor(q) + smoothstep(0.6, 0.96, f)) * terrT - (h + det)); }
+        } else if (sl > 0.55 && M > 0.2 && !B.terrace) {
+          const T = 0.9, q = (h + det) / T, f = q - Math.floor(q); det += 0.45 * smoothstep(0.55, 0.9, sl) * ((Math.floor(q) + smoothstep(0.35, 0.9, f)) * T - (h + det));
+        }
+        det *= keep;
+      }
+      h += det;
+      const wv = wad[c]; if (wv > 0) h -= B.wadi[1] * wv * (1 - pw) * (1 - rw);
+      if (rDist[c] < 90) {                                           // carve the road bed
+        const tgt = rAccH[c] / rAccW[c], hw = rHw[c] + 0.55, dh = Math.abs(h - tgt);
+        const sh = clamp(2.2 + 2.1 * dh, 2.6, 6.2);
+        h = lerp(h, tgt, 1 - smoothstep(hw, hw + sh, rDist[c]));
+      }
+      if (pw > 0) h = lerp(h, padT[c], pw);
+      const dc = sea ? bilin(dCoast, CN, cx, cz) : 999;
+      if (dc > 0.8 && h < 0.14) h = 0.14 + 0.02 * dc;                // no accidental puddles on land
+      H[hi] = h;
+    }
+  }
+  mark('detail');
+
+  function heightAt(x, z) {
+    let fx = (x + EXT) * 2, fz = (z + EXT) * 2;
+    if (fx < 0) fx = 0; else if (fx > HN - 1.001) fx = HN - 1.001;
+    if (fz < 0) fz = 0; else if (fz > HN - 1.001) fz = HN - 1.001;
+    const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, i = iz * HN + ix;
+    const a = H[i], b = H[i + 1], c = H[i + HN], d = H[i + HN + 1];
+    return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+  }
+
+  // ---------------- nav masks
+  const land = new Uint8Array(NN), seaN = new Uint8Array(NN), slopeN = new Float32Array(NN), hN = new Float32Array(NN);
+  const protect = new Uint8Array(NN);                   // 1 road corridor, 2 pad
+  for (let cz = 0; cz < NAV; cz++) for (let cx = 0; cx < NAV; cx++) {
+    const b = (cz * 4 + 208) * HN + cx * 4 + 208; let mn = 1e9, mx = -1e9, gx = 0, gz = 0;
+    for (let r = 0; r < 5; r++) { const o = b + r * HN; for (let q = 0; q < 5; q++) { const v = H[o + q]; if (v < mn) mn = v; if (v > mx) mx = v; } gx += H[o + 4] - H[o]; gz += H[b + 4 * HN + r] - H[b + r]; }
+    const sl = Math.hypot(gx, gz) / 10, c = cz * NAV + cx;
+    slopeN[c] = sl; hN[c] = H[b + 2 * HN + 2];
+    land[c] = (sl < 0.56 && mx - mn < 1.55 && mn > 0.1) ? 1 : 0;
+    seaN[c] = mx < -0.8 ? 1 : 0;
+    const wc = (cz * 4 + 2 + (W0 - 208) + 208) * WN + cx * 4 + 2 + 208 - W0;   // window index of the cell centre
+    const wi = (cz * 4 + 2 + FMARG * 2) * WN + cx * 4 + 2 + FMARG * 2;
+    if (rDist[wi] < rHw[wi] + 1.7) { protect[c] = 1; if (mn > 0.1) land[c] = 1; }
+    if (padW[wi] > 0.999) { protect[c] = 2; if (mn > 0.1) land[c] = 1; } else if (padW[wi] > 0.35 && !protect[c]) protect[c] = 3;
+    void wc;
+  }
+  { // despeckle
+    const t = Uint8Array.from(land);
+    for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) { const c = cz * NAV + cx; let n = 0; for (let k = 0; k < 8; k++) n += t[c + DZ8[k] * NAV + DX8[k]]; if (!t[c] && n === 8 && slopeN[c] < 0.72 && hN[c] > 0.2) land[c] = 1; else if (t[c] && n <= 1 && !protect[c]) land[c] = 0; }
+  }
+  const terrainLand = Uint8Array.from(land);
+  const flood = (mask, start, out) => { const st = [start]; out[start] = 1; while (st.length) { const c = st.pop(), cx = c % NAV, cz = (c / NAV) | 0; if (cx > 0 && mask[c - 1] && !out[c - 1]) { out[c - 1] = 1; st.push(c - 1); } if (cx < NAV - 1 && mask[c + 1] && !out[c + 1]) { out[c + 1] = 1; st.push(c + 1); } if (cz > 0 && mask[c - NAV] && !out[c - NAV]) { out[c - NAV] = 1; st.push(c - NAV); } if (cz < NAV - 1 && mask[c + NAV] && !out[c + NAV]) { out[c + NAV] = 1; st.push(c + NAV); } } };
+  const pcell = cellOfXZ(sites[0].x, sites[0].z); land[pcell] = 1;
+  mark('nav');
+
+  // ---------------- zone fields (coarse): vegetation, forest, farm
+  const vegC = new Float32Array(CN2), forC = new Float32Array(CN2), farmC = new Float32Array(CN2), townC = new Float32Array(CN2);
+  const hashTab = makeHashTab(seed);
+  const farmAng = (R(9) - 0.5) * 0.9 + (seaSide ? 0 : 0.3);
+  const parcel = { ox: 120, oz: 120, cos: Math.cos(farmAng), sin: Math.sin(farmAng), rowH: 17 + R(10) * 5, wMin: 13, wMax: 30, salt: (seed >>> 3) & 63, tab: hashTab };
+  for (const s of sites) if (s.kind === 'town' || s.kind === 'vill' || s.kind === 'player') {
+    const rr = s.r0 + 8; const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z); const w = (1 - smoothstep(s.r0 - 3, rr, d)) * (s.kind === 'player' ? 0.55 : 1); const c = j * CN + i; if (w > townC[c]) townC[c] = w; }
+  }
+  const civSites = sites.filter((s) => s.kind === 'town' || s.kind === 'vill' || s.kind === 'player');
+  for (let j = 0; j < CN; j++) {
+    const z = C0 + j * CS;
+    for (let i = 0; i < CN; i++) {
+      const x = C0 + i * CS, c = j * CN + i, M = Mc[c], sl = slopeC[c];
+      if (hC[c] <= 0) { vegC[c] = 0; continue; }
+      let v = B.veg + 0.3 * fbm(x / 44, z / 44, 2, seed + 41) - 0.6 * sandC[c] - 0.35 * M;
+      const fl = flow.area[c]; if (fl > B.wadi[0] * 0.5) v += 0.22;
+      vegC[c] = clamp(v, 0, 1);
+      const f = fbm(x / 27, z / 27, 3, seed + 42) + 0.25 * gnoise(x / 9, z / 9, seed + 43);
+      forC[c] = f;
+      if (B.farm > 0 && M < 0.05 && sl < 0.16 && sandC[c] < 0.2) {
+        let near = 0; for (const s of civSites) { const d = Math.hypot(x - s.x, z - s.z); near = Math.max(near, 1 - smoothstep(30, 95, d)); }
+        const fm = B.farm * (0.35 + 0.65 * near) + 0.3 * fbm(x / 60, z / 60, 2, seed + 44) - 0.25;
+        farmC[c] = clamp(fm * 2.2, 0, 1) * (1 - smoothstep(0.3, 0.7, sPad[c])) * (sea ? smoothstep(10, 22, dCoast[c]) : 1);
+      }
+    }
+  }
+  const farmQ = new Uint8Array(CN2); for (let c = 0; c < CN2; c++) farmQ[c] = Math.round(farmC[c] * 255);
+  const farmAt = (x, z) => bilin(farmQ, CN, (x - C0) / CS, (z - C0) / CS) / 255;
+  mark('zones');
+
+  // ---------------- decor placement (+ nav obstacles)
+  const decor = DECOR_TYPES.map(() => []);
+  const blockedByDecor = new Uint8Array(NN);
+  const look = mission._look || null; void look;
+  const pc = {}; // parcel scratch
+  const put = (type, x, z, scale, yaw, tint, rank, flag) => { decor[type].push(x, heightAt(x, z), z, scale, yaw, tint[0], tint[1], tint[2], rank, flag); };
+  const TW = B.trees, tsum = TW[0] + TW[1] + TW[2] + TW[3] || 1;
+  const pickTree = (x, z, k) => {
+    let r = (hash2f(k, 5, seed + 51) * 0.55 + (0.5 + 0.5 * gnoise(x / 40, z / 40, seed + 52)) * 0.45) * tsum;
+    for (let t = 0; t < 4; t++) { r -= TW[t]; if (r <= 0) return t; } return 0;
+  };
+  const tintOf = (k, a, b) => { const v = a + (b - a) * hash2f(k, 1, seed + 53), w = 0.94 + 0.12 * hash2f(k, 2, seed + 53); return [v * w, v, v * (2 - w) * 0.98]; };
+  { // forest clumps on walkable land: threshold calibrated to the allowed blocked share
+    const cand = [];
+    for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
+      const c = cz * NAV + cx; if (!land[c] || protect[c]) continue;
+      const x = cx * 2 + 1, z = cz * 2 + 1; if (Math.hypot(x - sites[0].x, z - sites[0].z) < 50) continue;
+      if (farmAt(x, z) > 0.5) continue;
+      const f = bilin(forC, CN, (x - C0) / CS, (z - C0) / CS) + 0.35 * (bilin(vegC, CN, (x - C0) / CS, (z - C0) / CS) - 0.5);
+      cand.push(f, c);
+    }
+    const fs = new Float32Array(cand.length / 2); for (let i = 0; i < fs.length; i++) fs[i] = cand[i * 2];
+    const sorted = Float32Array.from(fs).sort();
+    const thrF = sorted.length ? sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor(sorted.length * (1 - B.forest * 1.25))))] : 9;
+    for (let i = 0; i < fs.length; i++) if (fs[i] > thrF) blockedByDecor[cand[i * 2 + 1]] = 1;
+  }
+  // orchards: whole parcels of type 3
+  if (B.farm > 0) for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
+    const c = cz * NAV + cx; if (!land[c] || protect[c]) continue;
+    const x = cx * 2 + 1, z = cz * 2 + 1; parcelAt(x, z, parcel, pc);
+    if (pc.type !== 3 || pc.edge < 2.6 || farmAt(pc.cx, pc.cz) <= 0.5) continue;
+    if (Math.hypot(x - sites[0].x, z - sites[0].z) < 50) continue;
+    blockedByDecor[c] = 2;
+  }
+  // boulder fields
+  if (B.boulder > 0) for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
+    const c = cz * NAV + cx; if (!land[c] || protect[c] || blockedByDecor[c]) continue;
+    const x = cx * 2 + 1, z = cz * 2 + 1; if (Math.hypot(x - sites[0].x, z - sites[0].z) < 46) continue;
+    const f = 0.5 + 0.5 * gnoise(x / 19, z / 19, seed + 54);
+    if (hash2f(cx, cz, seed + 55) < B.boulder * (0.2 + 3.2 * f * f * f)) blockedByDecor[c] = 3;
+  }
+  // keep everything connected: open any decor cell that walls off a walkable pocket
+  const reach = new Uint8Array(NN), walk = new Uint8Array(NN);
+  for (let pass = 0; pass < 6; pass++) {
+    for (let c = 0; c < NN; c++) walk[c] = land[c] && !blockedByDecor[c] ? 1 : 0;
+    reach.fill(0); flood(walk, pcell, reach);
+    let changed = 0;
+    for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
+      const c = cz * NAV + cx; if (!blockedByDecor[c]) continue;
+      let r = 0, u = 0; for (let k = 0; k < 4; k++) { const q = c + DZ8[k] * NAV + DX8[k]; if (reach[q]) r = 1; else if (walk[q]) u = 1; }
+      if (r && u) { blockedByDecor[c] = 0; changed++; }
+    }
+    if (!changed) break;
+  }
+  for (let c = 0; c < NN; c++) walk[c] = land[c] && !blockedByDecor[c] ? 1 : 0;
+  reach.fill(0); flood(walk, pcell, reach);
+  // instances
+  const treeTint = [0.82, 1.12];
+  for (let cz = 0; cz < NAV; cz++) for (let cx = 0; cx < NAV; cx++) {
+    const c = cz * NAV + cx, x0 = cx * 2, z0 = cz * 2, xm = x0 + 1, zm = z0 + 1, bd = blockedByDecor[c];
+    const kk = c * 7;
+    if (bd === 1) {
+      const n = 1 + (hash2f(cx, cz, seed + 56) < 0.6 ? 1 : 0);
+      for (let q = 0; q < n; q++) { const x = x0 + 0.35 + hash2f(kk + q, 3, seed + 57) * 1.3, z = z0 + 0.35 + hash2f(kk + q, 4, seed + 57) * 1.3; const t = pickTree(x, z, kk + q); put(t, x, z, (t === 2 ? 0.8 : 0.9) + hash2f(kk + q, 6, seed + 57) * 0.5, hash2f(kk + q, 7, seed + 57) * 6.283, tintOf(kk + q, treeTint[0], treeTint[1]), 0, 1); }
+      if (hash2f(cx, cz, seed + 58) < 0.5) put(4, x0 + hash2f(kk, 8, seed) * 2, z0 + hash2f(kk, 9, seed) * 2, 0.6 + hash2f(kk, 10, seed) * 0.6, hash2f(kk, 11, seed) * 6.283, tintOf(kk + 3, 0.8, 1.1), hash2f(kk, 12, seed), 0);
+    } else if (bd === 2) {
+      parcelAt(xm, zm, parcel, pc);
+      // trees on a 3.4 u lattice in parcel space
+      const sp = 3.4, gx0 = Math.floor((pc.qx - 1) / sp), gy0 = Math.floor((pc.qy - 1) / sp);
+      for (let gy = gy0; gy <= gy0 + 1; gy++) for (let gx = gx0; gx <= gx0 + 1; gx++) {
+        const qx = (gx + 0.5) * sp, qy = (gy + 0.5) * sp; const x = parcel.ox + qx * parcel.cos - qy * parcel.sin, z = parcel.oz + qx * parcel.sin + qy * parcel.cos;
+        if (x < x0 || x >= x0 + 2 || z < z0 || z >= z0 + 2) continue;
+        const k2 = hash2i(gx, gy, seed + 59); put(2, x, z, 0.74 + (k2 & 255) / 255 * 0.22, (k2 >>> 8 & 255) / 40, tintOf(k2 & 1023, 0.86, 1.06), 0, 1);
+      }
+    } else if (bd === 3) {
+      const n = 1 + (hash2f(cx, cz, seed + 60) < 0.45 ? 1 : 0);
+      for (let q = 0; q < n; q++) put(5, x0 + 0.5 + hash2f(kk + q, 13, seed) * 1.0, z0 + 0.5 + hash2f(kk + q, 14, seed) * 1.0, 1.25 + hash2f(kk + q, 15, seed) * 0.9, hash2f(kk + q, 16, seed) * 6.283, tintOf(kk + q, 0.85, 1.1), 0, 1);
+    } else {
+      const isLand = hN[c] > 0.3, tl = terrainLand[c];
+      if (!isLand) continue;
+      const cxf = (xm - C0) / CS, czf = (zm - C0) / CS;
+      const veg = bilin(vegC, CN, cxf, czf), M = bilin(Mc, CN, cxf, czf), f = bilin(forC, CN, cxf, czf);
+      const pr = protect[c];
+      const wi = (cz * 4 + 2 + FMARG * 2) * WN + cx * 4 + 2 + FMARG * 2;
+      const nearRoad = rDist[wi] < rHw[wi] + 2.6, inPad = padW[wi] > 0.9;
+      if (!tl && !pr && slopeN[c] < 1.5) { // unwalkable slopes: trees and big rocks are free decoration here
+        if (hash2f(cx, cz, seed + 63) < B.slopeTrees * clamp(0.35 + veg + 0.6 * f, 0, 1.2) * (1 - smoothstep(0.75, 1.4, slopeN[c]))) {
+          const x = x0 + 0.3 + hash2f(kk, 17, seed) * 1.4, z = z0 + 0.3 + hash2f(kk, 18, seed) * 1.4; const t = pickTree(x, z, kk);
+          put(t, x, z, 0.8 + hash2f(kk, 19, seed) * 0.5, hash2f(kk, 20, seed) * 6.283, tintOf(kk, treeTint[0], treeTint[1]), hash2f(kk, 21, seed) * 0.6, 0);
+        }
+        if (hash2f(cx, cz, seed + 64) < B.rocks * 2.2 * (0.4 + M)) put(5, x0 + hash2f(kk, 22, seed) * 2, z0 + hash2f(kk, 23, seed) * 2, 0.8 + hash2f(kk, 24, seed) * 1.3, hash2f(kk, 25, seed) * 6.283, tintOf(kk + 1, 0.85, 1.1), hash2f(kk, 26, seed) * 0.7, 0);
+      }
+      if (inPad || nearRoad) continue;
+      const wd = wad[wi];
+      let bushP = B.bush * (0.25 + 1.3 * veg) * (1 + 0.8 * Math.max(0, f)) + (wd > 0.05 ? 0.22 : 0);
+      if (farmAt(xm, zm) > 0.5) { parcelAt(xm, zm, parcel, pc); bushP = pc.edge < 1.3 ? 0.3 : 0; }
+      if (hash2f(cx, cz, seed + 65) < bushP) put(4, x0 + hash2f(kk, 27, seed) * 2, z0 + hash2f(kk, 28, seed) * 2, 0.45 + hash2f(kk, 29, seed) * 0.75, hash2f(kk, 30, seed) * 6.283, tintOf(kk + 2, 0.8, 1.12), hash2f(kk, 31, seed), 0);
+      if (hash2f(cx, cz, seed + 66) < B.rocks * (0.5 + 1.6 * M + (wd > 0.05 ? 0.8 : 0))) put(5, x0 + hash2f(kk, 32, seed) * 2, z0 + hash2f(kk, 33, seed) * 2, 0.28 + hash2f(kk, 34, seed) * 0.42, hash2f(kk, 35, seed) * 6.283, tintOf(kk + 4, 0.85, 1.1), hash2f(kk, 36, seed), 0);
+    }
+  }
+  // decor outside the map (backdrop only, thins out with distance)
+  for (let j = 14; j < CN - 14; j += 1) for (let i = 14; i < CN - 14; i += 1) {
+    const x = C0 + i * CS, z = C0 + j * CS; if (x >= 0 && x < MAP && z >= 0 && z < MAP) continue;
+    const c = j * CN + i; if (hC[c] < 0.4) continue;
+    const o = 1 - outF[c] * 1.1; if (o <= 0) continue;
+    const kk = c * 5 + 9, veg = vegC[c], f = forC[c], M = Mc[c];
+    if (hash2f(i, j, seed + 67) < o * (B.forest * 2.2 + B.slopeTrees * M) * clamp(0.3 + veg + f, 0, 1.3)) { const px = x + hash2f(kk, 1, seed) * 2, pz = z + hash2f(kk, 2, seed) * 2; const t = pickTree(px, pz, kk); put(t, px, pz, 0.85 + hash2f(kk, 3, seed) * 0.5, hash2f(kk, 4, seed) * 6.283, tintOf(kk, treeTint[0], treeTint[1]), 0.3 + hash2f(kk, 5, seed) * 0.7, 0); }
+    else if (hash2f(i, j, seed + 68) < o * B.bush * (0.3 + veg)) put(4, x + hash2f(kk, 6, seed) * 2, z + hash2f(kk, 7, seed) * 2, 0.5 + hash2f(kk, 8, seed) * 0.7, 0, tintOf(kk, 0.8, 1.1), 0.3 + hash2f(kk, 9, seed) * 0.7, 0);
+    else if (hash2f(i, j, seed + 69) < o * B.rocks * (0.6 + 2 * M)) put(5, x + hash2f(kk, 10, seed) * 2, z + hash2f(kk, 11, seed) * 2, 0.6 + hash2f(kk, 12, seed) * 1.2, hash2f(kk, 13, seed) * 6.283, tintOf(kk, 0.85, 1.1), 0.3 + hash2f(kk, 14, seed) * 0.7, 0);
+  }
+  mark('decor');
+
+  // ---------------- final nav: reachable land only; connected sea
+  let landCells = 0, walkCells = 0;
+  for (let c = 0; c < NN; c++) { if (hN[c] > 0.1 && !seaN[c]) landCells++; land[c] = reach[c]; if (reach[c]) walkCells++; }
+  const seaOut = new Uint8Array(NN);
+  if (sea) {
+    let start = -1;
+    for (const p of seaPts) { const c = cellOfXZ(p[0], p[1]); if (seaN[c]) { start = c; break; } }
+    if (start < 0) for (let c = 0; c < NN && start < 0; c++) if (seaN[c]) { const cx = c % NAV, cz = (c / NAV) | 0; if (cx === 0 || cz === 0 || cx === NAV - 1 || cz === NAV - 1) start = c; }
+    if (start >= 0) flood(seaN, start, seaOut);
+  }
+  const stats = { landCells, walkCells, walkFrac: landCells ? walkCells / landCells : 0 };
+  mark('navFinal');
+
+  // ---------------- baked sun shadow volume: D = height of the shadow above the ground (0 = lit)
+  const SH = new Float32Array(HN * HN);
+  {
+    const sx = sunDir[0], sy = sunDir[1], sz = sunDir[2], hl = Math.hypot(sx, sz) || 1e-6;
+    const ax = Math.abs(sx) >= Math.abs(sz);
+    if (ax) {
+      const dir = sx > 0 ? 1 : -1, sl = sz / Math.abs(sx), drop = HS * Math.sqrt(1 + sl * sl) * sy / hl * (hl / hl);
+      const dropH = HS * Math.sqrt(1 + sl * sl) * (sy / hl);
+      void drop;
+      for (let n = 0; n < HN; n++) {
+        const i = dir > 0 ? HN - 1 - n : n, ip = i + dir;
+        for (let j = 0; j < HN; j++) {
+          const c = j * HN + i; let s = H[c] > 0 ? H[c] : 0;
+          if (ip >= 0 && ip < HN) { const fj = j + sl; if (fj >= 0 && fj <= HN - 1) { const j0 = fj | 0, t = fj - j0, j1 = j0 < HN - 1 ? j0 + 1 : j0; const up = SH[j0 * HN + ip] * (1 - t) + SH[j1 * HN + ip] * t - dropH; if (up > s) s = up; } }
+          SH[c] = s;
+        }
+      }
+    } else {
+      const dir = sz > 0 ? 1 : -1, sl = sx / Math.abs(sz), dropH = HS * Math.sqrt(1 + sl * sl) * (sy / hl);
+      for (let n = 0; n < HN; n++) {
+        const j = dir > 0 ? HN - 1 - n : n, jp = j + dir;
+        for (let i = 0; i < HN; i++) {
+          const c = j * HN + i; let s = H[c] > 0 ? H[c] : 0;
+          if (jp >= 0 && jp < HN) { const fi = i + sl; if (fi >= 0 && fi <= HN - 1) { const i0 = fi | 0, t = fi - i0, i1 = i0 < HN - 1 ? i0 + 1 : i0; const up = SH[jp * HN + i0] * (1 - t) + SH[jp * HN + i1] * t - dropH; if (up > s) s = up; } }
+          SH[c] = s;
+        }
+      }
+    }
+    for (let c = 0; c < HN * HN; c++) SH[c] -= (H[c] > 0 ? H[c] : 0);
+  }
+  mark('shadow');
+
+  // ---------------- textures: zone (coarse RGBA: sand, veg, mountain, farm), zone2 (town, forest, flow, slope)
+  const zone = new Uint8Array(CN2 * 4), zone2 = new Uint8Array(CN2 * 4);
+  // tree canopy darkening from the actual tree positions (coarse splat)
+  const canopy = new Float32Array(CN2);
+  for (let t = 0; t < 4; t++) { const a = decor[t]; for (let k = 0; k < a.length; k += DSTRIDE) { const fx = (a[k] - C0) / CS, fz = (a[k + 2] - C0) / CS; const i = Math.round(fx), j = Math.round(fz); if (i < 1 || j < 1 || i >= CN - 1 || j >= CN - 1) continue; canopy[j * CN + i] += 0.55; canopy[j * CN + i + 1] += 0.14; canopy[j * CN + i - 1] += 0.14; canopy[(j + 1) * CN + i] += 0.14; canopy[(j - 1) * CN + i] += 0.14; } }
+  for (let c = 0; c < CN2; c++) {
+    zone[c * 4] = Math.round(clamp(sandC[c], 0, 1) * 255); zone[c * 4 + 1] = Math.round(vegC[c] * 255); zone[c * 4 + 2] = Math.round(clamp(Mc[c], 0, 1) * 255); zone[c * 4 + 3] = farmQ[c];
+    zone2[c * 4] = Math.round(clamp(townC[c], 0, 1) * 255); zone2[c * 4 + 1] = Math.round(clamp(canopy[c], 0, 1) * 255);
+    zone2[c * 4 + 2] = Math.round(clamp(Math.log2(Math.max(1, flow.area[c])) / 12, 0, 1) * 255); zone2[c * 4 + 3] = Math.round(clamp(slopeC[c], 0, 1) * 255);
+  }
+  // road texture over the detail window: R dist/8, G type (0 none .5 dirt 1 asphalt), B wadi, A pad ; dir: RG double-angle direction
+  const roadTex = new Uint8Array(WN2 * 4), roadDir = new Uint8Array(WN2 * 2);
+  for (let c = 0; c < WN2; c++) {
+    const d = rDist[c]; roadTex[c * 4] = Math.round(clamp(d / 8, 0, 1) * 255); roadTex[c * 4 + 1] = d < 90 ? (rType[c] === 2 ? 255 : 128) : 0;
+    roadTex[c * 4 + 2] = Math.round(clamp(wad[c], 0, 1) * 255); roadTex[c * 4 + 3] = Math.round(padW[c] * 255);
+    const tx = rDx[c], tz = rDz[c]; roadDir[c * 2] = Math.round((tx * tx - tz * tz) * 127 + 128); roadDir[c * 2 + 1] = Math.round((2 * tx * tz) * 127 + 128);
+  }
+  mark('zoneTex');
+
+  const T = {
+    mission, biome, B, seed, hills, waterY, sea, seaSide, sites, roads, cones, parcel, hashTab,
+    H, SH, hC, Mc, sandC, vegC, forC, farmC, townC, slopeC, dCoast, flowArea: flow.area,
+    zone, zone2, roadTex, roadDir, rDist, rHw, rType, wad, padW,
+    land, sea_: seaOut, terrainLand, blockedByDecor, slopeN, hN, protect,
+    decor: decor.map((a) => Float32Array.from(a)),
+    heightAt, coastDist, farmAt, stats, prof, windAng,
+  };
+  T.minimap = renderMinimap(T, sunDir);
+  mark('minimap');
+  prof.total = +(now() - t00).toFixed(1);
+  return T;
+}
+
+// ------------------------------------------------------------------ minimap (RGBA 240*240), no fog
+export function renderMinimap(T, sunDir) {
+  const px = new Uint8ClampedArray(MAP * MAP * 4);
+  const { H, biome, parcel } = T; const pc = {};
+  const PAL = {
+    steppe: [[150, 138, 84], [176, 150, 100], [198, 172, 120], [120, 104, 84]],
+    green: [[92, 122, 60], [128, 132, 74], [190, 168, 120], [128, 124, 112]],
+    basalt: [[112, 124, 70], [128, 122, 78], [120, 108, 90], [64, 62, 64]],
+    desert: [[176, 150, 100], [196, 160, 104], [214, 176, 116], [150, 112, 78]],
+    redsand: [[170, 136, 92], [190, 146, 98], [212, 170, 118], [140, 84, 60]],
+    coast: [[98, 128, 64], [140, 138, 80], [200, 178, 128], [124, 112, 92]],
+    mount: [[122, 120, 86], [146, 132, 100], [170, 150, 118], [112, 104, 96]],
+  }[biome];
+  const lx = -sunDir[0] * 0.55 - 0.35, lz = -sunDir[2] * 0.55 - 0.35;   // mostly conventional NW light, nudged by the sun
+  const crops = [[104, 142, 62], [128, 96, 66], [186, 164, 96], [84, 116, 58], [150, 144, 86], [78, 122, 54]];
+  for (let z = 0; z < MAP; z++) for (let x = 0; x < MAP; x++) {
+    const hi = (z * 2 + 1 + 208) * HN + x * 2 + 1 + 208, h = H[hi];
+    const o = (z * MAP + x) * 4;
+    let r, g, b;
+    if (h < 0) { const d = clamp(-h / 4.5, 0, 1); r = lerp(70, 22, d); g = lerp(150, 62, d); b = lerp(160, 110, d); }
+    else {
+      const gx = (H[hi + 2] - H[hi - 2]) * 0.5, gz = (H[hi + 2 * HN] - H[hi - 2 * HN]) * 0.5, sl = Math.hypot(gx, gz);
+      const cxf = (x + 0.5 + EXT) / CS, czf = (z + 0.5 + EXT) / CS;
+      const veg = bilin(T.vegC, CN, cxf, czf), sand = bilin(T.sandC, CN, cxf, czf);
+      const A = PAL[0], D = PAL[1], S = PAL[2], Rk = PAL[3];
+      r = lerp(D[0], A[0], veg); g = lerp(D[1], A[1], veg); b = lerp(D[2], A[2], veg);
+      r = lerp(r, S[0], sand); g = lerp(g, S[1], sand); b = lerp(b, S[2], sand);
+      if (T.farmAt(x + 0.5, z + 0.5) > 0.5) { parcelAt(x + 0.5, z + 0.5, parcel, pc); if (T.farmAt(pc.cx, pc.cz) > 0.5) { const cc = crops[pc.type], e = pc.edge < 0.7 ? 0.8 : 1; r = cc[0] * e; g = cc[1] * e; b = cc[2] * e; } }
+      const rk = smoothstep(0.42, 0.8, sl); r = lerp(r, Rk[0], rk); g = lerp(g, Rk[1], rk); b = lerp(b, Rk[2], rk);
+      if (h < 0.5) { const w = 1 - h / 0.5; r = lerp(r, 214, w * 0.6); g = lerp(g, 196, w * 0.6); b = lerp(b, 150, w * 0.6); }
+      if (T.B.cover > 0 && biome === 'mount' && h > T.hills * 0.72 + 2) { const w = smoothstep(T.hills * 0.72 + 2, T.hills * 0.9 + 2, h); r = lerp(r, 236, w); g = lerp(g, 240, w); b = lerp(b, 246, w); }
+      const wi = (z * 2 + 1 + FMARG * 2) * WN + x * 2 + 1 + FMARG * 2;
+      const wd = T.wad[wi]; if (wd > 0.1) { r = lerp(r, S[0] + 10, wd * 0.6); g = lerp(g, S[1] + 8, wd * 0.6); b = lerp(b, S[2] + 6, wd * 0.6); }
+      const c = (z >> 1) * NAV + (x >> 1);
+      if (T.blockedByDecor[c] === 1) { r = r * 0.55 + 14; g = g * 0.62 + 30; b = b * 0.5 + 10; } else if (T.blockedByDecor[c] === 2) { r = r * 0.7 + 18; g = g * 0.75 + 34; b = b * 0.6 + 12; }
+      const rd = T.rDist[wi]; if (rd < T.rHw[wi] + 0.3) { if (T.rType[wi] === 2) { r = 86; g = 86; b = 90; } else { r = lerp(r, 196, 0.6); g = lerp(g, 172, 0.6); b = lerp(b, 132, 0.6); } }
+      const sh = clamp(1 + (gx * lx + gz * lz) * 1.5, 0.55, 1.4); r *= sh; g *= sh; b *= sh;
+      const lift = 1 + clamp(h / (T.hills + 4), 0, 1) * 0.12; r *= lift; g *= lift; b *= lift;
+    }
+    px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
+  }
+  return px;
+}
