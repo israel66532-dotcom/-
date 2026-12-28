@@ -1,0 +1,60 @@
+# Module contract — Seven Fronts (שבע חזיתות)
+
+An ORIGINAL modern-day RTS (base building, economy, unit production, air defence). Not a clone:
+no names, art, characters, music, UI or maps from any existing game. No real people. No real
+organisation logos or official emblems. Stylised, no blood.
+Stack: three.js 0.18x ES modules, bundled by esbuild (`npm run build`), run in Electron / browser, offline:
+no network fetches at run time, no downloaded assets. Everything is procedural.
+Units: 1 world unit ~ 1.5 m but stylised. +Y up, **vehicles and aircraft face +Z**. Origin = ground centre.
+
+## src/models.js
+`export function buildModel(key, pal) -> { nodes: [{ name, pos:[x,y,z], geo: THREE.BufferGeometry }], muzzle:[x,y,z], height:number, walk?: [geoA, geoB] }`
+* `pal = { main, dark, light, accent }` hex numbers (faction paint). Cached by the caller; must be deterministic.
+* First node is always `hull` at pos 0 (static body). Further node names, only where the thing has them; each
+  node's geometry is modelled around its own pivot, `pos` is that pivot relative to the hull origin:
+  `turret` (yaws around Y, gun points +Z), `rotor` (spins around Y), `trotor` (tail rotor, spins around X), `radar` (spins slowly around Y).
+* `muzzle` is relative to the turret pivot if there is a turret, else to the hull. `height` = top, for health bars.
+* Geometry: ONE merged non-indexed BufferGeometry per node, attributes exactly `position`, `normal`, `color` (vec3 float, LINEAR
+  working-space colour — convert via THREE.Color(hex)), `glow` (float, 0 normally; 0.5-3 for lit windows, engines, lamps, screens). No uv. Flat shaded.
+  Bake a little fake ambient occlusion in the colour (darker near the ground / undersides).
+* Budget: infantry <700 tris, vehicles 600-2500, aircraft 500-2000, buildings 800-5000.
+* No materials, no meshes, no canvas: geometry only (must also run in plain node).
+* `export const MODEL_KEYS = [...]` and `export const DECOR = { key: (seedInt)=>geo }`.
+
+Keys and approximate footprint (width x length, height):
+Israeli: `d9` armoured bulldozer 2.8x4.4, `truck` supply truck 1.8x4.2 , `rifle` / `spike` (launcher on shoulder) / `commando` (single soldier, ~1.5 tall, chunky readable
+proportions, `walk` = two stride frames, hull = standing), `namer` heavy APC w/ remote turret 2.7x5, `merkava` Mk4 (wedge turret, rear chain-ball curtain, APS panels) 2.8x5.4,
+`roem` wheeled 155mm howitzer long barrel 2.2x6, `lahak` tracked rocket launcher (turret= pod) 2.2x5, `ew` electronic-warfare truck with antennas+radar 2x4.5,
+`f35`, `f15` (twin tail, big) ~6 span 7 long, `apache` heli w/ longbow mast (rotor, trotor) 6 long, `hermes` long-wing UAV 7 span, `harop` loitering munition delta 2.4 span, `quad` one small quadcopter 0.9, `saar` corvette 4.5x16 (turret= bow gun, radar),
+US: `abrams` tank 2.8x5.6, `c130` 4-prop transport 16 span, `b2` flying wing 16 span, `tomahawk` cruise missile 2.4 long.
+Enemy: `militant` / `kornet` (tube ATGM) (soldier with `walk`), `technical` pickup w/ HMG turret 1.9x4, `bmp` 2.4x4.8, `t72` 2.7x5.2, `grad` 6x6 truck w/ rocket tubes turret 2x5.4, `boat` fast attack boat 1.8x5, `shahed` delta-wing drone 2.6 span, `fpv` 0.8.
+Projectiles: `missile` 1.2 long, `rocket` 1.6 long, `interceptor` slim 1.8, `ballistic` 5 long, `bomb` 1.2. All point +Z, centred on origin.
+Buildings, footprint (x by z), Israeli: `hq` 12x12 (command post, comms masts, helipad mark, radar), `power` 8x8, `supply` 10x10 (warehouse + loading yard with crates), `barracks` 10x8, `factory` 12x10 (big doors at +Z),
+`airbase` 24x16 (control tower on the -Z edge, hangars there; tarmac with 4 parking pads centred at x=-9,-3,3,9, z=3), `dronebase` 10x8, `tech` 10x10 (modern glass ops centre, domes, screens),
+`irondome` 6x6 (tilted box launcher as `turret`, radar truck), `sling` 6x6, `arrow` 8x8 (vertical canisters, big flat radar), `beam` 4x4 (laser turret with lens), `tower` 4x4 (remote weapon station: turret).
+Enemy: `ehq` 12x12 fortified compound, `ecamp` 10x8, `eworkshop` 12x10, `tunnel` 4x4 shaft entrance under camo net, `erocket` 6x6 ground rocket battery (turret), `edrone` 8x8 rail launchers with drones,
+`eballistic` 8x8 large TEL with raised missile, `esam` 6x6 SAM battery (turret, radar), `etower` 4x4 sandbag MG nest (turret), `ebunker` 14x14 hardened underground facility entrance built into rock.
+Neutral: `house0`..`house3` ~6x6 modern Israeli homes (white, red-tile roofs or flat with solar boilers), `vill0`..`vill2` ~6x6 Middle Eastern village houses (sandstone, flat roof, water tanks), `pile` 5x5 supply crates pile.
+DECOR keys (no palette): `pine`, `cypress`, `olive`, `palm`, `bush`, `rock` — ~1-4 units, 60-250 tris, same attributes.
+
+## src/audio.js — see the agent brief. ## src/globe.js — see the agent brief.
+
+## src/world.js  (terrain, water, sky, weather, light, post-processing)
+Map is 240x240 world units, x east 0..240, z south 0..240; nav cell = 2 units (N=120, index = cz*120+cx). Camera: perspective, looks down 45-60 deg from 25-100 units
+away, free yaw; it is owned by the caller. Input `mission` = an entry of MISSIONS in src/data.js (biome, seed, hills, sea, time, weather, player, towns, vill, piles, foes, ships, boats, edge).
+`export function createWorld(renderer, mission, quality)` quality 'low'|'med'|'high'|'ultra' ->
+{ scene, sun, heightAt(x,z), waterY, normalAt?, land: Uint8Array(N*N) 1=walkable, sea: Uint8Array(N*N) 1=navigable water, unitMat: shared material for every buildModel geometry
+  (vertex colours + `glow` attribute, fog-of-war aware, also works on InstancedMesh; envmap/roughness look), makeUnitMat(opts) variants (e.g. {transparent, opacity, tint, emissive}) ,
+  setFog(Uint8Array N*N: 0 hidden,1 explored,2 visible) (temporal smoothing inside update), minimap: canvas 240x240 of the terrain without fog,
+  update(dt, camera, focusVec3, time), render(camera), resize(w,h), addDecor? internal, clearDecor(x,z,r) removes trees under a new building, lightning flashes in rain, dispose() }
+Determinism: same mission -> same terrain, seeded RNG only. All foes/towns/piles/player pads flat, reachable by land from the player (roads guarantee it); ships/boats points are connected sea.
+Beyond the map edge the terrain continues ~100 units and dissolves in haze (never a visible hard edge from any camera yaw).
+
+## src/fx.js  (all combat effects)
+`export function createFx(scene, world, quality)` -> object; all positions are world coords; colours tuned for ACES + bloom:
+ explosion(x,y,z,size, kind) kind 'ground'|'air'|'nuke-less big' : size 0.5 bullet hit .. 1 grenade .. 2 shell .. 4 vehicle .. 8 building .. 14 bunker-buster (flash, fireball, sparks, dirt, shockwave ring, lingering smoke, scorch decal when on ground)
+ intercept(x,y,z) bright high-altitude interception burst with streaking fragments ; muzzle(x,y,z,yaw,scale) ; tracer(ax,ay,az,bx,by,bz,colorHex,heavy) ; impact(x,y,z,'dirt'|'metal'|'water')
+ laser(ax,ay,az,bx,by,bz) call every frame while on ; smokePuff(x,y,z,size,darkness,life,rise) ; fire(x,y,z,size) call repeatedly for burning things ; dust(x,y,z,size,colorHex?) ; 
+ trail(kind) -> { add(x,y,z), end() } kinds 'interceptor' (long luminous white-orange, lingering smoke), 'missile','rocket','ballistic','drone'(faint),'cruise','jet' (thin contrail/afterburner) ; smooth ribbon or dense sprites, no gaps at 100 units/s
+ debris(x,y,z,n,colorHex,power) tumbling chunks ; ring(x,y,z,r,colorHex,life) ground pulse e.g. order marker / EW pulse ; wake(x,z,yaw,size) ; paraFlash etc. optional ; shake() -> current camera shake amount (decays)
+ update(dt, camera) ; dispose().  Fixed pools, zero per-frame allocation, 8000+ particles on 'ultra', <3 ms CPU per frame in a heavy battle. Constant number of dynamic lights.
