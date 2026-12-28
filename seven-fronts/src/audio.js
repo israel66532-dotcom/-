@@ -525,7 +525,7 @@ const R = {
 const SFX = {
   rifle: [3, 0.045, 5, 0.05, 1, 0.5], mg: [3, 0.09, 4, 0.04, 1.1, 0.55], autocannon: [3, 0.1, 4, 0.04, 1.3, 0.65],
   cannon: [3, 0.07, 5, 0.05, 1.8, 0.85], artillery: [2, 0.1, 4, 0.05, 2.4, 0.9], missile: [3, 0.08, 4, 0.06, 1.4, 0.45],
-  rocket: [3, 0.07, 5, 0.07, 1.5, 0.5], interceptor: [3, 0.1, 4, 0.05, 2.0, 0.45], intercept: [3, 0.1, 4, 0.06, 3.0, 0.7],
+  rocket: [3, 0.07, 5, 0.07, 1.5, 0.5], interceptor: [3, 0.1, 4, 0.05, 2.0, 0.6], intercept: [3, 0.1, 4, 0.06, 3.0, 0.7],
   laser: [2, 0.08, 3, 0.03, 1.2, 0.4], bomb: [2, 0.12, 3, 0.04, 2.4, 0.9], explosion_s: [3, 0.06, 5, 0.08, 1.3, 0.6],
   explosion_m: [3, 0.08, 4, 0.07, 1.8, 0.8], explosion_l: [2, 0.12, 3, 0.06, 2.6, 1.0], collapse: [2, 0.25, 2, 0.06, 2.2, 0.85],
   jet: [2, 0.4, 2, 0.06, 2.5, 0.6], drone: [3, 0.15, 3, 0.08, 1.0, 0.35], build: [1, 0.15, 2, 0.04, 1, 0.5],
@@ -935,7 +935,7 @@ function createPlayer(g, mode, t0, seed) {
     rng: mkRng(seed), I: 0, passes: Object.create(null), L: {}, padUntil: 0, padChord: '', cur: {}, alive: true, rr: 0, lastApplied: -1,
   };
   p.stepDur = 60 / p.bpm / 4;
-  p.out = c.createGain(); p.out.gain.value = 0; p.out.gain.setTargetAtTime(0.8, t0, 0.25); p.out.connect(g.musicIn);
+  p.out = c.createGain(); p.out.gain.value = 0; p.out.gain.setTargetAtTime(0.72, t0, 0.25); p.out.connect(g.musicIn);
   p.send = c.createGain(); p.send.gain.value = 1; p.send.connect(g.revIn);
   const sends = { pad: 0.25, sub: 0, oud: 0.3, ney: 0.5, perc: 0.16, heavy: 0.22, ost: 0.12, brass: 0.35 };
   for (const k in sends) {

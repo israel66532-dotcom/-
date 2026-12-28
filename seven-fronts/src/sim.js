@@ -212,7 +212,7 @@ export class Sim {
   shoot(e, w, t) {
     const tur = e.isB || e.kind === 'veh' || e.kind === 'ship', a = tur ? e.th : Math.atan2(t.x - e.x, t.z - e.z), L = e.kind === 'inf' ? .9 : e.isB ? 2 : e.kind === 'ship' ? 6 : e.def.alt ? 1 : 3.2;
     const mx = e.x + Math.sin(a) * L, mz = e.z + Math.cos(a) * L, my = e.y + (e.isB ? 3.4 : e.def.alt ? -.4 : e.kind === 'inf' ? 1.05 : 1.75), ty = this.aim(t), m = this.mult(e), vis = this.see(e.x, e.z) || this.see(t.x, t.z);
-    if (this.rnd() < .6) this.snd(w.snd, e.x, e.z, vis ? 1 : .4); this.heat = Math.min(1, this.heat + .004);
+    if (w.type !== 'bullet' || e.burst === (w.burst || 1) - 1) this.snd(w.snd, e.x, e.z, vis ? 1 : .4); this.heat = Math.min(1, this.heat + .004);
     e.fireT = this.t;
     if (w.type === 'bullet') {
       const hit = this.rnd() < (t.isP ? .4 : t.ar === 'air' ? .6 : .85), j = hit ? .5 : 2.4, bx = t.x + (this.rnd() - .5) * j, bz = t.z + (this.rnd() - .5) * j;
@@ -251,7 +251,7 @@ export class Sim {
   }
   boom(p, e) {
     p.dead = true; p.tr?.end?.(); const g = this.H(p.x, p.z), w = this.world.waterY, wet = g < w, vis = this.see(p.x, p.z) || p.cls, s = p.boom || (p.splash >= 8 ? 8 : p.splash >= 4 ? 3.6 : p.splash > 1.8 ? 2.4 : 1.8);
-    if (vis) { if (wet && !e) this.fx.impact(p.x, w, p.z, 'water'); else this.fx.explosion(p.x, Math.max(g, w) + .4, p.z, s, 'ground'); this.snd(s > 7 ? 'explosion_l' : s > 3 ? 'explosion_m' : 'explosion_s', p.x, p.z); }
+    if (vis) { if (wet && !e) this.fx.impact(p.x, w, p.z, 'water'); else this.fx.explosion(p.x, Math.max(g, w) + .4, p.z, s, 'ground'); this.snd(p.type === 'bomb' && s <= 7 ? 'bomb' : s > 7 ? 'explosion_l' : s > 3 ? 'explosion_m' : 'explosion_s', p.x, p.z); }
     if (p.hitE && !p.hitE.dead && hyp(p.hitE.x - p.x, p.hitE.z - p.z) < p.hitE.r + 2) { this.dmg(p.hitE, p.dmg, p.vs, p.src); if (p.splash) { const h = p.hitE; this.near(p.x, p.z, p.splash, o => { if (o !== h && o.team !== p.team && o.team !== 2 && !o.def.alt) (p.sp2 ||= []).push(o); }); for (const o of p.sp2 || []) this.dmg(o, p.dmg * .3, p.vs, p.src); } }
     else if (p.splash) this.splash(p.x, p.z, p.splash, p.dmg, p.vs, p.team, p.src);
     if (p.cls && p.danger) this.stats.leaked++;
@@ -355,7 +355,7 @@ export class Sim {
     if (u.st === 'out') {
       let t = u.tgt; if (u.o === 'attack' && (!t || t.dead)) { t = u.tgt = null; this.near(u.x, u.z, 30, e => { if (!t && e.team === 1 && e.isB && this.see(e.x, e.z)) t = e; }); if (t) u.tgt = t; else u.st = 'rtb'; }
       if (u.o === 'amove' && !t) { let bd = 28; this.near(u.dest[0], u.dest[1], 28, (e, D) => { if (this.hostile(u, e) && !e.def.alt && this.see(e.x, e.z) && D < bd) { bd = D; t = e; } }); if (t) u.tgt = t; }
-      if (t && !t.dead) { tx = t.x; tz = t.z; const D = hyp(tx - u.x, tz - u.z), a = Math.atan2(tx - u.x, tz - u.z), lead = u.sp * Math.sqrt(2 * Math.max(2, u.y - t.y) / 22); if (u.am > 0 && Math.abs(D - lead) < 4 + u.sp * dt && Math.abs(angd(u.h, a)) < .22 && !(u.bgap > this.t)) { u.bgap = this.t + .13; u.am--; const s = (this.rnd() - .5) * 2; this.proj.push({ type: 'bomb', team: u.team, src: u, x: u.x, y: u.y - .8, z: u.z, vx: Math.sin(u.h) * u.sp + s, vy: 0, vz: Math.cos(u.h) * u.sp + s, dmg: d.w.dmg * this.mult(u), vs: 'bomb', splash: d.w.splash, boom: 4.6, model: 'bomb', t: 0 }); this.snd('bomb', u.x, u.z); }
+      if (t && !t.dead) { tx = t.x; tz = t.z; const D = hyp(tx - u.x, tz - u.z), a = Math.atan2(tx - u.x, tz - u.z), lead = u.sp * Math.sqrt(2 * Math.max(2, u.y - t.y) / 22); if (u.am > 0 && Math.abs(D - lead) < 4 + u.sp * dt && Math.abs(angd(u.h, a)) < .22 && !(u.bgap > this.t)) { u.bgap = this.t + .13; u.am--; const s = (this.rnd() - .5) * 2; this.proj.push({ type: 'bomb', team: u.team, src: u, x: u.x, y: u.y - .8, z: u.z, vx: Math.sin(u.h) * u.sp + s, vy: 0, vz: Math.cos(u.h) * u.sp + s, dmg: d.w.dmg * this.mult(u), vs: 'bomb', splash: d.w.splash, boom: 4.6, model: 'bomb', t: 0 }); }
         if (u.am > 0 && D < 30 && Math.abs(angd(u.h, a)) > 1) { tx = u.x + Math.sin(u.h) * 40; tz = u.z + Math.cos(u.h) * 40; } if (u.am <= 0) { u.st = 'rtb'; u.o = 'idle'; u.tgt = null; } }
       else if (u.dest) { [tx, tz] = u.dest; if (hyp(tx - u.x, tz - u.z) < 16) { u.loit -= dt; tx = u.x + Math.cos(u.h) * 12 + Math.sin(u.h) * 12; tz = u.z - Math.sin(u.h) * 12 + Math.cos(u.h) * 12; } if (u.loit < 0) u.st = 'rtb'; }
     }
