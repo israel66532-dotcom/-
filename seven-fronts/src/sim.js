@@ -370,7 +370,7 @@ export class Sim {
   building(u, dt) {
     const b = u.jobs[0]; if (!b || b.dead || b.built >= 1 && b.hp >= b.mhp) { u.jobs.shift(); if (!u.jobs.length) u.o = 'idle'; u.path = null; return; }
     const dx = Math.max(0, Math.abs(b.x - u.x) - b.def.s[0] / 2), dz = Math.max(0, Math.abs(b.z - u.z) - b.def.s[1] / 2);
-    if (hyp(dx, dz) > 4.5) { if (!u.path && !u.pend) { const a = Math.atan2(u.x - b.x, u.z - b.z), R = b.r + 3; this.ask(u, b.x + Math.sin(a) * R, b.z + Math.cos(a) * R); } this.follow(u, dt); return; }
+    if (hyp(dx, dz) > 4.5) { if (!u.path && !u.pend) { const w = b.def.s[0] / 2, h = b.def.s[1] / 2, ex = clamp(u.x, b.x - w, b.x + w), ez = clamp(u.z, b.z - h, b.z + h), a = Math.atan2(u.x - ex, u.z - ez); this.ask(u, ex + Math.sin(a) * 2.5, ez + Math.cos(a) * 2.5); } this.follow(u, dt); return; }
     u.path = null; u.sp = 0; u.h = turn(u.h, Math.atan2(b.x - u.x, b.z - u.z), 2.5 * dt); if (this.rnd() < dt * 5) { this.fx.dust(b.x + (this.rnd() - .5) * b.def.s[0], b.y, b.z + (this.rnd() - .5) * b.def.s[1], 1.6); if (this.rnd() < .12) this.snd('build', b.x, b.z); }
     if (b.built < 1) { const k = dt / b.def.t; b.built += k; b.hp = Math.min(b.mhp, b.hp + b.mhp * .9 * k); if (b.built >= 1) { b.built = 1; this.stats.built++; this.on('built', b); this.snd('ready', b.x, b.z); if (b.k === 'supply') this.addU('truck', ...this.exitOf(b), 0); } }
     else { const k = Math.min(b.mhp - b.hp, b.mhp * .035 * dt), c = k / b.mhp * b.def.cost * .3; if (this.money >= c) { this.money -= c; b.hp += k; } }

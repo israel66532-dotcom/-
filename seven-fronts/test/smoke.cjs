@@ -1,0 +1,50 @@
+// Opens every theatre in a real browser, builds a base, runs a battle and fails on any error.
+// usage: node test/smoke.cjs [dir with index.html] [mission,mission] [quality]
+const path = require('node:path'), fs = require('node:fs');
+const { chromium } = require('playwright');
+const dir = path.resolve(process.argv[2] || path.join(__dirname, '../dist'));
+const ids = (process.argv[3] || 'gaza,leb,syr,irq,yem,home,irn').split(',');
+const q = process.argv[4] || 'low';
+const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
+
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  let bad = 0;
+  for (const id of ids) {
+    const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = new Set();
+    p.on('pageerror', e => errs.add('page: ' + (e.stack || e.message).slice(0, 300)));
+    p.on('console', m => { if (m.type() === 'error') errs.add('console: ' + m.text().slice(0, 300)); });
+    try {
+      await p.addInitScript(q => { window.__dev = 1; localStorage.setItem('sf-cfg', JSON.stringify({ q, edge: false })); }, q);
+      await p.goto('file://' + dir + '/index.html');
+      await p.waitForFunction('window.__ready', null, { timeout: 60000 });
+      await p.evaluate(id => __start(id, 'normal'), id);
+      await p.waitForFunction('window.__g', null, { timeout: 120000 });
+      await p.waitForTimeout(2000);
+      const r = await p.evaluate(() => {
+        window.__hold = 1;
+        const s = __g.sim, P = s.m.player, miss = []; s.money = 60000;
+        const run = n => { for (let i = 0; i < n && !s.ended; i++) s.step(.04); };
+        const put = k => { for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 15 + i * .6; if (!s.place(k, P[0] + Math.cos(a) * d, P[1] + Math.sin(a) * d)) return; } miss.push(k); };
+        for (const st of [['power'], ['supply', 'barracks', 'irondome'], ['factory', 'tower', 'power'], ['airbase', 'irondome']]) { st.forEach(put); run(900); }
+        const en = (b, k, n) => { const e = s.mine(b)[0]; if (!e) return miss.push('no ' + b); while (n--) s.enqueue(e, k); };
+        for (let i = 0; i < 60 && !s.mine('airbase').length; i++) run(25);
+        en('factory', 'merkava', 4); en('barracks', 'rifle', 3); en('airbase', 'f15', 2); run(1200);
+        const nan = s.ents.filter(e => !Number.isFinite(e.x + e.z + (e.y || 0) + e.hp)).length;
+        __g.goal.d = 60; window.__hold = 0;
+        const site = s.ents.find(e => e.k === 'airbase');
+        if (!s.mine('airbase').length) miss.push('airbase site: ' + (site ? 'built ' + site.built : 'none'));
+        return { t: Math.round(s.t), ents: s.ents.length, earned: s.stats.earned, inter: s.stats.inter, ended: s.ended, miss, nan };
+      });
+      await p.waitForTimeout(3000);
+      if (shots) await p.screenshot({ path: path.join(shots, id + '.png') });
+      if (r.nan) errs.add(r.nan + ' entities with NaN');
+      if (r.miss.length) errs.add('could not build: ' + r.miss);
+      if (!r.earned) errs.add('no income');
+      console.log(errs.size ? 'FAIL' : 'ok  ', id, JSON.stringify(r));
+    } catch (e) { errs.add('test: ' + e.message.slice(0, 300)); console.log('FAIL', id); }
+    if (errs.size) { bad++; console.log([...errs].slice(0, 8).map(x => '   ' + x).join('\n')); }
+    await p.close();
+  }
+  await b.close(); process.exit(bad ? 1 : 0);
+})();
