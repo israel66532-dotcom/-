@@ -67,16 +67,16 @@ export function createSky(renderer, U, env, groundCol) {
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.name = 'world-sky'; mesh.matrixAutoUpdate = false;
 
   // environment map: same dome without the hard sun disc (the direct light already gives that highlight)
-  let envMap = null, pmremRT = null;
+  let envMap = null; const baked = [];
   function bakeEnv() {
     const sc = new THREE.Scene(); const m2 = new THREE.Mesh(geo, mat); m2.frustumCulled = false; sc.add(m2);
     uniforms.wSkyP.value.z = 0; uniforms.wDomeFar.value = 0;
     const pm = new THREE.PMREMGenerator(renderer);
-    pmremRT = pm.fromScene(sc, 0, 0.1, 400);
+    const pmremRT = pm.fromScene(sc, 0, 0.1, 400); baked.push(pmremRT);
     pm.dispose();
     uniforms.wSkyP.value.z = 1; uniforms.wDomeFar.value = 1;
     envMap = pmremRT.texture;
     return envMap;
   }
-  return { mesh, uniforms, bakeEnv, get envMap() { return envMap; }, dispose() { geo.dispose(); mat.dispose(); if (pmremRT) pmremRT.dispose(); } };
+  return { mesh, uniforms, bakeEnv, get envMap() { return envMap; }, dispose() { geo.dispose(); mat.dispose(); for (const t of baked) t.dispose(); } };
 }

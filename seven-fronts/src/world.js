@@ -2,11 +2,12 @@
 // createWorld(renderer, mission, quality) -> the object described in CONTRACT.md. Everything is procedural and seeded.
 import * as THREE from 'three';
 import * as MODELS from './models.js';
-import { generateTerrain, CELL, EXT } from './world-terrain.js';
+import { generateTerrain, rebakeShadow, CELL, EXT } from './world-terrain.js';
 import { envFor } from './world-env.js';
+import { createDay, HOUR0 } from './world-day.js';
 import { tintBytes } from './world-geo.js';
 import SAT from '../assets/map/sat.webp';
-import { makeNoiseTexture, patchMaterial } from './world-glsl.js';
+import { makeNoiseTexture, patchMaterial, lampField } from './world-glsl.js';
 import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
@@ -190,7 +191,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const t0 = now();
   const tier = Object.assign({}, TIERS[quality] || TIERS.high, debugOpts || {});
   if (mission.size > 300) { tier.grid = Math.max(1, tier.grid); tier.outer = tier.grid > 1 ? [[104, 8]] : [[40, 2], [64, 4]]; }      // (heights are one unit apart there)
-  const env = envFor(mission);
+  const env = envFor(mission), cyc = mission.cycle ? createDay(mission, env) : null; if (cyc) cyc.at(HOUR0);
   const T = generateTerrain(mission, env.sunDir);
   T.far = farField(T);
   const tGen = now() - t0;
@@ -263,13 +264,18 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   sun.position.copy(sunDir).multiplyScalar(260).add(new THREE.Vector3(MID, 0, MID)); sun.target.position.set(MID, 0, MID);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, env.hemiI); hemi.color.setRGB(env.hemiSky[0], env.hemiSky[1], env.hemiSky[2]); hemi.groundColor.setRGB(env.hemiGround[0], env.hemiGround[1], env.hemiGround[2]); hemi.name = 'sky-light';
   scene.add(sun, sun.target, hemi);
-  const baseSunI = env.sunI, baseHemiI = env.hemiI;
+  let baseSunI = env.sunI, baseHemiI = env.hemiI;
 
   // ---------------------------------------------------------------- sky + environment map
   const groundCol = [look.dry[0] * 0.5, look.dry[1] * 0.5, look.dry[2] * 0.5];
   const sky = createSky(renderer, U, env, groundCol); scene.add(sky.mesh);
+  function paintSky(e) {
+    const q = sky.uniforms, c = (u, a, k = 1) => u.value.setRGB(a[0] * k, a[1] * k, a[2] * k); c(q.wSkyTop, e.skyTop); c(q.wSkyHor, e.skyHorizon); c(q.wSunDisc, e.sun, e.sunI * 9); c(U.wHazeCol, e.haze); c(U.wHazeSunCol, e.hazeSun);
+    q.wSkyP.value.x = e.stars; q.wSkyP.value.y = e.cloud; sunDir.fromArray(e.sunDir).normalize();
+  }
   let envMap = null;
-  try { envMap = sky.bakeEnv(); } catch (e) { console.warn('world: environment map bake failed', e); }
+  const skies = [];
+  try { if (cyc) { for (const e of cyc.envs) { paintSky(e); skies.push(sky.bakeEnv()); } paintSky(env); envMap = skies[0]; } else envMap = sky.bakeEnv(); } catch (e) { console.warn('world: environment map bake failed', e); }
 
   // ---------------------------------------------------------------- terrain
   const TU = {
@@ -311,7 +317,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wDustCol: { value: C3(look.track) },
     wUnitP: { value: new THREE.Vector4(env.glow, tier.detail, 1, nightK) },
   };
-  const umats = keep(createUnitMaterials(U, UU, envMap, env.envI, tier.msaa));
+  const umats = keep(createUnitMaterials(U, UU, envMap, env.envI, tier.msaa, !!cyc));
   const unitMat = umats.make(); unitMat.name = 'unitMat';
   const makeUnitMat = (opts) => umats.make(opts || {});
   const decorMats = { decor: umats.make({}, 'decor'), rock: umats.make({}, 'rock'), depthWind: umats.makeDepth(), prop: umats.make({}, 'prop'), prophug: umats.make({}, 'prophug'), depthHug: umats.makeDepth(true) };
@@ -412,9 +418,10 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), lightX = new THREE.Vector3(), lightY = new THREE.Vector3(), ctr = new THREE.Vector3();
   const NDC = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const hits = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  // light-space basis (fixed: the sun does not move during a mission)
-  lightX.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); lightY.crossVectors(sunDir, lightX).normalize();
-  const sinEl = Math.max(0.05, sunDir.y), cosEl = Math.sqrt(Math.max(0, 1 - sunDir.y * sunDir.y));
+  // light-space basis
+  const UP = new THREE.Vector3(0, 1, 0); let sinEl = 1, cosEl = 0;
+  const aim = () => { lightX.crossVectors(UP, sunDir).normalize(); lightY.crossVectors(sunDir, lightX).normalize(); sinEl = Math.max(0.05, sunDir.y); cosEl = Math.sqrt(Math.max(0, 1 - sunDir.y * sunDir.y)); };
+  aim();
   let shadowR = 0;
   function fitShadow(camera, focus) {
     const gy = focus ? focus.y : 0;
@@ -465,6 +472,23 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     U.wTimeV.value.z = flash;
   }
 
+  // ---------------------------------------------------------------- the course of the day (theatres with a clock)
+  let hourOf = null, dayT = 0, shadeDir = sunDir.clone(), skyNo = -1;
+  function setHour(h) {
+    const n = cyc.at(h), rgb = (c, a, k = 1) => c.setRGB(a[0] * k, a[1] * k, a[2] * k), g = env.grade, P = post.uniforms;
+    paintSky(env); aim(); baseSunI = sun.intensity = env.sunI; baseHemiI = hemi.intensity = env.hemiI; rgb(sun.color, env.sun); rgb(hemi.color, env.hemiSky); rgb(hemi.groundColor, env.hemiGround); sun.shadow.intensity = env.shadowI;
+    rgb(scene.background, env.haze); rgb(scene.fog.color, env.haze); scene.fog.density = env.fogDensity * 1.9; U.wHazeP.value.set(env.fogDensity, env.fogHeight, env.fogBase, env.fogMax);
+    U.wCloudP.value.w = env.cloud; U.wCloudQ.value.x = 1 - env.cloudCover; U.wCloudQ.value.z = env.shadowI; U.wFowP.value.set(env.fow[0], env.fow[1], env.fow[2], U.wFowP.value.w);
+    const l = env.lights, N = Math.max(0, l * 2 - 1); U.wFowTint.value.setRGB(0.95 - 0.15 * N, 0.99 - 0.04 * N, 1.06 + 0.24 * N); UU.wUnitP.value.x = env.glow; UU.wUnitP.value.w = l; TU.wTerrQ.value.w = env.land || 0;
+    rgb(WU.wWaterDeep.value, env.water.deep); rgb(WU.wWaterShallow.value, env.water.shallow); rgb(WU.wFoamCol.value, env.water.foam); rgb(WU.wSkyTop.value, env.skyTop); rgb(WU.wSkyHor.value, env.skyHorizon); WU.wWaterP.value.set(env.water.amp, 240 + 180 * N, 1.3 - 1.14 * N, env.water.bed);
+    P.uA.value.z = g.vig; P.uB.value.x = g.sat; P.uB.value.y = g.contrast; P.uLift.value.fromArray(g.lift); P.uGain.value.fromArray(g.gain);
+    const F = lampField(); if (F && F.shine) F.shine(l);
+    if (skies[n]) { umats.relight(skies[n], env.envI, env.unit); if (n !== skyNo && canal) canal.material.envMap = skies[n]; skyNo = n; }
+    // shadows the hills throw far away are worked out anew when the sun has moved on a little
+    if (baseSunI > 0.02 && shadeDir.dot(sunDir) < 0.9985) { shadeDir.copy(sunDir); rebakeShadow(T, env.sunDir); const d = heightTex.image.data, half = !floatLinear; for (let i = 0, k = HN * HN; i < k; i++) d[i * 2 + 1] = half ? THREE.DataUtils.toHalfFloat(T.SH[i]) : T.SH[i]; heightTex.needsUpdate = true; }
+  }
+  if (cyc) setHour(HOUR0);
+
   // ---------------------------------------------------------------- frame
   let lastTime = 0;
   function update(dt, camera, focus, time) {
@@ -472,6 +496,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     const t = Number.isFinite(time) ? time : lastTime + dt; lastTime = t;
     U.wTimeV.value.x = t;
     U.wCloudP.value.x = t * 0.0042 * windDir.x; U.wCloudP.value.y = t * 0.0042 * windDir.y;
+    if (cyc && hourOf && (dayT -= dt) <= 0) { dayT = 0.2; setHour(hourOf()); }
     stepFog(dt); stepWeather(dt, t);
     WU.wSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); WU.wSkyCol.value.copy(hemi.color).multiplyScalar(hemi.intensity);
     TU.wSkyRef.value.copy(WU.wSkyCol.value);
@@ -498,7 +523,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
     unitMat, makeUnitMat, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
-    env, quality: TIERS[quality] ? quality : 'high',
+    env, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },
     _debug: { T, U, TU, UU, post, tier, terrain, decor, sky, get shadowR() { return shadowR; } },
   };

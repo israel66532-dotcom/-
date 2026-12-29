@@ -59,7 +59,7 @@ function tintOf(home, pal) {
 export class View {
   constructor(sim, world, fx) {
     this.sim = sim; this.world = world; this.fx = fx; this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
-    this.dark = world.env.lights > 0; this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
+    this.dark = world.env.lights > 0 || !!world.cycle; this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
     // instanced units
@@ -258,7 +258,7 @@ export class View {
     this.projectiles(s.proj); this.projectiles(s.flys); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
-    this.bat.end(); if (this.dark) this.lights();
+    this.bat.end(); if (this.dark && this.world.env.lights > .02) this.lights();
     function g(e) { return e.y + .1; }
   }
   // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles

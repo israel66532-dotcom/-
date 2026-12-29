@@ -273,6 +273,8 @@ function carveRiver(H, river, rDist, rHw) {
 }
 
 // baked sun shadow volume: SH = height of the shadow surface above the ground (0 = lit)
+/** The same for a sun that has moved; H and SH of a finished terrain. */
+export function rebakeShadow(T, sunDir) { setMapSize(T.size); bakeShadow(T.H, T.SH, sunDir); }
 function bakeShadow(H, SH, sunDir) {
     const sx = sunDir[0], sy = sunDir[1], sz = sunDir[2], hl = Math.hypot(sx, sz) || 1e-6;
     const ax = Math.abs(sx) >= Math.abs(sz);

@@ -33,14 +33,20 @@ function title() {
   if (!game) resize();
   screen = 'title'; globeEl.hidden = false; globe.setActive(false); globe.setMissions(missionList()); audio.music('menu'); audio.ambient(null); audio.siren(false);
   ui.innerHTML = `<div class="side home"><i class="crest"></i><h1>שבע חזיתות</h1><p class="tag">אסטרטגיה בזמן אמת. ארץ ישראל, שבע חזיתות.</p><button class="btn hot" data-a="camp">מערכה</button><button class="btn" data-a="free">קרב חופשי</button><button class="btn sub" data-a="help">איך משחקים</button><button class="btn sub" data-a="set">הגדרות</button><button class="btn sub" data-a="cred">קרדיטים</button>${window.desktop ? '<button class="btn sub" data-a="quit">יציאה</button>' : ''}<div class="grow"></div><p class="tag">משחק בדיוני. האירועים, הכוחות והתוצאות אינם תיאור של מציאות.</p></div><div class="upd" hidden></div>`;
-  ui.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; audio.initAudio(); audio.sfx('click'); if (a === 'camp' || a === 'free') { free = a === 'free'; picked = free ? picked : (!prog.stars.isr ? 'isr' : (MISSIONS.find(m => opened(m) && !prog.stars[m.id]) || MISSIONS[0]).id); campaign(); } if (a === 'help') help(); if (a === 'set') settings(); if (a === 'cred') dialog(`<h2>קרדיטים</h2><pre class="cred" dir="auto">${credits.replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;')}</pre><button class="btn" data-x="ok">סגור</button>`); if (a === 'quit') window.desktop.quit(); if (a === 'upd') update(); };
-  if (window.desktop?.checkUpdate) { showUpdate(); if (!upd.asked) { upd.asked = true; window.desktop.checkUpdate().then(u => { upd.u = u; showUpdate(); }); } }
+  ui.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; audio.initAudio(); audio.sfx('click'); if (a === 'camp' || a === 'free') { free = a === 'free'; picked = free ? picked : (!prog.stars.isr ? 'isr' : (MISSIONS.find(m => opened(m) && !prog.stars[m.id]) || MISSIONS[0]).id); campaign(); } if (a === 'help') help(); if (a === 'set') settings(); if (a === 'cred') dialog(`<h2>קרדיטים</h2><pre class="cred" dir="auto">${credits.replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;')}</pre><button class="btn" data-x="ok">סגור</button>`); if (a === 'quit') window.desktop.quit(); if (a === 'upd') update(); if (a === 'look') lookForUpdate(); };
+  if (window.desktop?.checkUpdate) { window.desktop.version().then(v => { upd.v = v; showUpdate(); }); lookForUpdate(); }
 }
 // a newer version of the installed game: a notice in the title menu, fetched only when the player asks
-const upd = { asked: false, u: null, st: '', k: 0 };
+const upd = { u: null, st: '', k: 0, v: '', look: '' };
+/** Asks on every visit to the title menu, every five minutes while it is open, and when the player asks. */
+function lookForUpdate() {
+  if (upd.st === 'load' || upd.st === 'done' || upd.look === 'now') return; upd.look = 'now'; showUpdate(); clearTimeout(upd.timer);
+  window.desktop.checkUpdate().catch(() => ({ failed: true })).then(u => { upd.look = u?.failed ? 'failed' : 'ok'; if (!u?.failed) upd.u = u; showUpdate(); upd.timer = setTimeout(() => { if (screen === 'title') lookForUpdate(); }, 3e5); });
+}
 function showUpdate() {
-  const box = ui.querySelector('.upd'); if (!box) return; const { u, st } = upd; box.hidden = !u; if (!u) return;
+  const box = ui.querySelector('.upd'); if (!box) return; const { u, st } = upd; box.hidden = !window.desktop?.checkUpdate; box.classList.toggle('calm', !u);
   const P = (c, t) => { const p = document.createElement('p'); p.className = c; p.textContent = t; return p; }, B = t => { const b = el('<button class="btn hot" data-a="upd"></button>'); b.textContent = t; return b; };
+  if (!u) { const b = el('<button class="btn sub" data-a="look"></button>'); b.textContent = upd.look === 'now' ? 'בודק...' : 'בדוק עדכונים'; b.disabled = upd.look === 'now'; box.replaceChildren(P('note', `גרסה ${upd.v}. ` + (upd.look === 'failed' ? 'אין חיבור לשרת העדכונים.' : upd.look === 'ok' ? 'זו הגרסה החדשה ביותר.' : '')), b); return; }
   box.replaceChildren(P('new', `גרסה ${u.version} מוכנה`)); for (const n of u.notes) box.append(P('note', n));
   if (st === 'load') { const b = el('<div class="bar" role="progressbar"><i></i></div>'); b.firstChild.style.width = upd.k * 100 + '%'; box.append(b, P('note', `מוריד: ${Math.round(upd.k * 100)}% מתוך ${Math.round(u.size / 1e6)} מ"ב. אפשר לשחק בינתיים.`)); }
   else if (st === 'done') box.append(B('הפעל את הגרסה החדשה'));
@@ -85,7 +91,7 @@ const CURS = { n: `${CUR('#f1ead2', 'M5 4l19 9-8 3-3 8z')} 5 4,default`, atk: `$
 const NEAR = 26;                       // closest the camera comes; there it looks along the ground to the horizon
 class Game {
   constructor(m, diff) {
-    this.audio = audio; this.cfg = cfg; this.world = createWorld(renderer, m, cfg.q); this.fx = createFx(this.world.scene, this.world, cfg.q); this.cam = new THREE.PerspectiveCamera(38, W / H, 1, 2400);
+    this.audio = audio; this.cfg = cfg; this.world = createWorld(renderer, m, cfg.q); this.world.hourOf = () => this.sim?.econ?.hour ?? 11; this.fx = createFx(this.world.scene, this.world, cfg.q); this.cam = new THREE.PerspectiveCamera(38, W / H, 1, 2400);
     this.view = null; this.sel = []; this.groups = {}; this.mode = null; this.speed = 1; this.paused = false; this.pings = []; this.keys = {}; this.mouse = { x: W / 2, y: H / 2, in: true }; this.drag = null; this.hover = null; this.tut = ''; this.tt = 0; this.t = 0;
     this.S = m.size || 240; this.big = this.S / 240;   // map size in world units, and how many times larger than a classic theatre
     this.f = new THREE.Vector3(m.player[0], 0, m.player[1]); this.goal = { x: m.player[0], z: m.player[1], d: 60, yaw: Math.PI / 4 }; this.c = { ...this.goal, d: 95 };

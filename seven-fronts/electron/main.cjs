@@ -24,7 +24,7 @@ function create() {
 ipcMain.on('quit', () => app.quit());
 ipcMain.on('ready', () => { try { up.good(); } catch { /* read-only folder */ } });
 ipcMain.handle('version', () => up.running());
-ipcMain.handle('update-check', () => up.check().catch(() => null)); // no connection: no message
+ipcMain.handle('update-check', () => up.check().catch(() => ({ failed: true })));
 ipcMain.handle('update-fetch', e => { let t = 0; return up.fetch(k => { const n = Date.now(); if (n - t > 100 || k >= 1) { t = n; if (!e.sender.isDestroyed()) e.sender.send('update-progress', k); } }).then(() => true, () => false); });
 ipcMain.on('restart', () => { app.relaunch(); app.quit(); });
 ipcMain.on('download-page', () => shell.openExternal(PAGE));

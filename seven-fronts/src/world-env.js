@@ -178,10 +178,12 @@ function mul3(a, b) { return [a[0] * b[0], a[1] * b[1], a[2] * b[2]]; }
 let last = null;
 export function lastEnv() { return last; }
 
-export function envFor(mission) {
-  const t = TIMES[mission.time] || TIMES.day;
+export function envFor(mission) { return last = envAt(mission, mission.time); }
+/** The environment of a mission at another time of day than its own. */
+export function envAt(mission, time) {
+  const t = TIMES[time] || TIMES.day;
   const e = JSON.parse(JSON.stringify(t));
-  e.time = TIMES[mission.time] ? mission.time : 'day';
+  e.time = TIMES[time] ? time : 'day';
   e.weather = WEATHER[mission.weather] ? mission.weather : 'clear';
   e.wet = 0;
   const w = WEATHER[mission.weather];
@@ -196,7 +198,7 @@ export function envFor(mission) {
     e.lights = Math.max(e.lights, w.lights || 0);
   }
   const tw = MISSION_TWEAK[mission.id];
-  if (tw) for (const k in tw) e[k] = tw[k];
+  if (tw && (time === mission.time || !(mission.cycle && time !== 'day'))) for (const k in tw) e[k] = tw[k];
   e.sunDir = dirFromAzEl(e.az, e.el);
   const bk = mission.geo ? 'isr' : mission.biome;
   e.look = BIOME_LOOK[bk] || BIOME_LOOK.steppe;
@@ -206,6 +208,5 @@ export function envFor(mission) {
     const L = e.look, sinEl = Math.sin(e.el * D2R), k = (e.bounce || 0.8) / e.hemiI;
     e.hemiGround = [0, 1, 2].map((i) => (L.dry[i] * 1.2 + L.soil[i] + L.track[i] + L.lush[i] * 0.6) / 3.8 * (e.sunI * e.sun[i] * sinEl * (1 - 0.5 * e.cloud * e.cloudCover) + e.hemiI * e.hemiSky[i]) * k);
   }
-  last = e;
   return e;
 }

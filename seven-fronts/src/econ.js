@@ -2,7 +2,10 @@
 // Rules only, no graphics. Uses the sim's own random generator, so battles stay repeatable.
 import { UNITS } from './data.js';
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, angd = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
-export const DAY = 360, START_HOUR = 6.5;   // seconds of a day and night, hour at which the battle begins
+export const DAY = 720, START_HOUR = 6.5;   // seconds of a day and night, hour at which the battle begins
+const DAWN = 5.5, EVE = 19.5, LIGHT = 540;   // nine minutes of daylight, then three of night: the clock runs faster while it is dark
+/** The hour of the clock after t seconds. */
+export const hourAt = t => { const d = LIGHT / (EVE - DAWN), n = (DAY - LIGHT) / (24 - EVE + DAWN), s = (t + (START_HOUR - DAWN) * d) % DAY; return s < LIGHT ? DAWN + s / d : (EVE + (s - LIGHT) / n) % 24; };
 
 // rate: money per minute of one site with everybody at work. from, to: working hours. night: share outside them. auto: runs by itself, shelters do not stop it
 const WORK = {
@@ -22,7 +25,7 @@ const WORK = {
 const share = (w, h) => { if (w.to - w.from >= 24) return 1; const up = clamp((h - w.from) / 1.2, 0, 1), dn = clamp((w.to + 1.2 - h) / 1.2, 0, 1); return w.night + (1 - w.night) * Math.min(up, dn); };
 // ships of each lane: kinds that call there, and seconds between two calls
 const CALLS = [{ ks: ['tcontainer', 'ttanker', 'tcargo'], every: 140 }, { ks: ['tcontainer', 'tcargo', 'tferry'], every: 135 }, { ks: ['tcargo'], every: 230 }];
-const LEVEL = { easy: 1.3, normal: 1, hard: .85 };
+const LEVEL = { easy: 1.18, normal: .905, hard: .77 };   // (the day has more working hours than the night)
 const CMD = {
   reserve: { n: 'גיוס מילואים', d: 'כוח מילואים מתייצב מיד במפקדה: טנקים, נגמ"ש וחי"ר. בארבע הדקות הבאות חסרים עובדים וההכנסה יורדת ברבע.', cost: 0, cd: 480, first: 60 },
   aid: { n: 'חבילת סיוע מארה"ב', d: '5,000 לתקציב, וכל סוללות ההגנה האווירית מתמלאות במיירטים.', cost: 0, cd: 720, first: 300 },
@@ -131,7 +134,7 @@ export class Econ {
   // ---------- once every quarter second ----------
   shelter(e) { return (e.wrk ?? 1) < .5; }
   step(dt) {
-    const s = this.s; this.hour = (START_HOUR + s.t / DAY * 24) % 24; if (!this.fished) { this.fished = 1; this.startFishing(); } this.sea1(dt);
+    const s = this.s; this.hour = hourAt(s.t); if (!this.fished) { this.fished = 1; this.startFishing(); } this.sea1(dt);
     if ((this.raidT -= dt) <= 0) { this.raidT = 210 * s.D.wave * (.85 + s.rnd() * .3); this.raid(); }
     if ((this.acc += dt) < .25) return; const d = this.acc; this.acc = 0; this.boats();
     const A = s.alerts, hot = A.length > 0; this.quiet = hot ? 0 : this.quiet + d; const bonus = 1 + .15 * clamp((this.quiet - 150) / 120, 0, 1), res = this.reserveT > s.t ? .75 : 1, L = { siren: 0, damage: 0, sea: 0, reserve: 0 }, S = {}, h = this.hour; let work = 0, wn = 0, shut = 0;

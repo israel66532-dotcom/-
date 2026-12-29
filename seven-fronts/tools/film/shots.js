@@ -1,0 +1,2 @@
+const V = (x, z, d, h = 9, yaw = 0, pitch = 60, fov = 40) => ({ id: `v_${x}_${z}_${d}`, dur: .2, tail: 0, hour: h, setup(F) {}, cam(F) { const a = yaw * Math.PI / 180, p = pitch * Math.PI / 180, y = F.H(x, z); F.look([x + Math.sin(a) * Math.cos(p) * d, y + Math.sin(p) * d, z + Math.cos(a) * Math.cos(p) * d], [x, y, z], fov); F.hand = 0; } });
+const SHOTS = [V(324, 465, 130), V(300, 340, 170), V(556, 145, 130), V(480, 120, 170), V(620, 150, 130), V(110, 480, 150), V(300, 380, 420, 9, 0, 70, 50), V(400, 480, 200)];

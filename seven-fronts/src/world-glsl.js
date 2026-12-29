@@ -291,6 +291,7 @@ export function attachLampField(U, level, owner, low) {
   };
   F.bake(); composeMoving(F, null);
   U.wLampTex.value = tex; U.wLampP.value.x = 6.6 * F.level;
+  F.shine = (l) => { F.level = Math.max(0, l); U.wLampP.value.x = 6.6 * F.level; if (F.sprites) F.sprites.level(F.level); };   // a world whose day passes
   if (owner && owner.addEventListener) owner.addEventListener('dispose', () => F.dispose());
   FIELD = F;
   if (typeof window !== 'undefined' && window.__dev) window.__lights = { setBaseLights, setMovingLights, modelLamps, field: () => FIELD };
@@ -447,6 +448,7 @@ export function createLampSprites(U, max = LAMP_MAX) {
       for (let i = 0; i < n; i++) { const o = i * 7; aL.setXYZW(i, points[o], points[o + 1], points[o + 2], 0.8); aC.setXYZW(i, points[o + 3], points[o + 4], points[o + 5], points[o + 6]); }
       aL.needsUpdate = aC.needsUpdate = true; geo.instanceCount = n; uniforms.wLampLevel.value = level; mesh.visible = n > 0 && level > 0;
     },
+    level(l) { uniforms.wLampLevel.value = l; mesh.visible = geo.instanceCount > 0 && l > 0; },
     dispose() { geo.dispose(); mat.dispose(); },
   };
 }

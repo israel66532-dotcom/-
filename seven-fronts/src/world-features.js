@@ -172,7 +172,7 @@ export function placeFeatures(G, F) {
   const { mission, biome, seed, sites, roads, rDist, rHw, rType, padW, wad, heightAt, land, protect, blockedByDecor, parcel, farmAt, vegC, sandC, Mc, coastDist, put } = G;
   const rng = F.rng, P = sites[0], props = {}, resv = new Uint8Array(NN), blockCnt = new Uint8Array(NN), blockers = [];
   const mk = new Uint8Array(WN2 * 4), lampAcc = new Float32Array(LN * LN * 3);
-  const night = mission.time === 'night', dusk = mission.time === 'dusk', dark = night || dusk;
+  const night = mission.time === 'night', dusk = mission.time === 'dusk', dark = night || dusk || !!mission.cycle;
   const geo = G.geo || null, baseKeep = geo ? P.r0 + 2 : 40;
   const bio = geo ? geo.flavour : () => biome;                    // the country map changes character from place to place
   const warAt = geo ? (x, z) => { const c = geo.country(x, z); return c === 1 || c === 2 || c === 5; } : () => biome !== 'coast';

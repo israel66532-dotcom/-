@@ -180,7 +180,7 @@ const E = (k, x, z, f) => ({ k, x, z, f });
 const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases.find(b => b[0] === n)[i];
 // the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
 const TOWN = { 'קריית שמונה': [80, 28, 20, 'small'], 'חיפה': [-7, 42, 21, 'mixed'], 'תל אביב': [-28, 42, 20, 'metro'], 'ירושלים': [12, 33, 22, 'stone'], 'אשקלון': [-48, 30, 18, 'small'], 'באר שבע': [82, 34, 19, 'mixed'], 'אילת': [76, 33, 20, 'resort'], 'אריאל': [95, 28, 20, 'small'], 'קריית ארבע': [95, 29, 20, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
-const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
+const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
     lv: { hard: { dmg: 1.33, inc: 1.46, wave: 0.82, money: 0.88 } },
   pile: 5000, load: 180, cap: 70, period: 640, reach: 1.5, salvo: 1.3, tick: 1.1, inc: 43, wave: [240, 95, 10], bhp: 5, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages; reach: air defence covers more on this map
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],

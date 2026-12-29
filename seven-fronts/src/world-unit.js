@@ -445,12 +445,12 @@ function pixel(r, g, b, srgb) {
   t.needsUpdate = true; return t;
 }
 
-export function createUnitMaterials(U, UU, envMap, envI, msaa = 0) {
+export function createUnitMaterials(U, UU, envMap, envI, msaa = 0, cycle = false) {
   const all = new Set();
   // dark scenes: units and buildings get a little more light than the land and a sky-coloured rim; night-only lights follow env.lights
   const env = lastEnv() || {}, eu = env.unit || { gain: 1, rim: [0, 0, 0] }, lights = env.lights !== undefined ? env.lights : 0;
   const KU = { wKeyP: { value: new THREE.Vector4(eu.gain, eu.rim[0], eu.rim[1], eu.rim[2]) } };
-  const keyed = eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
+  const keyed = cycle || eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
   if (UU && UU.wUnitP && env.lights !== undefined) UU.wUnitP.value.w = lights;
   // lit windows by who is inside: makeUnitMat({ lit: 'base' (or true) | 'home' | 'foe' }); one shader, three sets of numbers
   const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 1], foe: [0.68, 0, 0.75, 0] };
@@ -533,7 +533,7 @@ export function createUnitMaterials(U, UU, envMap, envI, msaa = 0) {
     const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');
     if (stex) m.defines = Object.assign(m.defines || {}, { W_SURF: 1 });
     // what the game itself draws (units, buildings) gets the key light; buildings drawn with { lit } light their windows when it is dark
-    const key = keyed && variant === '', lit = variant === '' && !!opts.lit && lights > 0;
+    const key = keyed && variant === '', lit = variant === '' && !!opts.lit && (cycle || lights > 0);
     if (key) m.defines = Object.assign(m.defines || {}, { W_KEY: 1 });
     if (lit) m.defines = Object.assign(m.defines || {}, { W_LIT: 1 });
     patchMaterial(m, U, {
@@ -553,5 +553,7 @@ export function createUnitMaterials(U, UU, envMap, envI, msaa = 0) {
     all.add(m);
     return m;
   }
-  return { make, makeDepth, dispose() { for (const m of Array.from(all)) m.dispose(); all.clear(); if (phN) { phN.dispose(); phO.dispose(); phN = phO = null; } } };
+  /** Another hour of the day: reflections, readability light and rim of everything made here. */
+  const relight = (map, i, u) => { for (const m of all) if (m.envMap) { m.envMap = map; m.envMapIntensity = i; } KU.wKeyP.value.set(u.gain, u.rim[0], u.rim[1], u.rim[2]); };
+  return { make, makeDepth, relight, dispose() { for (const m of Array.from(all)) m.dispose(); all.clear(); if (phN) { phN.dispose(); phO.dispose(); phN = phO = null; } } };
 }
