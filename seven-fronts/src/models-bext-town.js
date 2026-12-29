@@ -2,8 +2,10 @@
 // each at its light level, stretched to the size the map reserves for it.
 import { PROPS } from './models-bext.js';
 
-const put = (id, sx, sy, sz, w, h, d, tint) => g => g.part(id, [0, 0, 0], null, [w / sx, h / sy, d / sz], { lod: 1, tint });
-const roof = (body, y, ...items) => g => { body(g); for (const [id, x, z, a, s] of items) g.part(id, [x, y, z], [0, a, 0], s, { lod: 1 }); };
+// far (buildProp(name, { far: true })): the lightest body, without what stands on the roof
+const put = (id, sx, sy, sz, w, h, d, tint) => (g, o) => g.part(o && o.far ? FAR[id] || id : id, [0, 0, 0], null, [w / sx, h / sy, d / sz], { lod: 1, tint });
+const FAR = { c_work: 'c_work_f', c_bal: 'c_bal_f', c_blk: 'c_blk_f' };
+const roof = (body, y, ...items) => (g, o) => { body(g, o); if (!(o && o.far)) for (const [id, x, z, a, s] of items) g.part(id, [x, y, z], [0, a, 0], s, { lod: 1 }); };
 Object.assign(PROPS, {
   bg_house_a: roof(put('h_ar4', 4.76, 3.05, 4.34, 5.8, 3.4, 5.6), 2.85, ['wt_b', 1.5, -1.4, 0.3, 1.25], ['wt_b', 0.2, -1.6, 1.9, 1.1], ['dish_r', -1.7, 0.6, -0.5, 1.2]), bg_house_b: roof(put('h_ar1', 4.8, 3.95, 4.7, 6.4, 3.9, 5.7), 3.6, ['wt_b', -1.7, -1.3, 0.6, 1.25], ['heater', 1.2, 0.2, 0, 1.35], ['dish_r', 1.9, -1.8, 0.5, 1.1]), bg_house_c: put('h_des', 5.7, 4.05, 4.3, 5.8, 5.2, 6.4), bg_house_d: put('h_des', 5.7, 4.05, 4.3, 6.8, 5.6, 6.6, [1, 0.96, 0.9]),
   bg_apt_a: put('c_blk_f', 7.6, 7.9, 4.9, 7.8, 8.0, 6.4), bg_apt_b: put('c_bal', 6.6, 8.6, 4.8, 9.4, 10.6, 6.5), bg_apt_c: put('c_blk', 7.6, 7.9, 4.9, 6.8, 11.2, 6.4),

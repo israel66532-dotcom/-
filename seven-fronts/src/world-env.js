@@ -45,14 +45,14 @@ const TIMES = {
     az: 312, el: 44,                       // the moon stands behind the scene: lit tops, shadows thrown towards the eye
     sun: [0.62, 0.76, 1.0], sunI: 1.5,    // the moon: dim, cool, soft shadows; lamps and windows carry the colour
     skyTop: [0.006, 0.011, 0.03], skyHorizon: [0.022, 0.036, 0.075], ground: [0.01, 0.014, 0.022],
-    hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.6,
+    hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.78,
     haze: [0.024, 0.04, 0.08], hazeSun: [0.07, 0.10, 0.17],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
     shadowI: 0.88, exposure: 1.35, bounce: 0.6,
     grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.94, contrast: 1.1, vig: 0.2 },
     water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.035, 0.05], foam: [0.42, 0.5, 0.62], bed: 0.25, amp: 0.22 }, fow: [0.6, 0.32, 0.6],
-    envI: 0.8,
+    envI: 0.8, land: 0.6,
     unit: { gain: 1.8, rim: [0.40, 0.52, 0.80] }, lights: 1,
   },
 };
@@ -160,7 +160,10 @@ const MISSION_TWEAK = {
   // id: partial overrides merged on top (after weather)
   gaza: { az: 232, el: 49 },
   leb: { az: 262, el: 14.5 },
-  syr: { az: 205, el: 44 },
+  // the shower is passing: a low warm sun under broken cloud, wet ground, cool shade
+  syr: { az: 252, el: 19, sun: [1.0, 0.76, 0.50], sunI: 4.8, hemiSky: [0.50, 0.66, 1.0], hemiI: 1.15, haze: [0.52, 0.57, 0.66], hazeSun: [1.0, 0.76, 0.52], fogDensity: 0.0009,
+    skyTop: [0.17, 0.27, 0.46], skyHorizon: [0.80, 0.66, 0.54], cloud: 0.42, cloudCover: 0.5, shadowI: 0.92, exposure: 1.7, land: 1.0,
+    grade: { lift: [0.0, 0.0, 0.004], gain: [1.02, 1.0, 0.975], sat: 1.26, contrast: 1.3, vig: 0.08 } },
   irq: { az: 236, el: 40 },
   yem: { az: 268, el: 15, sun: [1.0, 0.64, 0.38], hazeSun: [1.0, 0.56, 0.26] },
   home: { az: 318, el: 46 },

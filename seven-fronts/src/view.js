@@ -39,7 +39,7 @@ const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
 const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]];
 // projected radius in pixels above which the fine / middle level of detail is used
 const LOD_BLD = { low: [230, 74], med: [150, 52], high: [112, 40], ultra: [88, 30] };        // the same for buildings
-const LOD_PX = { low: [1e9, 170, 60], med: [150, 40, 22], high: [92, 21, 11], ultra: [78, 18, 9] };   // third: the lightest level of downloaded models
+const LOD_PX = { low: [1e9, 190, 64, 13], med: [150, 40, 22, 9], high: [92, 21, 11, 5], ultra: [78, 18, 9, 4] };   // third and fourth: the two lightest levels of downloaded models
 // colours of a side (SIDES in data.js) for paint, ground markers, bars and names: { c, t: full and second colour (linear), css, css2 }.
 // Civil things and unknown palettes give the neutral grey of the markers and no paint (k = 0)
 // Sunlight pales the paint, so some are mixed deeper (blue, purple) or brighter (yellow) than the table; m is the table's own colour, for markers
@@ -60,7 +60,9 @@ export class View {
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
     // instanced units
-    this.bat = new Batches(this.scene); this.gb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
+    this.lean = world.quality === 'low' || world.quality === 'med';   // weak graphics chips: shadows from the coarsest level, only around the point the camera looks at
+    this.tgt = new THREE.Vector3(); this.tgtR = 0; this.cb = new Map(); this.minPx = world.quality === 'low' ? 2 : 1;
+    this.bat = new Batches(this.scene, this.lean); this.gb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
     this.cam = null; this.fr = new THREE.Frustum(); this.cp = new THREE.Vector3(); this.K = 0; this.lodPx = LOD_PX[world.quality] || LOD_PX.high; this.lodBld = LOD_BLD[world.quality] || LOD_BLD.high; this.tone = new THREE.Color(); this.regs = new Map(); this.frame = 0;
     // the game hands the view no camera: a probe that is drawn first each frame remembers the one the scene is rendered with
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
@@ -69,8 +71,16 @@ export class View {
     // conforming ground markers (selection rings, ranges, rally lines) in one dynamic mesh
     this.gmax = 24000; this.gpos = new Float32Array(this.gmax * 3); this.gcol = new Float32Array(this.gmax * 4); const g = this.gg = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.gpos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.gcol, 4).setUsage(THREE.DynamicDrawUsage));
-    this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0;
+    this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0; this.warm();
   }
+  /** Pictures of what the battle shows first: what stands on the map, then what both sides build and fire early, then ships. The rest is
+   *  decoded when it first appears. ready(ms) resolves when they are there, at the latest after ms; the loading screen can wait for it. */
+  warm() {
+    if (!this.store) return; const s = this.sim, K = new Set(), add = k => { const n = nameOf(k); if (!BLDS[k]) K.add(n); };
+    for (const e of s.ents) if (!e.isB) add(e.k); for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
+    if (s.econ) for (const k in UNITS) if (UNITS[k].trade) add(k); this.store.prewarm([...K]);
+  }
+  ready(ms = 2000) { return this.store ? this.store.ready(ms) : Promise.resolve(); }
   // ---- models ----
   // what the instanced path draws for (key, side): { nodes:[{ name, pos, parent, lods:[geo x3] }], mat, radius, height, pose, tint }
   rmodel(key, pal) {
@@ -129,7 +139,7 @@ export class View {
     while (R.length < 3 && ok.length) { let b = null, bs = -1; for (const c of ok) { const d = R.length ? Math.min(...R.map(r => Math.hypot(r[0] - c[0], r[2] - c[2]))) : 0, s = R.length ? (d < 1.8 ? -2 : d + c[1] * .4) : c[1] * 4 - Math.hypot(c[0], c[2]) * .5; if (s > bs) { bs = s; b = c; } } if (!b) break; R.push(b); }
     return rm.roof = R.length ? R : [[0, rm.height * .5, 0]];
   }
-  dropLod(nd, i) { const g = nd.lods[i]; nd.lods[i] = null; if (!g || g === nd.lods[0] || g === nd.far) return; const b = this.gb.get(g); if (b) { this.bat.drop(b); this.gb.delete(g); } g.dispose(); }
+  dropLod(nd, i) { const g = nd.lods[i]; nd.lods[i] = null; if (!g || g === nd.lods[0] || g === nd.far) return; const b = this.gb.get(g); if (b) { this.bat.drop(b); this.gb.delete(g); } const q = this.cb.get(g); if (q) { this.bat.drop(q); this.cb.delete(g); } g.dispose(); }
   // transform holders of one model instance: { g, parts:[Object3D per node], n:{ name: Object3D }, rm }
   spawn(rm) {
     const g = new THREE.Group(), parts = [], n = {};
@@ -137,10 +147,12 @@ export class View {
     return { g, parts, n, rm, lod: 1, props: parts.filter((o, i) => rm.nodes[i].name.startsWith('prop')) };   // propellers spin about their own Z
   }
   batch(geo, mat) { let b = this.gb.get(geo); if (!b) this.gb.set(geo, b = this.bat.make(geo, mat)); return b; }
+  // where the camera looks on the ground, and how far around it units and buildings throw shadows
+  aim(C) { const e = C.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10], h = Math.max(4, e[13] - this.world.heightAt(e[12], e[14])), t = Math.min(160, dy < -.05 ? h / -dy : 160); this.tgt.set(e[12] + dx * t, 0, e[14] + dz * t); this.tgtR = Math.min(120, Math.max(48, t * .95)); }
   // level of detail from the size on screen (with a little hysteresis so that nothing flickers at the border)
   lodOf(rm, p, prev) {
     if (!this.K) return 1; const px = rm.radius * (rm.lodK || 1) * this.K / Math.max(1, this.cp.distanceTo(p)), t = rm.bld ? this.lodBld : this.lodPx;
-    let n = 0; for (const n1 = rm.ext ? 3 : 2; n < n1 && !(px > t[n] * (n >= prev ? .88 : 1.06)); n++);   // to the finer side of a border only when well past it
+    let n = 0; for (const n1 = rm.ext ? 4 : 2; n < n1 && !(px > t[n] * (n >= prev ? .88 : 1.06)); n++);   // to the finer side of a border only when well past it
     return n;
   }
   // buildings are culled by region first (squares of 48 units, tested once a frame): of a large map only a few are on screen
@@ -149,7 +161,13 @@ export class View {
     if (r.f !== this.frame) { r.f = this.frame; SPH.center.set(a * 48 + 24, e.y, b * 48 + 24); SPH.radius = 72; r.on = this.fr.intersectsSphere(SPH); } return r.on;
   }
   inView(p, r) { if (!this.K) return true; SPH.center.copy(p); SPH.radius = r * 1.4 + 7; return this.fr.intersectsSphere(SPH); }
-  drawHolder(h, c, side = h.rm.paint) { const rm = h.rm, L = h.lod; for (let i = 0; i < h.parts.length; i++) { const nd = rm.nodes[i], geo = nd.lods[L]; if (!geo || nd.mark && rm.side) continue; this.bat.push(this.batch(geo, rm.mat), h.parts[i].matrixWorld, c.r, c.g, c.b, side); } }
+  drawHolder(h, c, side = h.rm.paint, sun = h.rm.radius > 1.5 && this.casts(h.g.matrixWorld.elements, h.rm.radius)) {
+    const rm = h.rm, L = h.lod;
+    for (let i = 0; i < h.parts.length; i++) { const nd = rm.nodes[i], m = h.parts[i].matrixWorld; if (nd.mark && rm.side) continue; const geo = nd.lods[L]; if (geo) this.bat.push(this.batch(geo, rm.mat), m, c.r, c.g, c.b, side); if (sun) this.cast(nd.lods, rm, m); }
+  }
+  // does something at this place (matrix elements) throw a shadow? Tall things a little further out than small ones
+  casts(e, r) { if (!this.lean) return false; const R = this.tgtR + r * 2; return (e[12] - this.tgt.x) ** 2 + (e[14] - this.tgt.z) ** 2 < R * R; }
+  cast(lods, rm, m, i = 3) { const g = lods[i] || lods[2] || lods[1] || lods[0]; if (!g) return; let b = this.cb.get(g); if (!b) this.cb.set(g, b = this.bat.make(g, rm.mat, 8, true)); this.bat.push(b, m, 1, 1, 1); }
   // plain meshes (ghosts)
   mesh(geo, mat = this.mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m; }
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
@@ -177,16 +195,16 @@ export class View {
   }
   // write one instanced entity (or its wreck) into the batches
   draw(o, c, side = o.rm.paint) {
-    const g = o.g, rm = o.rm; if (!this.inView(g.position, rm.bld ? rm.radius + 6 : rm.radius)) return; if (rm.bld) this.freshLods(rm); if (!o.still) g.updateMatrixWorld(true); const L = o.lod = this.lodOf(rm, g.position, o.lod);
-    if (o.men) { for (const m of o.men) { if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[2] || m.userData.P[1] || m.userData.P[0]; if (geo) this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r, c.g, c.b, side); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
-    else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c, side); } }
-    else { o.body.lod = L; this.drawHolder(o.body, c, side); }
+    const g = o.g, rm = o.rm; if (!this.inView(g.position, rm.bld ? rm.radius + 6 : rm.radius)) return; if (this.K && rm.radius * this.K < this.minPx * this.cp.distanceTo(g.position)) return; if (rm.bld) this.freshLods(rm); if (!o.still) g.updateMatrixWorld(true); const sun = this.casts(g.matrixWorld.elements, rm.radius), L = o.lod = this.lodOf(rm, g.position, o.lod);
+    if (o.men) { for (const m of o.men) { if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[2] || m.userData.P[1] || m.userData.P[0]; if (geo) this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r, c.g, c.b, side); if (sun) this.cast(m.userData.P, rm, m.matrixWorld, 4); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
+    else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c, side, sun); } }
+    else { o.body.lod = L; this.drawHolder(o.body, c, side, sun); }
   }
   // a damaged building darkens with soot, more the closer it is to collapse
   worn(e) { const f = e.hp / e.mhp; if (!(f < .7)) return WHITE; const k = Math.min(1, (.7 - f) / .6); return this.tone.setRGB(1 - .62 * k, 1 - .66 * k, 1 - .69 * k); }
   update(dt, cam) {
     const s = this.sim, fx = this.fx, t = this.time += dt; if (cam) this.cam = cam;
-    const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; }
+    const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; this.aim(C); }
     this.bat.begin(); this.frame++;
     for (const e of s.ents) {
       let o = this.obs.get(e.id); if (!o) o = this.add(e); const vis = this.visible(e); o.g.visible = vis; if (!vis || o.still && !this.regionIn(e)) continue;

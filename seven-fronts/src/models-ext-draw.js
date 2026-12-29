@@ -31,17 +31,22 @@ export function sidePaint(mat, avg, wear = .5) {
   mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|side'; }; mat.userData.side = true; return mat;
 }
 
+// A caster batch is drawn into the shadow map only. three.js asks every object once for the camera (perspective) and once for the sun
+// (parallel planes): it answers yes only to the sun
+const forSun = f => { const a = f.planes[0].normal, b = f.planes[1].normal; return a.x * b.x + a.y * b.y + a.z * b.z < -.9999; };
+
 export class Batches {
-  constructor(scene) { this.scene = scene; this.list = []; this.root = new THREE.Group(); this.root.name = 'unit-batches'; scene.add(this.root); }
+  /** split: the visible meshes throw no shadow themselves, the caller fills caster batches (make(..., true)) with coarse shapes instead */
+  constructor(scene, split = false) { this.split = split; this.scene = scene; this.list = []; this.root = new THREE.Group(); this.root.name = 'unit-batches'; scene.add(this.root); }
   /** a batch for this geometry + material (the caller keeps the returned object) */
-  make(geo, mat, cap = 8) { const b = { geo, src: geo, mat, n: 0, cap: 0, mesh: null, idle: 0, S: null, T: null }; this.alloc(b, cap); this.list.push(b); return b; }
+  make(geo, mat, cap = 8, sun = false) { const b = { sun, geo, src: geo, mat, n: 0, cap: 0, mesh: null, idle: 0, S: null, T: null }; this.alloc(b, cap); this.list.push(b); return b; }
   alloc(b, cap) {
-    const old = b.mesh, og = b.geo; if (b.mat.userData.side) b.geo = shallow(b.src);
+    const old = b.mesh, og = b.geo; if (b.mat.userData.side && !b.sun) b.geo = shallow(b.src);
     const m = new THREE.InstancedMesh(b.geo, b.mat, cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.matrixAutoUpdate = false;
+    m.frustumCulled = false; m.castShadow = b.sun || !this.split; m.receiveShadow = !b.sun; if (b.sun) { m.frustumCulled = true; m.intersectsFrustum = forSun; } m.count = 0; m.visible = false; m.matrixAutoUpdate = false;
     if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0, b.n * 16)); m.instanceColor.array.set(old.instanceColor.array.subarray(0, b.n * 3)); this.root.remove(old); old.dispose(); if (og !== b.src) free(og); }
-    if (b.mat.userData.side) {
+    if (b.mat.userData.side && !b.sun) {
       const S = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), T = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); S.setUsage(THREE.DynamicDrawUsage); T.setUsage(THREE.DynamicDrawUsage);
       if (b.S) { S.array.set(b.S.subarray(0, b.n * 4)); T.array.set(b.T.subarray(0, b.n * 3)); } b.geo.setAttribute('aSide', S); b.geo.setAttribute('aTrim', T); b.S = S.array; b.T = T.array;
     }

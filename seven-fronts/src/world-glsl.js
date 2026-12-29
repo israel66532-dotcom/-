@@ -299,7 +299,7 @@ export function attachLampField(U, level, owner, low) {
 export const lampField = () => FIELD;
 // what one entry of setBaseLights lights: pools [x, z, radius, strength] and lamp heads (7 numbers each)
 function lampsFor(F, b) {
-  const civ = (b.team !== 0 && b.team !== 1) || !!(b.def && (b.def.civ || b.def.neutral)), r = Math.min(14, Math.max(1.5, fin(b.r, 3))), k = Math.max(0, fin(b.light, 1)) * (civ ? 0.75 : b.team ? 0.8 : 1.1);
+  const civ = (b.team !== 0 && b.team !== 1) || !!(b.def && (b.def.civ || b.def.neutral)), r = Math.min(14, Math.max(1.5, fin(b.r, 3))), k = Math.max(0, fin(b.light, 1)) * (civ ? 0.75 : b.team ? 0.8 : 0.52);
   const lc = b.lightColor, col = Array.isArray(lc) && lc.length >= 3 && Number.isFinite(lc[0] + lc[1] + lc[2]) ? lc : civ ? LAMP_CIV : b.team ? LAMP_FOE : LAMP_BASE;
   const pools = [], pts = []; if (!(k > 0)) return { civ, col, pools, pts };
   // a wide soft pool around the building (floodlights fill the whole yard of a base), and a brighter one under each lamp

@@ -93,9 +93,14 @@ export const LIB = {
   lhouse: [[['lhouse', 0, 0, 0, 0, 1], ['#glow', 0, 6.9, 0.24, 0, [0.7, 0.5, 0.7], { tint: [1, 0.86, 0.5], glow: -4.5 }]]],
   vent: [[['vent', 0, -0.05, 0, 0, 1]]],
 };
+// lighter levels of the pieces that stand in long rows, [middle, far]: the fence keeps its posts, then only its textured mesh panels; concrete
+// and earth walls become plain boxes of the same size and mean colour
+const PANEL = (x) => ['fe_p#mesh', x, 0, 0, 0, [0.5, 1.75, 1.8]], POSTS = (x) => ['fe_p#far', x, 0, 0, 0, [0.5, 1.75, 1.8]];
+const LIGHT = { bfence: [() => [POSTS(-1), POSTS(1)], () => [PANEL(-1), PANEL(1)]], twall: [null, 'foot'], hesco: [null, 'box'] };
 /** how a name is drawn when its library model replaces the generated one (world-props.js PROP_META otherwise) */
 export const LIB_META = {
-  van: { shadow: 1, tint: 1 }, wall: { hug: 1, shadow: 1 }, rubble: { hug: 1, shadow: 1 }, fence: { hug: 1 }, bfence: { hug: 1, shadow: 0 }, barrel: { shadow: 1 }, umbrella: { shadow: 1 },
+  van: { shadow: 1, tint: 1 }, wall: { hug: 1, shadow: 1 }, rubble: { hug: 1, shadow: 1 }, fence: { hug: 1 }, bfence: { hug: 1, shadow: 0, coarse: 1.5 }, barrel: { shadow: 1 }, umbrella: { shadow: 1 },
+  villa: { coarse: 1.6 }, twall: { hug: 1, shadow: 1, coarse: 1.5 }, hesco: { hug: 1, shadow: 1, coarse: 1.4 },      // coarse: changes to the lighter levels at a larger size on screen (low tier)
   busstop: { shadow: 1 }, bench: { shadow: 1 }, bin: { shadow: 1 }, dumpster: { shadow: 1 }, ubox: { shadow: 1 }, cone: {}, roadwork: {}, stall: { shadow: 1 }, gwall: { hug: 1, shadow: 1 }, hedge: { hug: 1, shadow: 1 },
 };
 
@@ -121,6 +126,8 @@ function lampBox() {
 // quantised part -> float arrays. Layout per level: position u16 x3, octahedral normal i8 x2, uv u16 x2, preview colour u8 x3, indices
 function decode(id, lod) {
   if (id === '#glow') return lampBox();
+  if (id.endsWith('#far')) return decode(id.slice(0, -4), 2);
+  if (id.endsWith('#mesh')) { let q = parts.get(id); if (!q) { const w = decode(id.slice(0, -5), 2), last = dataOf(id.slice(0, -5)).index.parts[id.slice(0, -5)].lods.at(-1).g.at(-1)[0]; parts.set(id, q = Object.assign({}, w, { idx: w.idx.slice((w.nt - last) * 3), nt: last })); } return q; }
   const src = dataOf(id), E = (lod > 1 && src.index.parts[partOf(id) + '_f']) || src.index.parts[partOf(id)]; lod = Math.min(lod, E.lods.length - 1);
   const key = id + '|' + lod; let p = parts.get(key); if (p) return p;
   const L = E.lods[lod], bb = E.bb, ub = E.uvb, nv = L.nv, nt = L.nt; let o = L.o;
@@ -135,9 +142,10 @@ function decode(id, lod) {
     uv[v * 2] = ub[0] + U[v * 2] * (ub[2] - ub[0]) / 65535; uv[v * 2 + 1] = ub[1] + U[v * 2 + 1] * (ub[3] - ub[1]) / 65535;
   }
   let t = 0; for (const [c, s] of L.g) { for (const e = (t + c) * 3; t * 3 < e; t++) for (let k = 0; k < 3; k++) srf[idx[t * 3 + k]] = s; }
+  const mean = [0, 0, 0]; for (let v = 0; v < nv * 3; v++) mean[v % 3] += col[v] / nv;
   // vertices are shared inside one group only; textured surfaces take their colour from the picture
   for (let v = 0; v < nv; v++) if (srf[v] >= 32) col[v * 3] = col[v * 3 + 1] = col[v * 3 + 2] = 1;
-  p = { pos, nor, uv, col, srf, idx, nv, nt }; parts.set(key, p); return p;
+  p = { pos, nor, uv, col, srf, idx, nv, nt, mean }; parts.set(key, p); return p;
 }
 
 const M = new THREE.Matrix4(), NM = new THREE.Matrix3(), E3 = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), R = Math.PI / 180;
@@ -164,10 +172,19 @@ function compose(list, lod) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(glw, 1)); g.setAttribute('surf', new THREE.BufferAttribute(srf, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
 }
+// a row of equal pieces as one box (with a wider foot): open at the bottom, no pictures
+function boxOf(list, foot) {
+  const near = compose(list, 0), d = decode(list[0][0], 0), t = (list[0][6] && list[0][6].tint) || [1, 1, 1]; near.computeBoundingBox(); const { min: a, max: b } = near.boundingBox, H = b.y - a.y, bs = foot ? [[1, 0, 0.12], [0.34, 0.1, 1]] : [[1, 0, 1]], n = bs.length * 24;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = []; let o = 0;
+  for (const [w, y0, y1] of bs) { const g = new THREE.BoxGeometry(b.x - a.x, H * (y1 - y0), (b.z - a.z) * w), at = g.attributes.position; g.translate((a.x + b.x) / 2, a.y + H * (y0 + y1) / 2, (a.z + b.z) / 2); pos.set(at.array, o * 3); nor.set(g.attributes.normal.array, o * 3); g.index.array.forEach((i, k) => { if (k < 18 || k > 23) idx.push(i + o); }); o += 24; g.dispose(); }
+  for (let i = 0; i < n * 3; i++) col[i] = d.mean[i % 3] * t[i % 3]; near.dispose();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n).fill(2), 1));
+  g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
 /** -> [{ geo:[near, middle, far], tex: null | store key }] : three detail levels per variant; tex names a vehicle-store picture set */
 export function libVariants(name) {
   return LIB[name].map((v) => {
-    if (!v.ext) return { geo: [0, 1, 2].map((l) => compose(v, l)), tex: null, set: variantSet(v) };
+    if (!v.ext) return { geo: [0, 1, 2].map((l) => { const q = l && LIGHT[name] ? LIGHT[name][l - 1] : null; return !q ? compose(v, l) : typeof q === 'string' ? boxOf(v, q === 'foot') : compose(q(), l); }), tex: null, set: variantSet(v) };
     const n = extNode(v), last = n.lods[2] || n.lods[1] || n.lods[0];
     return { tex: v.ext[0], geo: [0, 1, 2].map((l) => {
       const s = n.lods[l] || last, g = new THREE.BufferGeometry(), nv = s.attributes.position.count, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), P = s.attributes.position, N = s.attributes.normal, U = s.attributes.uv;

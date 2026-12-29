@@ -82,14 +82,9 @@ function createTownBuildings(T, tier, decor, unitMat, propMat) {
     let geo = null, mat = unitMat; const k = [1, 1, 1];
     try { geo = MODELS.buildProp ? MODELS.buildProp(name) : null; } catch (e) { geo = null; }
     if (!geo) { geo = PROPS[size[1] > 6 ? 'block' : 'villa'](T.seed + size[0] * 7 + size[2]); own.push(geo); mat = propMat; box.setFromBufferAttribute(geo.attributes.position); k[0] = size[0] / (box.max.x - box.min.x); k[1] = size[1] / box.max.y; k[2] = size[2] / (box.max.z - box.min.z); }
-    const reg = new Map(); for (let i = 0; i < a.length; i += P) { if (a[i + 11] > tier.decor) continue; const S = T.size > 300 ? 240 : 120, r = Math.floor(a[i + 2] / S) * 16 + Math.floor(a[i] / S); if (!reg.has(r)) reg.set(r, []); reg.get(r).push(i); }
-    for (const list of reg.values()) {
-      const n = list.length, mesh = new THREE.InstancedMesh(geo, mat, n), ix = new Float32Array(n), iz = new Float32Array(n), ifl = new Uint8Array(n), ibr = new Float32Array(n), bb = new THREE.Box3();
-      list.forEach((i, j) => { p.set(a[i], a[i + 1], a[i + 2]); q.setFromAxisAngle(up, a[i + 3]); sc.set(a[i + 4] * k[0], a[i + 5] * k[1], a[i + 6] * k[2]); m4.compose(p, q, sc); mesh.setMatrixAt(j, m4); mesh.setColorAt(j, col.setRGB(a[i + 8], a[i + 9], a[i + 10])); ix[j] = p.x; iz[j] = p.z; bb.expandByPoint(p); });
-      mesh.name = 'town-' + name; mesh.castShadow = tier.decorShadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, ibr, big: true };
-      bb.min.addScalar(-6); bb.max.addScalar(6); bb.max.y += 8; mesh.boundingBox = bb; mesh.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
-      decor.group.add(mesh); decor.meshes.push(mesh);
-    }
+    let far = null; if (mat === unitMat) try { far = MODELS.buildProp(name, { far: true }); } catch (e) { far = null; }
+    const list = []; for (let i = 0; i < a.length; i += P) { if (a[i + 11] > tier.decor) continue; p.set(a[i], a[i + 1], a[i + 2]); q.setFromAxisAngle(up, a[i + 3]); sc.set(a[i + 4] * k[0], a[i + 5] * k[1], a[i + 6] * k[2]); m4.compose(p, q, sc); col.setRGB(a[i + 8], a[i + 9], a[i + 10]); list.push({ x: p.x, y: p.y, z: p.z, m: m4.toArray(new Float32Array(16)), c: [col.r, col.g, col.b], s: Math.max(a[i + 4], a[i + 5], a[i + 6]) }); }
+    if (list.length) decor.addModels('town-' + name, [geo, far], mat, list, 1.8);
   }
   return { dispose() { for (const g of own) g.dispose(); } };
 }

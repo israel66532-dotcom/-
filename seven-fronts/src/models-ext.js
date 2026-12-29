@@ -1,7 +1,7 @@
 // Downloaded (CC BY / CC0) vehicle, aircraft, drone and soldier models: assets/models/<key>.bin, written by the offline asset
 // pipeline (normalised to +Z front, game scale, split into the nodes the view animates, three levels of detail, one picture set).
 // Nothing here is required: a key without a file, or a file that fails to parse, simply keeps its procedural model.
-//   extModel(key)                 -> { key, header, nodes:[{ name, pos, parent, lods:[BufferGeometry x4] }], poses, radius, height } | null
+//   extModel(key)                 -> { key, header, nodes:[{ name, pos, parent, lods:[BufferGeometry x5] }], poses, radius, height } | null
 //   loadExtModels(renderer, q)    -> picture store for one quality tier (registered as asset loader 'models', see assets-state.js)
 //   store.textures(key)           -> { map, normalMap, ormMap, bind(material), unbind(material) }   pictures decode on first use
 import * as THREE from 'three';
@@ -40,9 +40,9 @@ export function extModel(key) {
     try {
       const h = f.header, names = h.nodes.map(n => n.name);
       const nodes = h.nodes.map(n => {
-        const lods = [null, null, null, null]; let last = null;
+        const lods = [null, null, null, null, null]; let last = null;
         for (let i = 0; i < 3; i++) { const r = n.lods && n.lods[i]; if (r) last = lods[i] = geometry(f, r); }
-        { const r = n.lods && n.lods[3], q = n.lods && n.lods[2]; lods[3] = r ? (q && r.i === q.i ? lods[2] : geometry(f, r)) : lods[2]; }   // the lightest one, for units that are small on screen
+        { const r = n.lods && n.lods[3], q = n.lods && n.lods[2]; lods[3] = r ? (q && r.i === q.i ? lods[2] : geometry(f, r)) : lods[2]; const z = n.lods && n.lods[4]; lods[4] = z ? (r && z.i === r.i ? lods[3] : geometry(f, z)) : lods[3]; }   // the lightest two, for units that are small on screen
         // a level that was dropped offline (too small to matter) stays empty; a missing fine level falls back to the next coarser one
         for (let i = 1; i >= 0; i--) if (!lods[i] && n.lods && n.lods[i] === undefined) lods[i] = lods[i + 1];
         return { name: n.name, pos: n.pos || [0, 0, 0], parent: n.parent ? names.indexOf(n.parent) : -1, lods, spin: n.spin || null, any: !!last, mark: n.name === 'mark' };
@@ -76,7 +76,9 @@ const TEX_SIZE = { low: 256, med: 512, high: 1024, ultra: 1024 };
 /** Picture store for one renderer and quality tier. Pictures are decoded when a model is first shown; until then a 1x1 picture of
  *  the model's mean colour stands in, so nothing flashes white. */
 export function loadExtModels(renderer, quality, ctx) {
-  const size = TEX_SIZE[quality] || 1024, aniso = ctx && ctx.aniso || 4, entries = new Map(); let dead = false;
+  const size = TEX_SIZE[quality] || 1024, aniso = ctx && ctx.aniso || 4, entries = new Map(), wait = []; let dead = false, busy = 0;
+  // three models at a time, in the order they were asked for: the pictures arrive over several frames instead of all in one
+  const next = () => { while (busy < 3 && wait.length) { busy++; wait.shift()().finally(() => { busy--; next(); }); } };
   const flatN = pixel([128, 128, 255], false), flatO = pixel([255, 215, 0], false);
   function textures(key) {
     let e = entries.get(key); if (e) return e;
@@ -87,20 +89,22 @@ export function loadExtModels(renderer, quality, ctx) {
     const apply = m => { m.map = e.map; m.normalMap = e.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = e.ormMap; };
     entries.set(key, e);
     // small things and soldiers carry 512 pictures; the low tier halves everything once more
-    decodeTextures(key, Math.min(size, quality === 'low' ? 256 : 4096), aniso).then(t => {
+    e.done = new Promise(ok => { wait.push(() => dead ? Promise.resolve(ok()) : decodeTextures(key, Math.min(size, quality === 'low' ? 256 : 4096), aniso).then(t => {
       if (!t) { e.failed = true; return; }
       if (dead) { t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose(); return; }
       const old = e.map; e.map = t.map; if (t.normalMap) e.normalMap = t.normalMap; if (t.ormMap) e.ormMap = t.ormMap; e.ready = true; e.own = t;
       try { renderer.initTexture(e.map); if (t.normalMap) renderer.initTexture(t.normalMap); if (t.ormMap) renderer.initTexture(t.ormMap); } catch (err) { /* uploaded on first draw instead */ }
       for (const m of mats) apply(m);
       old.dispose();
-    }).catch(err => { e.failed = true; console.warn('models-ext: pictures of ' + key + ' failed to decode', err); });
+    }).catch(err => { e.failed = true; console.warn('models-ext: pictures of ' + key + ' failed to decode', err); }).finally(ok)); }); next();
     return e;
   }
   return {
     quality, size, textures,
     /** start decoding ahead of time (the units a mission will show) */
     prewarm(keys) { for (const k of keys) if (fileOf(k)) textures(k); },
+    /** resolves when every picture asked for so far is there, or after ms milliseconds */
+    ready(ms = 2000) { return Promise.race([Promise.all([...entries.values()].map(e => e.done)), new Promise(ok => setTimeout(ok, ms))]); },
     dispose() { dead = true; for (const e of entries.values()) { e.map.dispose(); if (e.own) { if (e.own.normalMap) e.own.normalMap.dispose(); if (e.own.ormMap) e.own.ormMap.dispose(); } } entries.clear(); flatN.dispose(); flatO.dispose(); },
   };
 }

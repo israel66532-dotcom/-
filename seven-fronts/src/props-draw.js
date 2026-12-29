@@ -38,7 +38,7 @@ export function createProps(T, tier, mats, look, ctx) {
       mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; group.add(mesh); return { mesh, n: 0, was: 0 };
     }));
     const si = sets.length, rad = vars.map((vr) => vr.geo[0].boundingSphere.radius + vr.geo[0].boundingSphere.center.length() * 0.5);
-    sets.push({ name, pools });
+    sets.push({ name, pools, f: low && meta.coarse || 1 });
     for (let k = 0; k < items.length; k += 2) {
       const o = items[k] * PSTRIDE, v = items[k + 1], x = a[o], y = a[o + 1], z = a[o + 2];
       e.set(a[o + 7], a[o + 3], 0, 'YXZ'); q.setFromEuler(e); m4.compose(p.set(x, y, z), q, sc.set(a[o + 4], a[o + 5], a[o + 6]));
@@ -91,6 +91,14 @@ export function createProps(T, tier, mats, look, ctx) {
   }
 
 
+  /** further models in the same cells and levels: geo = [near, far], list = [{ x, y, z, m: Matrix4 array, c: [r, g, b], s }] */
+  function addModels(name, geo, mat, list, coarse = 1) {
+    const g = [geo[0], geo[0], geo[1] || geo[0]], b = geo[0].boundingSphere || (geo[0].computeBoundingSphere(), geo[0].boundingSphere), rad = b.radius + b.center.length() * 0.5, si = sets.length;
+    const mk = (x, l) => { const mesh = new THREE.InstancedMesh(x, mat, list.length); mesh.name = name + '-0-' + l; mesh.count = 0; mesh.visible = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage); mesh.castShadow = tier.decorShadow; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; group.add(mesh); return { mesh, n: 0, was: 0 }; };
+    const near = mk(g[0], 0), far = geo[1] ? mk(g[2], 2) : near; sets.push({ name, pools: [[near, near, far]], f: low ? coarse : 1 });
+    for (const it of list) { const key = Math.floor(it.z / CELL) * 4096 + Math.floor(it.x / CELL), r = rad * it.s; let c = cells.get(key); if (!c) cells.set(key, c = { x: (Math.floor(it.x / CELL) + 0.5) * CELL, z: (Math.floor(it.z / CELL) + 0.5) * CELL, y0: it.y, y1: it.y, r: 0, list: [] }); c.y0 = Math.min(c.y0, it.y); c.y1 = Math.max(c.y1, it.y); c.r = Math.max(c.r, r); c.list.push({ s: si, v: 0, x: it.x, y: it.y, z: it.z, r, m: it.m, c: it.c, br: 0 }); }
+    dirty = true;
+  }
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), last = new Float32Array(16).fill(NaN);
   function update(camera) {
     if (!sets.length || !camera) return;
@@ -109,7 +117,7 @@ export function createProps(T, tier, mats, look, ctx) {
       for (const it of c.list) {
         sp.center.set(it.x, it.y, it.z); sp.radius = it.r + MARGIN; if (!fr.intersectsSphere(sp)) continue;
         const dx = it.x - cx, dy = it.y - cy, dz = it.z - cz, k = it.r * zoom / Math.sqrt(dx * dx + dy * dy + dz * dz + 1); if (k < K0) continue;
-        const l = sets[it.s].pools[it.v][k > K2 ? 0 : k > K1 ? 1 : 2], i = l.n++;
+        const l = sets[it.s].pools[it.v][k > K2 * sets[it.s].f ? 0 : k > K1 * sets[it.s].f ? 1 : 2], i = l.n++;
         l.mesh.instanceMatrix.array.set(it.m, i * 16); l.mesh.instanceColor.array.set(it.c, i * 3);
       }
     }
@@ -133,5 +141,5 @@ export function createProps(T, tier, mats, look, ctx) {
     return removed;
   }
   function dispose() { for (const [t, m] of bound) if (t.unbind) t.unbind(m); for (const m of own) m.dispose(); for (const s of sets) for (const v of s.pools) for (const l of v) if (l) l.mesh.dispose(); }
-  return { propCount, propTris, update, clear, dispose };
+  return { propCount, propTris, update, clear, addModels, dispose };
 }

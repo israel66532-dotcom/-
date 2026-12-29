@@ -141,7 +141,7 @@ void main() {
 	float left = zone * exp( - f * 1.9 ) * 0.52 + open * 0.34 * smoothstep( 7.0, 0.5, sd );          // lace on the water after it
 	float swash = 0.10 + 0.09 * sin( ( t / T1 + warp / 6.2 ) * 6.2832 );
 	float edge = 1.0 - smoothstep( 0.02, 0.22 + swash * open, depth + ( fb - 0.5 ) * 0.16 );
-	float caps = open * calm * smoothstep( 0.86, 1.2, crest + ( nz.r - 0.5 ) * 1.5 ) * smoothstep( 18.0, 40.0, sd ) * wamp;
+	float caps = open * calm * smoothstep( 0.86, 1.2, crest + ( nz.r - 0.5 ) * 1.5 ) * smoothstep( 18.0, 40.0, sd ) * wamp * smoothstep( 0.5, 0.66, nz.b ) * ( 1.0 - smoothstep( 45.0, 130.0, cameraPosition.y ) );     // loose groups, gone from high up
 	float lace = max( left, caps * 0.75 ), foam = smoothstep( 1.0 - lace, 1.18 - 0.6 * lace, fm + 0.12 ) * smoothstep( 0.02, 0.16, lace );
 	foam = max( foam, smoothstep( 0.18, 0.62, roll * ( 0.55 + 0.75 * fm ) ) );
 	foam = max( foam, edge * mix( 1.0, 0.2, river ) * ( 0.45 + 0.55 * fb ) * ( 1.0 - 0.6 * lake ) );
@@ -155,8 +155,8 @@ void main() {
 		vec2 fw = vec2( sin( k.z ), cos( k.z ) ); float a = L - dot( q, fw ), b = abs( dot( q, vec2( fw.y, - fw.x ) ) );      // a: way behind the bow
 		if ( a < 0.0 ) continue;
 		float fade = exp( - a / ( L * 3.6 ) ), arm = b - a * 0.30 - L * 0.05, wd = 0.25 + a * 0.045;
-		float kel = exp( - arm * arm / ( wd * wd ) ) * fade * ( 0.55 + 0.45 * sin( a * 1.9 + b * 1.1 ) );
-		float ch = smoothstep( L * 0.24 + a * 0.05, 0.0, b ) * smoothstep( L * 1.6, L * 2.1, a ) * fade * 1.7 + smoothstep( L * 0.34, L * 0.2, b ) * smoothstep( L * 0.5, 0.0, a ) * 0.5;
+		float kel = exp( - arm * arm / ( wd * wd ) ) * fade * ( 0.62 + 0.5 * ( nz.a - 0.5 ) );
+		float ch = smoothstep( L * 0.24 + a * 0.05, 0.0, b ) * smoothstep( L * 1.6, L * 2.1, a ) * fade * 1.7 + smoothstep( 0.1 + a * 0.42, a * 0.2, b ) * smoothstep( L * 0.5, 0.0, a ) * smoothstep( 0.0, 0.4, a ) * 0.6;
 		foam = max( foam, smoothstep( 0.35, 0.95, max( kel, ch ) * ( 0.5 + 0.9 * fm ) ) * 0.9 );
 	}
 #endif
