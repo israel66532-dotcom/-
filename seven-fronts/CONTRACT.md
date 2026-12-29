@@ -98,12 +98,16 @@ life.js: `createLife(scene, world, sim, quality)` -> { update(dt, cam), dispose(
 Everything must also work in missions without `econ` (older theatres): then sim.econ is null and nothing of this shows, except alerts and news.
 
 ## Larger map and real cities (user request, binding)
-- Map size becomes per mission: `mission.size` (default 240), always a multiple of 120; 'isr' goes to 480 x 480, four times the area. Cell size stays 2, so nav is size/2 cells a side.
+- Map size becomes per mission: `mission.size` (default 240), always a multiple of 120; 'isr' goes to 720 x 720, nine times the area (480 was drawn to scale and the cities overlapped). Cell size stays 2, so nav is size/2 cells a side.
   Every module reads it: sim.size and sim.nav.N, world.size, never a literal 240, 120 or 14400. `cellOf` and fog arrays depend on it. Older theatres stay at 240 and must look and play as before.
-- Order: 1) every module supports `mission.size` while all missions are still 240; 2) each owner reports ready to the economy agent; 3) the economy agent switches 'isr' to 480, with all coordinates, in one step.
+- Order: 1) every module supports `mission.size` while all missions are still 240; 2) each owner reports ready to the economy agent; 3) the economy agent switches 'isr' to 720, with all coordinates, in one step.
 - Unit, building and road sizes do not grow: the added space is for bases, streets and manoeuvre.
 - Cities on 'isr': about 30 buildings in a large city (Tel Aviv, Jerusalem, Haifa, Be'er Sheva), about 25 in the others, along real streets. Streets are at least 6 units wide and passable for tanks; every city has two or more ways through.
   City layout is one deterministic function, `cityPlan(mission, i)` in src/cities.js (economy agent), returning { streets: [{ pts, w }], lots: [{ k, x, z, rot }] }. The sim places the buildings from it, the world paves the same streets, traffic uses them.
   City buildings are sim entities (`def.civ`): they block movement, can be hit, and count for the city's health. The view must draw them instanced: 250 of them must not mean 250 draw calls.
 - Around the headquarters and the two other bases: a free, level building area of about 70 x 70 each, airfield included.
 - Camera: maximum height and pan speed grow with the map; the minimap shows all of it.
+- Scale plan for 720 (starting point, a tidy grid; the real cities should look grown, not stamped): /tmp/claude-0/s/259554362446/scratchpad/sketch/big2.mjs, picture israel-big.jpg beside it.
+  City centres [x, z], size about 98 x 52: Kiryat Shmona 455,140; Haifa 352,214 (rot 15); Tel Aviv 306,316 (rot 25); Ariel 408,316; Jerusalem 430,404; Ashkelon 222,436 (rot 46); Kiryat Arba 388,484; Be'er Sheva 262,528; Eilat 316,660.
+  Bases, 70 x 70: north 434,244; headquarters 352,386; south 352,582. Known flaws: headquarters touches Tel Aviv's corner, Haifa's northern corner is in the sea, Kiryat Shmona touches the border.
+- Budget at 720: nav 360 x 360; start-up at most twice today's; world GPU memory at most 1.5 times today's on each tier.
