@@ -10,3 +10,5 @@
 - Balance: pile 5000, load 180, money 10000, inc 43, bhp 7; ship pay and calls cut (ports ~30 % of the economy). DIFF.hard: dmg 1.1, inc 1.12, wave .92, money .95 (all theatres).
 - News keys from the sim: sea_attack, reserve, aid, bond, repair.
 - Tests: test/econ.mjs [real], test/sim.mjs [levels] [seed] [missions] [novice]; step max is CPU time.
+- Hard per theatre: mission.lv.hard in data.js (dmg, inc, wave, money, bar, salvo); base values in DIFF. Tuning tools: many.sh, sum.sh, setlv.py (scratchpad econ/).
+- isr: comeback (help when a base falls or HQ < 50 %, max 3) and truce at 35 min (share .55 of enemy sites); hard in older theatres: truce at 20 min. Sim.course(). News keys basefall, comeback, truce_soon.

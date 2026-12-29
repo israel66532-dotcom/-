@@ -119,3 +119,33 @@ At normal play height, by day and by night, a player must know at a glance which
 - Enemy buildings: their own darker look, with the enemy's team colour.
 The interface repeats it: different minimap marks (shape as well as colour), and a hover label with the name and kind. Civil buildings never look like something the player can command.
 Models that their authors declare as AI-made are not used (user decision): replace the ones already in, and list them in public/CREDITS.txt no longer.
+
+## Front and home front, sides' colours, skyline and sea (user request of 29 December, binding; overrides earlier text where they differ)
+Reference for the look: /tmp/claude-0/s/259554362446/scratchpad/ref/coast-city.jpg (a video still the user sent: an aerial view of a coastal metropolis; a reference for mood only, nothing in it is copied and none of its buildings is recreated).
+
+1. Front and home front are apart. No ground war and no tanks inside residential areas.
+   - Every city has a home-front zone: its streets and buildings plus a green belt of at least 12 units. `sim.zones = [{ n, poly:[[x,z],...] }]`, from one function in src/cities.js.
+   - Ground units of BOTH sides cannot enter a zone, and nothing military can be built in it. Orders into a zone go to its edge. Roads around the cities carry the army (wide enough for a column); no unit may ever be shut in.
+   - Enemy ground forces attack bases, outposts and fronts, never a city. Cities are threatened only from the air (rockets, missiles, drones), which air defence stops. Civil traffic stays in the zones and on the roads between them.
+   - Bases stand clearly away from cities, towards the fronts, with open land between (aim for 25 units or more). Enemy sites and armed cells stand in open land, not beside homes.
+   - Placement of a building in a zone shows the zone's edge and a short Hebrew reason ("אזור מגורים: אין בנייה צבאית").
+2. Sides' colours, clear at a glance on soldiers, vehicles, aircraft, ships and buildings, by day and night:
+   | side | key | colour |
+   |---|---|---|
+   | Israel | il | strong blue #1e6bff |
+   | USA | us | white with navy #dfe8ff / #1b2f6b |
+   | Gaza | gaza | green #18a83f |
+   | Lebanon | leb | yellow #f5c400 |
+   | Syria | syr | red #d9232e |
+   | cells in the hills | cells | orange #ff7a1a |
+   | Iraq | irq | magenta #c03bb0 |
+   | Yemen | yem | orange #ff7a1a |
+   | Iran | irn | purple #7b3fe0 |
+   Plain colours only: no emblem of any organisation. The palette belongs to the entity (`e.pal`, set by the sim from its front), not to the mission, so on 'isr' each front has its own colour.
+   Carried by real paint, not by a glow over everything: about a quarter to a third of what is seen from above (turret top, hull panels, helmet and vest, wing and tail bands, roof fields, flags, gate, wall stripes) in the full colour; the rest keeps its real material. Civil things never carry a side's colour.
+   Interface: minimap marks, health bars, selection ring and names use the same table (one export, SIDES in src/data.js).
+3. Skyline: Tel Aviv gets a real high-rise district near the shore: 9 to 12 towers of at least 5 different generic designs (round pale tower, dark glass slabs, a tapering one, curved balconies), among dense blocks; Haifa and Jerusalem fewer. Generic buildings only, no recreated landmark. Wide sandy beach with breakwaters, promenade, umbrellas and bathers.
+4. Light and view: sunlit, clean and bright, clear edges, readable from play height; no murk. Zooming in lowers the camera towards the horizon so that skyline, sea and haze show; zooming out returns to the view from above.
+5. Sea: turquoise over shallow sand, deep blue offshore, readable swell, breaking waves and foam lines at the beach, wet sand, sun glitter and sky reflection, wakes behind ships. Unexplored sea is a light haze, not a black stain.
+
+Owners: zones, layout, rules, SIDES, e.pal = economy agent. Terrain, streets, beach, breakwaters, green belts, base yards = map agent. Sea, light, haze, camera, fog of war look = light agent (including the camera in src/main.js for this task). Towers and building paint = buildings agent. Paint on vehicles, soldiers, aircraft, ships, rings and bars in src/view.js = vehicles agent. Minimap and texts = Claude in the main session.
