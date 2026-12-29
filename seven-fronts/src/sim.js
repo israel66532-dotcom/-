@@ -129,6 +129,7 @@ export class Sim {
     us.forEach((u, i) => { const p = [clamp(s[i][0], 2, this.size - 2), clamp(s[i][1], 2, this.size - 2)]; if (add && u.o !== 'idle' && u.o !== 'hold') (u.wq ||= []).push([o, ...p]); else { u.wq = null; this.go(u, p[0], p[1], o); } });
   }
   go(u, x, z, o) {
+    u.back = null; u.auto = 0;
     if (u.jobs) u.jobs.length = 0;
     if (!u.def.alt && u.lay === 'land') [x, z] = this.outside(x, z); u.o = o; u.tgt = null; u.dest = [x, z]; u.sub = null; u.stuck = 0;
     if (u.kind === 'jet') { if (u.st === 'park' && u.arm > 0) { u.o = 'idle'; return; } u.st = u.st === 'park' ? 'out' : 'out'; u.loit = 14; return; }
@@ -136,8 +137,8 @@ export class Sim {
     this.ask(u, x, z);
   }
   ask(u, x, z) { u.want = [x, z]; if (!u.pend) { u.pend = true; this.pathQ.push(u); } }
-  attack(us, t, add) { for (const u of us) { if (u.dead || u.isB || u.def.trade || !(u.def.w || u.def.suicide)) continue; if (u.def.w && u.def.w.type !== 'bomb' && !this.canHit(u.def.w, t)) continue; if (u.jobs) u.jobs.length = 0; u.wq = null; u.o = 'attack'; u.tgt = t; u.path = null; u.rp = 0; u.stuck = 0; if (u.kind === 'jet' && !(u.st === 'park' && u.arm > 0)) u.st = 'out'; } }
-  stop(us, hold) { for (const u of us) if (!u.isB && !u.dead && !u.def.trade) { u.o = hold ? 'hold' : 'idle'; u.path = null; u.tgt = null; u.wq = null; u.want = null; if (u.jobs) u.jobs.length = 0; if (u.kind === 'jet' && u.st === 'out') u.st = 'rtb'; } }
+  attack(us, t, add) { for (const u of us) { if (u.dead || u.isB || u.def.trade || !(u.def.w || u.def.suicide)) continue; if (u.def.w && u.def.w.type !== 'bomb' && !this.canHit(u.def.w, t)) continue; if (u.jobs) u.jobs.length = 0; u.wq = null; u.back = null; u.auto = 0; u.o = 'attack'; u.tgt = t; u.path = null; u.rp = 0; u.stuck = 0; if (u.kind === 'jet' && !(u.st === 'park' && u.arm > 0)) u.st = 'out'; } }
+  stop(us, hold) { for (const u of us) if (!u.isB && !u.dead && !u.def.trade) { u.o = hold ? 'hold' : 'idle'; u.back = null; u.auto = 0; u.path = null; u.tgt = null; u.wq = null; u.want = null; if (u.jobs) u.jobs.length = 0; if (u.kind === 'jet' && u.st === 'out') u.st = 'rtb'; } }
   harvest(us) { for (const u of us) if (u.def.role === 'truck') { u.o = 'harvest'; u.path = null; u.src = null; } }
   assist(us, b) { if (this.selfHeals(b)) { this.on('msg', 'מתקנים כאן צוותים אזרחיים, לא דחפור צבאי', 'bad', b); return; } for (const u of us) if (u.jobs) { u.o = 'build'; u.jobs = [b]; u.path = null; u.want = null; } }
 
@@ -209,10 +210,21 @@ export class Sim {
     if (t.team === 0 && this.up.armor) a *= .8; if (t.def.hard && vs !== 'bomb') a *= t.def.hard; if (t.vet) a *= 1 - t.vet * .06;
     if (a <= 0) return; if (t.def.econ || t.def.trade) { this.econ.hit(t, a, src); return; } t.hp -= a; const first = this.t - t.hitT > 12; t.hitT = this.t; this.heat = Math.min(1, this.heat + (t.team === 1 ? .012 : .02));
     if (t.team === 0 && first) this.on('hit', t);
+    if (t.team === 0 && src && src.team === 1 && !src.dead) this.answer(t, src);
     if (t.team === 1 && src && !src.dead && !t.isB && t.def.w && src.team === 0) this.rouse(t, src);
     if (t.hp <= 0) this.kill(t, src);
   }
   rouse(t, src) { if (this.t - (t.rz || -9) < 4) return; this.near(t.x, t.z, 16, u => { if (u.team === 1 && !u.isB && u.def.w && (u.o === 'idle' || u.o === 'hold')) { u.rz = this.t; if (hyp(src.x - u.x, src.z - u.z) < 55 && !src.def.alt) this.go(u, src.x, src.z, 'amove'); } }); t.rz = this.t; }
+  // whoever hits us shows himself for a few seconds, and soldiers and vehicles that stand idle nearby go for him, not far, and come back afterwards
+  answer(t, src) {
+    if (!src.def.launch && this.t - (src.shown ?? -9) > 1.2) { src.shown = this.t; this.scans.push({ x: src.x, z: src.z, r: src.r + 5, until: this.t + 5 }); this.fogT = 0; }
+    if (src.def.alt || this.t - (t.rz ?? -9) < 2) return; t.rz = this.t;
+    this.near(t.x, t.z, 14, u => {
+      if (u.team || u.isB || u.dead || u.o !== 'idle' || u.tgt || u.def.alt || u.kind === 'ship' || !u.def.w || u.def.stealth || !this.canHit(u.def.w, src)) return;
+      const d = this.dist(u, src); if (d <= u.def.w.range || d > u.def.w.range + 26 || u.def.w.min) return;
+      u.back ||= [u.x, u.z]; u.o = 'attack'; u.tgt = src; u.path = null; u.rp = 0; u.stuck = 0; u.auto = 1;
+    });
+  }
   splash(x, z, r, amt, vs, team, src) { const hit = []; this.near(x, z, r, (e, d) => { if (e.def.alt && !(e.kind === 'jet' && e.st === 'park')) return; if (e.team !== team || e.team === 2) hit.push([e, d]); }); for (const [e, d] of hit) if (e.team !== team) this.dmg(e, amt * (1 - .6 * Math.max(0, d) / r), vs, src); }
   kill(t, src) {
     if (t.dead) return; this.remove(t); const big = t.isB ? 5 + t.r * .7 : t.kind === 'inf' ? 0 : t.kind === 'ship' ? 6 : 3.6;
@@ -369,11 +381,11 @@ export class Sim {
     if (u.tgt && w && u.o !== 'attack' && !this.okTgt(u, u.tgt)) u.tgt = null;
     let mv = false;
     switch (u.o) {
-      case 'idle': case 'hold': if (u.home && this.m.grand && !u.tgt && hyp(u.x - u.home[0], u.z - u.home[1]) > 12) { this.go(u, u.home[0], u.home[1], 'move'); break; } if (u.tgt) { if (!this.engage(u, u.tgt, dt) && u.o === 'idle' && u.team === 1 && !u.path && !u.tgt.isP) this.go(u, u.tgt.x, u.tgt.z, 'amove'); } if (d.role === 'builder') this.idleBuilder(u); if (d.role === 'truck' && this.t - (u.idleT ||= this.t) > 6) { u.idleT = 0; u.o = 'harvest'; } break;
+      case 'idle': case 'hold': if (u.back && !u.tgt && u.o === 'idle' && this.t - u.hitT > 4) { const b = u.back; u.back = null; u.auto = 0; if (hyp(u.x - b[0], u.z - b[1]) > 5) { this.go(u, b[0], b[1], 'move'); break; } } if (u.home && this.m.grand && !u.tgt && hyp(u.x - u.home[0], u.z - u.home[1]) > 12) { this.go(u, u.home[0], u.home[1], 'move'); break; } if (u.tgt) { if (!this.engage(u, u.tgt, dt) && u.o === 'idle' && u.team === 1 && !u.path && !u.tgt.isP) this.go(u, u.tgt.x, u.tgt.z, 'amove'); } if (d.role === 'builder') this.idleBuilder(u); if (d.role === 'truck' && this.t - (u.idleT ||= this.t) > 6) { u.idleT = 0; u.o = 'harvest'; } break;
       case 'move': if (u.tgt && w && !['inf'].includes(u.kind)) this.engage(u, u.tgt, dt); mv = true; break;
       case 'amove': if (u.tgt) { if (this.engage(u, u.tgt, dt)) { u.sp *= .7; u.stuck = 0; break; } if (d.alt || w.min && this.dist(u, u.tgt) < w.min) { mv = true; break; } } mv = true; break;
       case 'attack': {
-        const t = u.tgt; if (d.suicide && t && !t.dead) { this.harop(u, t); return; } if (!this.okTgt(u, t)) { u.tgt = null; u.o = u.dest && u.was === 'amove' ? 'amove' : 'idle'; u.path = null; break; }
+        const t = u.tgt; if (u.auto && u.back && hyp(u.x - u.back[0], u.z - u.back[1]) > 34) { u.tgt = null; u.o = 'idle'; u.path = null; u.hitT = -9; break; } if (d.suicide && t && !t.dead) { this.harop(u, t); return; } if (!this.okTgt(u, t)) { u.tgt = null; u.o = u.dest && u.was === 'amove' ? 'amove' : 'idle'; u.path = null; break; }
         if (this.engage(u, t, dt)) { u.path = null; u.sp *= .7; u.stuck = 0; } else { if ((u.rp -= dt) <= 0) { u.rp = 1.3; if (w.min && this.dist(u, t) < w.min) { const a = Math.atan2(u.x - t.x, u.z - t.z); this.route(u, u.x + Math.sin(a) * 10, u.z + Math.cos(a) * 10); } else this.route(u, t.x, t.z); } this.follow(u, dt); } break;
       }
       case 'build': this.building(u, dt); break;
@@ -489,9 +501,11 @@ export class Sim {
     for (let k = 0, L = this.cityL; k < L.length; k++) V[L[k]] = 2;
   }
   fog() {
+    // our soldiers, vehicles, ships and army buildings see twice as far as their table value, aircraft half as far again: nobody is shot at from the dark
+    const eye = d => d.civ || d.econ || d.trade || d.neutral ? 1 : d.alt ? 1.5 : 2;
     const V = this.vis, N = this.nav.N; V.set(this.seen); this.fogCity(); const sand = this.m.weather === 'sand' ? .85 : 1;
     const disc = (x, z, r) => { r /= CELL; const X = x / CELL, Z = z / CELL, z0 = Math.max(0, Math.ceil(Z - r - .5)), z1 = Math.min(N - 1, Math.floor(Z + r - .5)); for (let b = z0; b <= z1; b++) { const w = Math.sqrt(Math.max(0, r * r - (b + .5 - Z) ** 2)), a0 = Math.max(0, Math.ceil(X - w - .5)), a1 = Math.min(N - 1, Math.floor(X + w - .5)); for (let a = a0; a <= a1; a++) { V[b * N + a] = 2; this.seen[b * N + a] = 1; } } };
-    for (const e of this.ents) if (e.team === 0 && !e.dead && e.city === undefined) disc(e.x, e.z, e.built < 1 ? 8 : (e.def.sight || 14) * sand); this.scans = this.scans.filter(q => q.until > this.t); for (const q of this.scans) disc(q.x, q.z, q.r);
+    for (const e of this.ents) if (e.team === 0 && !e.dead && e.city === undefined) disc(e.x, e.z, e.built < 1 ? 8 : (e.def.sight || 14) * eye(e.def) * sand); this.scans = this.scans.filter(q => q.until > this.t); for (const q of this.scans) disc(q.x, q.z, q.r);
     for (const e of this.ents) if (e.isB && !e.spot && V[this.nav.cell(e.x, e.z)] === 2) e.spot = true;
   }
   goals() {

@@ -1,0 +1,11 @@
+// Sight and answering fire: a unit sees twice as far as its table value, an attacker shows himself, an idle tank answers and returns.   node test/sight.mjs
+import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS } from '../src/data.js'; import { flatWorld } from './sim.mjs';
+let bad = 0; const ok = (c, t) => { console.log(c ? 'ok  ' : 'FAIL', t); if (!c) bad++; };
+const mk = () => { const m = MISSIONS.find(m => m.id === 'gaza'), s = new Sim({ mission: m, diff: 'normal', world: flatWorld(m), seed: 5 }); s.ents = s.ents.filter(e => { if (e.isB) return e.team === 0 && e.k === 'hq' || e.def.civ; s.remove(e); return false; }); s.goals = () => {}; return s; };
+const spot = s => { for (let x = 60; x < 200; x += 6) for (let z = 40; z < 200; z += 6) if (Math.hypot(x - s.hq.x, z - s.hq.z) > 85 && [-8, 0, 20, 40, 60].every(a => s.nav.free(x + a, z, 'land') && !s.zoneAt(x + a, z))) return [x, z]; throw Error('no free ground'); };
+{ const s = mk(), [x, z] = spot(s); s.addU('merkava', x, z, 0); s.fog(); ok(s.see(x + 50, z), 'a tank sees 50 units ahead'); ok(!s.see(x + 60, z), 'but not 60'); }
+{ const s = mk(), [x, z] = spot(s), a = s.addU('merkava', x, z, 0), k = s.addU('t72', x + 40, z, 1); k.o = 'hold'; s.fog(); for (let i = 0; i < 20; i++) s.step(.05); ok(a.o === 'idle' && !a.tgt, 'an idle tank stays when nobody shoots'); s.dmg(a, 10, 'ap', k); ok(a.o === 'attack' && a.tgt === k, 'hit from beyond its range, it goes for the shooter');
+  let n = 0; while (!k.dead && n++ < 3000) s.step(.05); ok(k.dead, 'and destroys him'); for (let i = 0; i < 900; i++) s.step(.05); ok(Math.hypot(a.x - x, a.z - z) < 7, 'then returns to its place: ' + Math.hypot(a.x - x, a.z - z).toFixed(1)); }
+{ const s = mk(), [x, z] = spot(s), a = s.addU('merkava', x, z, 0), g = s.addU('grad', x + 60, z, 1); g.o = 'hold'; g.def = UNITS.grad; s.fog(); ok(!s.see(g.x, g.z), 'a launcher 60 away is hidden'); s.dmg(a, 5, 'he', g); s.step(.05); s.step(.05); ok(s.see(g.x, g.z), 'after its hit it is seen'); g.cd = 999; for (let i = 0; i < 160; i++) s.step(.05); }
+{ const s = mk(), [x, z] = spot(s), a = s.addU('merkava', x, z, 0), k = s.addU('t72', x + 40, z, 1); k.o = 'hold'; s.stop([a], true); s.dmg(a, 10, 'ap', k); ok(a.o === 'hold', 'a tank told to hold does not leave'); }
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
