@@ -33,3 +33,11 @@ npm start
 - `tools/` holds the work logs (`PROGRESS.md` per area) and the asset conversion scripts. Their paths point to the cloud machine and must be adapted. The raw downloads are not in the repository; every source is in `public/CREDITS.txt`.
 - Assets: only CC0, public domain or CC BY, credited, and none declared as AI-made by its author. No real people, logos, blood, recreated landmarks or real base layouts; civilians are never targets; the alert is our own design, not the official one.
 - First thing to do on a machine with a graphics card: measure frame rate on isr at each quality level (settings, show FPS), by day and by night, and tune.
+
+## State after version 0.9.5 (29 December)
+- Released: installer 0.9.5 and the browser version, both from the same build (quality low is the real product: the user's PC has Intel UHD 730 graphics, 16 GB RAM).
+- Checked on that build, low: smoke of all 8 theatres, zones, rules, econ and governor tests, four battles in a row (texture memory 206 to 249 MB in battle, 348 MB back in the menu, no growth).
+- Worst views on low: Tel Aviv 404k triangles, headquarters 415k, Gaza front 474k (limit 500k).
+- Never checked: frame rate on a real graphics chip, the installer on real Windows, medium and high quality after the last changes, isr at night, sound by ear.
+- Known leftovers: the northern base falls after 7 to 10 minutes without reinforcement; irq on hard is slightly easy; ship lanes touch the shore in a few points; `View.side()` (side marker ring) is unused.
+- Installer: the root `package.json` says 1.0.0; the packed version number was set to 0.9.5 at packing time.
