@@ -21,6 +21,9 @@ function graphOf(world, sim) {
   const lines = []; for (const r of world.roads || []) if (r.kind !== 'patrol' && r.pts.length > 1) lines.push({ pts: r.pts, w: r.w, k: r.kind });
   const S = world.size, own = lines.some(l => l.k === 'street');
   if (!own) for (const c of cityPlans(sim.m)) if (c) for (const s of c.streets) { const p = [s.pts[0]]; for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i], n = Math.max(1, Math.round(hyp(b[0] - a[0], b[1] - a[1]) / 2)); for (let j = 1; j <= n; j++) p.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); } lines.push({ pts: p, w: s.w, k: 'street' }); }
+  // a road ends at the fence of a site or building, not in its yard
+  const yard = sim.ents.filter(e => e.isB && !e.dead && e.team === 0 && e.def.s && (e.def.econ || !e.def.civ)).map(e => [e.x, e.z, Math.cos(e.h || 0), Math.sin(e.h || 0), e.def.s[0] / 2 + 1.6, e.def.s[1] / 2 + 1.6]), inYard = (x, z) => { for (const y of yard) { const a = x - y[0], b = z - y[1]; if (a * a + b * b < 260 && Math.abs(a * y[2] - b * y[3]) < y[4] && Math.abs(a * y[3] + b * y[2]) < y[5]) return true; } return false; };
+  for (let q = lines.length - 1; q >= 0; q--) { const l = lines[q]; if (!l.pts.some(p => inYard(p[0], p[1]))) continue; const runs = []; let run = []; for (const p of l.pts) if (inYard(p[0], p[1])) { if (run.length > 1) runs.push(run); run = []; } else run.push(p); if (run.length > 1) runs.push(run); lines.splice(q, 1, ...runs.map(pts => ({ pts, w: l.w, k: l.k }))); }
   // points of all lines in a coarse grid; lines that meet or cross share a node there
   const G = 6, cells = new Map(), key = (x, z) => (Math.floor(x / G) + 500) * 4096 + Math.floor(z / G) + 500, cut = lines.map(l => new Map([[0, -1], [l.pts.length - 1, -1]])), nodes = [];
   lines.forEach((l, q) => l.pts.forEach((p, i) => { const k = key(p[0], p[1]); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push([q, i, p]); }));
@@ -72,7 +75,8 @@ export function createLife(scene, world, sim, quality = 'high') {
   const alert = (x, z) => { for (const a of sim.alerts || []) if (hyp(a.x - x, a.z - z) < 62) return true; return false; };
   const war = (x, z) => { for (const f of foes) if (hyp(f[0] - x, f[1] - z) < f[2]) return true; return false; };
   function look() {
-    mob = []; foes = []; for (const e of sim.ents) { if (e.dead) continue; if (e.team === 1) { if (!e.def.fly) foes.push([e.x, e.z, e.isB ? 30 : 36]); } else if (!e.isB && !e.def.fly && e.kind !== 'ship' && hyp(e.x - C.x, e.z - C.z) < C.r + 20) mob.push(e); }
+    mob = []; foes = []; for (const e of sim.ents) { if (e.dead) continue; if (e.team === 1) { if (!e.def.fly && (e.isB ? e.spot : sim.see(e.x, e.z))) foes.push([e.x, e.z, e.isB ? 26 : 34]); }   // (only what the player sees: an empty street must not give a hidden cell away)
+      else if (!e.isB && !e.def.fly && e.kind !== 'ship' && hyp(e.x - C.x, e.z - C.z) < C.r + 20) mob.push(e); }
     for (const e of live) if (hyp(e.x - C.x, e.z - C.z) < C.r * 1.5 + e.len / 2) { e.hot = war(e.x, e.z); e.calm = alert(e.x, e.z); }
   }
 
@@ -91,7 +95,7 @@ export function createLife(scene, world, sim, quality = 'high') {
     return false;
   }
   function turn(c) {   // the next road at a crossing: mostly the way to the goal
-    const n = c.f ? c.e.b : c.e.a, N = G.nodes[n]; let L = N.out.filter(e => e !== c.e && !e.dead && !e.hot); if (!L.length) L = N.out.filter(e => e !== c.e && !e.dead); if (!L.length || c.g && c.g.D[n] < 1) { aim(c); if (!L.length) { c.f = !c.f; c.s = 0; return; } }
+    const n = c.f ? c.e.b : c.e.a, N = G.nodes[n]; let L = N.out.filter(e => e !== c.e && !e.dead && !e.hot); if (!L.length) L = N.out.filter(e => e !== c.e && !e.dead); if (!L.length || c.g && c.g.D[n] < 1) { if (!L.length && !seen(c.x, c.z, 4)) { c.on = false; return; } aim(c); if (!L.length) { c.f = !c.f; c.s = 0; return; } }
     let b = L[R() * L.length | 0]; if (c.g && R() < 0.9) { const v = e => c.g.D[e.a === n ? e.b : e.a] + e.len; for (const e of L) if (v(e) < v(b)) b = e; } c.s = 0; c.f = b.a === n; c.e = b;
   }
   let near = [];
@@ -109,7 +113,7 @@ export function createLife(scene, world, sim, quality = 'high') {
       c.hold = false; for (const u of mob) { const dx = u.x - c.x, dz = u.z - c.z, f = dx * c.dx + dz * c.dz, r = Math.abs(-dx * c.dz + dz * c.dx); if (f > -2 && f < 9 && r < 3.2) { o += 0.9; v = Math.min(v, f < 5 ? 0 : 2); if (f < 3.4 && r < 2.2) c.hold = true; } }
       if (c.hold && !seen(c.x, c.z, 4)) { c.on = false; continue; }
       if (e.calm) { o = e.w / 2 + 0.35; const mid = e.len < 14 || c.s > 6 && e.len - c.s > 6; v = c.stop > 0.8 && mid ? 0 : Math.min(v, 3); if (c.stop < 0.8 || mid) c.stop += dt * (0.6 + c.top * 0.4); } else if (c.stop > 0) { c.stop = c.stop > 1 ? 1 : c.stop - dt * 0.5 * c.top; v = 0; }
-      c.v += clamp(v - c.v, -9 * dt, 3.2 * dt); if (c.v < 0) c.v = 0; c.o += clamp(o - c.o, -1.2 * dt, 1.2 * dt); c.s += c.v * dt; if (c.s >= e.len) turn(c);
+      c.v += clamp(v - c.v, -9 * dt, 3.2 * dt); if (c.v < 0) c.v = 0; c.o += clamp(o - c.o, -1.2 * dt, 1.2 * dt); c.s += c.v * dt; if (c.s >= e.len) { turn(c); if (!c.on) continue; }
       spot(c, c.s, c.o); const k = 1 - Math.exp(-dt * (2.5 + c.v * 0.55)), ox = c.x, oz = c.z; c.x += (c.tx - c.x) * k; c.z += (c.tz - c.z) * k; const mx = c.x - ox, mz = c.z - oz;
       if (mx * mx + mz * mz > 1e-7) { const w = mx * c.dx + mz * c.dz < 0 ? Math.atan2(c.dx, c.dz) : Math.atan2(mx, mz); c.h += clamp(angd(c.h, w), -3.4 * dt, 3.4 * dt); }
     }

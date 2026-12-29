@@ -29,7 +29,7 @@ export function trimStreets(pl, streets) {
   };
   const J = meet();
   for (const s of streets) {
-    const own = J.flatMap((q) => q.arms.filter((r) => r[0] === s).map((r) => r[1])).sort((a, b) => a - b), n = s.pts.length >> 1; if (!own.length) continue;
+    const own = J.flatMap((q) => q.arms.filter((r) => r[0] === s).map((r) => r[1])).sort((a, b) => a - b), n = s.pts.length >> 1; if (!own.length || s.w >= 8) continue;      // (the wide streets lead out of the city, the country roads take over there)
     const reach = halfStreet(s.w), served = (from, to) => { // the farthest point of a stub that a building looks at
       let far = from; const st = Math.sign(to - from); if (!st) return from;
       for (const l of pl.lots) { const q = lotSize(l); let bd = 1e9, bi = from; for (let i = from; i !== to + st; i += st) { const d = Math.hypot(s.pts[i * 2] - l.x, s.pts[i * 2 + 1] - l.z); if (d < bd) { bd = d; bi = i; } } if (Math.abs(bi - from) > reach + 1.5 && bi !== to && bd < q[1] / 2 + reach + 2 && Math.abs(bi - from) > Math.abs(far - from)) far = bi; }

@@ -370,7 +370,7 @@ function composeMoving(F, arr) {
   for (let i = 0; i < n; i++) {
     const x = arr[i * 4], z = arr[i * 4 + 1], dx = arr[i * 4 + 2], dz = arr[i * 4 + 3], l = Math.hypot(dx, dz);
     if (!Number.isFinite(x + z) || !(l > 1e-6)) continue;
-    stampBeam(F, x, z, dx / l, dz / l, LAMP_HEAD, 0.6);
+    stampBeam(F, x, z, dx / l, dz / l, LAMP_HEAD, 1.05);
   }
   F.tex.needsUpdate = true; F.moving = n; F.lastMoving = n ? arr : null;
 }

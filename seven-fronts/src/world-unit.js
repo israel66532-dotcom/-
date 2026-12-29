@@ -120,7 +120,7 @@ const FRAG_COLOR = /* glsl */`
 		else { bl -= wBldP.x; bA = textureGrad( wBA1, vec3( vBUv, bl ), wBdx, wBdy ); bN = textureGrad( wBN1, vec3( vBUv, bl ), wBdx, wBdy ); }
 #ifdef W_PRP
 		// wire mesh thinner than a pixel: keep its share of the pixels instead of losing it to the mip levels
-		if ( bA.a < 0.09 + 0.86 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+		if ( bA.a < 0.06 + 0.7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
 #else
 		if ( bA.a < 0.5 ) discard;
 #endif

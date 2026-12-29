@@ -121,6 +121,44 @@ removed or separated, resized, colours re-graded, lettering and printed marks pa
 Outlines of the "Tiny Yerevan" buildings: (c) OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright
 Inside "Pepper Crate" and "Crate of Pears": "Paprika" by nedo, https://skfb.ly/ZFNY ; "Red Pepper 3D Scan - Artec Spider" by CIMtech Inc., https://skfb.ly/E6vQ ; "Red Pear #1" by mjkzz, https://skfb.ly/6TDWo ; "Simple Crate" by Blender3D, https://skfb.ly/6zswK ; all CC BY 4.0
 
+[Scenery props]
+Scenery (ruins, rubble, fences, field walls, boats, street furniture, energy and port pieces) is assembled from parts of the models listed
+here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ , CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was
+modified for the game: polygon count reduced, pieces removed or separated, resized, colours re-graded, textures repacked into shared sheets.
+Further pieces come from the models listed under [Buildings and props]; parked cars from those under [Civil life].
+"400Kv Transmission Tower Low Poly Model" by manh21, https://sketchfab.com/3d-models/400kv-transmission-tower-low-poly-model-675553d3b2004d72b68c04a5d147d0bd, CC BY 4.0, modified
+"Barrel 03" by Serhii Khromov, https://polyhaven.com/a/barrel_03, CC0 1.0, modified
+"Barrier & Traffic Cone Pack" by Sabri Ayeş, https://sketchfab.com/3d-models/barrier-traffic-cone-pack-23c4dfca76a24bf0b21894847867af2a, CC BY 4.0, modified
+"Broken concrete debris - low poly" by kemsui, https://sketchfab.com/3d-models/broken-concrete-debris-low-poly-284ab0cef4fd4e0dbc963da2e52341b0, CC BY 4.0, modified
+"Burned-out Cars" by Renafox, https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7, CC BY 4.0, modified
+"Bus Stop" by bloooob, https://sketchfab.com/3d-models/bus-stop-367bdb5ca8c745978410c6e3ffd9b910, CC BY 4.0, modified
+"Chain link fence pack (low poly game ready)" by TampaJoey, https://sketchfab.com/3d-models/chain-link-fence-pack-low-poly-game-ready-777e50cd6e5d4db99d70bf7b20370f7a, CC BY 4.0, modified
+"Circular Barbed Wire" by GameDevMoot, https://sketchfab.com/3d-models/circular-barbed-wire-b51abfa01a434fe2b619b7d9774c35a5, CC BY 4.0, modified
+"City Command Post — Intact and Destroyed" by xFORTUNAx, https://sketchfab.com/3d-models/city-command-post-intact-and-destroyed-5be5fac574704d65ac0707aa2f4874f7, CC BY 4.0, modified
+"Classic Park Bench (Low Poly)" by Berk Gedik, https://sketchfab.com/3d-models/classic-park-bench-low-poly-01a5b64427984632bb44242da3813bb1, CC BY 4.0, modified
+"Crashed Abandoned Car - Game Ready" by Rashad Ibrahimli, https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011, CC BY 4.0, modified
+"Crushed asphalt and concrete rubble small" by Оrрндп ЯТG, https://sketchfab.com/3d-models/crushed-asphalt-and-concrete-rubble-small-87687f3171cb4474b1885bfba33f1020, CC BY 4.0, modified
+"Destroyed_ House/Casa destruida" by JackSpector_Ink, https://sketchfab.com/3d-models/destroyed--housecasa-destruida-4e5b3acdec5e446b82e755189ecb86e0, CC BY 4.0, modified
+"Dry Stack Stone Wall Ruins" by belmontguy, https://sketchfab.com/3d-models/dry-stack-stone-wall-ruins-1d625891974c4eeb866ea1951d16fcc9, CC BY 4.0, modified
+"Fishing Boat" by masterjack20, https://sketchfab.com/3d-models/fishing-boat-649c006b72e748bf84e7cda011faaff2, CC BY 4.0, modified
+"Football set" by Mc1800p, https://sketchfab.com/3d-models/football-set-e9ecf5e168c0425181f4e917c43e75d3, CC BY 4.0, modified
+"Gas pipeline exhaust" by matousekfoto, https://sketchfab.com/3d-models/gas-pipeline-exhaust-d776892bdac040508f85965ff3cc5553, CC BY 4.0, modified
+"guardrail road" by danimow, https://sketchfab.com/3d-models/guardrail-road-76e85683d30c4e6ba35da370467b7aa6, CC BY 4.0, modified
+"lighthouse" by Lora, https://sketchfab.com/3d-models/lighthouse-dab98033118949728804bfc5f4076b8f, CC BY 4.0, modified
+"Military watchtower #1" by zachari-blinn, https://sketchfab.com/3d-models/military-watchtower-1-33bbf3553e464270867f70bede244982, CC BY 4.0, modified
+"Modular Industrial Pipes 01" by Jorge Camacho, https://polyhaven.com/a/modular_industrial_pipes_01, CC0 1.0, modified
+"Oil Pump Jack" by Machine Meza, https://sketchfab.com/3d-models/oil-pump-jack-73e9e419df5748ceb1bbbd333c5ce8d1, CC BY 4.0, modified
+"Old Boat" by donnichols, https://sketchfab.com/3d-models/old-boat-a9ce4ca0cac14f448c72bb94ad193437, CC BY 4.0, modified
+"Outdoor umbrella" by Khoa Nguyen, https://sketchfab.com/3d-models/outdoor-umbrella-258d0f6f96274a06b806e6f0ca399a8c, CC BY 4.0, modified
+"Power Line Pack" by CGMeller, https://sketchfab.com/3d-models/power-line-pack-9dd9b47ae5d347cfbba1e36217cc3d07, CC BY 4.0, modified
+"Rubble Pile - Photoscan (Optimized)" by Coozy, https://sketchfab.com/3d-models/rubble-pile-photoscan-optimized-5986d1487d9443b883d67b121c2c903c, CC BY 4.0, modified
+"Street Light" by KMB3D, https://sketchfab.com/3d-models/street-light-21964142d86b49df8ff93f94a1d0c91f, CC BY 4.0, modified
+"Utility Box 01" by James Ray Cock, https://polyhaven.com/a/utility_box_01, CC0 1.0, modified
+"Utility Box 02" by James Ray Cock, https://polyhaven.com/a/utility_box_02, CC0 1.0, modified
+"Wheelie_bin" by REAZ1, https://sketchfab.com/3d-models/wheelie-bin-9121cd7f2023446eb48c399bfb772f1b, CC BY 4.0, modified
+"Wind sleeve" by mira9, https://sketchfab.com/3d-models/wind-sleeve-3b99ba8bd6c6481687dcc95f2f861e42, CC BY 4.0, modified
+"Wind Turbine" by Shivansh Singh, https://sketchfab.com/3d-models/wind-turbine-285032402a8543ae8bf3e3c4d8c9f98a, CC BY 4.0, modified
+
 [Civil life]
 Merchant ships, small craft, cars, buses, lorries, farm machines and people (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/). Every model was
 modified for the game: polygon count reduced, resized, company names, numbers, plates and flags removed, textures re-baked into one sheet per file.
@@ -144,6 +182,9 @@ Elevation: SRTM terrain data courtesy of the U.S. Geological Survey (public doma
 AWS Open Data, https://registry.opendata.aws/terrain-tiles/ ; modified (averaged, reprojected, exaggerated).
 Ground colour: "Sentinel-2 cloudless 2016", EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus
 Sentinel data 2016), CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ; modified (reprojected, water removed, colours re-graded).
+World map of the campaign screen: "Blue Marble: Next Generation" with shaded relief and bathymetry, NASA Earth Observatory (Reto Stöckli),
+https://visibleearth.nasa.gov/collection/1484/blue-marble , served by NASA EOSDIS GIBS, https://gibs.earthdata.nasa.gov/ ; NASA imagery,
+public domain; modified (resized, cropped, sea colour calmed).
 
 [Effects]
 Explosions, fires, smoke, dust and missile trails use simulated image sequences released under CC0 by Unity Labs Paris (Thomas Iché),

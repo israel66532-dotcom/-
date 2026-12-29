@@ -181,8 +181,9 @@ export function buildProp(name, o = {}) {
 }
 // City building as ONE geometry for instanced drawing. far = false: the composed model; far = true: about 300 triangles, the body
 // (parts that carry a third level) on a plain foundation. null for unknown keys or when the library data is missing.
+const CIVIL = /^(house|vill|c[a-z])/;              // army and enemy models have moving parts and their own palette: never through here
 export function buildCity(key, far = false) {
-  if (!bextReady() || !BX[key]) return null;
+  if (!CIVIL.test(key) || !bextReady() || !BX[key]) return null;
   if (!far) { const m = buildExt(key, CITY_PAL, 14000); return m ? m.nodes[0].geo : null; }
   const make = () => {
     const m = BX[key](CITY_PAL), X = m.nodes[0][2].X || [], g = new G(), f = m.lot || [6, 6];

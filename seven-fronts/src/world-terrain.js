@@ -540,6 +540,9 @@ export function generateTerrain(mission, sunDir) {
   for (const q of mission.piles || []) near(q[0], q[1], 5.5, 40);      // roads go round supply piles and houses
   for (const h of houses) near(h[0], h[1], 5.5, 40);
   for (const s of sites) if (s.lot) { const e = pext(s) + 4; for (let cz = Math.max(0, (s.z - e) / 2 | 0); cz <= Math.min(NAV - 1, (s.z + e) / 2 | 0); cz++) for (let cx = Math.max(0, (s.x - e) / 2 | 0); cx <= Math.min(NAV - 1, (s.x + e) / 2 | 0); cx++) if (pdist(s, cx * 2 + 1, cz * 2 + 1) < 3.2) cost[cz * NAV + cx] = Infinity; }
+  // a base yard is the end of its road: nothing drives through it
+  const inArea = (x, z, m = 0) => { for (const a of mission.areas || []) if (Math.abs(x - a[1]) < a[3] / 2 + m && Math.abs(z - a[2]) < a[3] / 2 + m) return true; return false; };
+  if (mission.areas) for (let c = 0; c < NN; c++) if (inArea((c % NAV) * 2 + 1, ((c / NAV) | 0) * 2 + 1, 3)) cost[c] += 9;
   const cellOfXZ = (x, z) => clamp(z / CELL | 0, 0, NAV - 1) * NAV + clamp(x / CELL | 0, 0, NAV - 1);
   const roadCell = new Int16Array(NN).fill(-1);           // polyline index owning the cell
   const gArr = new Float32Array(NN), came = new Int32Array(NN), heap = new MinHeap(NN * 2);
@@ -581,13 +584,14 @@ export function generateTerrain(mission, sunDir) {
   const nn = nodes.length, inTree = new Uint8Array(nn), parent = new Int32Array(nn).fill(-1), best = new Float32Array(nn).fill(1e9);
   const edges = [];
   const civ = (n) => !!n.exit || (n.site && (n.site.civ || n.site.kind === 'player' || n.site.kind === 'town' || n.site.kind === 'vill' || n.site.kind === 'edge'));
+  const endN = nodes.map((n) => inArea(n.x, n.z)), far = (i, j) => (endN[i] || endN[j] ? 200 : 0);      // (nodes that are only ever the end of a road)
   inTree[0] = 1;
-  for (let i = 1; i < nn; i++) { best[i] = nodes[i].from ? (nodes[i].from === sites[0] ? 0 : 1e8) : Math.hypot(nodes[i].x - nodes[0].x, nodes[i].z - nodes[0].z); parent[i] = 0; }
+  for (let i = 1; i < nn; i++) { best[i] = nodes[i].from ? (nodes[i].from === sites[0] ? 0 : 1e8) : Math.hypot(nodes[i].x - nodes[0].x, nodes[i].z - nodes[0].z) + far(i, 0); parent[i] = 0; }
   for (let it = 1; it < nn; it++) {
     let bi = -1, bd = 1e10; for (let i = 0; i < nn; i++) if (!inTree[i] && best[i] < bd) { bd = best[i]; bi = i; }
     if (bi < 0) break; inTree[bi] = 1; edges.push([parent[bi], bi]);
     for (let i = 0; i < nn; i++) if (!inTree[i]) {
-      let d = Math.hypot(nodes[i].x - nodes[bi].x, nodes[i].z - nodes[bi].z);
+      let d = Math.hypot(nodes[i].x - nodes[bi].x, nodes[i].z - nodes[bi].z) + far(i, bi);
       if (nodes[i].from) d = nodes[i].from === nodes[bi].site ? 0 : 1e8;      // off-map stubs hang on their own site only
       else if (nodes[bi].exit) d = 1e8;
       if (d < best[i]) { best[i] = d; parent[i] = bi; }
@@ -597,10 +601,10 @@ export function generateTerrain(mission, sunDir) {
     const adj = nodes.map(() => []); for (const [a, b] of edges) { const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); adj[a].push([b, d]); adj[b].push([a, d]); }
     const cand = [];
     for (let a = 0; a < nn; a++) {
-      if (nodes[a].exit || nodes[a].from) continue;
+      if (nodes[a].exit || nodes[a].from || endN[a]) continue;
       const dist = new Float32Array(nn).fill(-1); dist[a] = 0; const st = [a];
       while (st.length) { const c = st.pop(); for (const [q, d] of adj[c]) if (dist[q] < 0) { dist[q] = dist[c] + d; st.push(q); } }
-      for (let b = a + 1; b < nn; b++) { if (nodes[b].exit || nodes[b].from) continue; const e = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); if (e > 26 && e < 100 && dist[b] / e > 2.3) cand.push([dist[b] / e, a, b]); }
+      for (let b = a + 1; b < nn; b++) { if (nodes[b].exit || nodes[b].from || endN[b]) continue; const e = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); if (e > 26 && e < 100 && dist[b] / e > 2.3) cand.push([dist[b] / e, a, b]); }
     }
     cand.sort((p, q) => q[0] - p[0]);
     const used = []; const maxLoops = clamp(Math.round(nn / 5), 1, 4);
@@ -617,7 +621,7 @@ export function generateTerrain(mission, sunDir) {
     for (let i = 0; i < nn; i++) if (civ(nodes[i])) { total++; for (let q = i; q >= 0; q = q === 0 ? -1 : parent[q]) cnt[q]++; }
     for (const e of edges) { const ch = parent[e[1]] === e[0] ? e[1] : parent[e[0]] === e[1] ? e[0] : -1; e[2] = ch >= 0 ? (cnt[ch] > 0 && total - cnt[ch] > 0) : (civ(nodes[e[0]]) && civ(nodes[e[1]])); }
   }
-  edges.sort((p, q) => (q[2] ? 1 : 0) - (p[2] ? 1 : 0));
+  edges.sort((p, q) => (q[2] ? 1 : 0) - (p[2] ? 1 : 0) || (endN[p[0]] || endN[p[1]] ? 1 : 0) - (endN[q[0]] || endN[q[1]] ? 1 : 0));
   const roads = [];   // {pts: Float32Array [x,z,...] 1 u apart, hs: Float32Array, type 1 dirt 2 asphalt, hw, ha, hb (end heights or NaN), ja, jb junction refs}
   function nearestOnRoads(x, z, maxD) {
     let bd = maxD * maxD, br = -1, bi = -1;

@@ -19,7 +19,7 @@ const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Colo
 const CIVIL = { main: 0xb9b2a2, dark: 0x6d685e, light: 0xd8d2c4, accent: 0x9a968c };
 const isCivil = d => !!(d && (d.civ || d.econ || d.neutral || d.trade)), palOf = pal => (pal === 'civ' ? CIVIL : PALS[pal]);
 const cache = new Map();
-export function model(key, pal) { const k = key + '|' + pal; let m = cache.get(k); if (!m) { try { m = MODELS.buildModel(key, palOf(pal)); } catch (e) { console.warn('view: no model for ' + key + ', plain block instead', e); m = null; } cache.set(k, m = m && m.nodes && m.nodes.length ? m : block(key)); } return m; }
+export function model(key, pal) { const k = key + '|' + pal; let m = cache.get(k); if (!m) { try { m = MODELS.buildModel(key, palOf(pal)); } catch (e) { if (!extModel(key)) console.warn('view: no model for ' + key + ', plain block instead', e); m = null; } cache.set(k, m = m && m.nodes && m.nodes.length ? m : block(key)); } return m; }
 // a key without any model yet: a plain concrete block of the footprint, so that nothing stops the game
 function block(key) {
   const d = Object.values(BLDS).find(b => b.model === key) || BLDS[key], [w, l] = d ? d.s : [1.6, 3], h = d ? 3 : 1.4, g = new THREE.BoxGeometry(w * .8, h, l * .8).toNonIndexed(), n = g.attributes.position.count; g.translate(0, h / 2, 0); g.deleteAttribute('uv');
@@ -102,6 +102,26 @@ export class View {
       nd.lods[1] = nd.far ? (this.world.quality === 'low' ? nd.far : g) : simplified(g, Math.max(1800, n * .4 | 0), .08, .012);   /* library houses bring their own far shell */ nd.lods[2] = nd.far || simplified(g, Math.max(500, n * .14 | 0), .3, .04);
     }
   }
+  // up to three points [x, y, z] on the roofs of a building kind, for its fires: the first on the highest roof, the others well apart.
+  // The surface is read from above on a half unit grid; a place counts when it is level with its surroundings (no masts, chimneys, tanks)
+  roofOf(rm) {
+    const src = rm.nodes[0].lods[0].attributes.position; if (rm.roof && rm.roofSrc === src) return rm.roof; rm.roofSrc = src; const D = .5, N = 72, H = new Float32Array(N * N).fill(-9), T = [];
+    for (const nd of rm.nodes) {
+      const g = nd.lods[0], P = g.attributes.position, ix = g.index, n = ix ? ix.count : P.count;
+      for (let i = 0; i < n; i += 3) {
+        for (let k = 0; k < 3; k++) { const v = ix ? ix.getX(i + k) : i + k; T[k * 3] = (P.getX(v) + nd.pos[0]) / D + N / 2; T[k * 3 + 1] = P.getY(v) + nd.pos[1]; T[k * 3 + 2] = (P.getZ(v) + nd.pos[2]) / D + N / 2; }
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = T, A = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(A) < 1e-6) continue;
+        for (let z = Math.max(0, Math.ceil(Math.min(az, bz, cz) - .5)); z < N && z + .5 <= Math.max(az, bz, cz); z++) for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - .5)); x < N && x + .5 <= Math.max(ax, bx, cx); x++) {
+          const u = ((x + .5 - ax) * (cz - az) - (cx - ax) * (z + .5 - az)) / A, v = ((bx - ax) * (z + .5 - az) - (x + .5 - ax) * (bz - az)) / A; if (u < 0 || v < 0 || u + v > 1) continue; const y = ay + u * (by - ay) + v * (cy - ay), j = z * N + x; if (y > H[j]) H[j] = y;
+        }
+      }
+    }
+    const C = []; let top = 0;
+    for (let z = 2; z < N - 2; z++) for (let x = 2; x < N - 2; x++) { const h = H[z * N + x]; if (h < .8) continue; let k = 0; for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) if (Math.abs(H[(z + j) * N + x + i] - h) < .55) k++; if (k > 19) { C.push([(x + .5 - N / 2) * D, h, (z + .5 - N / 2) * D]); top = Math.max(top, h); } }
+    const R = [], ok = C.filter(c => c[1] > top * .4);
+    while (R.length < 3 && ok.length) { let b = null, bs = -1; for (const c of ok) { const d = R.length ? Math.min(...R.map(r => Math.hypot(r[0] - c[0], r[2] - c[2]))) : 0, s = R.length ? (d < 1.8 ? -2 : d + c[1] * .4) : c[1] * 4 - Math.hypot(c[0], c[2]) * .5; if (s > bs) { bs = s; b = c; } } if (!b) break; R.push(b); }
+    return rm.roof = R.length ? R : [[0, rm.height * .5, 0]];
+  }
   dropLod(nd, i) { const g = nd.lods[i]; nd.lods[i] = null; if (!g || g === nd.lods[0] || g === nd.far) return; const b = this.gb.get(g); if (b) { this.bat.drop(b); this.gb.delete(g); } g.dispose(); }
   // transform holders of one model instance: { g, parts:[Object3D per node], n:{ name: Object3D }, rm }
   spawn(rm) {
@@ -181,7 +201,7 @@ export class View {
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {
         o.fxT = .16 + Math.random() * .1; const f = e.hp / e.mhp;
-        if (e.isB && e.built >= 1 && f < .55) { const a = e.id * 7.3, R = e.r * .4; fx.smokePuff(e.x + Math.cos(a) * R, e.y + o.h * .7, e.z + Math.sin(a) * R, 1.6 + (1 - f) * 2.4, .75, 2.6, 2.4); if (f < .33) fx.fire(e.x + Math.cos(a) * R, e.y + o.h * .55, e.z + Math.sin(a) * R, 1.5); }
+        if (e.isB && e.built >= 1 && f < .55) { const P = this.roofOf(o.rm), q = P[(e.id + (f < .18 ? o.fxN = (o.fxN | 0) + 1 : 0)) % P.length], S = Math.sin(e.h || 0), K = Math.cos(e.h || 0), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1], z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, 1.6 + (1 - f) * 2.4, .75, 2.6, 2.4); if (f < .33) fx.fire(x, y + .05, z, 1.5); }   // near the end it burns in several places
         else if (!e.isB && e.kind !== 'inf' && f < .45) fx.smokePuff(e.x, e.y + 1.4, e.z, 1.1, .7, 1.4, 2);
         if (e.kind === 'veh' && e.sp > 2.5) fx.dust(e.x - Math.sin(e.h) * e.r, g(e), e.z - Math.cos(e.h) * e.r, 1.1 + e.sp * .06); else if (e.kind === 'ship' && e.sp > 1) fx.wake(e.x, e.z, e.h, e.r);
       }
@@ -248,6 +268,7 @@ function poseOf(nodes) {
 // Render every model once into small images for the command cards. The procedural ones are ready when this returns; the
 // downloaded ones replace their entries in the same object a moment later (their pictures decode asynchronously).
 export function renderIcons(keys) {
+  keys = keys.filter(([k]) => !UNITS[k]?.trade);                                    // merchant ships are never built
   const S = 144, out = {}, cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'), box = new THREE.Box3();
   const stage = () => { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setSize(S, S, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 400), sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.position.set(-3, 5, 4); sc.add(sun, new THREE.HemisphereLight(0xdfe8ff, 0x7a6848, 1.7)); return { r, sc, cam }; };
   const shoot = (st, k, g) => { const { r, sc, cam } = st; g.rotation.y = BLDS[k] ? .55 : .85; sc.add(g); g.updateMatrixWorld(true); box.setFromObject(g); if (BLDS[k]) box.min.y = Math.max(box.min.y, -.3); const c = box.getCenter(V), sz = box.getSize(V2), R = Math.max(sz.x * .62, sz.y * .75, sz.z * .5), D = R / Math.tan(12 * Math.PI / 180) * 1.02; cam.position.set(c.x, c.y + D * .42, c.z + D * .91); cam.lookAt(c); r.render(sc, cam); cx.clearRect(0, 0, S, S); cx.drawImage(r.domElement, 0, 0); out[k] = cv.toDataURL('image/png'); sc.remove(g); };

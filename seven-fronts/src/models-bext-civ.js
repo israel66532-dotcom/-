@@ -111,7 +111,7 @@ BX.ctower = () => { const g = new G();
   plot(g, 10, 10);
   g.part('c_tower', [0, T, -0.4]);
   hedge(g, -4.6, 4.6, -1.2, 4.6); hedge(g, 1.2, 4.6, 4.6, 4.6); hedge(g, -4.65, 4.2, -4.65, -4.4); hedge(g, 4.65, 4.2, 4.65, -4.4);
-  return city(g, 18, [10, 10]); };
+  return city(g, 15.2, [10, 10]); };
 // shopping centre with its car park in front
 BX.cmall = () => { const g = new G();
   plot(g, 12, 10, M(0x3d3d3b, 6), { panel: 6 });

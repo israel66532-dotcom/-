@@ -221,10 +221,10 @@ export function makeLibraryFx(c) {
 
   function smokePuff(x, y, z, size, dark, life, rise) {
     // the callers send several puffs a second for one fire: about half of them, larger, make the same column
-    if (rnd() > 0.55) return;
+    if (rnd() > (dark > 0.6 && size > 2 ? 0.85 : 0.55)) return;
     // dark smoke is something burning: it stands as a column that is seen from the other end of the map
-    const col = dark > 0.6, k = col ? Math.max(0.7, thin()) : thin(), a = (col ? 0.3 - 0.27 * dark : 0.44 - 0.38 * dark) * (0.85 + 0.35 * rnd());
-    if (col) { life *= 1.9; rise *= 1.15; } else hang[0] += size * size * 0.5;
+    const col = dark > 0.6, k = col ? Math.max(0.7, thin()) : thin(), a = (col ? 0.22 - 0.2 * dark : 0.44 - 0.38 * dark) * (0.85 + 0.35 * rnd());
+    if (col) { life *= size > 2 ? 2.3 : 1.9; rise *= size > 2 ? 1.5 : 1.15; } else hang[0] += size * size * 0.5;
     const grow = col ? 1.5 : 1;
     sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()) * grow, 1.1, rise,
       a * (1 + 0.06 * dark), a, a * (1 - 0.05 * dark), (0.5 + 0.48 * dark) * (0.35 + 0.65 * k), 0, 0, 0);

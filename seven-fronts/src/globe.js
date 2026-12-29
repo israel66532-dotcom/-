@@ -1,9 +1,14 @@
-// Campaign world map: a relief-map globe in an operations-room palette.
+// Campaign world map: the Earth from NASA Blue Marble pictures (public domain, see public/CREDITS.txt), with sharper
+// pictures of the Middle East and the Levant; plain land and sea colours are shown until the pictures are decoded.
 // createGlobe(renderer, container, { onPick, onHover }) ->
 //   { setMissions, select, update, render, resize, setActive, dispose, offsetX }
 import * as THREE from 'three';
-import { feature, mesh } from 'topojson-client';
+import { feature, mesh, merge } from 'topojson-client';
 import world from 'world-atlas/countries-50m.json';
+
+import earthPic from '../assets/globe/earth.webp';
+import mideastPic from '../assets/globe/mideast.webp';
+import levantPic from '../assets/globe/levant.webp';
 
 const DEG = Math.PI / 180;
 const BG = 0x12150f;
@@ -84,41 +89,6 @@ const PLACES = [
   [34.3, 26.5, 'הים התיכון', 1, 1], [20.6, 38.3, 'ים סוף', 1, 2], [26.9, 51.4, 'המפרץ הפרסי', 1, 2],
   [41.6, 50.8, 'הים הכספי', 1, 3], [15.5, 62.5, 'הים הערבי', 1, 3], [43.3, 34.5, 'הים השחור', 1, 3],
 ];
-// climate / relief hints for the procedural shader: [lat, lon, radiusDeg, weight]
-const DESERT = [
-  [24, -6, 13, 1], [23, 9, 13, 1], [24, 24, 12, 1], [19, 12, 9, .8], [26, 30, 7, 1], [21, 31, 6, 1],
-  [23.5, 45.5, 11, 1.1], [19.5, 50, 7, 1.1], [29.3, 40, 6, 1], [33.2, 40.2, 4.2, .9], [30.2, 34.4, 2.4, 1], [30.3, 37.5, 3.5, 1],
-  [33, 55.5, 6, 1], [29, 60, 5, .9], [40.5, 61, 7, .9], [44, 62, 6, .7], [27.5, 68, 5.5, .9], [40, 86, 11, .9], [43, 104, 9, .8],
-  [-24.5, 132, 13, 1], [-23, 19, 7, .9], [-22, -69, 3.5, 1], [32, -111, 6.5, .9], [8.5, 47, 6, .8], [16, 44.5, 5, .6], [14.5, 20, 9, .45], [13, 0, 9, .35],
-];
-const GREEN = [
-  [32.7, 35.3, 1.1, 1.1], [34.3, 36.0, 1.0, 1.2], [36.2, 36.6, 1.6, 1], [41, 34, 5, 1], [38, 29, 3.5, .9], [42.3, 43.5, 3.2, 1.1],
-  [37, 51, 1.5, 1.6], [33.3, 44.4, 1.3, .7], [31.3, 47.2, 1.2, .7], [30.9, 31.1, 1.0, 1.6], [28.3, 30.9, .55, 1.5], [25.6, 32.5, .5, 1.3],
-  [9.5, 37.5, 5, 1.2], [15.2, 44.1, .9, .8], [18.3, 42.6, .8, .6], [45, 15, 12, 1], [52, 30, 14, 1], [20, 79, 9, .9], [25, 91, 7, 1.1],
-  [0, 22, 13, 1.2], [5, -3, 7, 1], [-5, -60, 17, 1.3], [16, 103, 10, 1], [0, 113, 10, 1], [35, -85, 11, .9], [55, -105, 16, .7],
-  [60, 90, 22, .8], [-20, 32, 9, .7], [-38, 145, 6, .9], [-40, -72, 5, 1], [33, 112, 12, .9], [36, 138, 5, 1], [34.5, 71, 2.5, .5],
-];
-const RUG = [
-  [36.4, 45.6, 1.9, 1], [34.6, 47.2, 1.9, 1], [32.8, 49.4, 1.9, 1], [31, 51.3, 1.9, 1], [29.2, 53.2, 1.9, .9], [27.7, 55.6, 1.6, .8],
-  [36.2, 52, 1.5, 1.1], [36.7, 49.2, 1.2, .9], [37.2, 31.5, 1.8, 1], [37.4, 35.6, 1.7, 1], [38.4, 40.4, 2.2, 1], [39.6, 43.6, 2.3, 1.1],
-  [42.8, 43.6, 1.6, 1.3], [41.9, 46.6, 1.4, 1.1], [40.6, 38, 2, .8], [34.0, 36.0, .5, 1], [33.4, 35.85, .35, .8],
-  [27, 37.2, 1.5, .8], [23.5, 39.8, 1.5, .8], [20.6, 41.4, 1.4, .9], [17.8, 43.2, 1.3, 1], [15.3, 44.1, 1.3, 1.1], [14.2, 46, 1.2, .6],
-  [23.2, 57.6, 1.1, 1], [28.6, 33.95, .65, 1], [9.5, 38.8, 4.2, .9], [13.3, 38.6, 2, .9], [26.5, 33.5, 1.2, .6],
-  [35.8, 70.5, 3.4, 1.2], [33.5, 76.5, 3.2, 1.3], [29.6, 83.5, 3.2, 1.3], [28, 90.5, 3.2, 1.3], [33.5, 88, 7, .6], [30.5, 67.5, 2.4, .8],
-  [37.6, 57.6, 1.6, .8], [33.5, 59.5, 2.6, .5], [42, 77, 3.8, 1], [48.5, 89, 3.6, .9], [46.5, 10, 2.4, 1.2], [43.4, 18.5, 2.2, .8],
-  [42, 23.5, 1.8, .7], [45.6, 25, 1.6, .7], [42.7, 0.5, 1.3, .9], [32, -5.5, 2.6, .9], [35.3, 3.5, 2.2, .7], [39, 22, 1.6, .7],
-  [-15, -72, 4, 1.2], [-28, -68, 4, 1.2], [-2, -78, 3, 1.1], [-40, -71.5, 3.2, 1], [8, -74, 2.5, .8],
-  [40, -107, 5, 1], [50, -118, 5, 1], [61, -145, 5, 1], [37, -119, 2, .9], [19, -99, 3.5, .7],
-  [64, 14, 3.6, .8], [58, 59.5, 2, .6], [-2, 35.5, 4.2, .6], [-29.5, 29, 2.6, .8], [36.5, 138, 2.2, .8], [-43.5, 170.5, 1.6, 1], [-5.5, 141, 3, .9],
-];
-function glslBlobs(name, list) {
-  let s = `float ${name}(vec3 p){float a=0.;\n`;
-  for (const [la, lo, r, w] of list) {
-    const v = ll(la, lo), k = 2 / (r * DEG * r * DEG);
-    s += `a+=${w.toFixed(2)}*exp((dot(p,vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)}))-1.)*${k.toFixed(1)});\n`;
-  }
-  return s + 'return a;}\n';
-}
 
 /* ------------------------------------------------------------ geodata */
 let GEO = null;
@@ -126,12 +96,12 @@ function geo() {
   if (GEO) return GEO;
   const land = feature(world, world.objects.land);
   const coast = mesh(world, world.objects.land);
-  const borders = mesh(world, world.objects.countries, (a, b) => a !== b);
-  const il = feature(world, world.objects.countries).features.find((f) => f.id === '376' || (f.properties && f.properties.name === 'Israel'));
-  // the highlight marks the playable Land of Israel theatre, which includes Judea and Samaria
-  const polys = (f) => (f ? (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) : []);
-  const js = polys(feature(world, world.objects.countries).features.find((f) => f.id === '275')).filter((p) => p[0][0][0] > 34.8);
-  const area = il && { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [...polys(il), ...js] } };
+  // the highlight marks the playable Land of Israel theatre: Israel with Judea and Samaria as one area, no line inside it
+  const all = world.objects.countries.geometries, il = all.find((g) => g.id === '376'), ps = all.find((g) => g.id === '275');
+  const js = !ps ? [] : (ps.type === 'Polygon' ? [ps.arcs] : ps.arcs).filter((arcs) => feature(world, { type: 'Polygon', arcs }).geometry.coordinates[0][0][0] > 34.8);
+  const inside = (a, b) => (a === il && b === ps) || (a === ps && b === il);
+  const borders = mesh(world, world.objects.countries, (a, b) => a !== b && !inside(a, b));
+  const area = il && { type: 'Feature', properties: {}, geometry: merge(world, [il, ...js.map((arcs) => ({ type: 'Polygon', arcs }))]) };
   return (GEO = { land, coast, borders, il: area });
 }
 
@@ -251,103 +221,33 @@ void main(){ vP = normalize(position); vUv = uv; gl_Position = projectionMatrix 
 
 const GLOBE_FS = `
 precision highp float;
-uniform sampler2D uMask; uniform vec3 uL; uniform vec3 uCam; uniform float uDetail;
+uniform sampler2D uMask, uEarth, uMid, uLev; uniform vec4 uMidR, uLevR; uniform vec3 uOn; uniform vec3 uL; uniform vec3 uCam;
 varying vec3 vP; varying vec2 vUv;
-vec3 h3(vec3 p){
-  p = vec3(dot(p,vec3(127.1,311.7,74.7)), dot(p,vec3(269.5,183.3,246.1)), dot(p,vec3(113.5,271.9,124.6)));
-  return -1. + 2.*fract(sin(p)*43758.5453123);
-}
-float gn(vec3 p){
-  vec3 i=floor(p), f=fract(p); vec3 u=f*f*f*(f*(f*6.-15.)+10.);
-  return mix(mix(mix(dot(h3(i),f), dot(h3(i+vec3(1,0,0)),f-vec3(1,0,0)),u.x),
-                 mix(dot(h3(i+vec3(0,1,0)),f-vec3(0,1,0)), dot(h3(i+vec3(1,1,0)),f-vec3(1,1,0)),u.x),u.y),
-             mix(mix(dot(h3(i+vec3(0,0,1)),f-vec3(0,0,1)), dot(h3(i+vec3(1,0,1)),f-vec3(1,0,1)),u.x),
-                 mix(dot(h3(i+vec3(0,1,1)),f-vec3(0,1,1)), dot(h3(i+vec3(1,1,1)),f-vec3(1,1,1)),u.x),u.y),u.z);
-}
-${glslBlobs('desertB', DESERT)}${glslBlobs('greenB', GREEN)}${glslBlobs('rugB', RUG)}
-float lod(float f, float fw){ return 1. - smoothstep(.16,.5,f*fw); }
-// ridged relief height, octaves faded by pixel footprint
-float height(vec3 p, float rug, float fw){
-  float s=0., a=.55, f=26.;
-  for(int i=0;i<5;i++){
-    float w = lod(f,fw);
-    if(w>0.){ float n = 1.-abs(gn(p*f+float(i)*7.3)); s += a*n*n*w; }
-    f*=2.07; a*=.52;
-  }
-  float roll = gn(p*17.+3.)*lod(17.,fw);
-  return s*rug + roll*.26*(.10+rug);
+// a regional picture laid over the world one: r = lon0, lat0, width, height in degrees, soft edge of 4 percent
+vec3 over(vec3 c, sampler2D t, vec4 r, float on){
+  vec2 q = (vUv*vec2(360.,180.) - vec2(180.,90.) - r.xy)/r.zw;
+  vec3 s = texture2D(t, q).rgb;
+  vec2 e = smoothstep(vec2(0.), vec2(.04), q)*smoothstep(vec2(0.), vec2(.04), 1.-q);
+  return mix(c, s, e.x*e.y*on);
 }
 void main(){
   vec3 p = normalize(vP);
-  float fw = max(length(fwidth(vP)), 1e-5);
   vec3 m = texture2D(uMask, vUv).rgb;
   float land = smoothstep(.42,.58,m.r);
   vec3 V = normalize(uCam - p);
   float ndv = max(dot(p,V),0.);
   float sunW = dot(p,uL);
-  float lat = asin(clamp(p.y,-1.,1.));
-  float alat = abs(lat)*57.29578;
-  vec3 col;
-  if(land > .003){
-    float low = gn(p*5.+11.)*.6 + gn(p*13.+2.)*.4;
-    float rugRaw = rugB(p);
-    float rug = clamp(.075 + .11*max(low+.15,0.) + rugRaw*.95, .04, 1.25);
-    vec3 pw = p + .006*vec3(gn(p*34.), gn(p*34.+9.1), gn(p*34.+17.7))*lod(34.,fw);
-    vec3 t1 = normalize(cross(vec3(0.,1.,0.), p));
-    vec3 t2 = cross(p,t1);
-    float e = max(.0011, fw*1.2);
-    float h0 = height(pw,rug,fw);
-    float h1 = height(pw+t1*e,rug,fw);
-    float h2 = height(pw+t2*e,rug,fw);
-    vec3 nb = normalize(p - uDetail*.021*((h1-h0)/e*t1 + (h2-h0)/e*t2));
-    // climate
-    float al2 = alat + low*7. + gn(p*11.+50.)*4.;
-    float belt = smoothstep(8.,20.,al2)*(1.-smoothstep(30.,42.,al2));
-    float fine = gn(p*90.)*lod(90.,fw);
-    float mid = gn(p*38.+5.)*lod(38.,fw);
-    float arid = belt*.42 + desertB(p) - greenB(p)*1.15 + low*.26 + mid*.10 + gn(p*19.+23.)*.12;
-    arid = smoothstep(.02,.86,arid);
-    vec3 veg = mix(vec3(.243,.290,.165), vec3(.376,.408,.224), clamp(.5+low*.8+mid*.35,0.,1.));
-    vec3 steppe = vec3(.482,.455,.290);
-    vec3 sand = mix(vec3(.624,.541,.369), vec3(.757,.678,.490), clamp(.5+low*.7+mid*.5+fine*.25,0.,1.));
-    vec3 red = vec3(.655,.455,.302);
-    col = mix(veg, steppe, smoothstep(0.,.55,arid));
-    col = mix(col, sand, smoothstep(.4,1.,arid));
-    col = mix(col, red, arid*smoothstep(.1,.55,gn(p*7.+31.))*.5);
-    // rock on high ground, pale crests
-    vec3 rock = mix(vec3(.39,.35,.27), vec3(.56,.49,.37), arid);
-    float hi = smoothstep(.25,.85,h0);
-    col = mix(col, rock, hi*smoothstep(.25,.9,rug)*.75);
-    col = mix(col, vec3(.74,.72,.64), smoothstep(.7,1.1,h0)*smoothstep(.85,1.25,rug)*(1.-arid*.7)*.5);
-    // cold latitudes
-    float cold = smoothstep(56.,68.,alat + low*6.);
-    col = mix(col, vec3(.40,.43,.35), cold*.8);
-    col = mix(col, vec3(.70,.72,.66), smoothstep(69.,77.,alat + low*5.));
-    col *= 1. + fine*.07;
-    // light: soft globe falloff + hill shading
-    float hill = dot(nb,uL) - sunW;
-    float sh = .60 + .40*smoothstep(-.35,.75,sunW);
-    col *= sh*(1. + clamp(hill*2.1,-.52,.75));
-    col += vec3(.10,.08,.04)*max(hill,0.)*1.0;
-    // inland coast edge darkening for a printed-map look
-    col *= mix(.8, 1., smoothstep(.5,.92,m.g));
-  }
-  vec3 sea;
-  {
-    float c = m.g*(1.-smoothstep(56.,70.,alat));
-    float sn = gn(p*9.+40.)*.5 + gn(p*23.)*.25*lod(23.,fw);
-    sea = vec3(.090,.149,.165) * (1. + sn*.10);
-    sea = mix(sea, vec3(.118,.220,.239), smoothstep(.02,.5,c));
-    sea += vec3(.02,.045,.05)*step(.06,c)*floor(c*5.)*.14;
-    sea = mix(sea, vec3(.42,.49,.48), smoothstep(74.,82.,alat + sn*10.)*.8);
-    sea *= .78 + .30*smoothstep(-.4,.8,sunW);
-    float spec = pow(max(dot(reflect(-uL,p),V),0.), 18.);
-    sea += vec3(.16,.22,.22)*spec*.22;
-  }
-  col = mix(sea, col, land);
+  vec3 col = mix(vec3(.09,.16,.2), vec3(.6,.53,.37), land);
+  col = mix(col, texture2D(uEarth, vUv).rgb, uOn.x);
+  col = over(col, uMid, uMidR, uOn.y);
+  col = over(col, uLev, uLevR, uOn.z);
+  // calmer sea, so that labels and marks stay readable
+  col = mix(mix(vec3(dot(col, vec3(.3,.59,.11))), col, .62)*vec3(.8,.98,.88), col*.96, land);
+  col *= .62 + .42*smoothstep(-.35,.75,sunW);
+  col += vec3(.16,.22,.22)*pow(max(dot(reflect(-uL,p),V),0.), 18.)*.22*(1.-land);
   // atmosphere on the limb
   float fr = pow(1.-ndv, 3.2);
-  col = mix(col, vec3(.60,.72,.64), fr*(.26+.34*smoothstep(-.3,.6,sunW)));
+  col = mix(col, vec3(.55,.70,.78), fr*(.26+.34*smoothstep(-.3,.6,sunW)));
   col *= 1. - .35*pow(1.-ndv, 7.);
   gl_FragColor = vec4(col,1.);
 }`;
@@ -366,7 +266,7 @@ void main(){
   float a = 1.-smoothstep(1.,1.075,d);
   a = a*a*a*step(1.,d) ;
   float lit = .30 + .70*smoothstep(-.5,.7,dot(normalize(cp),uL));
-  gl_FragColor = vec4(vec3(.56,.70,.62), a*.62*lit);
+  gl_FragColor = vec4(vec3(.50,.68,.80), a*.62*lit);
 }`;
 
 const LINE_VS = `
@@ -488,8 +388,22 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
   maskTex.anisotropy = Math.min(8, caps.getMaxAnisotropy ? caps.getMaxAnisotropy() : 1);
   const globeMat = keep(new THREE.ShaderMaterial({
     vertexShader: GLOBE_VS, fragmentShader: GLOBE_FS,
-    uniforms: { uMask: { value: maskTex }, uL, uCam, uDetail: { value: 1 } },
+    uniforms: { uMask: { value: maskTex }, uL, uCam, uOn: { value: new THREE.Vector3() }, uEarth: { value: maskTex }, uMid: { value: maskTex }, uLev: { value: maskTex },
+      uMidR: { value: new THREE.Vector4(24, 10, 42, 32) }, uLevR: { value: new THREE.Vector4(30, 27, 10, 10) } },
   }));
+  for (const [uni, axis, src] of [['uEarth', 'x', earthPic], ['uMid', 'y', mideastPic], ['uLev', 'z', levantPic]]) {
+    if (!src || typeof Image === 'undefined') continue;
+    const img = new Image();
+    img.onload = () => {
+      if (disposed) return;
+      const t = keep(new THREE.Texture(img));
+      t.colorSpace = THREE.NoColorSpace; t.anisotropy = maskTex.anisotropy; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
+      if (uni === 'uEarth') t.wrapS = THREE.RepeatWrapping;
+      globeMat.uniforms[uni].value = t; globeMat.uniforms.uOn.value[axis] = 1;
+    };
+    img.onerror = () => console.warn('globe: picture not loaded:', uni);
+    img.src = src;
+  }
   const globe = new THREE.Mesh(keep(new THREE.SphereGeometry(1, 192, 96)), globeMat);
   scene.add(globe);
 
@@ -505,15 +419,15 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
   }));
   const g = geo();
   const grat = new THREE.LineSegments(keep(graticuleGeometry(1.0006)), lineMat([0.85, 0.86, 0.74], 0.055));
-  const borders = new THREE.LineSegments(keep(lineGeometry(g.borders, 1.0012, 1.5)), lineMat([0.10, 0.10, 0.07], 0.62));
-  const coast = new THREE.LineSegments(keep(lineGeometry(g.coast, 1.0014, 1.5)), lineMat([0.93, 0.89, 0.76], 0.62));
+  const borders = new THREE.LineSegments(keep(lineGeometry(g.borders, 1.0012, 1.5)), lineMat([0.96, 0.93, 0.82], 0.42));
+  const coast = new THREE.LineSegments(keep(lineGeometry(g.coast, 1.0014, 1.5)), lineMat([0.93, 0.89, 0.76], 0.3));
   grat.renderOrder = 1; borders.renderOrder = 2; coast.renderOrder = 3;
   scene.add(grat, borders, coast);
 
   if (g.il) {
     const ig = polygonGeometries(g.il, 1.0016, 1.002);
     const fill = new THREE.Mesh(keep(ig.fill), keep(new THREE.MeshBasicMaterial({
-      color: 0xd4ecfa, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+      color: 0xd4ecfa, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     })));
     const outline = new THREE.LineSegments(keep(ig.line), lineMat([0.93, 0.98, 1.0], 1));
     fill.renderOrder = 4; outline.renderOrder = 5;
