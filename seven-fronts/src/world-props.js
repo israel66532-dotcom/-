@@ -441,6 +441,17 @@ export const PROPS = {
     for (let i = 1; i < 4; i++) { const x = -1.95 + i * 0.975; k.quad([x - 0.012, 0.284, 0.5], [x + 0.012, 0.284, 0.5], [x + 0.012, 0.824, -0.45], [x - 0.012, 0.824, -0.45], 0x9aa2a8, 1); }
     return k.build();
   },
+  fmark(seed) {           // airfield edge marker: a low striped board on two stakes, every other one with a blue taxi light
+    const k = new Kit(); for (const x of [-0.42, 0.42]) k.cyl(x, 0, 0, 0.025, 0.025, 0.5, STEEL, 1, 0, 4);
+    for (let i = 0; i < 4; i++) k.box(-0.375 + i * 0.25, 0.2, 0, 0.25, 0.3, 0.03, i % 2 ? 0xd6d3c8 : 0xb4472f, 0);
+    if (seed % 2 === 0) { k.cyl(0.72, 0, 0.12, 0.028, 0.028, 0.2, STEEL, 1, 0, 4); k.box(0.72, 0.2, 0.12, 0.09, 0.08, 0.09, 0x4f7fd6, 3, -1.4); }
+    return k.build();
+  },
+  sock() {                // windsock: a mast on a concrete foot, the striped sock hangs out along +x
+    const k = new Kit(); k.box(0, 0, 0, 0.5, 0.08, 0.5, CONC, 2); k.cyl(0, 0, 0, 0.05, 0.035, 3.4, STEEL, 1, 0, 6); k.cyl(0.03, 3.3, 0, 0.26, 0.26, 0.03, STEEL, 1, 0, 8, 0, false);
+    let r = 0.25, x = 0.06; for (let i = 0; i < 5; i++) { const r1 = r - 0.034; k.cyl(x, 3.3 - i * 0.04, 0, r, r1, 0.34, i % 2 ? 0xd6d3c8 : 0xc25c2c, 5, 0, 8, 0, false); x += 0.34; r = r1; }
+    return k.build();
+  },
   radome() {              // radar dome on a concrete plinth with a service hut
     const k = new Kit(), R = 1.35, ys = [-0.55, -0.1, 0.4, 0.85, 1.15, 1.33]; k.box(0, 0, 0, 2.2, 1.6, 2.2, CONC, 2, 0, 0, 0.92);
     for (let i = 0; i + 1 < ys.length; i++) k.cyl(0, 2.15 + ys[i], 0, Math.sqrt(R * R - ys[i] * ys[i]), Math.sqrt(Math.max(0.01, R * R - ys[i + 1] * ys[i + 1])), ys[i + 1] - ys[i], 0xe6e4dc, 0, 0, 10, 1, i === ys.length - 2);
@@ -460,5 +471,6 @@ export const PROP_META = {
   portal: { v: 1, shadow: 1 }, vent: { v: 1, shadow: 1 }, pylon: { v: 1, shadow: 1 }, hwire: { v: 1, span: 1 }, mast: { v: 1, shadow: 1 }, turbine: { v: 1, shadow: 1 },
   tuft: { v: 4, wind: 1, minTier: 0.5 }, reed: { v: 3, wind: 1 },
   block: { v: 6, shadow: 1 }, tower: { v: 3, shadow: 1 }, villa: { v: 4, shadow: 1 }, rail: { v: 1, hug: 1 }, solar: { v: 1, hug: 1, shadow: 1 }, radome: { v: 1, shadow: 1 },
+  fmark: { v: 2 }, sock: { v: 1, shadow: 1 },
 };
 export const PROP_NAMES = Object.keys(PROP_META);

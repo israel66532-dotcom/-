@@ -55,7 +55,7 @@ export class View {
       }
       this.xms.set(key, x);
     }
-    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal) });
+    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal), accent: new THREE.Color((PALS[pal] || PALS.il).accent) });   // accent: colour of the small recognition panel (node 'mark')
     else {
       const md = model(key, pal), nodes = md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, p.geo, p.geo] })); let rad = .5;
       for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
@@ -76,7 +76,7 @@ export class View {
     if (prev === 0) return px > t[0] * .88 ? 0 : px > t[1] ? 1 : 2; if (prev === 2) return px > t[0] ? 0 : px > t[1] * 1.12 ? 1 : 2; return px > t[0] ? 0 : px > t[1] * .88 ? 1 : 2;
   }
   inView(p, r) { if (!this.K) return true; SPH.center.copy(p); SPH.radius = r * 1.4 + 7; return this.fr.intersectsSphere(SPH); }
-  drawHolder(h, c) { const rm = h.rm, L = h.lod; for (let i = 0; i < h.parts.length; i++) { const geo = rm.nodes[i].lods[L]; if (geo) this.bat.push(this.batch(geo, rm.mat), h.parts[i].matrixWorld, c.r, c.g, c.b); } }
+  drawHolder(h, c) { const rm = h.rm, L = h.lod; for (let i = 0; i < h.parts.length; i++) { const nd = rm.nodes[i], geo = nd.lods[L]; if (!geo) continue; const k = nd.mark && c === rm.tint && rm.accent ? rm.accent : c; this.bat.push(this.batch(geo, rm.mat), h.parts[i].matrixWorld, k.r, k.g, k.b); } }
   // legacy meshes (buildings, ghosts)
   mesh(geo, mat = this.mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m; }
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
@@ -197,7 +197,7 @@ export function renderIcons(keys) {
       const xm = extModel(k), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal));
       const g = new THREE.Group(), pose = poseOf(xm.nodes);
       if (pose) SQUAD.forEach(([x, z]) => { const q = new THREE.Mesh(pose.stand[0] || pose.stand[1], m); q.position.set(x * .8, 0, z * .8); g.add(q); });
-      else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo) continue; const q = new THREE.Mesh(geo, m); q.position.set(...n.pos); g.add(q); }
+      else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo) continue; let mm = m; if (n.mark) { mm = m.clone(); mm.color.set((PALS[pal] || PALS.il).accent); } const q = new THREE.Mesh(geo, mm); q.position.set(...n.pos); g.add(q); }
       try { shoot(st2, k, g); } catch (e) { /* keep the procedural icon */ }
       m.dispose(); t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose();
     }

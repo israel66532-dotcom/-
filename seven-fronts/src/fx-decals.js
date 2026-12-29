@@ -107,7 +107,7 @@ void main() {
     float f = 1.0 - r2;
     float I = f * f * (0.55 + 0.9 * exp(-r2 * 7.0));
     float dec = pow(1.0 - t, vQ.y > 0.0 ? vQ.y : 2.0);
-    rgb = vCol.rgb * (I * dec * vCol.a * env * efog * uGain);
+    rgb = fxEmit(vCol.rgb) * (I * dec * vCol.a * env * efog * uGain);
   } else if (type < 3.5) {
     // ---- order / EW pulse ----
     float w = clamp(vQ.y / max(vQ.x, 0.01), 0.004, 0.2);
@@ -118,7 +118,7 @@ void main() {
     float e2 = (r - 0.74) / (w * 0.7);
     float echo = exp(-e2 * e2) * 0.3;
     float fade = pow(1.0 - t, 1.15) * smoothstep(0.0, 0.07, t);
-    rgb = vCol.rgb * ((line * 1.0 + fill + echo) * fade * vCol.a * env * efog * uGain);
+    rgb = fxEmit(vCol.rgb) * ((line * 1.0 + fill + echo) * fade * vCol.a * env * efog * uGain);
   } else if (type < 4.5) {
     // ---- foam on water: churned white water that thins into lace and drifts apart ----
     vec2 nl = l * (0.8 + vQ.x * 0.22) + seed * vec2(4.1, 2.3);

@@ -79,6 +79,8 @@ const FRAG = /* glsl */`
 varying vec2 vUv;
 flat varying vec4 vCol;
 flat varying vec4 vS;
+// sparks are a pixel wide: they need more than the screen-referred table gives a broad surface to read as glints
+const float SPARK = 2.4;
 void main() {
   float L = vS.x, t = vS.y, kind = vCol.w;
   float a = vUv.y;
@@ -92,7 +94,7 @@ void main() {
   if (kind < 0.5) {
     // ember: cools while it flies, tail dimmer and redder than the head
     float T = vS.w * pow(1.0 - t, 1.25) * (0.45 + 0.55 * alongF);
-    rgb = vCol.rgb * fireRamp(T) * core * (0.25 + 0.75 * alongF * alongF);
+    rgb = vCol.rgb * fireRamp(T) * core * (0.25 + 0.75 * alongF * alongF) * SPARK;
   } else if (kind < 1.5) {
     // tracer: white-hot core wrapped in the tracer colour, long fading tail
     float tail = alongF * alongF * (0.3 + 0.7 * alongF);
@@ -105,10 +107,11 @@ void main() {
     // burning fragment: flickers, stays hot longer
     float fl = 0.7 + 0.3 * sin(t * 90.0 + vS.z * 40.0) * sin(t * 37.0 + vS.z * 17.0);
     float T = vS.w * pow(1.0 - t, 0.8) * (0.4 + 0.6 * alongF);
-    rgb = vCol.rgb * fireRamp(T) * core * fl * (0.2 + 0.8 * alongF * alongF);
+    rgb = vCol.rgb * fireRamp(T) * core * fl * (0.2 + 0.8 * alongF * alongF) * SPARK;
   }
   rgb *= uGain;
   if (rgb.r + rgb.g + rgb.b < 0.002) discard;
+  if (kind > 0.5 && kind < 2.5) rgb = fxEmit(rgb);                  // tracers and engine glows carry a colour of their own
   gl_FragColor = vec4(rgb, 0.0);
   ${GLSL_TONE}
 }

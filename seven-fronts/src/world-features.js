@@ -179,6 +179,9 @@ export function placeFeatures(G, F) {
   for (const t of mission.piles || []) KO.push(t[0], t[1], 5.8);
   for (const f of mission.foes || []) { const s = (BLDS[f.k] || { s: [8, 8] }).s; KO.push(f.x, f.z, Math.max(s[0], s[1]) / 2 + 2.8); }
   const houses = KO.slice(3, 3 + 3 * G.houses.length), fields = G.fields || [];
+  // buildings the game stands by itself: the start list and the bases that open later (offsets as in src/sim.js outpost())
+  for (const st of mission.start || []) if (BLDS[st[0]]) { const q = BLDS[st[0]].s; KO.push(st[1], st[2], Math.hypot(q[0], q[1]) / 2 + 1.6); }
+  for (const o of mission.outposts || []) (o.b || []).forEach((k, i) => { const off = [[0, 0], [15, 2], [-14, 6], [2, 15]][i]; if (BLDS[k] && off) { const q = BLDS[k].s; KO.push(o.x + off[0], o.z + off[1], Math.hypot(q[0], q[1]) / 2 + 1.6); } });
   // the reserved airfields stay bare: nothing of ours stands on them (flag 128: the field's own markers)
   const onField = (x, z, r) => { for (const f of fields) if (Math.abs(x - f.x) < f.hx + 1.2 + r && Math.abs(z - f.z) < f.hz + 1.2 + r) return true; return false; };
   const sdist = (s, x, z) => s.hx ? Math.hypot(Math.max(Math.abs(x - s.x) - s.hx, 0), Math.max(Math.abs(z - s.z) - s.hz, 0)) : Math.hypot(x - s.x, z - s.z);
@@ -308,6 +311,23 @@ export function placeFeatures(G, F) {
   track(ringPts(P.x, P.z, 12.5, 1.5, 3)); track(ringPts(P.x, P.z, 21, 2.5, 7));
   for (const s of sites) if (s.kind === 'pile') { track(wobble(P.x, P.z, s.x, s.z, 3, s.x)); track(ringPts(s.x, s.z, 5.2, 0.6, s.x)); stamp(2, s.x, s.z, 6.5, 0.5); }
   for (let k = 0; k < 7; k++) { const a = rng() * TAU, x = P.x + Math.cos(a) * 26.5, z = P.z + Math.sin(a) * 26.5; if (ok(x, z, 0.7, 0)) emit(k % 3 === 0 ? 'barrel' : 'crate', x, z, rng() * TAU, { resv: 1 }); }
+  // ---- reserved airfields: packed earth round the strip, rubber and oil on it, taxi tracks, edge markers, a windsock
+  for (const f of fields) {
+    const i0 = Math.max(0, Math.floor((f.x - f.hx - 2.5 - WX0) / HS)), i1 = Math.min(WN - 1, Math.ceil((f.x + f.hx + 2.5 - WX0) / HS)), j0 = Math.max(0, Math.floor((f.z - f.hz - 2.5 - WX0) / HS)), j1 = Math.min(WN - 1, Math.ceil((f.z + f.hz + 2.5 - WX0) / HS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const px = WX0 + i * HS, pz = WX0 + j * HS, ex = Math.abs(px - f.x) - f.hx, ez = Math.abs(pz - f.z) - f.hz;
+      const d = (ex > 0 || ez > 0 ? Math.hypot(Math.max(ex, 0), Math.max(ez, 0)) : Math.max(ex, ez)) + 0.9 * gnoise(px * 0.45, pz * 0.45, seed + 742);
+      const v = 255 * 0.7 * (1 - smoothstep(-1.4, 0.7, d)) * (0.82 + 0.18 * gnoise(px * 0.17, pz * 0.17, seed + 743)), o = (j * WN + i) * 4 + 2; if (v > mk[o]) mk[o] = v;
+    }
+    track([f.x - f.hx + 2.6, f.z - f.hz + 2.4, f.x + f.hx - 2.6, f.z - f.hz + 2.4, f.x + f.hx - 1.8, f.z, f.x + f.hx - 2.6, f.z + f.hz - 2.4, f.x - f.hx + 2.6, f.z + f.hz - 2.4, f.x - f.hx + 1.8, f.z, f.x - f.hx + 2.6, f.z - f.hz + 2.4]);
+    if (f.gate) track(wobble(f.gate[0], f.gate[1], f.x + (f.gate[2] ? f.gate[2] * (f.hx - 3) : f.gate[0] - f.x), f.z + f.gate[3] * (f.hz - 3), 0.5, f.x));
+    for (const sx of [-1, 1]) for (let q = 0; q < 5; q++) stamp(1, f.x + sx * (4.6 + q * 1.25) + (rng() - 0.5) * 0.5, f.z + (rng() - 0.5) * 2.6, 0.9 + rng() * 0.5, 0.22 + 0.3 * rng());      // rubber where wheels touch down
+    { const sx = f.gate && f.gate[0] > f.x ? -1 : 1, sz = f.gate ? -(f.gate[3] || 1) : 1; stamp(1, f.x + sx * (f.hx - 4), f.z + sz * (f.hz - 3.2), 1.7, 0.5); stamp(1, f.x + sx * (f.hx - 7.5), f.z + sz * (f.hz - 2.8), 1.1, 0.4); }
+    // boards along the two long sides and at the corners; a windsock at the corner away from the gate
+    for (const sz of [-1, 1]) for (let q = -2; q <= 2; q++) { const x = f.x + q * (f.hx + 0.5) / 2, z = f.z + sz * (f.hz + 0.5); if (ok(x, z, 0.3, 128 | 1 | 8)) emit('fmark', x, z, sz > 0 ? Math.PI : 0, { rank: Math.abs(q) === 2 ? 0 : 0.5 }); }
+    for (const sx of [-1, 1]) { const x = f.x + sx * (f.hx + 0.5), z = f.z; if (ok(x, z, 0.3, 128 | 1 | 8)) emit('fmark', x, z, sx > 0 ? -1.5708 : 1.5708, { rank: 0.3 }); }
+    { const sx = f.gate && f.gate[0] > f.x ? -1 : 1, sz = f.gate && f.gate[3] > 0 ? -1 : 1, x = f.x + sx * (f.hx + 1.4), z = f.z + sz * (f.hz + 1.4), wa = G.windAng || 0.6; if (ok(x, z, 0.4, 128 | 1 | 8)) emit('sock', x, z, Math.atan2(-Math.sin(wa), Math.cos(wa)), { rank: 0, resv: 1 }); }
+  }
   // field tracks leaving the roads
   for (let k = 0; k < 26; k++) { const rd = roads[(rng() * roads.length) | 0]; if (!rd) break; if (rd.strip) continue; const p = rd.pts, i = 4 + ((rng() * ((p.length >> 1) - 8)) | 0); if (i < 4 || i * 2 + 3 >= p.length) continue; const x = p[i * 2], z = p[i * 2 + 1]; if (!inMap(x, z, 8)) continue; const a = Math.atan2(p[i * 2 + 3] - p[i * 2 - 1], p[i * 2 + 2] - p[i * 2 - 2]) + (rng() < 0.5 ? 1 : -1) * (1.1 + rng() * 0.9), L = 16 + rng() * 34; track(wobble(x, z, x + Math.cos(a) * L, z + Math.sin(a) * L, 4, k)); }
   for (const c of F.craters) { stamp(1, c[0], c[1], c[2] * 1.5, 0.6); stamp(3, c[0], c[1], c[2] * 2.3, 0.35); }

@@ -499,15 +499,25 @@ export function createTerrainMaterial(U, TU, detail, env) {
 }
 
 // ------------------------------------------------------------------ sea
+// (the sea takes the sun's shadow map through three's own chunks: ships, piers and shore trees shade the water they stand in)
 const WATER_VERT = /* glsl */`
+#include <common>
+#include <shadowmap_pars_vertex>
 varying vec3 vWPos;
 void main() {
-	vec4 w = modelMatrix * vec4( position, 1.0 );
-	vWPos = w.xyz;
-	gl_Position = projectionMatrix * viewMatrix * w;
+	vec4 worldPosition = modelMatrix * vec4( position, 1.0 );
+	vec4 mvPosition = viewMatrix * worldPosition;
+	vWPos = worldPosition.xyz;
+	gl_Position = projectionMatrix * mvPosition;
+	#include <shadowmap_vertex>
 }
 `;
 const WATER_FRAG = /* glsl */`
+#include <common>
+#include <bsdfs>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
 varying vec3 vWPos;
 ${GLSL_COMMON}
 uniform vec3 wWaterDeep;
@@ -547,7 +557,7 @@ void main() {
 	vec3 V = normalize( cameraPosition - vWPos );
 	float ndv = max( dot( N, V ), 0.0 );
 	float fres = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );
-	float sunK = wSunAt( vWPos ) * wCloud( vWPos );
+	float sunK = wSunAt( vWPos ) * wCloud( vWPos ) * mix( 1.0, getShadowMask(), 0.85 );
 	// body colour: light scattered back from the water column, bottom showing in the shallows
 	float dep = 1.0 - exp( - max( depth, 0.0 ) * 0.62 );
 	vec3 body = mix( wWaterShallow, wWaterDeep, dep );
@@ -577,7 +587,7 @@ void main() {
 	foam = max( foam, lake * ( 1.0 - smoothstep( 0.0, 0.3, depth + ( lace - 0.5 ) * 0.3 ) ) );
 	vec3 foamLit = wFoamCol * ( wSkyCol * 0.3 + wSunCol * 0.26 * sunK );
 	col = mix( col, foamLit, foam );
-	float alpha = clamp( smoothstep( - 0.06, 0.5, depth ) * ( 0.55 + 0.45 * dep ) + fres * 0.5 + foam, 0.0, 1.0 );
+	float alpha = clamp( smoothstep( - 0.06, 0.5, depth ) * ( 0.55 + 0.45 * ( 1.0 - exp( - max( depth, 0.0 ) * 1.3 ) ) ) + fres * 0.5 + foam, 0.0, 1.0 );
 	alpha *= smoothstep( - 0.2, 0.02, depth );
 	col = wHaze( wFow( col, vWPos ), vWPos );
 	gl_FragColor = vec4( col, alpha );
@@ -594,7 +604,8 @@ export function createWater(T, U, WU) {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([wx0, 0, wz0, wx0, 0, wz1, wx1, 0, wz0, wx1, 0, wz1]), 3));
   geo.setIndex([0, 1, 2, 2, 1, 3]);
   geo.computeBoundingSphere(); geo.computeBoundingBox();
-  const uniforms = {}; for (const k in U) uniforms[k] = U[k]; for (const k in WU) uniforms[k] = WU[k];
+  const uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);        // filled by the renderer (lights: true)
+  for (const k in U) uniforms[k] = U[k]; for (const k in WU) uniforms[k] = WU[k];
   // how open the water is around each point: share of water cells in a 4 u grid, blurred over about a dozen units
   const ON = 112, OC = (MAP + 2 * EXT) / ON, fr = new Float32Array(ON * ON), tmp = new Float32Array(ON * ON);
   for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) {
@@ -610,8 +621,8 @@ export function createWater(T, U, WU) {
   const openTex = new THREE.DataTexture(od, ON, ON, THREE.RedFormat, THREE.UnsignedByteType);
   openTex.magFilter = openTex.minFilter = THREE.LinearFilter; openTex.wrapS = openTex.wrapT = THREE.ClampToEdgeWrapping; openTex.needsUpdate = true;
   uniforms.wOpenTex = { value: openTex };
-  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, transparent: true, depthWrite: false });
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, transparent: true, depthWrite: false, lights: true });
   mat.toneMapped = false;
-  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = T.waterY; mesh.renderOrder = 1; mesh.name = 'world-water'; mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
+  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = T.waterY; mesh.renderOrder = 1; mesh.receiveShadow = true; mesh.name = 'world-water'; mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
   return { mesh, dispose() { geo.dispose(); mat.dispose(); openTex.dispose(); } };
 }

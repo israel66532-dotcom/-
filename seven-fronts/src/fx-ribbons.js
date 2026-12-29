@@ -185,10 +185,14 @@ void main() {
     float prof = exp(-q * q * 2.2);
     float flick = 0.8 + 0.4 * n1.a;
     float Tx = Tm * (0.6 + 0.4 * prof) * flick;
-    vec3 fr = fireRamp(Tx);
+    // the afterglow dies by thinning out, not by turning red: a dull red over pale smoke would read as pink
+    float Tc = max(Tx, 0.56), dim = Tx / Tc;
+    vec3 fr = fireRamp(Tc);
     // the kind's own tint where it is hottest, plain incandescence as it cools
-    vec3 hue = mix(fr / max(fr.r, 1e-4), vHotC.rgb, smoothstep(0.75, 1.15, Tx));
-    em = hue * (fr.r * vK.z * prof * uGain);
+    vec3 hue = mix(fr / max(fr.r, 1e-4), fxTint(vHotC.rgb), smoothstep(0.75, 1.15, Tx));
+    // the table stops near what a screen can show; exhaust right behind the nozzle is far brighter than that
+    float hI = fr.r * dim * dim * (1.0 + 2.5 * smoothstep(0.55, 1.2, Tx));
+    em = hue * (hI * vK.z * prof * uGain);
     light += mix(vec3(1.0, 0.45, 0.16), vHotC.rgb, 0.3) * (vK.z * exp(-x * 2.2) * (0.3 + 0.7 * prof) * 0.8);
   }
   vec3 lit = vAlb.rgb * light;

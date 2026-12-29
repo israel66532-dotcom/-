@@ -134,6 +134,7 @@ void main() {
   vUv = q;
   vW = P;
   vCol = aC;
+  if (type == 2 || type == 4) vCol.rgb *= uView.z;               // dust and clods off wet ground are dark
   vA = vec4(t, age, aQ.z, aQ.w);
   vB = vec4(aX.x * exp(-aX.y * age), aX.w, E.x + (E.y - E.x) * t * sqrt(t), type > 5 ? aX.z : E.z);
   vD = vec4(K.w * (0.72 + 0.28 * sqrt(size)), aQ.z * 5.0 + age * E.w, F.z, env);
@@ -271,6 +272,7 @@ void main() {
     rgb = vCol.rgb * (f * f * exp(-r2 * 5.0) * tw * (1.0 - t) * vB.y * env * uGain * (1.0 - vFog));
   }
   if (alpha + rgb.r + rgb.g + rgb.b < 0.0012) discard;
+  if (type > 5.5) rgb = fxEmit(rgb);                               // glows, flares, halos, twinkles
   gl_FragColor = vec4(rgb, alpha);
   ${GLSL_TONE}
 }

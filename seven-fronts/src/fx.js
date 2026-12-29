@@ -5,6 +5,7 @@
 // particle motion evaluated on the GPU from spawn data. Colours are linear HDR, tuned for ACES + bloom.
 import * as THREE from 'three';
 import { TIERS, makeRng, makeNoiseTexture, makeHeightField, makeCommonUniforms } from './fx-core.js';
+import { RAMP_N, VIEW_LEN, guessView, readView, buildRamp, chromaFor } from './fx-view.js';
 import { Particles, P_FIRE, P_SMOKE, P_DUST, P_FLAME, P_CLOD, P_MIST, P_GLOW, P_FLARE, P_RING, P_TWINKLE } from './fx-particles.js';
 import { Streaks, S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
 import { Ribbons, TRAIL_KIND_LIST } from './fx-ribbons.js';
@@ -34,6 +35,13 @@ export function createFx(scene, world, quality) {
   const waterY = world && Number.isFinite(world.waterY) ? world.waterY : -1e4;
   common.uWaterY.value = waterY;
   const groundAt = hf.at;
+  // incandescence table for the view transform the picture goes through (rebuilt when the grade changes)
+  const rampHalf = new Uint16Array(RAMP_N * 4);
+  const rampTex = new THREE.DataTexture(rampHalf, RAMP_N, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+  rampTex.minFilter = rampTex.magFilter = THREE.LinearFilter; rampTex.wrapS = rampTex.wrapT = THREE.ClampToEdgeWrapping;
+  rampTex.generateMipmaps = false; rampTex.colorSpace = THREE.NoColorSpace;
+  common.uRamp.value = rampTex;
+  const view = new Float64Array(VIEW_LEN), viewNow = new Float64Array(VIEW_LEN);
 
   const root = new THREE.Group(); root.name = 'fx'; root.matrixAutoUpdate = false;
   const decals = new Decals(tier, common, 900);
@@ -49,12 +57,14 @@ export function createFx(scene, world, quality) {
   for (let i = 0; i < tier.lights; i++) { const l = new THREE.PointLight(0xffffff, 0, 40, 2); l.name = 'fx-light'; l.position.set(0, -1e3, 0); lights.push(l); root.add(l); }
   scene.add(root);
 
-  const config = { emissive: 1, light: 1, shake: 1 };
+  // view: the grade of the picture, { exposure, sat, contrast, lift: [r, g, b], gain: [r, g, b] }, when the caller wants to
+  // state it; otherwise it is taken from world.env if the world publishes one, else judged from the scene
+  const config = { emissive: 1, light: 1, shake: 1, view: null };
   const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.085, 0.068, 0.05);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
-  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10;
-  const st = new Float64Array(11); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[LOAD] = 1; st[CAM_X] = 120; st[CAM_Y] = 60; st[CAM_Z] = 160;
+  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10, EXPK = 11, VIEW_SRC = 12;
+  const st = new Float64Array(13); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[EXPK] = 1; st[LOAD] = 1; st[CAM_X] = 120; st[CAM_Y] = 60; st[CAM_Z] = 160;
   const D = new Float64Array(3); D[1] = 1;       // scratch direction written by dirSphere / dirHemi / dirCone
   const lastTotals = new Float64Array(4);
   let disposed = false;
@@ -132,7 +142,7 @@ export function createFx(scene, world, quality) {
   }
   const pickIdx = new Int32Array(8), pickVal = new Float32Array(8), litIdx = new Int32Array(8);
   function updateFlashes(dt) {
-    const P = common.uFlP.value, C = common.uFlC.value, nfl = tier.nfl, nl = lights.length;
+    const P = common.uFlP.value, C = common.uFlC.value, nfl = tier.nfl, nl = lights.length, ek = st[EXPK];
     for (let k = 0; k < nfl; k++) { pickIdx[k] = -1; pickVal[k] = 0; }
     for (let i = 0; i < MAX_FLASH; i++) {
       if (!fl.used[i]) continue;
@@ -152,7 +162,7 @@ export function createFx(scene, world, quality) {
     for (let k = 0; k < nfl; k++) {
       const i = pickIdx[k];
       if (i < 0) { P[k].set(0, -1e4, 0, 1); C[k].set(0, 0, 0); continue; }
-      const s = fl.cur[i] * fl.peak[i];
+      const s = fl.cur[i] * fl.peak[i] * ek;
       P[k].set(fl.x[i], fl.y[i], fl.z[i], fl.rad[i]); C[k].set(fl.r[i] * s, fl.g[i] * s, fl.b[i] * s);
     }
     // real lights: strongest by candela
@@ -169,7 +179,7 @@ export function createFx(scene, world, quality) {
       if (best < 0) { if (L.intensity !== 0) { L.intensity = 0; L.position.set(0, -1e3, 0); } continue; }
       L.position.set(fl.x[best], fl.y[best], fl.z[best]);
       L.color.setRGB(fl.r[best], fl.g[best], fl.b[best]);
-      L.intensity = bv * config.light; L.distance = fl.rad[best] * 1.6 + 6;
+      L.intensity = bv * config.light * ek; L.distance = fl.rad[best] * 1.6 + 6;
     }
   }
 
@@ -226,6 +236,27 @@ export function createFx(scene, world, quality) {
     } else common.uFogP.value.set(0, 0, 1, 0);
     dayK = dayK < 0 ? 0 : dayK > 1 ? 1 : dayK;
     st[ADAPT] = 1 - 0.7 * dayK * dayK * (3 - 2 * dayK);
+    applyView(dayK);
+  }
+  // The grade the picture is shown through: stated by the caller, published by the world, or judged from the scene.
+  // Fire is tabulated for it, coloured emitters are compensated for it, lights are set against its exposure.
+  function applyView(dayK) {
+    guessView(dayK, view);
+    st[VIEW_SRC] = config.view && readView(config.view, view) ? 2 : readView(world && world.env, view) ? 1 : 0;
+    // rain: what is thrown up from soaked ground is mud, not pale dust
+    const wet = world && world.env ? +world.env.wet : 0;
+    common.uView.value.z = wet > 0 ? 1 - 0.5 * (wet < 1 ? wet : 1) : 1;
+    let same = true;
+    for (let i = 0; i < VIEW_LEN; i++) if (Math.abs(view[i] - viewNow[i]) > 2e-4) same = false;
+    if (same) return;
+    viewNow.set(view);
+    buildRamp(view, rampHalf); rampTex.needsUpdate = true;
+    st[EXPK] = 1 / view[0];
+    common.uView.value.set(chromaFor(view), st[EXPK], common.uView.value.z, 0);
+  }
+  {
+    const f = scene.fog && scene.fog.color;
+    applyView(f ? (f.r * 0.3 + f.g * 0.5 + f.b * 0.2 - 0.1) * 2.5 : 1);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -855,9 +886,9 @@ export function createFx(scene, world, quality) {
     scene.remove(root);
     for (const l of lights) { root.remove(l); if (l.dispose) l.dispose(); }
     decals.dispose(); debris.dispose(); parts.dispose(); ribbons.dispose(); streaks.dispose(); beams.dispose();
-    noiseTex.dispose(); hf.tex.dispose();
+    noiseTex.dispose(); hf.tex.dispose(); rampTex.dispose();
     parts.mesh.onBeforeRender = () => {};
-    common.uNoise.value = null; common.uHTex.value = null;
+    common.uNoise.value = null; common.uHTex.value = null; common.uRamp.value = null;
   }
 
   return {
@@ -874,6 +905,7 @@ export function createFx(scene, world, quality) {
       quality: TIERS[quality] ? quality : 'high', time: st[TIME], load: st[LOAD], sceneLum: st[SCENE_L], lightAdapt: st[ADAPT], drawCalls: 6, lights: lights.length,
       particles: parts.count, streaks: streaks.count, ribbonSpans: ribbons.array.length / 20, decals: decals.count,
       debris: debris.count, trails: ribbons.activeCount, heightStep: hf.step, heightBakeMs: hf.bakeMs,
+      view: Array.from(viewNow), viewSource: ['scene', 'world.env', 'config.view'][st[VIEW_SRC]], chroma: common.uView.value.x,
     }),
     group: root,
   };

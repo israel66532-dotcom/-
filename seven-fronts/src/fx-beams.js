@@ -97,6 +97,7 @@ void main() {
   }
   rgb *= uGain;
   if (rgb.r + rgb.g + rgb.b < 0.002) discard;
+  rgb = fxEmit(rgb);
   gl_FragColor = vec4(rgb, 0.0);
   ${GLSL_TONE}
 }

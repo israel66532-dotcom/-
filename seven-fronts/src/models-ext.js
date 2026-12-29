@@ -42,7 +42,7 @@ export function extModel(key) {
         for (let i = 0; i < 3; i++) { const r = n.lods && n.lods[i]; if (r) last = lods[i] = geometry(f, r); }
         // a level that was dropped offline (too small to matter) stays empty; a missing fine level falls back to the next coarser one
         for (let i = 1; i >= 0; i--) if (!lods[i] && n.lods && n.lods[i] === undefined) lods[i] = lods[i + 1];
-        return { name: n.name, pos: n.pos || [0, 0, 0], parent: n.parent ? names.indexOf(n.parent) : -1, lods, spin: n.spin || null, any: !!last };
+        return { name: n.name, pos: n.pos || [0, 0, 0], parent: n.parent ? names.indexOf(n.parent) : -1, lods, spin: n.spin || null, any: !!last, mark: n.name === 'mark' };
       });
       m = { key, header: h, nodes, poses: h.poses || null, radius: h.radius || 3, height: h.height || 2, muzzle: h.muzzle || [0, 1, 2], home: h.home || null, ds: !!h.ds, texSize: h.tex && h.tex.size || 1024 };
     } catch (e) { console.warn('models-ext: ' + key + ' failed to build, using the built-in model', e); m = null; }

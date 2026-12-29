@@ -15,10 +15,21 @@ Rock scans (rendered to sprite sheets): namaqualand_boulder_02, namaqualand_boul
 Base buildings and props are assembled from parts of the models listed here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ,
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modified for the game: polygon count reduced, pieces
 removed or separated, resized, colours re-graded, lettering and printed marks painted out, textures repacked into shared sheets.
+"Classic Shipping Container (Free/Gameready)" by Sebastian Webster, https://sketchfab.com/3d-models/classic-shipping-container-freegameready-772f4be391a245f699c54e6cf157c58d, CC BY 4.0, modified
 "Crates And Barrels" by SpatialNeglect, https://sketchfab.com/3d-models/crates-and-barrels-5ae3c72285474862a89d69c2f2ad2246, CC BY 4.0, modified
+"Diesel Generator (low-poly game asset)" by Eugene Flerko, https://sketchfab.com/3d-models/diesel-generator-low-poly-game-asset-03db834f3fd94212a6a07d3127630b3b, CC BY 4.0, modified
+"Forklift low poly" by Ricardo Sanchez, https://sketchfab.com/3d-models/forklift-low-poly-8ab650b3982243f8b661142de50f79c9, CC BY 4.0, modified
 "Hesco Barrier PBR" by polbrainstorm, https://sketchfab.com/3d-models/hesco-barrier-pbr-ab21217481094e9a84f989e71fd56a59, CC BY 4.0, modified
+"Locomotive Storage Building" by CommonSpence, https://sketchfab.com/3d-models/locomotive-storage-building-c1c431c2ee324a1a9a130ad36ca5377d, CC BY 4.0, modified
+"Low Poly - Power Pole" by tadeus, https://sketchfab.com/3d-models/low-poly-power-pole-2b0d1feb52474d808ae6999c81d42e89, CC BY 4.0, modified
+"Low Poly | Pallets" by Anna Denisova, https://sketchfab.com/3d-models/low-poly-pallets-18fbfb830f294b44aa8dff530cc2ea12, CC BY 4.0, modified
 "Military Outpost Kit 1.0 (CC0)" by britdawgmasterfunk, https://sketchfab.com/3d-models/military-outpost-kit-10-cc0-010dc4f0a73a48e7a53598c6f24fe9cf, CC BY 4.0, modified
+"Oil barrel" by farsmok, https://sketchfab.com/3d-models/oil-barrel-ec37cc2a844f4f0ca0873d85a8b3b976, CC BY 4.0, modified
+"Old, dirty, stacked tires, PBR textures [free]" by ZiemniaQ, https://sketchfab.com/3d-models/old-dirty-stacked-tires-pbr-textures-free-f9d64bd1fdde49fe8571f83f59114663, CC BY 4.0, modified
+"Pack - Realistic - 3 Warehouse" by Islide, https://sketchfab.com/3d-models/pack-realistic-3-warehouse-320c272513a94c0482dbb3c4e79d61f5, CC BY 4.0, modified
 "Portacabin" by NG, https://sketchfab.com/3d-models/portacabin-8d3bac9c63cf471caeddbf124b7337ef, CC BY 4.0, modified
 "Radio tower" by Gunnar Correa, https://sketchfab.com/3d-models/radio-tower-b179114c6b104b0a86fed9c88795b6eb, CC BY 4.0, modified
+"Rusted Tank storage" by Mkc, https://sketchfab.com/3d-models/rusted-tank-storage-57be2eaf4d6b4d2980bcee4ccb35f780, CC BY 4.0, modified
 "Sandbags Pro" by 00amza, https://sketchfab.com/3d-models/sandbags-pro-3e814da0420b4ccf941e405edb104778, CC BY 4.0, modified
+"Substation Transformer" by HalfCarrot, https://sketchfab.com/3d-models/substation-transformer-3a033547daaa4ec8b7b0426a3ecac987, CC BY 4.0, modified
 "Tent" by VENIKAMEN, https://sketchfab.com/3d-models/tent-979c0784868b4fdeb2b4563f65e0b5b4, CC BY 4.0, modified

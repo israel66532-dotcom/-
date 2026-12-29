@@ -619,10 +619,10 @@ export function generateTerrain(mission, sunDir) {
     for (let i = 0; i < pts.length; i += 2) { const x = pts[i], z = pts[i + 1]; if (x < 3 || z < 3 || x > MAP - 3 || z > MAP - 3 || coastDist(x, z) < 6 || geo.riverD(x, z) < 4) flush(); else run.push(x, z); }
     flush();
   }
-  for (const f of fields) {                              // the airstrip: two lanes of old asphalt side by side, unpainted; a link from the gate
+  for (const f of fields) {                              // the airstrip: old asphalt three lanes wide, only the centre line painted; a link from the gate
     const own = (raw, o) => { const ri = roads.length; addRoad(raw, 2, { free: true }, { free: true }); if (roads.length > ri) Object.assign(roads[ri], o); };
-    for (const dz of [-1.3, 1.3]) own([f.x - 10.6, f.z + dz, f.x - 4, f.z + dz, f.x + 4, f.z + dz, f.x + 10.6, f.z + dz], { strip: true, hw: 2.25, dirK: 0.6 });
-    if (f.gate) { const [gx, gz, ux, uz] = f.gate; own(ux ? [gx, gz, gx - ux * 2.5, gz, f.x + ux * 10.6, gz] : [gx, gz, gx, gz - uz * 4, gx, f.z + uz * 1.3], { strip: true, link: true }); }
+    for (const dz of [0, -2, 2]) own([f.x - 10.4, f.z + dz, f.x - 4, f.z + dz, f.x + 4, f.z + dz, f.x + 10.4, f.z + dz], { strip: true, hw: 2.25, dirK: dz ? 0.5 : 1 });
+    if (f.gate) { const [gx, gz, ux, uz] = f.gate; own(ux ? [gx, gz, gx - ux * 2.5, gz, f.x + ux * 10.4, gz] : [gx, gz, gx, gz - uz * 4, gx, f.z + uz * 2], { strip: true, link: true, dirK: 0.5 }); }
   }
   mark('roads');
 

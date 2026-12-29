@@ -2,6 +2,7 @@
 // Quality tiers, RNG, the procedural 3D noise volume, the terrain height field used for
 // ground-aware effects, the shared uniform block and the GLSL every FX shader starts with.
 import * as THREE from 'three';
+import { RAMP_N, RAMP_TMAX } from './fx-view.js';
 
 // ------------------------------------------------------------------------------------------
 // quality tiers
@@ -223,6 +224,8 @@ export function makeCommonUniforms(nfl) {
     uFlC: { value: flC },
     uPx: { value: 900 },
     uGain: { value: 1 },        // global emissive gain (fx.config.emissive)
+    uRamp: { value: null },     // incandescence table for the view transform in use (fx-view.js)
+    uView: { value: new THREE.Vector4(1, 1, 1, 0) },   // x: chroma expansion of coloured emitters, y: emitter gain (1 / exposure), z: albedo of dust (wet ground is dark)
   };
 }
 
@@ -241,6 +244,8 @@ uniform vec3 uFogCol;
 uniform float uWaterY;
 uniform float uPx;
 uniform float uGain;
+uniform highp sampler2D uRamp;
+uniform vec4 uView;
 uniform vec4 uFlP[NFL];
 uniform vec3 uFlC[NFL];
 
@@ -249,18 +254,17 @@ float fogFactor(float depth) {
   if (uFogP.x < 1.5) return smoothstep(uFogP.y, uFogP.z, depth);
   return 1.0 - exp(-uFogP.y * uFogP.y * depth * depth);
 }
-// incandescence ramp. The game's view transform (AgX) keeps hues where they are, rolls brightness off towards
-// white and lets a pure bright red drift to salmon, so the hue itself climbs with temperature the way a
-// blackbody does and always carries enough green to stay on the amber side:
-// T: 0.25 ember orange-red .. 0.45 deep orange .. 0.7 amber .. 1.0 yellow .. 1.4+ white hot (HDR)
+// incandescence: the colour a body at temperature T must have in the scene to show, through the game's view
+// transform, as that temperature looks on a screen. The table is built for the grade in use (fx-view.js);
+// through a dark, desaturated grade the values leave sRGB (negative blue), which the float target carries.
+// T: 0.15 dying ember .. 0.3 dull red .. 0.45 orange .. 0.75 yellow .. 1.0 white hot .. above: HDR headroom
 vec3 fireRamp(float T) {
-  T = max(T, 0.0);
-  float T3 = T * T * T;
-  float g = min(0.14 + 0.5 * pow(T, 1.2), 0.92);
-  float b = min(0.01 + 0.17 * T3, 0.6);
-  float I = 11.0 * (1.0 - exp(-0.82 * T3));                       // 9 T^3, rolling off at 11: hot cores keep their colour
-  return vec3(1.0, g, b) * (I * smoothstep(0.0, 0.2, T));
+  return texture(uRamp, vec2(clamp(T, 0.0, ${RAMP_TMAX.toFixed(1)}) * ${((RAMP_N - 1) / RAMP_N / RAMP_TMAX).toFixed(8)} + ${(0.5 / RAMP_N).toFixed(8)}, 0.5)).rgb;
 }
+// emitters with a colour of their own (tracers, glows, beams, pulses): pushed away from grey as far as the grade
+// in use takes colour away, and scaled against its exposure, so that they look the same through every grade
+vec3 fxTint(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return l + (c - l) * uView.x; }
+vec3 fxEmit(vec3 c) { return fxTint(c) * uView.y; }
 `;
 
 // vertex-stage helpers (terrain height texture, flash lights)
