@@ -164,3 +164,11 @@ Frames: /tmp/claude-0/s/259554362446/scratchpad/ref/v/c.png
 - Units are read by silhouette and colour first; detail comes second. Shadows are soft and never hide a unit.
 - Construction is visible: scaffolding first, then the building, with the percentage written on it.
 - Destination marks, rally lines and fire trails are thin, bright and short-lived.
+
+## Command panel (user request of 29 December, binding: arrangement, quality and ornament like the sample video, in our own design)
+- Arrangement, bottom of the screen, full width: minimap at the left; build and command buttons in the middle; portrait and state of the selection at the right; the budget in a plate at the middle of the panel's upper edge; power as a gauge along that edge; rank and powers in raised tabs at the upper right corner of the panel. Hebrew text runs right to left inside each part. The mirrored arrangement stays as an option in the settings.
+- Quality: one solid, crafted metal console instead of flat dark boxes: bevels, rivets, engraved lines, worn edges, inset dark glass behind the map and the portrait, lamps that light up (attack, low power, new power). Buttons are pictures of the thing in its setting, with frame, hover, pressed, locked, queued and cooling-down states. No flat rectangles floating over the picture: goals, menu and speed buttons belong to the same family.
+- Ornament: our own: gunmetal and olive steel with brass, a crest of seven arrows for the seven fronts, a fine engraved pattern. Nothing from the sample is redrawn: not its frame shape, crest, icons, fonts or colours.
+- The same family for main menu, theatre choice, settings, powers window, news, alert and end screen.
+- Readable at 1366x768 to 2560x1440, smallest text 13 px, and cheap: images and CSS only, no blur filters, no constant repaint.
+Owner: interface agent (src/ui.js, src/style.css, src/news.css, the interface parts of src/main.js, assets/ui).
