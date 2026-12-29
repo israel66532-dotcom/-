@@ -5,7 +5,20 @@ All ground and surface materials, plants, rocks and skies are CC0 (public domain
 (licence: https://polyhaven.com/license). No attribution is required; they are listed here with thanks. All were resampled,
 colour-normalised and repacked for the game ("modified").
 Ground scans: aerial_asphalt_01, aerial_beach_01, aerial_grass_rock, aerial_ground_rock, aerial_rocks_02, aerial_sand, coast_sand_01, dirt_aerial_03, dirty_concrete, dry_ground_01, farm_soil, marble_cliff_05, rocks_ground_06, rocky_terrain, rocky_terrain_02, snow_field_aerial, withered_grass.
+Surface scans (buildings, vehicles): asphalt_02, bitumen, clay_roof_tiles_02, concrete_wall_007, corrugated_iron_02, defense_wall, green_metal_rust, hangar_concrete_floor, hessian_230, plastered_wall_04, rusty_painted_metal.
+Plant scans (rendered to sprite sheets, some combined with generated trunks): island_tree_01, island_tree_02, pine_sapling_small, searsia_burchellii, searsia_lucida, shrub_02, wild_rooibos_bush.
+Rock scans (rendered to sprite sheets): namaqualand_boulder_02, namaqualand_boulder_04, rock_07.
 
 [Vehicles, aircraft, soldiers]
 
 [Buildings and props]
+Base buildings and props are assembled from parts of the models listed here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ,
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modified for the game: polygon count reduced, pieces
+removed or separated, resized, colours re-graded, lettering and printed marks painted out, textures repacked into shared sheets.
+"Crates And Barrels" by SpatialNeglect, https://sketchfab.com/3d-models/crates-and-barrels-5ae3c72285474862a89d69c2f2ad2246, CC BY 4.0, modified
+"Hesco Barrier PBR" by polbrainstorm, https://sketchfab.com/3d-models/hesco-barrier-pbr-ab21217481094e9a84f989e71fd56a59, CC BY 4.0, modified
+"Military Outpost Kit 1.0 (CC0)" by britdawgmasterfunk, https://sketchfab.com/3d-models/military-outpost-kit-10-cc0-010dc4f0a73a48e7a53598c6f24fe9cf, CC BY 4.0, modified
+"Portacabin" by NG, https://sketchfab.com/3d-models/portacabin-8d3bac9c63cf471caeddbf124b7337ef, CC BY 4.0, modified
+"Radio tower" by Gunnar Correa, https://sketchfab.com/3d-models/radio-tower-b179114c6b104b0a86fed9c88795b6eb, CC BY 4.0, modified
+"Sandbags Pro" by 00amza, https://sketchfab.com/3d-models/sandbags-pro-3e814da0420b4ccf941e405edb104778, CC BY 4.0, modified
+"Tent" by VENIKAMEN, https://sketchfab.com/3d-models/tent-979c0784868b4fdeb2b4563f65e0b5b4, CC BY 4.0, modified

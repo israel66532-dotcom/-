@@ -35,8 +35,11 @@ export class Sim {
     const hq = this.addB('hq', px, pz, 0); this.hq = hq;
     for (const [x, z] of m.piles) this.addB('pile', x, z, 2).amount = 14000;
     let hi = 0;
-    for (const [x, z, n] of m.towns) for (let i = 0; i < n; i++) { const a = i / n * TAU + x, r = 11 + (i % 2) * 3; this.addB('house' + hi++ % 4, x + Math.cos(a) * r, z + Math.sin(a) * r, 0, 1, true); }
-    for (const [x, z, n] of m.vill) for (let i = 0; i < n; i++) { const a = i / n * TAU + z, r = 9 + (i % 2) * 3; this.addB('vill' + hi++ % 3, x + Math.cos(a) * r, z + Math.sin(a) * r, 2, 1, true); }
+    // houses stay off the reserved airfields (m.fields, 26x18 each): slide outwards round the town until clear
+    const onField = (x, z) => (m.fields || []).some(f => Math.abs(x - f[0]) < 17 && Math.abs(z - f[1]) < 13);
+    const house = (k, x, z, a, r, team) => { for (let j = 0; j < 24; j++) { const b = a + Math.ceil(j / 2) * (j % 2 ? .3 : -.3), hx = x + Math.cos(b) * r, hz = z + Math.sin(b) * r; if (!onField(hx, hz)) return this.addB(k, hx, hz, team, 1, true); } };
+    for (const [x, z, n] of m.towns) for (let i = 0; i < n; i++) { const a = i / n * TAU + x, r = 11 + (i % 2) * 3; house('house' + hi++ % 4, x, z, a, r, 0); }
+    for (const [x, z, n] of m.vill) for (let i = 0; i < n; i++) { const a = i / n * TAU + z, r = 9 + (i % 2) * 3; house('vill' + hi++ % 3, x, z, a, r, 2); }
     this.townMax = this.ents.filter(e => e.def.civ).reduce((s, e) => s + e.mhp, 0); this.town = 1;
     for (const f of m.foes) {
       const b = this.addB(f.k, f.x, f.z, 1), l = b.def.launch; if (f.f) { b.front = f.f; b.pal = f.f; }

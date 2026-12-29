@@ -88,7 +88,8 @@ void main() {
 			h1 = max( h1, mix( - 1.0, dot( a, V ) / ( la + 1e-5 ), fa ) );
 			h2 = max( h2, mix( - 1.0, dot( b, V ) / ( lb + 1e-5 ), fb ) );
 		}
-		float a1 = n + max( - acos( h1 ) - n, - 1.5707963 ), a2 = n + min( acos( h2 ) - n, 1.5707963 );
+		// h1 is the horizon on the + side of the slice (where the normal's angle n is positive), h2 on the - side
+		float a1 = n + max( - acos( h2 ) - n, - 1.5707963 ), a2 = n + min( acos( h1 ) - n, 1.5707963 );
 		float sn = sin( n ), cn = cos( n );
 		ao += pl * 0.25 * ( ( cn + 2.0 * a1 * sn - cos( 2.0 * a1 - n ) ) + ( cn + 2.0 * a2 * sn - cos( 2.0 * a2 - n ) ) );
 	}
@@ -131,7 +132,7 @@ void main() {
 #ifdef W_AO
 	float ao = texture2D( tAO, vUv ).r;
 	float lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c *= mix( 1.0, ao, uA.w * ( 1.0 - smoothstep( 0.9, 2.5, lum ) ) );           // emitters are not occluded
+	c *= pow( ao, 1.7 * uA.w * ( 1.0 - smoothstep( 0.9, 2.5, lum ) ) );         // a firmer contact shade; emitters are not occluded
 #endif
 #ifdef W_BLOOM
 	c += texture2D( tBloom, vUv ).rgb * uA.x;
@@ -142,7 +143,7 @@ void main() {
 	// restrained look on top: saturation, contrast around mid grey, lift / gain
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = mix( vec3( l ), c, uB.x );
-	c = pow( max( c, 0.0 ) / 0.18, vec3( uB.y ) ) * 0.18;
+	c = pow( max( c, 0.0 ) / 0.36, vec3( uB.y ) ) * 0.36;      // pivot above mid grey: shadows deepen, bright ground keeps its place
 	c = c * uGain + uLift * ( 1.0 - c );
 	c = mix( c, c * uTint.rgb, uTint.a );
 	vec2 q = vUv - 0.5; q.x *= 0.82;

@@ -398,9 +398,9 @@ const TERRAIN_COLOR = /* glsl */`
 	wSpec = vec3( 0.04, 0.0, wetS * 0.12 );
 	rgh = mix( rgh, 0.3, wetS * 0.8 );
 	if ( wet > 0.01 ) {
-		float pud = wet * smoothstep( 0.5, 0.62, nB.g * 0.55 + nA.b * 0.4 + ( 0.5 - tN.a ) * 1.6 + rutK * 0.22 ) * ( 1.0 - smoothstep( 0.02, 0.07, wSlope ) ) * ( 1.0 - kRock );
+		float pud = wet * smoothstep( 0.53, 0.6, nB.g * 0.55 + nA.b * 0.4 + ( 0.5 - tN.a ) * 1.6 + rutK * 0.22 ) * ( 1.0 - smoothstep( 0.02, 0.07, wSlope ) ) * ( 1.0 - kRock );
 		col *= mix( 1.0, mix( 0.62, 0.78, kAsph ), wet * ( 1.0 - kRock * 0.4 ) );
-		col = mix( col, col * 0.45, pud );
+		col = mix( col, col * vec3( 0.4, 0.43, 0.45 ), pud );
 		dnT *= 1.0 - pud; dn *= 1.0 - pud;
 		vec2 rp = wxz * 2.3, ri = floor( rp ), rf = fract( rp ) - 0.5;
 		float rh = wHash2( ri ), rt = fract( wTimeV.x * 0.9 + rh ), rr = length( rf );
@@ -437,7 +437,7 @@ const TERRAIN_AFTER = /* glsl */`
 		reflectedLight.directDiffuse += directLight.color * ( wSpec.x * a2 / ( PI * dd * dd ) * nl * 0.25 / max( 0.25, nl * 0.5 + wNV * 0.5 ) );
 	}
 #endif
-	reflectedLight.indirectDiffuse += wSkyRef * ( wSpec.z * ( 0.04 + 0.96 * pow( 1.0 - wNV, 5.0 ) ) );
+	reflectedLight.indirectDiffuse += wSkyRef * ( wSpec.z * 0.48 * ( 0.04 + 0.96 * pow( 1.0 - wNV, 5.0 ) ) );   // sky radiance = irradiance / pi, x1.5 so standing water still reads from above
 `;
 
 // flat stand-ins when the scans are not loaded: every layer is its mean colour, mid height, flat normal
@@ -518,6 +518,8 @@ uniform vec3 wSkyCol;           // hemisphere sky * intensity
 uniform vec3 wSkyTop;
 uniform vec3 wSkyHor;
 uniform vec4 wWaterP;           // wave amplitude, glint power, foam amount, glitter gain
+uniform vec4 wLakeP;            // salt lake: centre xz, radius, on
+uniform sampler2D wOpenTex;     // share of water within a dozen units: 1 open sea, about 0.5 at a coast, low in rivers and streams
 float wWaveH( vec2 p, float t ) {
 	float h = texture2D( wNoiseTex, p * ( 1.0 / 37.0 ) + vec2( t * 0.009, t * 0.005 ) ).r * 1.0;
 	h += texture2D( wNoiseTex, p * ( 1.0 / 11.3 ) + vec2( - t * 0.017, t * 0.012 ) ).g * 0.42;
@@ -531,11 +533,16 @@ void main() {
 	if ( depth < - 0.25 ) discard;
 	float t = wTimeV.x;
 	float calm = smoothstep( 0.0, 2.5, depth );
+	// the salt lake: heavy still brine, milky turquoise, a white crust instead of surf
+	float lake = wLakeP.w * ( 1.0 - smoothstep( wLakeP.z - 5.0, wLakeP.z, distance( xz, wLakeP.xy ) ) );
+	// rivers and streams: slow, silty, green-brown water; no surf, only a thin wet line at the banks
+	float river = ( 1.0 - smoothstep( 0.26, 0.46, texture2D( wOpenTex, ( xz + 104.0 ) * ( 1.0 / 448.0 ) ).r ) ) * ( 1.0 - lake );
 	// surface slope from a drifting height field (central differences), calmer in the shallows
 	float e = 0.35;
 	float h0 = wWaveH( xz, t ), hx = wWaveH( xz + vec2( e, 0.0 ), t ), hz = wWaveH( xz + vec2( 0.0, e ), t );
-	vec2 sl = vec2( h0 - hx, h0 - hz ) * ( wWaterP.x * ( 0.35 + 0.65 * calm ) / e );
-	vec2 mic = ( texture2D( wNoiseTex, xz * ( 1.0 / 1.3 ) + vec2( t * 0.06, - t * 0.05 ) ).ba - 0.5 ) * 0.22 * wWaterP.x;
+	float wamp = wWaterP.x * ( 1.0 - 0.75 * lake ) * ( 1.0 - 0.6 * river );
+	vec2 sl = vec2( h0 - hx, h0 - hz ) * ( wamp * ( 0.35 + 0.65 * calm ) / e );
+	vec2 mic = ( texture2D( wNoiseTex, xz * ( 1.0 / 1.3 ) + vec2( t * 0.06, - t * 0.05 ) ).ba - 0.5 ) * 0.22 * wamp;
 	vec3 N = normalize( vec3( sl.x + mic.x, 1.0, sl.y + mic.y ) );
 	vec3 V = normalize( cameraPosition - vWPos );
 	float ndv = max( dot( N, V ), 0.0 );
@@ -544,6 +551,8 @@ void main() {
 	// body colour: light scattered back from the water column, bottom showing in the shallows
 	float dep = 1.0 - exp( - max( depth, 0.0 ) * 0.62 );
 	vec3 body = mix( wWaterShallow, wWaterDeep, dep );
+	body = mix( body, mix( vec3( 0.16, 0.30, 0.27 ), vec3( 0.035, 0.13, 0.14 ), dep ) * ( wWaterShallow.g * 4.8 ), lake );
+	body = mix( body, mix( vec3( 0.125, 0.135, 0.07 ), vec3( 0.05, 0.068, 0.04 ), dep ) * ( wWaterShallow.g * 4.8 ), river );
 	float ndl = max( dot( N, wSunDir ), 0.0 );
 	vec3 lit = body * ( wSkyCol * 0.32 + wSunCol * ( 0.1 + 0.22 * ndl ) * sunK );
 	lit += wWaterShallow * wSunCol * ( 0.05 * sunK * max( h0 - 0.95, 0.0 ) * calm );                    // light through the wave crests
@@ -562,8 +571,10 @@ void main() {
 	float band = sin( depth * 5.2 + t * 1.15 + h0 * 5.0 ) * 0.5 + 0.5;
 	float surf = ( 1.0 - smoothstep( 0.0, 1.15, depth ) ) * smoothstep( 0.55, 0.95, band * 0.7 + lace * 0.5 );
 	float edge = 1.0 - smoothstep( 0.0, 0.22, depth + ( lace2 - 0.5 ) * 0.22 );
-	float caps = smoothstep( 1.22, 1.4, h0 + lace * 0.25 ) * calm * 0.55;
+	float caps = smoothstep( 1.3, 1.44, h0 + lace * 0.22 ) * calm * 0.32 * smoothstep( 0.5, 0.8, lace2 );
+	surf *= ( 1.0 - lake ) * ( 1.0 - river ); caps *= ( 1.0 - lake ) * ( 1.0 - river ); edge *= 1.0 - 0.8 * river;
 	float foam = clamp( max( max( surf * 0.85, edge ), caps ) * smoothstep( 0.25, 0.6, lace2 * 0.6 + lace * 0.6 ) * wWaterP.z, 0.0, 1.0 );
+	foam = max( foam, lake * ( 1.0 - smoothstep( 0.0, 0.3, depth + ( lace - 0.5 ) * 0.3 ) ) );
 	vec3 foamLit = wFoamCol * ( wSkyCol * 0.3 + wSunCol * 0.26 * sunK );
 	col = mix( col, foamLit, foam );
 	float alpha = clamp( smoothstep( - 0.06, 0.5, depth ) * ( 0.55 + 0.45 * dep ) + fres * 0.5 + foam, 0.0, 1.0 );
@@ -584,8 +595,23 @@ export function createWater(T, U, WU) {
   geo.setIndex([0, 1, 2, 2, 1, 3]);
   geo.computeBoundingSphere(); geo.computeBoundingBox();
   const uniforms = {}; for (const k in U) uniforms[k] = U[k]; for (const k in WU) uniforms[k] = WU[k];
+  // how open the water is around each point: share of water cells in a 4 u grid, blurred over about a dozen units
+  const ON = 112, OC = (MAP + 2 * EXT) / ON, fr = new Float32Array(ON * ON), tmp = new Float32Array(ON * ON);
+  for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) {
+    let c = 0, n = 0;
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const hi = Math.min(HN - 1, Math.round((i + (a + 0.5) / 4) * OC * 2)), hj = Math.min(HN - 1, Math.round((j + (b + 0.5) / 4) * OC * 2)); if (H[hj * HN + hi] < 0) c++; n++; }
+    fr[j * ON + i] = c / n;
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) { let a = 0; for (let d = -2; d <= 2; d++) a += fr[j * ON + Math.min(ON - 1, Math.max(0, i + d))]; tmp[j * ON + i] = a / 5; }
+    for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) { let a = 0; for (let d = -2; d <= 2; d++) a += tmp[Math.min(ON - 1, Math.max(0, j + d)) * ON + i]; fr[j * ON + i] = a / 5; }
+  }
+  const od = new Uint8Array(ON * ON); for (let i = 0; i < od.length; i++) od[i] = Math.round(Math.min(1, fr[i]) * 255);
+  const openTex = new THREE.DataTexture(od, ON, ON, THREE.RedFormat, THREE.UnsignedByteType);
+  openTex.magFilter = openTex.minFilter = THREE.LinearFilter; openTex.wrapS = openTex.wrapT = THREE.ClampToEdgeWrapping; openTex.needsUpdate = true;
+  uniforms.wOpenTex = { value: openTex };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, transparent: true, depthWrite: false });
   mat.toneMapped = false;
   const mesh = new THREE.Mesh(geo, mat); mesh.position.y = T.waterY; mesh.renderOrder = 1; mesh.name = 'world-water'; mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
-  return { mesh, dispose() { geo.dispose(); mat.dispose(); } };
+  return { mesh, dispose() { geo.dispose(); mat.dispose(); openTex.dispose(); } };
 }

@@ -4,6 +4,144 @@ import * as THREE from 'three';
 import { DSTRIDE, DECOR_TYPES } from './world-terrain.js';
 import { PSTRIDE } from './world-features.js';
 import { PROPS, PROP_META } from './world-props.js';
+import { patchMaterial } from './world-glsl.js';
+import { getAssets } from './assets-state.js';
+
+// ---- plant impostors -----------------------------------------------------------------------------------------------------------
+// Trees and shrubs are camera-facing quads showing baked views of scanned plants (assets/p, 4 yaw x 2 elevation views per layer,
+// albedo + coverage and view-space normal + occlusion). The instance matrix is not a transform here:
+//   column 0 = (world height, atlas layer, own yaw, sphere radius / height)   column 1.x = wind flex   column 3 = base position
+// The quad is centred on the plant's bounding sphere, turned to the eye (or to the sun in the shadow pass, so the shadow has the
+// plant's real outline), the nearest baked yaw is shown and the two elevations are cross-faded with the base kept on the ground.
+const IMP_VERT_PARS = /* glsl */`
+uniform vec3 wSunDir;
+uniform vec4 wImpP;             // elevation of the lower and the upper baked row (rad), 1 / (upper - lower), baked yaws per row
+varying vec2 vQ;
+varying vec4 vImp;              // layer, baked yaw tile (+ 8 when shown mirrored), blend to the upper row, world radius
+varying vec4 vBas;              // sin / cos of the eye's yaw, vertical shift of the lower and upper row (sphere radii)
+varying float vImpS;            // 1 foliage (light passes through), 0 solid (boulders)
+`;
+const IMP_VERT_WORLD = /* glsl */`
+#ifdef USE_INSTANCING
+	{
+		vec4 wI0 = instanceMatrix[ 0 ];
+		vec3 wIP = ( modelMatrix * vec4( instanceMatrix[ 3 ].xyz, 1.0 ) ).xyz;
+		float wHw = wI0.x, wRw = wI0.x * wI0.w;
+		vec3 wCt = wIP + vec3( 0.0, 0.5 * wHw, 0.0 );
+		vec3 wEye = isOrthographic ? normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) ) : normalize( cameraPosition - wCt );
+		float wEl = asin( clamp( wEye.y, - 0.999, 0.999 ) );
+		vec2 wEh = normalize( wEye.xz + vec2( 1e-5, 0.0 ) );
+		float wFr = floor( ( atan( wEh.x, wEh.y ) - wI0.z ) * 0.636619772 + 0.5 );
+		vec3 wRt = vec3( wEh.y, 0.0, - wEh.x );
+		vec3 wUpv = cross( wEye, wRt );
+		float wCy = 0.5 / wI0.w;
+		vec2 wShf = wCy * ( vec2( cos( wImpP.x ), cos( wImpP.y ) ) - cos( wEl ) );
+		vec2 wQ = vec2( position.x, position.y * ( 1.0 + wCy * ( cos( wImpP.x ) - cos( wImpP.y ) ) ) );
+		wWorld = vec4( wCt + ( wRt * wQ.x + wUpv * wQ.y ) * wRw, 1.0 );
+		// wind: the crown leans with the gusts and springs back
+		float wT = clamp( wQ.y * 0.5 + 0.5, 0.0, 1.0 ) * wHw;
+		float wPh = dot( wIP.xz, vec2( 0.37, 0.23 ) );
+		float wGust = textureLod( wNoiseTex, wIP.xz * 0.011 - wWindV.xy * wTimeV.x * 0.035, 0.0 ).r;
+		float wLean = ( 0.35 + 1.3 * wGust ) * ( 0.6 + 0.4 * sin( wTimeV.x * 1.9 + wPh ) + 0.2 * sin( wTimeV.x * 3.7 + wPh * 1.7 ) );
+		wWorld.xz += wWindV.xy * ( wLean * wT * wT * wWindV.z * instanceMatrix[ 1 ].x );
+		// atlases with fewer than four yaws show the missing quarter turns mirrored: a different tree, not a repeat
+		float wQt = mod( wFr, 4.0 ), wTl = mod( wQt, wImpP.w );
+		vImpS = instanceMatrix[ 1 ].y;
+		vQ = wQ; vImp = vec4( wI0.y, wTl + 8.0 * step( wImpP.w - 0.5, wQt ), clamp( ( wEl - wImpP.x ) * wImpP.z, 0.0, 1.0 ), wRw ); vBas = vec4( wEh, wShf );
+	}
+#endif
+`;
+const IMP_FRAG_PARS = /* glsl */`
+uniform highp sampler2DArray wPA;   // rgb albedo, a coverage
+uniform highp sampler2DArray wPN;   // r occlusion, g nx, b depth, a ny
+uniform vec4 wImpQ;                 // cos / sin of the lower row's elevation, cos / sin of the upper row's
+uniform vec4 wImpP;
+varying vec2 vQ;
+varying vec4 vImp;
+varying vec4 vBas;
+varying float vImpS;
+vec3 wImpN; float wImpAO;
+float wImpFlip() { return 1.0 - 2.0 * step( 7.5, vImp.y ); }
+vec3 wImpUV( vec2 q, float row ) { return vec3( ( clamp( q.x * wImpFlip(), - 0.985, 0.985 ) * 0.5 + 0.5 + vImp.y - 8.0 * step( 7.5, vImp.y ) ) / wImpP.w, ( 0.5 - clamp( q.y, - 0.985, 0.985 ) * 0.5 + row ) * 0.5, floor( vImp.x + 0.5 ) ); }
+float wImpIn( vec2 q ) { return step( max( abs( q.x ), abs( q.y ) ), 0.985 ); }
+`;
+const IMP_FRAG_COLOR = /* glsl */`
+	vec2 wq0 = vec2( vQ.x, vQ.y - vBas.z ), wq1 = vec2( vQ.x, vQ.y - vBas.w );
+	vec3 wu0 = wImpUV( wq0, 0.0 ), wu1 = wImpUV( wq1, 1.0 );
+	vec4 wa0 = texture( wPA, wu0 ), wa1 = texture( wPA, wu1 );
+	float wc0 = wa0.a * wImpIn( wq0 ) * ( 1.0 - vImp.z ), wc1 = wa1.a * wImpIn( wq1 ) * vImp.z;
+	float wAl = wc0 + wc1;
+#ifdef ALPHA_TO_COVERAGE
+	float wA2 = clamp( ( wAl - 0.4 ) / max( fwidth( wAl ), 1e-4 ) + 0.5, 0.0, 1.0 );
+	if ( wA2 <= 0.0 ) discard;
+	diffuseColor.a = wA2;
+#else
+	if ( wAl < 0.4 ) discard;
+#endif
+	vec4 wn0 = texture( wPN, wu0 ), wn1 = texture( wPN, wu1 );
+	float wInv = 1.0 / max( wAl, 1e-3 );
+	diffuseColor.rgb *= ( wa0.rgb * wc0 + wa1.rgb * wc1 ) * wInv;
+	wImpAO = ( wn0.r * wc0 + wn1.r * wc1 ) * wInv;
+	{
+		// baked normals live in the view space of their row: right = horizontal, eye = the row's elevation at the current yaw
+		vec3 rt = vec3( vBas.y, 0.0, - vBas.x );
+		vec3 e0 = vec3( vBas.x * wImpQ.x, wImpQ.y, vBas.y * wImpQ.x ), e1 = vec3( vBas.x * wImpQ.z, wImpQ.w, vBas.y * wImpQ.z );
+		vec2 m0 = wn0.ga * 2.0 - 1.0, m1 = wn1.ga * 2.0 - 1.0;
+		m0.x *= wImpFlip(); m1.x *= wImpFlip();
+		vec3 N0 = rt * m0.x + cross( e0, rt ) * m0.y + e0 * sqrt( max( 1.0 - dot( m0, m0 ), 0.0 ) );
+		vec3 N1 = rt * m1.x + cross( e1, rt ) * m1.y + e1 * sqrt( max( 1.0 - dot( m1, m1 ), 0.0 ) );
+		wImpN = normalize( N0 * wc0 + N1 * wc1 + vec3( 0.0, 1e-4, 0.0 ) );
+	}
+	// rain darkens the leaves a little
+	diffuseColor.rgb *= 1.0 - 0.15 * wTimeV.y;
+`;
+const IMP_FRAG_NORMAL = /* glsl */`
+	vec3 normal = normalize( ( viewMatrix * vec4( wImpN, 0.0 ) ).xyz );
+	vec3 nonPerturbedNormal = normal;
+`;
+const IMP_FRAG_SUN = /* glsl */`
+	float wSunK = wSunAt( vWPos + vec3( 0.0, 0.3, 0.0 ) ) * wCloud( vWPos );
+`;
+const IMP_FRAG_AFTER = /* glsl */`
+	reflectedLight.indirectDiffuse *= 0.35 + 0.65 * wImpAO;
+	reflectedLight.directDiffuse *= 0.5 + 0.5 * wImpAO;
+	reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI * wLamps( vWPos.xz );
+#if NUM_DIR_LIGHTS > 0
+	{
+		// light that passes through the crown: the side away from the sun is never black
+		float wBack = max( dot( - normal, directionalLights[ 0 ].direction ), 0.0 );
+		reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.05, 1.0, 0.55 ) * ( RECIPROCAL_PI * ( 0.22 * wBack + 0.1 ) * wSunK * wImpAO * vImpS );
+	}
+#endif
+`;
+const IMP_DEPTH_ALPHA = /* glsl */`
+	{
+		float wRow = step( 0.5, vImp.z );
+		vec2 wq = vec2( vQ.x, vQ.y - mix( vBas.z, vBas.w, wRow ) );
+		if ( texture( wPA, wImpUV( wq, wRow ) ).a * wImpIn( wq ) < 0.4 ) discard;
+	}
+`;
+function impostorKit(PL, U, tier) {
+  const el = (PL.meta.elev || [35, 65]).map((d) => d * Math.PI / 180);
+  const IU = {
+    wPA: { value: PL.texA }, wPN: { value: PL.texN },
+    wImpP: { value: new THREE.Vector4(el[0], el[1], 1 / (el[1] - el[0]), (PL.meta.tiles && PL.meta.tiles[0]) || 4) },
+    wImpQ: { value: new THREE.Vector4(Math.cos(el[0]), Math.sin(el[0]), Math.cos(el[1]), Math.sin(el[1])) },
+  };
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  mat.shadowSide = THREE.DoubleSide; mat.alphaToCoverage = (tier.msaa | 0) > 0;
+  patchMaterial(mat, U, { key: 'imp', uniforms: IU, vertPars: IMP_VERT_PARS, vertWorld: IMP_VERT_WORLD, fragPars: IMP_FRAG_PARS, fragColor: IMP_FRAG_COLOR, fragNormal: IMP_FRAG_NORMAL, fragSun: IMP_FRAG_SUN, fragAfterLights: IMP_FRAG_AFTER });
+  const base = mat.onBeforeCompile;
+  // the shadow lookup must use the billboard's real position, pushed towards the sun so that a plant does not shadow its own quad
+  mat.onBeforeCompile = (sh, r) => { base(sh, r); sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', '#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined( USE_SHADOWMAP ) || defined( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\n\tvec4 worldPosition = vec4( wWorld.xyz + wSunDir * ( vImp.w * 0.9 ), 1.0 );\n#endif'); };
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking });
+  patchMaterial(depth, U, { key: 'impdepth', uniforms: IU, vertPars: IMP_VERT_PARS, vertWorld: IMP_VERT_WORLD, fragPars: IMP_FRAG_PARS });
+  const dbase = depth.onBeforeCompile;
+  depth.onBeforeCompile = (sh, r) => { dbase(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', IMP_DEPTH_ALPHA); };
+  const quad = new THREE.PlaneGeometry(2, 2);
+  const byKind = {}; PL.meta.layers.forEach((l, i) => { (byKind[l.kind] || (byKind[l.kind] = [])).push(i); });
+  return { mat, depth, quad, byKind, layers: PL.meta.layers };
+}
 
 const VARIANTS = [3, 3, 3, 3, 3, 4];
 const REGION = 80;
@@ -68,9 +206,18 @@ function softenFoliage(g) {
 export function createDecor(T, tier, mats, look, LIB) {
   const group = new THREE.Group(); group.name = 'world-decor';
   const geos = [], meshes = [];
+  // scanned plants when the atlases are loaded, else the old low-poly scenery
+  // (two atlases: trees at 512 px a view, bushes at 256; a kind found in both uses the tree one)
+  const AS = getAssets(), SU = mats.decor && mats.decor.userData ? mats.decor.userData.wU : null;
+  const kits = [];
+  if (SU && AS) for (const k of ['trees', 'plants']) { const PL = AS[k]; if (PL && PL.texA && PL.meta && PL.meta.layers) { const kit = impostorKit(PL, SU, tier); kits.push(kit); geos.push(kit.quad); } }
+  const impOf = (t) => { for (const kit of kits) { const l = kit.byKind[DECOR_TYPES[t]]; if (l) return { kit, list: l }; } return null; };
+  // scanned boulders take the biome's rock colour (their own picture is stored nearly grey)
+  const rockCol = [0, 1, 2].map((i) => (look.rock[i] + look.rock2[i]) * 0.5), lumOf = (c) => Math.max(0.02, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
   // geometry variants
   const geoOf = DECOR_TYPES.map((name, t) => {
     const list = [];
+    if (impOf(t)) return list;
     for (let v = 0; v < VARIANTS[t]; v++) {
       let g = null;
       try { if (LIB && typeof LIB[name] === 'function') g = LIB[name](T.seed * 31 + t * 7 + v * 13 + 5); } catch (e) { g = null; }
@@ -87,6 +234,40 @@ export function createDecor(T, tier, mats, look, LIB) {
   let total = 0, tris = 0;
   for (let t = 0; t < DECOR_TYPES.length; t++) {
     const a = T.decor[t], n = a.length / DSTRIDE; if (!n) continue;
+    const hit = impOf(t);
+    if (hit) {
+      const imp = hit.kit, lay = hit.list;
+      const bk = new Map(), hash = (i, k) => { let h = Math.imul(i + 1, 2654435761) ^ Math.imul(k + 7, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+      for (let i = 0; i < n; i++) {
+        const o = i * DSTRIDE; if (a[o + 8] > tier.decor) continue;
+        const L = lay[Math.min(lay.length - 1, (hash(i, t) * lay.length) | 0)], key = L * 100 + (regOf(a[o + 2]) + 1) * 5 + regOf(a[o]) + 1;
+        let b = bk.get(key); if (!b) bk.set(key, b = []); b.push(i);
+      }
+      for (const [key, list] of bk) {
+        const L = (key / 100) | 0, ly = imp.layers[L], mesh = new THREE.InstancedMesh(imp.quad, imp.mat, list.length);
+        mesh.name = 'plant-' + ly.key;
+        const ix = new Float32Array(list.length), iz = new Float32Array(list.length), ifl = new Uint8Array(list.length);
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
+        list.forEach((i, k) => {
+          const o = i * DSTRIDE, x = a[o], y = a[o + 1], z = a[o + 2], hw = ly.h * a[o + 3] * (0.86 + 0.28 * hash(i, 3));
+          m4.set(hw, ly.flex, 0, x, L, ly.solid ? 0 : 1, 0, y - (ly.solid ? 0.07 * hw : 0.04), a[o + 4] + hash(i, 5) * 6.2832, 0, 1, z, ly.roh, 0, 0, 1); mesh.setMatrixAt(k, m4);
+          const tn = tintOf[t], lt = ly.tint || [1, 1, 1], v = 0.9 + 0.2 * hash(i, 9);
+          if (ly.solid) { const k2 = v / lumOf(ly.mean); col.setRGB(rockCol[0] * a[o + 5] * k2, rockCol[1] * a[o + 6] * k2, rockCol[2] * a[o + 7] * k2); }
+          else col.setRGB(a[o + 5] * tn[0] * lt[0] * v, a[o + 6] * tn[1] * lt[1] * v, a[o + 7] * tn[2] * lt[2] * v);
+          mesh.setColorAt(k, col);
+          ix[k] = x; iz[k] = z; ifl[k] = a[o + 9]; rad = Math.max(rad, hw * ly.roh * 1.3);
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        });
+        mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = tier.decorShadow && (t < 4 || tier.rockShadow); mesh.receiveShadow = true;
+        mesh.customDepthMaterial = imp.depth;
+        mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + rad, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad * 2.2 + 1);
+        mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad * 2, y0 - 1, z0 - rad * 2), new THREE.Vector3(x1 + rad * 2, y1 + rad * 3, z1 + rad * 2));
+        mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, big: t !== 4 };
+        group.add(mesh); meshes.push(mesh); total += list.length; tris += list.length * 2;
+      }
+      continue;
+    }
     const buckets = new Map();
     for (let i = 0; i < n; i++) {
       const o = i * DSTRIDE; if (a[o + 8] > tier.decor) continue;
@@ -177,5 +358,5 @@ export function createDecor(T, tier, mats, look, LIB) {
     }
     return removed;
   }
-  return { group, meshes, total, tris, propCount, propTris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); } };
+  return { group, meshes, total, tris, propCount, propTris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } } };
 }

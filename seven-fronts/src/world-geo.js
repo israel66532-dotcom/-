@@ -34,6 +34,34 @@ function resample(p, step) {      // flat [x,z,...] -> flat, points `step` apart
 }
 const bl = (x, z, cx, cz, rx, rz, rot) => { const dx = x - cx, dz = z - cz, c = Math.cos(rot), s = Math.sin(rot), u = (dx * c + dz * s) / rx, v = (-dx * s + dz * c) / rz; return Math.exp(-(u * u + v * v)); };
 
+// Where the game stands the houses of its towns and villages (src/sim.js setup): a ring round the centre, each house slid
+// round the ring off the reserved airfields, then moved to the nearest free footprint if the headquarters, a supply pile or an
+// earlier house is in the way (ground itself is taken as free: the generator levels it afterwards).
+// Returns [x, z, 1 for a village, centre x, centre z] in the game's order, snapped like its 6 x 6 houses.
+export function houseTargets(mission) {
+  const out = [], F = mission.fields || [], TAU = Math.PI * 2, N = 120, SIZE = 240, occ = new Uint8Array(N * N);
+  const onField = (x, z) => F.some((f) => Math.abs(x - f[0]) < 17 && Math.abs(z - f[1]) < 13);
+  const snap = (v, w) => Math.min(SIZE - w / 2 - 2, Math.max(w / 2 + 2, Math.round((v - w / 2) / 2) * 2 + w / 2));
+  const each = (x, z, w, d, cb) => { for (let b = z - d / 2 + 1; b < z + d / 2; b += 2) for (let a = x - w / 2 + 1; a < x + w / 2; a += 2) if (cb(a, b)) return true; return false; };
+  const fits = (x, z) => !each(x, z, 6, 6, (a, b) => a < 2 || b < 2 || a > SIZE - 2 || b > SIZE - 2 || occ[(b / 2 | 0) * N + (a / 2 | 0)] === 1);
+  const take = (x, z, w, d) => { each(x, z, w, d, (a, b) => { if (a >= 0 && b >= 0 && a < SIZE && b < SIZE) occ[(b / 2 | 0) * N + (a / 2 | 0)] = 1; return false; }); };
+  if (mission.player) take(snap(mission.player[0], 12), snap(mission.player[1], 12), 12, 12);
+  for (const p of mission.piles || []) take(snap(p[0], 6), snap(p[1], 6), 6, 6);
+  const ring = (list, vill) => {
+    for (const [cx, cz, n] of list || []) for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + (vill ? cz : cx), r = (vill ? 9 : 11) + (i % 2) * 3;
+      for (let j = 0; j < 24; j++) {
+        const b = a + Math.ceil(j / 2) * (j % 2 ? 0.3 : -0.3), hx = cx + Math.cos(b) * r, hz = cz + Math.sin(b) * r; if (onField(hx, hz)) continue;
+        let x = snap(hx, 6), z = snap(hz, 6);
+        for (let q = 0; q < 14 && !fits(x, z); q++) { const t = q * 2.4, X = snap(x + Math.cos(t) * q, 6), Z = snap(z + Math.sin(t) * q, 6); if (fits(X, Z)) { x = X; z = Z; break; } }
+        take(x, z, 6, 6); out.push([x, z, vill, cx, cz]); break;
+      }
+    }
+  };
+  ring(mission.towns, 0); ring(mission.vill, 1);
+  return out;
+}
+
 export function makeGeo(mission, seed) {
   const g = mission.geo, B = g.borders;
   // ---- water bodies: 0 Mediterranean (west of the coast line), 1 Red Sea gulf, 2 Kinneret, 3 Dead Sea
@@ -70,10 +98,10 @@ export function makeGeo(mission, seed) {
   const gb = B.gaza, cst = g.coast.filter((p) => p[1] > gb[0][1] - 6 && p[1] < gb[gb.length - 1][1]).reverse(), gazaPoly = flat(gb.concat(cst));
   const gazaC = cen(gazaPoly), gAx = (() => { const a = gb[1], b = gb[2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; })();
   const rawCountry = (x, z) => inPoly(jordanPoly, x, z) ? 3 : inPoly(egyptPoly, x, z) ? 4 : inPoly(gazaPoly, x, z) ? 5 : inPoly(lebPoly, x, z) ? 1 : inPoly(syrPoly, x, z) ? 2 : 0;
-  let home = [], pocket = [];                       // [x, z, r] discs: home ground that reaches over a quiet border; enemy ground of the pocket
+  let home = [], pocket = [], open = [];            // [x, z, r] discs: home ground that reaches over a quiet border; enemy ground of the pocket; other enemy positions
   const inDiscs = (a, x, z) => { for (let i = 0; i < a.length; i += 3) { const dx = x - a[i], dz = z - a[i + 1]; if (dx * dx + dz * dz < a[i + 2] * a[i + 2]) return true; } return false; };
   const country = (x, z) => { const c = rawCountry(x, z); if (c === 0) return inDiscs(pocket, x, z) ? 5 : 0; if (c >= 3 && inDiscs(home, x, z)) return 0; return c; };
-  const foreign = (x, z) => (inPoly(jordanPoly, x, z) || inPoly(egyptPoly, x, z)) && !inDiscs(home, x, z);
+  const foreign = (x, z) => (inPoly(jordanPoly, x, z) || inPoly(egyptPoly, x, z)) && !inDiscs(home, x, z) && !inDiscs(pocket, x, z) && !inDiscs(open, x, z);
   const allBorders = [flat(lb), flat(sb), flat(jb), flat(eb), flat(gb)];
   const borderRawD = (x, z) => { let d = 1e9; for (const p of allBorders) d = Math.min(d, distPoly(p, x, z, false)); return d; };
 
@@ -81,13 +109,13 @@ export function makeGeo(mission, seed) {
   const hl = g.hills, hill = (i) => [hl[i][1], hl[i][2]];
   const galil = hill(0), hermon = hill(1), carmel = hill(2), golan = hill(3), shomron = hill(4), yehuda = hill(5), negev = hill(6);
   const eilat = g.cities[g.cities.length - 1];
-  const blobs = [
-    [galil[0] - 8, galil[1] - 4, 21, 6.5, 0.05, 1.3],                                                          // Galilee: a ridge along the northern frontier
-    [carmel[0] - 8.5, carmel[1] + 8, 3.6, 7, 0.43, 1.4],                                                       // Carmel: a headland ridge that falls into the sea
-    [shomron[0] + 12.6, shomron[1] + 5.6, 8, 11, 0.05, 1.15],                                                  // Samaria, between the plain and the rift
-    [yehuda[0] + 30.6, yehuda[1] - 2.8, 4.2, 19, 0.24, 1.05], [yehuda[0] + 8, yehuda[1] + 14.2, 15, 7.5, 0.15, 1.1],   // desert scarp above the Dead Sea, Judean hills
+  const blobs = [                                         // (the pads carve into these; what is left in the gaps are the hills of the map)
+    [galil[0] - 15, galil[1] - 5.5, 26, 9, 0.05, 1.3],                                                         // Galilee: the high ground along the northern frontier
+    [carmel[0] - 7.3, carmel[1] + 11.5, 4, 5.5, 0.43, 1.35],                                                   // Carmel: a headland ridge that falls into the sea
+    [shomron[0] + 2, shomron[1] + 18, 22, 42, 0.1, 1.0],                                                       // Samaria and Judea: one long hill country
+    [yehuda[0] + 31.6, yehuda[1] - 2.8, 3.6, 18, 0.24, 1.0], [yehuda[0] + 15, yehuda[1] + 26, 10, 5.5, 0.2, 1.1],   // desert scarp above the Dead Sea, the ridge south of it
     [negev[0] - 3.8, negev[1] + 4, 14, 8, 0.6, 0.9],                                                           // Negev highlands
-    [eilat[1] - 14.5, eilat[2] - 11.4, 6, 8, 0.6, 0.9], [eilat[1] + 11.5, eilat[2] - 15.4, 4, 6, -0.6, 0.8],   // the southern mountains, either side of the road to the gulf
+    [eilat[1] - 14.5, eilat[2] - 7, 6, 8, 0.6, 0.95],                                                          // the southern mountains
     [golan[0] + 3, golan[1] - 13, 4.2, 4.2, 0, 0.5], [golan[0] + 6, golan[1] + 6, 4.5, 4.5, 0, 0.46], [golan[0] - 3, golan[1] - 2, 3.4, 3.4, 0, 0.42],   // volcanic cones
     [hermon[0], hermon[1], 14, 12, 0.5, 1.3],
     [150, 22, 40, 16, 0.1, 0.8], [120, -34, 60, 30, 0.2, 0.8], [236, 26, 18, 30, 0, 0.34],                     // neighbours: scenery and the fronts
@@ -98,7 +126,7 @@ export function makeGeo(mission, seed) {
     for (const b of blobs) { const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx) + Math.abs(dz) > 4 * Math.max(b[2], b[3])) continue; const c = Math.cos(b[4]), s = Math.sin(b[4]), u = (dx * c + dz * s) / b[2], v = (-dx * s + dz * c) / b[3]; a += b[5] * Math.exp(-(u * u + v * v)); }
     return a * (0.8 + 0.4 * (0.5 + 0.5 * fbm(x / 34, z / 34, 2, seed + 601))) + 0.1 * fbm(x / 21, z / 21, 2, seed + 602);
   };
-  const craters = [[negev[0] + 5, negev[1] + 10, 12, 4.6, 0.55], [negev[0] + 42, negev[1] + 7, 5, 3.4, 0.5]];
+  const craters = [[negev[0] + 2.2, negev[1] + 12, 10, 4.2, 0.55], [negev[0] + 42, negev[1] + 7, 5, 3.4, 0.5]];
   const plateau = (x, z) => smoothstep(golan[0] - 14, golan[0] - 8, x + 2.5 * gnoise(z / 14, 1.5, seed + 604)) * (1 - smoothstep(golan[1] + 16, golan[1] + 24, z + 0.25 * (x - golan[0])));
   // post-composition shaping: rift valley floor, Golan / Hauran plateau, Hermon massif, erosion craters of the Negev
   const shape = (x, z, h, hills) => {
@@ -142,7 +170,7 @@ export function makeGeo(mission, seed) {
 
   // ---- sites: bases, cities, fronts that the mission does not already list
   const clearOf = (x, z) => Math.min(coastRaw(x, z) + 6, borderRawD(x, z), distPoly(river, x, z, false) + 1);     // (towns may stand on the shore)
-  const townR = (x, z) => clamp(Math.min(borderRawD(x, z), distPoly(river, x, z, false) + 1) - 3, 11, 16);
+  const townR = (x, z) => clamp(Math.min(borderRawD(x, z), distPoly(river, x, z, false) + 1) - 3, 11, 15);
   const relax = (x, z, want, maxMove) => {          // walk towards open ground: away from shores, borders and the river
     const x0 = x, z0 = z;
     for (let it = 0; it < 24; it++) { const c = clearOf(x, z); if (c >= want) break; const gx = clearOf(x + 1, z) - clearOf(x - 1, z), gz = clearOf(x, z + 1) - clearOf(x, z - 1), l = Math.hypot(gx, gz); if (l < 1e-4) break; const nx = x + gx / l * 0.7, nz = z + gz / l * 0.7; if (Math.hypot(nx - x0, nz - z0) > maxMove) break; x = nx; z = nz; }
@@ -152,7 +180,8 @@ export function makeGeo(mission, seed) {
     const out = [], near = (x, z, r, kinds) => sites.concat(out).some((s) => kinds.indexOf(s.kind) >= 0 && Math.hypot(s.x - x, s.z - z) < r);
     for (const b of g.bases) if (!near(b[1], b[2], 14, ['player', 'base'])) out.push({ kind: 'base', key: 'base', x: b[1], z: b[2], r0: 23, r1: 29, h: 0, civ: true });
     for (const c of g.cities) if (!near(c[1], c[2], 12, ['town', 'vill'])) { const p = relax(c[1], c[2], 13.5, 7.5), r0 = clamp(p[2] - 1, 10, 12.5); out.push({ kind: 'town', key: 'city', x: +p[0].toFixed(1), z: +p[1].toFixed(1), r0, r1: r0 + 6, h: 0, civ: true, gx: c[1], gz: c[2] }); }
-    for (const f of g.fronts) {
+    for (const f of g.fronts) {                                                           // (a front the mission already populates needs no pad of its own)
+      if (sites.some((q) => q.kind === 'foe' && Math.hypot(q.x - f[1], q.z - f[2]) < 22)) continue;
       const d = coastRaw(f[1], f[2]);
       if (d > 14) { out.push({ kind: 'front', key: 'front', x: f[1], z: f[2], r0: 19, r1: 25, h: 0 }); continue; }
       // a front on the shore: a pocket of three discs along the strip, so that several buildings fit
@@ -164,15 +193,22 @@ export function makeGeo(mission, seed) {
   // ---- border lines: fenced fronts (lebanon, syria, gaza) and quiet frontiers (egypt, the Arava)
   const line = (pts) => resample(flat(chaikin(pts.slice(), 2, false)), 4);
   const fences = { lebanon: line(lb), syria: line(sb), gaza: line(gb) }, quiet = { egypt: line(eb), arava: line(ar) };
-  const isHome = (s) => s.kind === 'player' || s.kind === 'base' || s.kind === 'town' || s.kind === 'vill' || s.kind === 'pile';
+  const isHome = (s) => s.kind === 'player' || s.kind === 'base' || s.kind === 'town' || s.kind === 'vill' || s.kind === 'pile' || s.kind === 'house' || s.kind === 'field' || s.kind === 'gate';
+  // unit vector from a site (its centre, or the nearest point of its rectangle) to a point, and the distance
+  const away = (s, x, z) => {
+    const dx = x - s.x, dz = z - s.z;
+    if (s.hx) { const qx = Math.abs(dx) - s.hx, qz = Math.abs(dz) - s.hz; if (qx <= 0 && qz <= 0) return qx > qz ? [dx < 0 ? -1 : 1, 0, qx] : [0, dz < 0 ? -1 : 1, qz]; const ex = Math.max(qx, 0) * (dx < 0 ? -1 : 1), ez = Math.max(qz, 0) * (dz < 0 ? -1 : 1), l = Math.hypot(ex, ez) || 1e-3; return [ex / l, ez / l, l]; }
+    const l = Math.hypot(dx, dz) || 1e-3; return [dx / l, dz / l, l];
+  };
+  const needOf = (s, slack) => s.kind === 'house' ? 6.5 : s.kind === 'gate' ? 0 : s.kind === 'field' ? 3.5 : s.r0 + (isHome(s) ? 4 : 5) + slack;
   // keep the lines clear of the pads: they bow around towns and bases on one side and enemy ground on the other
   const bow = (pts, sites) => {
     const o = pts.slice();
     for (let it = 0; it < 3; it++) {
-      for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge') continue; const need = s.r0 + (isHome(s) ? 4.5 : 5.5), dx = o[k] - s.x, dz = o[k + 1] - s.z, d = Math.hypot(dx, dz) || 1e-3; if (d < need) { o[k] = s.x + dx / d * need; o[k + 1] = s.z + dz / d * need; } }
+      for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge') continue; const need = needOf(s, 0.5), v = away(s, o[k], o[k + 1]); if (v[2] < need) { o[k] += v[0] * (need - v[2]); o[k + 1] += v[1] * (need - v[2]); } }
       const t = o.slice(); for (let k = 2; k < o.length - 2; k += 2) { o[k] = t[k] * 0.5 + (t[k - 2] + t[k + 2]) * 0.25; o[k + 1] = t[k + 1] * 0.5 + (t[k - 1] + t[k + 3]) * 0.25; }
     }
-    for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge') continue; const need = s.r0 + (isHome(s) ? 4 : 5), dx = o[k] - s.x, dz = o[k + 1] - s.z, d = Math.hypot(dx, dz) || 1e-3; if (d < need) { o[k] = s.x + dx / d * need; o[k + 1] = s.z + dz / d * need; } }
+    for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge') continue; const need = needOf(s, 0), v = away(s, o[k], o[k + 1]); if (v[2] < need) { o[k] += v[0] * (need - v[2]); o[k + 1] += v[1] * (need - v[2]); } }
     return resample(o, 4);
   };
   // which side of a line is home: +1 = the normal (-dz, dx)
@@ -181,10 +217,19 @@ export function makeGeo(mission, seed) {
   const offset = (pts, off) => { const o = []; for (let k = 0; k < pts.length; k += 2) { const a = Math.max(0, k - 2), b = Math.min(pts.length - 2, k + 2); const nx = -(pts[b + 1] - pts[a + 1]), nz = pts[b] - pts[a], l = Math.hypot(nx, nz) || 1; o.push(pts[k] + nx / l * off, pts[k + 1] + nz / l * off); } return o; };
   // called once the site list is complete: final frontier lines and the ground each side holds
   const setSites = (sites) => {
-    home = []; pocket = [];
+    home = []; pocket = []; open = [];
     for (const s of sites) {
-      if (isHome(s) && s.kind !== 'pile') home.push(s.x, s.z, s.r0 + 3);
+      if (s.kind === 'field') { for (const q of [-8, 0, 8]) home.push(s.x + q, s.z, 12.5); }            // (a rectangle: three discs cover it)
+      else if (s.kind === 'house') home.push(s.x, s.z, 7.7);
+      else if (s.kind === 'gate') continue;
+      else if (isHome(s) && s.kind !== 'pile') home.push(s.x, s.z, s.r0 + 3);
       else if ((s.kind === 'front' || s.kind === 'foe') && (inPoly(gazaPoly, s.x, s.z) || distPoly(gazaPoly, s.x, s.z, true) < 16)) pocket.push(s.x, s.z, s.r0 + 4.5);
+      else if (s.kind === 'front' || s.kind === 'foe') open.push(s.x, s.z, s.r0 + 4.5);                  // an enemy position is never scenery-only ground
+    }
+    // the river gives way to every pad (its bed and banks reach 3.3 either side); it keeps its course through the lakes
+    for (let it = 0; it < 4; it++) {
+      for (let k = 0; k < river.length; k += 2) for (const s of sites) { if (s.kind === 'edge' || s.kind === 'gate') continue; const need = s.r0 + (it < 3 ? 4.6 : 4.2), v = away(s, river[k], river[k + 1]); if (v[2] < need) { river[k] += v[0] * (need - v[2]); river[k + 1] += v[1] * (need - v[2]); } }
+      if (it < 3) { const t = river.slice(); for (let k = 2; k < river.length - 2; k += 2) { river[k] = t[k] * 0.5 + (t[k - 2] + t[k + 2]) * 0.25; river[k + 1] = t[k + 1] * 0.5 + (t[k - 1] + t[k + 3]) * 0.25; } }
     }
     for (const k in fences) geo.fences[k] = bow(fences[k], sites);
     for (const k in quiet) geo.quiet[k] = bow(quiet[k], sites);

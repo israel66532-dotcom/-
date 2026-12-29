@@ -25,7 +25,7 @@ const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: tru
         window.__hold = 1;
         const s = __g.sim, P = s.m.player, miss = []; s.money = 60000;
         const run = n => { for (let i = 0; i < n && !s.ended; i++) s.step(.04); };
-        const put = k => { for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 15 + i * .6; if (!s.place(k, P[0] + Math.cos(a) * d, P[1] + Math.sin(a) * d)) return; } miss.push(k); };
+        const F = s.m.fields?.[0]; const put = k => { if (F && k === 'airbase' && !s.place(k, F[0], F[1])) return; for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 15 + i * .6, x = P[0] + Math.cos(a) * d, z = P[1] + Math.sin(a) * d; if (F && k !== 'airbase' && Math.abs(x - F[0]) < 19 && Math.abs(z - F[1]) < 15) continue; if (!s.place(k, x, z)) return; } miss.push(k); };
         for (const st of [['power'], ['supply', 'barracks', 'irondome'], ['factory', 'tower', 'power'], ['airbase', 'irondome']]) { st.forEach(put); run(900); }
         const en = (b, k, n) => { const e = s.mine(b)[0]; if (!e) return miss.push('no ' + b); while (n--) s.enqueue(e, k); };
         for (let i = 0; i < 60 && !s.mine('airbase').length; i++) run(25);

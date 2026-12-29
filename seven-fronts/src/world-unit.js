@@ -3,6 +3,7 @@
 // All detail is procedural and anchored in the OBJECT space of each mesh (no uv), so nothing swims when things move.
 import * as THREE from 'three';
 import { patchMaterial, WIND_HOOK } from './world-glsl.js';
+import { getAssets } from './assets-state.js';
 
 const VERT_PARS = /* glsl */`
 attribute float glow;
@@ -12,9 +13,15 @@ varying float vSurf;
 varying vec3 vOPos;
 varying vec3 vONrm;
 uniform vec4 wUnitP;
+#ifdef W_BLD
+varying vec2 vBUv;
+#endif
 `;
 const VERT_BEGIN = /* glsl */`
 	vGlow = glow < 0.0 ? - glow * wUnitP.w : glow; vSurf = surf; vOPos = position; vONrm = normal;
+#ifdef W_BLD
+	vBUv = uv;
+#endif
 #if defined( W_PROP ) && defined( USE_INSTANCING )
 	if ( surf > 10.5 ) {
 		// rotor: turns around the hub (axis z, 9 u up), phase from the instance position
@@ -49,7 +56,27 @@ varying vec3 vOPos;
 varying vec3 vONrm;
 uniform vec3 wDustCol;
 uniform vec4 wUnitP;            // glow gain, detail amount, reflection gain, night lights (0 day .. 1 night)
-float wRoughS; float wMetalS; float wBumpHt; vec3 wBaseCol; float wFoliage;
+float wRoughS; float wMetalS; float wBumpHt; vec3 wBaseCol; float wFoliage; float wAOS;
+#ifdef W_BLD
+// textured library parts: surf = 32 + layer; two arrays (big, small) in the ground-layer packing: A = albedo + opacity, N = rough, nx, ao, ny
+varying vec2 vBUv;
+uniform highp sampler2DArray wBA0; uniform highp sampler2DArray wBN0;
+uniform highp sampler2DArray wBA1; uniform highp sampler2DArray wBN1;
+uniform vec4 wBldP;             // layers in the big array, layers in the small array
+uniform float wBldMetal[ 64 ];
+vec3 wBldN; float wBldK; vec2 wBdx; vec2 wBdy;
+#endif
+#ifdef W_SURF
+// scanned surface layers (assets/s), projected along the dominant object axis: A = albedo + height, N = roughness, nx, AO, ny
+uniform highp sampler2DArray wSA; uniform highp sampler2DArray wSN;
+uniform vec4 wSurfA[ 21 ];          // per surf id: layer (-1 none), 1 / tile size, albedo amount, bump height
+uniform vec4 wSurfInv[ 12 ];        // per layer: 1 / mean colour, 1 / mean roughness
+#endif
+#ifdef W_ROCKTEX
+uniform highp sampler2DArray wRA;   // the ground scans (albedo + height); boulders wear the rock layer, projected from three sides
+uniform vec4 wRockP;                // layer, scale, bump, saturation
+uniform vec4 wRockInv;              // 1 / mean colour, 1 / mean luminance
+#endif
 float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 float wN3( vec3 x ) {
 	vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
@@ -65,13 +92,51 @@ const FRAG_COLOR = /* glsl */`
 	vec3 onr = normalize( vONrm );
 	vec3 oan = abs( onr );
 	vec3 alb = diffuseColor.rgb;
-	wBaseCol = alb; wFoliage = 0.0;
+	wBaseCol = alb; wFoliage = 0.0; wAOS = 1.0;
+#ifdef W_BLD
+	wBldK = 0.0; wBldN = vec3( 0.0, 0.0, 1.0 ); wBdx = dFdx( vBUv ); wBdy = dFdy( vBUv );
+	vec4 bA = vec4( 1.0 ), bN = vec4( 0.8, 0.5, 1.0, 0.5 );
+	if ( wS > 31 ) {
+		float bl = float( wS - 32 );
+		if ( bl < wBldP.x ) { bA = textureGrad( wBA0, vec3( vBUv, bl ), wBdx, wBdy ); bN = textureGrad( wBN0, vec3( vBUv, bl ), wBdx, wBdy ); }
+		else { bl -= wBldP.x; bA = textureGrad( wBA1, vec3( vBUv, bl ), wBdx, wBdy ); bN = textureGrad( wBN1, vec3( vBUv, bl ), wBdx, wBdy ); }
+		if ( bA.a < 0.5 ) discard;
+		wBldK = 1.0;
+	}
+#else
+	if ( wS > 31 ) wS = 2;       // no building textures loaded: plain concrete
+#endif
+#ifdef W_SURF
+	vec4 sP = wSurfA[ clamp( wS, 0, 20 ) ];
+	float sOn = step( 0.0, sP.x ) * step( float( wS ), 20.5 );
+	vec2 suv, sgx, sgy; vec3 sdx = dFdx( op ), sdy = dFdy( op );
+	if ( oan.y >= oan.x && oan.y >= oan.z ) {
+		// roofs and decks: the picture's vertical runs down the slope (ribs, tile rows)
+		if ( oan.x > oan.z ) { suv = op.zx; sgx = sdx.zx; sgy = sdy.zx; } else { suv = op.xz; sgx = sdx.xz; sgy = sdy.xz; }
+	} else if ( oan.x >= oan.z ) { suv = op.zy; sgx = sdx.zy; sgy = sdy.zy; } else { suv = op.xy; sgx = sdx.xy; sgy = sdy.xy; }
+	float sLy = max( sP.x, 0.0 );
+	vec4 sA = textureGrad( wSA, vec3( suv * sP.y, sLy ), sgx * sP.y, sgy * sP.y ), sN = textureGrad( wSN, vec3( suv * sP.y, sLy ), sgx * sP.y, sgy * sP.y );
+	vec4 sIv = wSurfInv[ int( sLy + 0.5 ) ];
+#else
+	float sOn = 0.0;
+#endif
+	// surfaces 12..20 borrow the nearest procedural look: stucco, corrugated sheet, clay tiles, roof felt, rusty steel, sandbags, masonry, camo net, bare earth
+	float wRib = 0.0, wRust = 0.0, wEarth = 0.0;
+	if ( wS > 11 && wS < 32 ) {
+		if ( wS == 13 ) { wS = 0; wRib = 1.0; } else if ( wS == 15 ) wS = 6; else if ( wS == 16 ) { wS = 1; wRust = 1.0; }
+		else if ( wS == 17 || wS == 19 ) wS = 5; else if ( wS == 20 ) { wS = 9; wEarth = 1.0; } else wS = 2;
+	}
 #ifdef W_DECOR
 	// scenery without a surf attribute: green parts are leaves, the rest bark
 	if ( wS == 0 ) wS = ( alb.g > alb.r * 1.04 && alb.g > alb.b * 1.2 ) ? 7 : 8;
 #endif
 #ifdef W_ROCK
 	wS = 9;
+#endif
+#ifdef W_ROCKTEX
+	vec3 wRw = pow( abs( normalize( vONrm ) ), vec3( 4.0 ) ); wRw /= wRw.x + wRw.y + wRw.z;
+	vec3 wRp = vOPos * wRockP.y;
+	vec4 wRs = texture( wRA, vec3( wRp.zy, wRockP.x ) ) * wRw.x + texture( wRA, vec3( wRp.xz * 1.13, wRockP.x ) ) * wRw.y + texture( wRA, vec3( wRp.xy, wRockP.x ) ) * wRw.z;
 #endif
 	vec3 opw = fwidth( op );
 	float wPix = length( opw );
@@ -83,8 +148,14 @@ const FRAG_COLOR = /* glsl */`
 	float side = 1.0 - oan.y;
 	float streak = wN3( vec3( op.x * 5.0, op.y * 0.55, op.z * 5.0 ) + 11.0 );
 	float rough = 0.6, metal = 0.0, bumpH = 0.0, dustK = 1.0;
-	float amt = wUnitP.y;
-	if ( wS == 0 ) {
+	float amt = wUnitP.y * ( 1.0 - 0.55 * sOn );
+	if ( wS > 31 ) {
+#ifdef W_BLD
+		// library part: scanned / authored textures, vertex colour as tint
+		alb *= bA.rgb; wBaseCol = alb; rough = bN.r; metal = wBldMetal[ min( wS - 32, 63 ) ]; wAOS = bN.b;
+		vec2 bt = bN.ga * 2.0 - 1.0; wBldN = vec3( bt, sqrt( max( 1.0 - dot( bt, bt ), 0.0 ) ) ); dustK = 0.7;
+#endif
+	} else if ( wS == 0 ) {
 		// painted armour / painted sheet: mottled paint, panel seams, chipped edges, grime runs
 		rough = 0.5 + 0.2 * gA + 0.1 * gB;
 		alb *= 1.0 + amt * ( 0.2 * ( gB - 0.5 ) + 0.08 * ( gA - 0.5 ) + 0.1 * ( gC - 0.5 ) );
@@ -99,10 +170,22 @@ const FRAG_COLOR = /* glsl */`
 		alb *= 1.0 + 0.12 * wCurv * ( 1.0 - wear );
 		alb *= 1.0 - 0.24 * amt * side * smoothstep( 0.5, 0.86, streak );
 		bumpH += ( gA - 0.5 ) * 0.0012;
+		if ( wRib > 0.5 ) {
+			// corrugated sheet: ribs run down the slope, rust blooms from the fixings
+			float rc = ( oan.y > 0.5 ? op.x + op.z * 0.02 : op.x + op.z ) * 9.0;
+			float rb = sin( rc * 6.2832 ) * clamp( 1.0 - wPix * 14.0, 0.0, 1.0 ) * ( 1.0 - sOn );
+			bumpH += rb * 0.012; alb *= 1.0 + 0.1 * rb;
+			float rs = smoothstep( 0.55, 0.85, gC * 0.6 + gB * 0.5 ) * amt;
+			alb = mix( alb, vec3( 0.26, 0.13, 0.07 ) * ( 0.7 + 0.6 * gA ), rs * 0.75 ); rough = mix( rough, 0.9, rs ); metal *= 1.0 - rs;
+		}
 	} else if ( wS == 1 ) {
 		// bare metal: brushed, bright reflections
 		metal = 0.92; rough = 0.26 + 0.2 * gA + 0.12 * streak;
 		alb *= 0.88 + 0.24 * gB; bumpH += ( gA - 0.5 ) * 0.0015; dustK = 0.6;
+		if ( wRust > 0.5 ) {
+			float rs = smoothstep( 0.3, 0.7, gC * 0.55 + gB * 0.6 + side * 0.1 * streak );
+			alb = mix( alb, vec3( 0.25, 0.125, 0.065 ) * ( 0.65 + 0.7 * gA ), rs * 0.9 ); rough = mix( rough, 0.92, rs ); metal *= 1.0 - rs * 0.95; dustK = 1.0;
+		}
 	} else if ( wS == 2 ) {
 		// concrete / plaster: mottling, pores, rain stains, course joints
 		rough = 0.9;
@@ -141,10 +224,25 @@ const FRAG_COLOR = /* glsl */`
 		alb *= 0.72 + 0.5 * fib; bumpH += fib * 0.012; dustK = 0.6;
 	} else {
 		// boulders
+#ifdef W_ROCKTEX
+		rough = 0.9; alb *= mix( vec3( dot( wRs.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) * wRockInv.a ), wRs.rgb * wRockInv.rgb, wRockP.w ) * ( 0.86 + 0.28 * gC );
+		alb *= 0.62 + 0.38 * smoothstep( - 0.5, 0.5, onr.y );           // the underside sits in its own shade
+		bumpH += ( wRs.a - 0.5 ) * wRockP.z + ( gA - 0.5 ) * 0.006; dustK = 0.6;
+#else
 		rough = 0.92; alb *= 0.72 + 0.34 * gB + 0.26 * ( gC - 0.5 ) + 0.16 * ( gA - 0.5 );
 		alb = mix( alb, alb * vec3( 0.86, 0.95, 0.7 ), smoothstep( 0.6, 0.85, gC ) * max( onr.y, 0.0 ) * 0.5 );
 		bumpH += ( gB - 0.5 ) * 0.05 + ( gA - 0.5 ) * 0.012; dustK = 0.5;
+#endif
+		if ( wEarth > 0.5 ) { alb = mix( alb, wDustCol * ( 0.62 + 0.5 * gB ), 0.7 ); dustK = 1.2; }
 	}
+#ifdef W_SURF
+	if ( sOn > 0.5 ) {
+		alb *= mix( vec3( 1.0 ), sA.rgb * sIv.rgb, sP.z );
+		rough = clamp( rough * mix( 1.0, sN.r * sIv.a, 0.8 ), 0.08, 1.0 );
+		bumpH += ( sA.a - 0.5 ) * sP.w * clamp( 1.0 - wPix * 6.0, 0.0, 1.0 );
+		wAOS *= 0.45 + 0.55 * sN.b;
+	}
+#endif
 	// dust settles low down and on upward faces
 	float dust = clamp( ( 1.0 - smoothstep( 0.0, 1.6, op.y ) ) * 0.5 + max( onr.y, 0.0 ) * 0.2 + ( gB - 0.5 ) * 0.36, 0.0, 1.0 ) * dustK * amt * ( 1.0 - wTimeV.y * 0.7 );
 	dust = min( dust, 0.85 );
@@ -168,6 +266,13 @@ const FRAG_EMISSIVE = /* glsl */`
 		float wdet = dot( wp1, wr1 );
 		vec3 wgr = sign( wdet ) * ( dFdx( wBumpHt ) * wr1 + dFdy( wBumpHt ) * wr2 );
 		normal = normalize( abs( wdet ) * normal - wgr );
+#ifdef W_BLD
+		// normal map of a library part, tangent frame from screen derivatives (image v runs down, ny is stored for that)
+		vec3 wq1 = cross( wp2, normal ), wq0 = cross( normal, wp1 );
+		vec3 wT = wq1 * wBdx.x + wq0 * wBdy.x, wB = wq1 * wBdx.y + wq0 * wBdy.y;
+		float wtd = max( dot( wT, wT ), dot( wB, wB ) ), wts = wtd == 0.0 ? 0.0 : inversesqrt( wtd );
+		if ( wBldK > 0.5 ) normal = normalize( wT * ( wBldN.x * wts ) + wB * ( wBldN.y * wts ) + normal * wBldN.z );
+#endif
 	}
 	totalEmissiveRadiance += wBaseCol * ( vGlow * wUnitP.x );
 `;
@@ -180,6 +285,7 @@ const FRAG_SUN = /* glsl */`
 // leaves glow when the sun is behind them
 const FRAG_AFTER = /* glsl */`
 	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
+	reflectedLight.indirectDiffuse *= wAOS; reflectedLight.indirectSpecular *= 0.5 + 0.5 * wAOS;
 #if NUM_DIR_LIGHTS > 0
 	{
 		float wBack = max( dot( - normal, directionalLights[ 0 ].direction ), 0.0 ) * wFoliage * wSunK;
@@ -188,9 +294,139 @@ const FRAG_AFTER = /* glsl */`
 #endif
 `;
 
+// ---- textured variant for downloaded models: makeUnitMat({ map, normalMap, ormMap, tint, transparent, opacity }) ----------------
+// Albedo map (sRGB) x tint, tangent-space normal map (derivative frame, no tangents needed), ORM map (R occlusion, G roughness,
+// B metalness). No vertex colours, no surf logic; the world still lays dust, rain, lamp light, shadows, fog of war and haze on it.
+const TEX_VERT_PARS = /* glsl */`
+attribute float glow;
+varying float vGlow;
+varying vec3 vOPos;
+varying vec3 vWNrm;
+uniform vec4 wUnitP;
+`;
+const TEX_VERT_BEGIN = /* glsl */`
+	vGlow = glow < 0.0 ? - glow * wUnitP.w : glow;
+`;
+const TEX_VERT_WORLD = /* glsl */`
+	{
+		vec3 wOn = objectNormal;
+#ifdef USE_INSTANCING
+		wOn = mat3( instanceMatrix ) * wOn;
+#endif
+		vWNrm = mat3( modelMatrix ) * wOn;
+		// object-anchored position in world units, so the dust pattern keeps its size whatever scale the model was authored at
+		float wScl = length( modelMatrix[ 0 ].xyz );
+#ifdef USE_INSTANCING
+		wScl *= length( instanceMatrix[ 0 ].xyz );
+#endif
+		vOPos = position * wScl;
+	}
+`;
+const TEX_FRAG_PARS = /* glsl */`
+varying float vGlow;
+varying vec3 vOPos;
+varying vec3 vWNrm;
+uniform vec3 wDustCol;
+uniform vec4 wUnitP;
+float wDustS; float wUpS; vec3 wBaseCol;
+float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+float wN3( vec3 x ) {
+	vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( mix( wH3( i ), wH3( i + vec3( 1, 0, 0 ) ), f.x ), mix( wH3( i + vec3( 0, 1, 0 ) ), wH3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+		mix( mix( wH3( i + vec3( 0, 0, 1 ) ), wH3( i + vec3( 1, 0, 1 ) ), f.x ), mix( wH3( i + vec3( 0, 1, 1 ) ), wH3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+}
+`;
+const TEX_FRAG_COLOR = /* glsl */`
+	vec3 alb = diffuseColor.rgb; wBaseCol = alb;
+	wUpS = max( normalize( vWNrm ).y, 0.0 );
+	float wFine = clamp( 1.0 - length( fwidth( vOPos ) ) * 9.0, 0.0, 1.0 );
+	float gA = mix( 0.5, wN3( vOPos * 13.0 ), wFine ), gB = wN3( vOPos * 3.1 + 7.3 );
+	// dust settles near the ground and on upward faces; rain washes most of it off and darkens the paint
+	float wAbove = vWPos.y - max( texture2D( wHeightTex, W_UVH( vWPos.xz ) ).r, 0.0 );
+	float dust = clamp( ( 1.0 - smoothstep( 0.0, 1.1, wAbove ) ) * 0.6 + wUpS * 0.1 + ( gB - 0.5 ) * 0.3, 0.0, 1.0 ) * wUnitP.y * ( 1.0 - wTimeV.y * 0.7 );
+	dust = min( dust, 0.85 ) * 0.8;
+#ifdef USE_AOMAP
+	// the model's own occlusion picture also shades the sunlit paint a little: hatches, grilles and gaps read from the air
+	float wCav = texture2D( aoMap, vAoMapUv ).r;
+	alb *= mix( 1.0, wCav, 0.55 ) * 1.06;
+	dust *= 0.4 + 0.6 * wCav;
+#endif
+	alb = mix( alb, wDustCol * ( 0.8 + 0.4 * gA ), dust * 0.55 );
+	alb *= 1.0 - 0.2 * wTimeV.y;
+	diffuseColor.rgb = alb; wDustS = dust;
+`;
+const TEX_FRAG_SURFACE = /* glsl */`
+	roughnessFactor = mix( roughnessFactor, 0.92, wDustS * 0.7 );
+	roughnessFactor = clamp( mix( roughnessFactor, roughnessFactor * 0.45, wTimeV.y * ( 0.35 + 0.65 * wUpS ) ), 0.045, 1.0 );
+	metalnessFactor *= 1.0 - wDustS * 0.8;
+`;
+const TEX_FRAG_EMISSIVE = /* glsl */`
+	totalEmissiveRadiance += wBaseCol * ( vGlow * wUnitP.x );
+`;
+const TEX_FRAG_AFTER = /* glsl */`
+	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
+`;
+function pixel(r, g, b, srgb) {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true; return t;
+}
+
 export function createUnitMaterials(U, UU, envMap, envI) {
   const all = new Set();
+  // textured library building parts (surf >= 32), when the buildings agent's loader has delivered its arrays
+  const A = getAssets(), bld = A && A.bld && A.bld.big && A.bld.big.texA && A.bld.small && A.bld.small.texA ? A.bld : null;
+  let BU = UU;
+  if (bld) {
+    const metal = new Float32Array(64), nb = bld.big.layers | 0, ns = bld.small.layers | 0;
+    const ml = (g, o) => { const L = g.meta && g.meta.layers || []; for (let i = 0; i < L.length && o + i < 64; i++) metal[o + i] = +L[i].metal || 0; };
+    ml(bld.big, 0); ml(bld.small, nb);
+    BU = Object.assign({}, UU, {
+      wBA0: { value: bld.big.texA }, wBN0: { value: bld.big.texN }, wBA1: { value: bld.small.texA }, wBN1: { value: bld.small.texN },
+      wBldP: { value: new THREE.Vector4(nb, ns, 0, 0) }, wBldMetal: { value: metal },
+    });
+  }
+  // boulders wear the scanned rock layer of the ground set
+  let RU = null;
+  if (A && A.ground && A.ground.texA && A.ground.meta) {
+    const L = A.ground.meta.layers, li = Math.max(0, L.findIndex((l) => l.key === 'cliff')), mn = L[li].mean, lum = 0.2126 * mn[0] + 0.7152 * mn[1] + 0.0722 * mn[2];
+    RU = Object.assign({}, UU, { wRA: { value: A.ground.texA }, wRockP: { value: new THREE.Vector4(li, 0.42, 0.09, 0.55) }, wRockInv: { value: new THREE.Vector4(1 / mn[0], 1 / mn[1], 1 / mn[2], 1 / lum) } });
+  }
+  // scanned surfaces for the procedural models, by surf id
+  let SU = null;
+  if (A && A.quality !== 'low' && A.surf && A.surf.texA && A.surf.meta) {
+    const L = A.surf.meta.layers, ix = (k) => L.findIndex((l) => l.key === k), sa = new Float32Array(21 * 4), si = new Float32Array(12 * 4);
+    for (let i = 0; i < 21; i++) sa[i * 4] = -1;
+    //            surf: [layer, albedo amount, bump height, tile multiplier]
+    const MAP = { 0: ['paint', 0.5, 0.004, 1], 2: ['concrete', 1, 0.012, 1], 5: ['fabric', 0.7, 0.008, 1], 6: ['asphalt', 0.9, 0.01, 1], 12: ['stucco', 1, 0.008, 1], 13: ['corrugated', 1, 0.03, 1],
+      14: ['tiles', 1, 0.035, 1], 15: ['felt', 1, 0.01, 1], 16: ['rust', 0.9, 0.01, 1], 17: ['fabric', 1, 0.012, 1.4], 18: ['masonry', 1, 0.03, 1], 19: ['fabric', 0.6, 0.012, 2] };
+    for (const k in MAP) { const [key, amt, bump, tm] = MAP[k], li = ix(key); if (li < 0 || li > 11) continue; sa.set([li, 1 / (L[li].tile * tm), amt, bump], k * 4); }
+    L.forEach((l, i) => { if (i < 12) si.set([1 / l.mean[0], 1 / l.mean[1], 1 / l.mean[2], 1 / Math.max(0.05, l.rough)], i * 4); });
+    SU = { wSA: { value: A.surf.texA }, wSN: { value: A.surf.texN }, wSurfA: { value: sa }, wSurfInv: { value: si } };
+  }
+  let phN = null, phO = null;
+  function makeTex(opts) {
+    if (!phN) { phN = pixel(128, 128, 255, false); phO = pixel(255, 230, 0, false); }
+    const orm = opts.ormMap || phO;
+    const m = new THREE.MeshStandardMaterial({ map: opts.map, normalMap: opts.normalMap || phN, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+    if (envMap) { m.envMap = envMap; m.envMapIntensity = envI; }
+    if (opts.tint !== undefined) m.color.set(opts.tint);
+    if (opts.transparent) { m.transparent = true; m.depthWrite = opts.depthWrite !== undefined ? opts.depthWrite : false; }
+    if (opts.opacity !== undefined) m.opacity = opts.opacity;
+    if (opts.alphaTest !== undefined) m.alphaTest = opts.alphaTest;
+    if (opts.side !== undefined) m.side = opts.side;
+    patchMaterial(m, U, {
+      key: 'unittex', uniforms: UU,
+      vertPars: TEX_VERT_PARS, vertBegin: TEX_VERT_BEGIN, vertWorld: TEX_VERT_WORLD,
+      fragPars: TEX_FRAG_PARS, fragColor: TEX_FRAG_COLOR, fragSurface: TEX_FRAG_SURFACE, fragEmissive: TEX_FRAG_EMISSIVE,
+      fragSun: FRAG_SUN, fragAfterLights: TEX_FRAG_AFTER, noIBLDiffuse: true,
+    });
+    all.add(m);
+    const d = m.dispose.bind(m); m.dispose = () => { all.delete(m); d(); };
+    return m;
+  }
   function make(opts = {}, variant = '') {
+    if (opts.map && !variant) return makeTex(opts);
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
     if (envMap) { m.envMap = envMap; m.envMapIntensity = envI; }
     if (opts.tint !== undefined) m.color.set(opts.tint);
@@ -205,13 +441,18 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (variant === 'decor') m.defines = Object.assign(m.defines || {}, { W_DECOR: 1 });
     if (variant === 'prop' || hug) m.defines = Object.assign(m.defines || {}, { W_PROP: 1 });
     if (variant === 'rock') m.defines = Object.assign(m.defines || {}, { W_ROCK: 1 });
+    const tex = bld && (variant === '' || variant === 'prop' || variant === 'prophug'), rtex = RU && variant === 'rock';
+    if (tex) m.defines = Object.assign(m.defines || {}, { W_BLD: 1 });
+    if (rtex) m.defines = Object.assign(m.defines || {}, { W_ROCKTEX: 1 });
+    const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');
+    if (stex) m.defines = Object.assign(m.defines || {}, { W_SURF: 1 });
     patchMaterial(m, U, {
-      key: 'unit' + variant, uniforms: UU,
+      key: 'unit' + variant + (tex ? 'B' : '') + (rtex ? 'R' : '') + (stex ? 'S' : ''), uniforms: Object.assign({}, tex ? BU : rtex ? RU : UU, stex ? SU : null),
       vertPars: VERT_PARS + (hug ? HUG_PARS : ''), vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : hug ? HUG_HOOK : '',
       fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragSurface: FRAG_SURFACE, fragEmissive: FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: FRAG_AFTER, noIBLDiffuse: true,
     });
-    all.add(m);
+    all.add(m); m.userData.wU = U; m.userData.wUU = UU;     // world-decor.js builds its impostor materials from these
     const d = m.dispose.bind(m); m.dispose = () => { all.delete(m); d(); };
     return m;
   }
@@ -222,5 +463,5 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     all.add(m);
     return m;
   }
-  return { make, makeDepth, dispose() { for (const m of Array.from(all)) m.dispose(); all.clear(); } };
+  return { make, makeDepth, dispose() { for (const m of Array.from(all)) m.dispose(); all.clear(); if (phN) { phN.dispose(); phO.dispose(); phN = phO = null; } } };
 }

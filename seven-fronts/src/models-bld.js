@@ -31,9 +31,30 @@ function stack(g, B, R, x, y, z, ry, o = {}) {
   } });
 }
 
+// rotating search radar of the command post: parabolic-cylinder reflector with a feed horn on a boom (node pivot at its base)
+export function hqRadar(B) {
+  const rdr = new G();
+  rdr.lathe([[0.22, 0], [0.22, 0.18], [0.12, 0.24], [0.12, 0.5]], B.steelD, { n: 8 });
+  rdr.box(0, 0.42, -0.1, 0.56, 0.26, 0.4, B.cladD, { b: 0.04 });
+  const RW = 2.6, rows = [], back = [];
+  for (let i = 0; i <= 6; i++) {
+    const u = i / 6 - 0.5, c = u * u * 0.55, row = [], rb = [];
+    for (let j = 0; j <= 3; j++) { const v = j / 3, zz = -0.16 - c + (v - 0.35) * (v - 0.35) * 0.55; row.push([u * RW, 0.56 + v * 0.84, zz]); rb.push([u * RW, 0.56 + v * 0.84, zz - 0.04]); }
+    rows.push(row); back.push(rb);
+  }
+  rdr.surface(rows, B.white, { crease: 70, flip: true, cf: (i, j) => ((i + j) % 2 ? B.white : sh(B.white, 0.88)) });
+  rdr.surface(back, B.steel, { crease: 70 });
+  rdr.thin(() => {
+    for (const s of [-1, 1]) { rdr.tube([s * 1.0, 0.62, -0.36], [0, 0.56, -0.2], 0.025, B.steelD, { n: 3, caps: false }); rdr.tube([s * 1.0, 1.36, -0.36], [0, 0.66, -0.26], 0.025, B.steelD, { n: 3, caps: false }); rdr.tube([s * 0.3, 0.6, -0.14], [s * 0.08, 0.5, 0.72], 0.022, B.steelD, { n: 3, caps: false }); }
+    rdr.tube([-1.3, 1.42, -0.3], [1.3, 1.42, -0.3], 0.03, B.steelD, { n: 4 });
+  });
+  rdr.box(0, 0.44, 0.72, 0.5, 0.14, 0.12, B.steelD, { b: 0.02 });
+  return rdr;
+}
+
 // ═════════════════════════════ HQ — command centre (12 x 12) ═════════════════════════════
 BLD.hq = p => {
-  const B = bpal(p), g = new G(), rdr = new G(), R = rng(101);
+  const B = bpal(p), g = new G(), rdr = hqRadar(B), R = rng(101);
   const lit = (q = 0.16) => i => ({ lit: R() < q });
   slab(g, 12, 12, { top: B.slab, panel: 3 });
   // parking bays and the entrance path
@@ -91,22 +112,6 @@ BLD.hq = p => {
   bollards(g, B, [[-0.5, 3.0], [-2.7, 3.0]]);
   // planters by the entrance
   for (const x of [-3.0, -0.2]) { g.box(x, T, 2.25, 0.5, 0.4, 0.5, B.concD, { b: 0.03, nb: true }); g.blob(x, T + 0.55, 2.25, 0.26, 0.24, 0.26, M(0x4d6a34, 7), { lv: 1 }); }
-  // ── rotating search radar: parabolic-cylinder reflector with a feed horn on a boom ──
-  rdr.lathe([[0.22, 0], [0.22, 0.18], [0.12, 0.24], [0.12, 0.5]], B.steelD, { n: 8 });
-  rdr.box(0, 0.42, -0.1, 0.56, 0.26, 0.4, B.cladD, { b: 0.04 });
-  const RW = 2.6, rows = [], back = [];
-  for (let i = 0; i <= 6; i++) {
-    const u = i / 6 - 0.5, c = u * u * 0.55, row = [], rb = [];
-    for (let j = 0; j <= 3; j++) { const v = j / 3, zz = -0.16 - c + (v - 0.35) * (v - 0.35) * 0.55; row.push([u * RW, 0.56 + v * 0.84, zz]); rb.push([u * RW, 0.56 + v * 0.84, zz - 0.04]); }
-    rows.push(row); back.push(rb);
-  }
-  rdr.surface(rows, B.white, { crease: 70, flip: true, cf: (i, j) => ((i + j) % 2 ? B.white : sh(B.white, 0.88)) });
-  rdr.surface(back, B.steel, { crease: 70 });
-  rdr.thin(() => {
-    for (const s of [-1, 1]) { rdr.tube([s * 1.0, 0.62, -0.36], [0, 0.56, -0.2], 0.025, B.steelD, { n: 3, caps: false }); rdr.tube([s * 1.0, 1.36, -0.36], [0, 0.66, -0.26], 0.025, B.steelD, { n: 3, caps: false }); rdr.tube([s * 0.3, 0.6, -0.14], [s * 0.08, 0.5, 0.72], 0.022, B.steelD, { n: 3, caps: false }); }
-    rdr.tube([-1.3, 1.42, -0.3], [1.3, 1.42, -0.3], 0.03, B.steelD, { n: 4 });
-  });
-  rdr.box(0, 0.44, 0.72, 0.5, 0.14, 0.12, B.steelD, { b: 0.02 });
   return { nodes: [['hull', [0, 0, 0], g], ['radar', [4.3, 3.54, -4.2], rdr]], muzzle: [0, 3, 0], height: 8.2, bake: BAKE };
 };
 

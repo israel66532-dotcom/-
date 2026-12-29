@@ -191,7 +191,7 @@ export const MISSIONS = [
       E('eworkshop', 224, 44, 'syr'), E('ecamp', 222, 70, 'syr'), E('esam', 226, 22, 'syr'), E('ehq', 226, 58, 'syr'), E('eworkshop', 208, 30, 'syr'), E('etower', 208, 56, 'syr'), E('etower', 212, 74, 'syr'),
       E('erocket', 38, 158, 'gaza'), E('tunnel', 50, 152, 'gaza'), E('ecamp', 28, 164, 'gaza'),
       ...G.yosh.cells.map(([x, z]) => E('tunnel', x, z, 'cells'))],
-    start: [['power', 122, 138], ['irondome', 112, 104], ['irondome', 126, 60], ['irondome', 88, 150], ['rifle', 154, 64], ['spike', 158, 66], ['rifle', 90, 150], ['rifle', 124, 122], ['rifle', 118, 146]],
+    fields: G.airfields, start: [['power', 92, 132], ['irondome', 112, 104], ['irondome', 126, 60], ['irondome', 88, 150], ['rifle', 154, 64], ['spike', 158, 66], ['rifle', 90, 150], ['rifle', 124, 122], ['rifle', 118, 146]],
     mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, inc: 15, wave: [270, 105, 6], ban: [],
     outposts: [{ t: 150, x: hub('בסיס הצפון', 1), z: hub('בסיס הצפון', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'rifle', 'rifle'], n: 'בסיס הצפון הצטרף ללחימה' }, { t: 330, x: hub('בסיס הדרום', 1), z: hub('בסיס הדרום', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'spike', 'rifle'], n: 'בסיס הדרום הצטרף ללחימה' }],
     barrage: [[240, 'drone', 3, 'irq'], [360, 'ballistic', 1, 'yem'], [480, 'drone', 5, 'irq'], [600, 'ballistic', 3, 'irn'], [720, 'ballistic', 2, 'yem'], [840, 'drone', 8, 'irn'], [960, 'ballistic', 5, 'irn'], [1140, 'drone', 8, 'irq'], [1260, 'ballistic', 4, 'yem'], [1440, 'ballistic', 8, 'irn']], repeat: 300,

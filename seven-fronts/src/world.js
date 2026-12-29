@@ -59,7 +59,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const roadDirTex = dataTex(T.roadDir, 641, 641, THREE.RGFormat);
   const hashTex = dataTex(T.hashTab, 256, 1, THREE.RedFormat, { nearest: true });
   const markTex = T.markTex ? dataTex(T.markTex, 641, 641, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
-  const biomeTex = T.biomeTex ? dataTex(T.biomeTex, 225, 225, THREE.RGBAFormat) : dataTex(new Uint8Array([0, 0, 0, 128]), 1, 1, THREE.RGBAFormat);
+  const regionTex = T.regionTex ? dataTex(T.regionTex, 225, 225, THREE.RGBAFormat) : null, region2Tex = T.region2Tex ? dataTex(T.region2Tex, 225, 225, THREE.RGBAFormat) : null;   // country map only
   const lampTex = T.lampTex ? dataTex(T.lampTex, 321, 321, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   const nightK = env.time === 'night' ? 1 : env.time === 'dusk' ? 0.5 : 0;
   const noiseTex = keep(makeNoiseTexture(T.seed)); noiseTex.anisotropy = maxAniso;
@@ -116,8 +116,9 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
     wSkyRef: { value: new THREE.Color() },
     wMarkTex: { value: markTex },
-    wBiomeTex: { value: biomeTex }, wBiomeP: { value: new THREE.Vector4(T.biomeTex ? 1 : 0, 0, 0, 0) },   // geo maps: per-pixel biome weights for the ground shader (see world-terrain.js)
   };
+  // country map: regional weights for the ground shader (channel layout in world-terrain.js); other maps leave them out and the shader binds neutrals
+  if (regionTex) { TU.wRegionTex = { value: regionTex }; TU.wRegionP = { value: new THREE.Vector4(1, 0, 0, 0) }; TU.wRegion2Tex = { value: region2Tex }; }
   // ground detail layers (GPU generated); the low tier runs the same blend on plain noise
   let detail = null;
   if (tier.detailTex > 0) { try { detail = keep(createDetailTextures(renderer, tier.detailTex, maxAniso)); } catch (e) { console.warn('world: detail textures unavailable', e); detail = null; } }

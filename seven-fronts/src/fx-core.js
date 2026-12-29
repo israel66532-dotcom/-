@@ -249,14 +249,16 @@ float fogFactor(float depth) {
   if (uFogP.x < 1.5) return smoothstep(uFogP.y, uFogP.z, depth);
   return 1.0 - exp(-uFogP.y * uFogP.y * depth * depth);
 }
-// incandescence ramp, tuned for ACES + bloom. One hue family (green/red 0.1 .. 0.4): the tone curve itself
-// bleaches bright orange into yellow and then white, so intensity does most of the work.
-// T: 0.2 dull red ember .. 0.45 deep orange .. 0.7 orange-yellow .. 1.0 yellow-white .. 1.4+ white hot (HDR)
+// incandescence ramp. The game's view transform (AgX) keeps hues where they are, rolls brightness off towards
+// white and lets a pure bright red drift to salmon, so the hue itself climbs with temperature the way a
+// blackbody does and always carries enough green to stay on the amber side:
+// T: 0.25 ember orange-red .. 0.45 deep orange .. 0.7 amber .. 1.0 yellow .. 1.4+ white hot (HDR)
 vec3 fireRamp(float T) {
+  T = max(T, 0.0);
   float T3 = T * T * T;
-  float g = min(0.085 + 0.2 * T, 0.42);
-  float b = min(0.012 + 0.06 * T3, 0.28);
-  float I = 16.0 * (1.0 - exp(-0.5625 * T3));                     // 9 T^3, rolling off at 16 so bloom is never flooded
+  float g = min(0.14 + 0.5 * pow(T, 1.2), 0.92);
+  float b = min(0.01 + 0.17 * T3, 0.6);
+  float I = 11.0 * (1.0 - exp(-0.82 * T3));                       // 9 T^3, rolling off at 11: hot cores keep their colour
   return vec3(1.0, g, b) * (I * smoothstep(0.0, 0.2, T));
 }
 `;

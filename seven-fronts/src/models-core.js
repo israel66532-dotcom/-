@@ -280,6 +280,12 @@ export class G {
     }, s);
   }
 
+  // place a library part (models-bext.js): recorded with the current transform, resolved after the bake.
+  // o: { tint:[r,g,b] linear multiplier, cast:false (no AO shadow), ao:0..1, lod, flat:true (never textured) }
+  part(id, p = [0, 0, 0], r, s, o) {
+    return this.at(p, r || null, () => { (this.X || (this.X = [])).push({ id, m: this.m.slice(), nm: this.nm.slice(), fl: this.fl, o: o || null }); }, s);
+  }
+
   // ── grid surface with crease-aware smooth normals ──
   // R: rows of points. o.cu / o.cv close the surface along columns / rows. o.crease in degrees (default 50),
   // o.cf(i,j) -> material of the quad, o.vm(i,j) -> colour multiplier of a grid vertex, o.flip reverses the facing
@@ -954,5 +960,6 @@ function computeAO(parts, ground, o) {
     }
     out[pi] = Float32Array.from(A);
   }
+  if (o.onAO) o.onAO((x, y, z, nX, nY, nZ) => aoAt((x - ox) * iv, (y - oy) * iv, (z - oz) * iv, nX, nY, nZ));
   return { ao: out, ops };
 }

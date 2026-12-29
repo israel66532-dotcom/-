@@ -44,12 +44,17 @@ float wOutside( vec2 xz ) {
 	return length( o );
 }
 vec3 wFow( vec3 col, vec3 p ) {
-	vec2 f = texture2D( wFogTex, p.xz * ( 1.0 / 240.0 ) ).rg;
+	// ragged, cloud-like edge instead of a drawn circle
+	vec2 q = p.xz + ( texture2D( wNoiseTex, p.xz * 0.043 ).rg - 0.5 ) * 2.8;
+	vec2 f = texture2D( wFogTex, q * ( 1.0 / 240.0 ) ).rg;
 	float k = smoothstep( 0.0, 9.0, wOutside( p.xz ) );
 	float vis = mix( f.r, 0.7, k ), expl = mix( f.g, 1.0, k );
+	vis = vis * vis * ( 3.0 - 2.0 * vis );
 	float b = mix( mix( wFowP.y, wFowP.x, expl ), 1.0, vis );
 	float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
-	col = mix( col, l * wFowTint, wFowP.z * ( 1.0 - vis ) );
+	// out of sight the land keeps its colours at reduced strength, as under a heavy cloud; land never seen goes almost monochrome
+	float ds = ( 1.0 - vis ) * mix( 1.3, 0.62, expl ) * wFowP.z;
+	col = mix( col, l * mix( vec3( 1.0 ), wFowTint, 0.5 ), min( ds, 0.9 ) );
 	return mix( col, col * b, wFowP.w );
 }
 vec3 wHaze( vec3 col, vec3 p ) {

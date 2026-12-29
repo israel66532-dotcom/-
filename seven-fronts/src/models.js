@@ -1,6 +1,7 @@
-// Seven Fronts — procedural models (v2). Geometry only (runs in plain node).
+// Seven Fronts — models (v2): procedural units, buildings composed from library parts with a procedural fallback.
+// Geometry only (runs in plain node).
 // buildModel(key, pal) -> { nodes:[{name,pos,geo}], muzzle, height, walk? } ; +Z is front, +Y up.
-// Geometry attributes: position, normal, color (linear), glow, surf. See CONTRACT.md.
+// Geometry attributes: position, normal, color (linear), glow, surf (+ uv on composed buildings). See CONTRACT.md.
 import { bake } from './models-core.js';
 import { LEGACY_KEYS, LEGACY_DECOR, legacyBuild } from './models-legacy.js';
 import { VEH } from './models-veh.js';
@@ -12,6 +13,8 @@ import { WVEH } from './models-wveh.js';
 import { SEA } from './models-sea.js';
 import { EBLD } from './models-ebld.js';
 import { EBLD2 } from './models-ebld2.js';
+import { buildExt, buildProp, PROP_KEYS, bextReady, bextTextured } from './models-bext.js';
+import './models-bext-il.js';
 
 const V2 = Object.assign({}, VEH, INF, BLD, AIR, EVEH, WVEH, SEA, EBLD, EBLD2);
 const V2_DECOR = {};
@@ -28,7 +31,12 @@ const C_VEH = new Set(['truck', 'merkava', 'abrams', 't72', 'bmp', 'namer', 'd9'
 export const budgetOf = k => (C_INF.has(k) ? 1500 : C_AIR.has(k) ? 6000 : C_SMALL.has(k) ? 500 : C_VEH.has(k) ? 7000 : 14000);
 
 const FALLBACK_PAL = { main: 0x8a8a68, dark: 0x4c4f3c, light: 0xb9b48f, accent: 0x3f78c9 };
+// Buildings and props composed from library parts (models-bext*.js) take over when their data is bundled; without it
+// (plain node, missing files) the procedural models below are used. Same return shape either way.
+export { buildProp, PROP_KEYS, bextReady, bextTextured };
 export function buildModel(key, pal) {
+  const x = buildExt(key, pal || FALLBACK_PAL, budgetOf(key) - 40);
+  if (x) return x;
   const f = V2[key];
   if (!f) return legacyBuild(key, pal);
   const m = f(pal || FALLBACK_PAL);

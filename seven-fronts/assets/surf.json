@@ -1,0 +1,148 @@
+{
+ "size": 512,
+ "layers": [
+  {
+   "key": "paint",
+   "src": "green_metal_rust",
+   "tile": 1.6,
+   "mean": [
+    0.0499,
+    0.0739,
+    0.0342
+   ],
+   "rough": 0.504,
+   "metal": 0.003,
+   "hstd": 0.232
+  },
+  {
+   "key": "concrete",
+   "src": "concrete_wall_007",
+   "tile": 2.2,
+   "mean": [
+    0.2567,
+    0.2242,
+    0.1564
+   ],
+   "rough": 0.774,
+   "metal": 0.003,
+   "hstd": 0.173
+  },
+  {
+   "key": "fabric",
+   "src": "hessian_230",
+   "tile": 0.5,
+   "mean": [
+    0.2781,
+    0.1971,
+    0.1058
+   ],
+   "rough": 0.584,
+   "metal": 0.248,
+   "hstd": 0.258
+  },
+  {
+   "key": "asphalt",
+   "src": "asphalt_02",
+   "tile": 2.0,
+   "mean": [
+    0.1078,
+    0.1062,
+    0.0942
+   ],
+   "rough": 0.77,
+   "metal": 0.014,
+   "hstd": 0.233
+  },
+  {
+   "key": "stucco",
+   "src": "plastered_wall_04",
+   "tile": 2.4,
+   "mean": [
+    0.2663,
+    0.2553,
+    0.2442
+   ],
+   "rough": 0.934,
+   "metal": 0.001,
+   "hstd": 0.286
+  },
+  {
+   "key": "corrugated",
+   "src": "corrugated_iron_02",
+   "tile": 1.5,
+   "mean": [
+    0.0995,
+    0.0979,
+    0.0828
+   ],
+   "rough": 0.521,
+   "metal": 0.199,
+   "hstd": 0.364
+  },
+  {
+   "key": "tiles",
+   "src": "clay_roof_tiles_02",
+   "tile": 2.2,
+   "mean": [
+    0.3103,
+    0.086,
+    0.0266
+   ],
+   "rough": 0.915,
+   "metal": 0.002,
+   "hstd": 0.224
+  },
+  {
+   "key": "felt",
+   "src": "bitumen",
+   "tile": 2.0,
+   "mean": [
+    0.0434,
+    0.0377,
+    0.0349
+   ],
+   "rough": 0.938,
+   "metal": 0.001,
+   "hstd": 0.249
+  },
+  {
+   "key": "rust",
+   "src": "rusty_painted_metal",
+   "tile": 1.8,
+   "mean": [
+    0.162,
+    0.0461,
+    0.0256
+   ],
+   "rough": 0.822,
+   "metal": 0.001,
+   "hstd": 0.356
+  },
+  {
+   "key": "masonry",
+   "src": "defense_wall",
+   "tile": 2.6,
+   "mean": [
+    0.101,
+    0.0926,
+    0.0867
+   ],
+   "rough": 0.878,
+   "metal": 0.008,
+   "hstd": 0.217
+  },
+  {
+   "key": "floor",
+   "src": "hangar_concrete_floor",
+   "tile": 3.0,
+   "mean": [
+    0.034,
+    0.0298,
+    0.0264
+   ],
+   "rough": 0.772,
+   "metal": 0.004,
+   "hstd": 0.194
+  }
+ ]
+}

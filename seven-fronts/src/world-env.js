@@ -19,37 +19,37 @@ const TIMES = {
     skyTop: [0.17, 0.37, 0.78], skyHorizon: [0.58, 0.72, 0.88], ground: [0.42, 0.36, 0.28],
     hemiSky: [0.50, 0.68, 1.0], hemiGround: [0.9, 0.75, 0.45], hemiI: 0.95,
     haze: [0.62, 0.73, 0.87], hazeSun: [1.0, 0.88, 0.70],
-    fogDensity: 0.0015, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
+    fogDensity: 0.0007, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
     cloud: 0.42, cloudCover: 0.47, stars: 0, glow: 1.25,
-    shadowI: 0.95, exposure: 1.12, bounce: 0.85,
-    grade: { lift: [0.0, 0.0, 0.002], gain: [1.01, 1.0, 0.985], sat: 1.14, contrast: 1.1, vig: 0.13 },
-    water: { deep: [0.012, 0.105, 0.20], shallow: [0.07, 0.42, 0.44], foam: [0.95, 0.97, 1.0] },
+    shadowI: 0.95, exposure: 0.9, bounce: 0.85,
+    grade: { lift: [0.0, 0.0, 0.002], gain: [1.01, 1.0, 0.985], sat: 1.24, contrast: 1.3, vig: 0.13 },
+    water: { deep: [0.007, 0.040, 0.085], shallow: [0.045, 0.21, 0.19], foam: [0.80, 0.82, 0.84] },
     envI: 0.85,
   },
   dusk: {
-    az: 264, el: 13.5,
-    sun: [1.0, 0.60, 0.30], sunI: 4.8,
+    az: 264, el: 16,
+    sun: [1.0, 0.73, 0.47], sunI: 5.0,     // golden hour: the camera opens up, so flat ground stays as bright as at noon
     skyTop: [0.13, 0.20, 0.46], skyHorizon: [0.98, 0.52, 0.30], ground: [0.26, 0.20, 0.18],
-    hemiSky: [0.44, 0.52, 0.90], hemiGround: [0.5, 0.36, 0.3], hemiI: 0.9,
+    hemiSky: [0.44, 0.52, 0.90], hemiGround: [0.5, 0.36, 0.3], hemiI: 1.1,
     haze: [0.72, 0.53, 0.48], hazeSun: [1.0, 0.58, 0.26],
-    fogDensity: 0.002, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
+    fogDensity: 0.0011, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.36, cloudCover: 0.5, stars: 0.12, glow: 1.9,
-    shadowI: 0.93, exposure: 1.18, bounce: 0.9,
-    grade: { lift: [0.004, 0.0, 0.008], gain: [1.03, 0.995, 0.95], sat: 1.12, contrast: 1.1, vig: 0.18 },
-    water: { deep: [0.02, 0.07, 0.16], shallow: [0.10, 0.30, 0.36], foam: [1.0, 0.86, 0.78] },
+    shadowI: 0.93, exposure: 1.5, bounce: 0.9,
+    grade: { lift: [0.002, 0.0, 0.006], gain: [1.02, 0.998, 0.965], sat: 1.14, contrast: 1.22, vig: 0.16 },
+    water: { deep: [0.012, 0.034, 0.07], shallow: [0.07, 0.16, 0.16], foam: [0.84, 0.74, 0.68] },
     envI: 0.9,
   },
   night: {
     az: 152, el: 50,
-    sun: [0.62, 0.76, 1.0], sunI: 1.05,   // the moon: dim, cool, soft shadows; lamps and windows carry the colour
+    sun: [0.62, 0.76, 1.0], sunI: 1.3,    // the moon: dim, cool, soft shadows; lamps and windows carry the colour
     skyTop: [0.006, 0.011, 0.03], skyHorizon: [0.022, 0.036, 0.075], ground: [0.01, 0.014, 0.022],
-    hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.8,
+    hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.6,
     haze: [0.024, 0.04, 0.08], hazeSun: [0.07, 0.10, 0.17],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
     shadowI: 0.88, exposure: 1.0, bounce: 0.6,
-    grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.86, contrast: 1.06, vig: 0.22 },
-    water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.04, 0.065], foam: [0.45, 0.55, 0.7] },
+    grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.88, contrast: 1.18, vig: 0.22 },
+    water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.035, 0.05], foam: [0.42, 0.5, 0.62] },
     envI: 0.8,
   },
 };
@@ -107,8 +107,8 @@ export const BIOME_LOOK = {
   },
   // Red Sea coast: red sandstone, dark volcanics, pale sand
   redsand: {
-    lush: [0.11, 0.13, 0.045], dry: [0.40, 0.29, 0.18], soil: [0.36, 0.215, 0.13], sand: [0.55, 0.40, 0.25],
-    gravel: [0.36, 0.245, 0.17], rock: [0.33, 0.175, 0.115], rock2: [0.46, 0.265, 0.16], track: [0.47, 0.335, 0.215], alt: [0.30, 0.20, 0.145],
+    lush: [0.11, 0.13, 0.045], dry: [0.38, 0.29, 0.19], soil: [0.33, 0.215, 0.14], sand: [0.52, 0.40, 0.27],
+    gravel: [0.34, 0.25, 0.18], rock: [0.31, 0.19, 0.13], rock2: [0.43, 0.27, 0.175], track: [0.45, 0.335, 0.225], alt: [0.29, 0.205, 0.15],
     snow: 99, strata: 0.6, crops: [[0.07, 0.125, 0.03], [0.30, 0.19, 0.115], [0.45, 0.36, 0.17], [0.055, 0.1, 0.03], [0.32, 0.26, 0.14], [0.06, 0.11, 0.03]],
     rockTint: [1.0, 0.62, 0.44], treeTint: [0.95, 0.98, 0.74], bushTint: [1.0, 0.9, 0.62],
   },
@@ -135,6 +135,22 @@ export const BIOME_LOOK = {
     rockTint: [0.78, 0.74, 0.70], treeTint: [0.82, 0.92, 0.80], bushTint: [0.95, 0.95, 0.72],
   },
 };
+
+// One gain on the mineral ground of every biome (soil, sand, rock, stubble; living green keeps its value). The palettes above were
+// tuned by eye while a fault in the occlusion pass shaded open ground by about a third; this keeps that balance, with buildings
+// and vehicles reading a little lighter than the land they stand on, now that open ground is no longer darkened.
+const MINERAL = 0.8;
+{
+  const seen = new Set(), lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const sc = (c, always) => { if (!Array.isArray(c) || c.length !== 3 || seen.has(c)) return; seen.add(c); if (always || lum(c) > 0.13) for (let i = 0; i < 3; i++) c[i] = Math.round(c[i] * MINERAL * 1000) / 1000; };
+  const KEYS = ['dry', 'soil', 'sand', 'gravel', 'rock', 'rock2', 'track', 'alt'];
+  for (const k in BIOME_LOOK) {
+    const L = BIOME_LOOK[k];
+    for (const n of KEYS) sc(L[n], true);
+    if (L.arid) for (const n of KEYS) sc(L.arid[n], true);
+    if (L.crops) for (const c of L.crops) sc(c, false);
+  }
+}
 
 const MISSION_TWEAK = {
   // id: partial overrides merged on top (after weather)
