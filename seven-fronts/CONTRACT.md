@@ -156,3 +156,11 @@ Windows 64-bit, Intel Core i5-13400T, 16 GB RAM, integrated Intel UHD Graphics 7
 - So the low tier is the real product: sea, light, side colours, towers and people must look good on low, not only on high. High and ultra are for other machines.
 - Budgets on low for a normal play view, shadows included: at most about 250 draw calls and 500,000 triangles, few full-screen passes, short fragment shaders, small shadow map updated only when needed, no reads back from the GPU. World textures at most about 350 MB.
 - On first start the quality is chosen from the graphics chip: integrated Intel chips start on low.
+
+## What the user's sample video teaches (29 December; a recording of a classic RTS that the user sent as an example of clarity; principles only, no asset, map, icon, sound or layout is taken)
+Frames: /tmp/claude-0/s/259554362446/scratchpad/ref/v/c.png
+- Calm ground: large quiet areas of grass or soil with soft patches. Buildings, units and roads are the only busy things. Outside cities ours is too noisy: fewer stones, tufts and blotches on bases, army roads and battlefields, lower contrast in the ground texture.
+- Every army building stands alone on its own light slab, with a clear silhouette and space around it, bright side-coloured edges on roof and walls, a flag, and one living detail (chimney smoke, turning radar).
+- Units are read by silhouette and colour first; detail comes second. Shadows are soft and never hide a unit.
+- Construction is visible: scaffolding first, then the building, with the percentage written on it.
+- Destination marks, rally lines and fire trails are thin, bright and short-lived.
