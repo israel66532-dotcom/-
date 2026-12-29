@@ -71,3 +71,7 @@ Ownership: photoreal agent = src/world-ground.js, world-glsl.js, world-detail.js
 World agent = src/world.js, world-terrain.js, world-props.js, world-noise.js. Models agent = src/models*.js. Effects agent = src/fx*.js. Need a change in someone else's file: message the owner (agent ids are given in the briefs), do not edit it.
 Assets must work from file:// (Electron) with no network: WebGL refuses file:// images, so textures are bundled by esbuild (binary / dataurl loader) and decoded with createImageBitmap from a Blob. Total added size at most 70 MB.
 `export async function loadAssets(renderer, quality, onProgress)` in src/assets.js is awaited once by main.js before the first createWorld; createWorld itself stays synchronous.
+
+## Scanned / authored vehicle models (CC Attribution)
+Vehicles, aircraft, drones and soldiers come from downloaded CC BY models where a good, clean one exists; src/models.js stays as fallback and for buildings. The vehicle-asset agent owns src/view.js, src/models-ext*.js and assets/models/.
+Every used model is credited (title, author, source URL, licence, "modified") in `public/CREDITS.txt` and in the in-game credits screen. Anything that looks extracted from a commercial game, or a re-upload of someone else's work, is not used.
