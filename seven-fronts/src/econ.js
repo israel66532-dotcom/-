@@ -119,7 +119,7 @@ export class Econ {
   // fast boats come out against the shipping lanes while their front still fights
   raid() {
     const s = this.s, R = (s.m.raids || []).filter(r => s.ents.some(e => e.isB && !e.dead && e.front === r.f && !e.k.startsWith('etower'))); if (!R.length) return; const r = R[this.raidN % R.length], n = Math.min(5, 2 + (this.raidN / 2 | 0) + (s.diff === 'hard' ? 1 : 0) - (s.diff === 'easy' ? 1 : 0)); this.raidN++;
-    for (let i = 0; i < Math.max(1, n); i++) { const u = s.addU('boat', r.x + i * 5, r.z + (i % 2) * 5, 1); u.raid = 1; u.front = u.pal = r.f; u.arr = 0; } s.on('raid', r, n);
+    for (let i = 0; i < Math.max(1, n); i++) { s.side = r.f; const u = s.addU('boat', r.x + i * 5, r.z + (i % 2) * 5, 1); s.side = null; u.raid = 1; u.arr = 0; } s.on('raid', r, n);
   }
   boats() {
     const s = this.s; for (const b of s.ents) if (b.raid && !b.dead && !b.tgt && (b.o === 'idle' || !(b.aim2 > s.t))) {

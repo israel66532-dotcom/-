@@ -231,39 +231,20 @@ export function createDecor(T, tier, mats, look, LIB) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const regOf = (v) => Math.max(-1, Math.min(Math.ceil(MAP / REGION), Math.floor(v / REGION)));
   let total = 0, tris = 0;
+  // the layer of a scanned plant sits in its instance matrix, so all kinds of one atlas share a draw call per region (trees throw shadows, bushes and
+  // stones by the tier: they are kept apart)
+  const hash = (i, k) => { let h = Math.imul(i + 1, 2654435761) ^ Math.imul(k + 7, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+  const share = new Map(), shareRec = [], REG2 = MAP > 300 ? (tier.decor < 0.4 ? 240 : 120) : 80, reg2 = (v) => Math.max(-1, Math.min(Math.ceil(MAP / REG2), Math.floor(v / REG2)));
   for (let t = 0; t < DECOR_TYPES.length; t++) {
     const a = T.decor[t], n = a.length / DSTRIDE; if (!n) continue;
     const hit = impOf(t);
     if (hit) {
       const imp = hit.kit, lay = hit.list;
-      const bk = new Map(), hash = (i, k) => { let h = Math.imul(i + 1, 2654435761) ^ Math.imul(k + 7, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+      const cast = tier.decorShadow && (t < 4 || tier.rockShadow);
       for (let i = 0; i < n; i++) {
-        const o = i * DSTRIDE; if (a[o + 8] > tier.decor) continue;
-        const L = lay[Math.min(lay.length - 1, (hash(i, t) * lay.length) | 0)], key = L * 256 + (regOf(a[o + 2]) + 1) * 16 + regOf(a[o]) + 1;
-        let b = bk.get(key); if (!b) bk.set(key, b = []); b.push(i);
-      }
-      for (const [key, list] of bk) {
-        const L = (key / 256) | 0, ly = imp.layers[L], mesh = new THREE.InstancedMesh(imp.quad, imp.mat, list.length);
-        mesh.name = 'plant-' + ly.key;
-        const ix = new Float32Array(list.length), iz = new Float32Array(list.length), ifl = new Uint8Array(list.length);
-        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
-        list.forEach((i, k) => {
-          const o = i * DSTRIDE, x = a[o], y = a[o + 1], z = a[o + 2], hw = ly.h * a[o + 3] * (0.86 + 0.28 * hash(i, 3));
-          m4.set(hw, ly.flex, 0, x, L, ly.solid ? 0 : 1, 0, y - (ly.solid ? 0.07 * hw : 0.04), a[o + 4] + hash(i, 5) * 6.2832, 0, 1, z, ly.roh, 0, 0, 1); mesh.setMatrixAt(k, m4);
-          const tn = tintOf[t], lt = ly.tint || [1, 1, 1], v = 0.9 + 0.2 * hash(i, 9);
-          if (ly.solid) { const k2 = v / lumOf(ly.mean); col.setRGB(rockCol[0] * a[o + 5] * k2, rockCol[1] * a[o + 6] * k2, rockCol[2] * a[o + 7] * k2); }
-          else col.setRGB(a[o + 5] * tn[0] * lt[0] * v, a[o + 6] * tn[1] * lt[1] * v, a[o + 7] * tn[2] * lt[2] * v);
-          mesh.setColorAt(k, col);
-          ix[k] = x; iz[k] = z; ifl[k] = a[o + 9]; rad = Math.max(rad, hw * ly.roh * 1.3);
-          if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        });
-        mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = tier.decorShadow && (t < 4 || tier.rockShadow); mesh.receiveShadow = true;
-        mesh.customDepthMaterial = imp.depth;
-        mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + rad, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad * 2.2 + 1);
-        mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad * 2, y0 - 1, z0 - rad * 2), new THREE.Vector3(x1 + rad * 2, y1 + rad * 3, z1 + rad * 2));
-        mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, big: t !== 4 };
-        group.add(mesh); meshes.push(mesh); total += list.length; tris += list.length * 2;
+        const o = i * DSTRIDE; if (a[o + 8] > (tier.plants || tier.decor)) continue;
+        const L = lay[Math.min(lay.length - 1, (hash(i, t) * lay.length) | 0)], key = (kits.indexOf(imp) * 2 + (cast ? 1 : 0)) * 256 + (reg2(a[o + 2]) + 1) * 16 + reg2(a[o]) + 1;
+        let b = share.get(key); if (!b) share.set(key, b = { imp, cast, list: [] }); b.list.push(shareRec.length); shareRec.push([t, i, L]);
       }
       continue;
     }
@@ -298,6 +279,27 @@ export function createDecor(T, tier, mats, look, LIB) {
       mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, big };
       group.add(mesh); meshes.push(mesh); total += list.length; tris += list.length * geo.attributes.position.count / 3;
     }
+  }
+
+  for (const { imp, cast, list } of share.values()) {
+    const mesh = new THREE.InstancedMesh(imp.quad, imp.mat, list.length); mesh.name = 'plants';
+    const ix = new Float32Array(list.length), iz = new Float32Array(list.length), ifl = new Uint8Array(list.length);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
+    list.forEach((ri, k) => {
+      const [t, i, L] = shareRec[ri], a = T.decor[t], ly = imp.layers[L], o = i * DSTRIDE, x = a[o], y = a[o + 1], z = a[o + 2], hw = ly.h * a[o + 3] * (0.86 + 0.28 * hash(i, 3));
+      m4.set(hw, ly.flex, 0, x, L, ly.solid ? 0 : 1, 0, y - (ly.solid ? 0.07 * hw : 0.04), a[o + 4] + hash(i, 5) * 6.2832, 0, 1, z, ly.roh, 0, 0, 1); mesh.setMatrixAt(k, m4);
+      const tn = tintOf[t], lt = ly.tint || [1, 1, 1], v = 0.9 + 0.2 * hash(i, 9);
+      if (ly.solid) { const k2 = v / lumOf(ly.mean); col.setRGB(rockCol[0] * a[o + 5] * k2, rockCol[1] * a[o + 6] * k2, rockCol[2] * a[o + 7] * k2); }
+      else col.setRGB(a[o + 5] * tn[0] * lt[0] * v, a[o + 6] * tn[1] * lt[1] * v, a[o + 7] * tn[2] * lt[2] * v);
+      mesh.setColorAt(k, col);
+      ix[k] = x; iz[k] = z; ifl[k] = a[o + 9]; rad = Math.max(rad, hw * ly.roh * 1.3);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    });
+    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.castShadow = cast; mesh.receiveShadow = true; mesh.customDepthMaterial = imp.depth;
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + rad, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad * 2.2 + 1);
+    mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad * 2, y0 - 1, z0 - rad * 2), new THREE.Vector3(x1 + rad * 2, y1 + rad * 3, z1 + rad * 2));
+    mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, big: true };
+    group.add(mesh); meshes.push(mesh); total += list.length; tris += list.length * 2;
   }
 
   // ---- props placed by world-features.js: library models, or the generated ones of world-props.js (props-draw.js)

@@ -18,7 +18,7 @@ uniform vec3 wHazeCol;
 uniform vec3 wHazeSunCol;
 uniform vec4 wHazeP;            // density, height falloff, base height, max opacity
 uniform vec4 wCloudP;           // offset xz, 1/scale, strength
-uniform vec4 wCloudQ;           // coverage threshold, softness, shadow strength on baked terrain shadow, unused
+uniform vec4 wCloudQ;           // coverage threshold, softness, shadow strength on baked terrain shadow, 1: no land beyond the margin, hide its end in haze
 uniform vec4 wFowP;             // brightness explored, brightness hidden, desaturation, on/off
 uniform vec3 wFowTint;
 uniform vec4 wVeilP;            // sandstorm veils: strength, scale, speed, unused
@@ -55,10 +55,23 @@ vec3 wFow( vec3 col, vec3 p ) {
 	float b = mix( mix( wFowP.y, wFowP.x, expl ), 1.0, vis );
 	float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
 	// out of sight the land keeps its colours at reduced strength, as under a heavy cloud; land never seen goes almost monochrome
-	float ds = ( 1.0 - vis ) * mix( 1.3, 0.62, expl ) * wFowP.z;
+	float ds = ( 1.0 - vis ) * mix( 0.95, 0.5, expl ) * wFowP.z;
 	col = mix( col, l * mix( vec3( 1.0 ), wFowTint, 0.5 ), min( ds, 0.9 ) );
 	return mix( col, col * b, wFowP.w );
 }
+#ifdef W_SEA
+// the sea out of sight keeps its colour; water nobody has seen yet lies under a light haze
+vec3 wFowSea( vec3 col, vec3 p ) {
+#ifdef W_PLAIN
+	vec2 f = texture2D( wFogTex, p.xz / wGrid.w ).rg;
+#else
+	vec2 f = texture2D( wFogTex, ( p.xz + ( texture2D( wNoiseTex, p.xz * 0.043 ).rg - 0.5 ) * 2.8 ) / wGrid.w ).rg;
+#endif
+	float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+	col = mix( col, vec3( l ), ( 1.0 - f.g ) * 0.15 ) * mix( 0.94, 1.0, f.r );
+	return mix( col, wHazeCol * wFowP.y, ( 1.0 - f.g ) * 0.13 * wFowP.w );
+}
+#endif
 vec3 wHaze( vec3 col, vec3 p ) {
 	vec3 v = p - cameraPosition;
 	float d = length( v );
@@ -73,7 +86,10 @@ vec3 wHaze( vec3 col, vec3 p ) {
 		od += wVeilP.x * smoothstep( 0.42, 0.78, n ) * ( 0.35 + 0.004 * d );
 	}
 	float f = min( 1.0 - exp( - od ), wHazeP.w );
-	f = max( f, smoothstep( 34.0, 100.0, wOutside( p.xz ) ) );
+#ifndef W_SEA
+	f = max( f, smoothstep( 34.0, 100.0, wOutside( p.xz ) ) * wCloudQ.w );
+#endif
+	f = max( f, smoothstep( 420.0, 1450.0, d ) );
 	float s = max( dot( dir, wSunDir ), 0.0 );
 	vec3 hc = mix( wHazeCol, wHazeSunCol, s * s * s * 0.65 );
 	return mix( col, hc, f );

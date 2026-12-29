@@ -1,6 +1,18 @@
 // Red alert panel, breaking news and ticker. The channel "מגדלור" and all of its graphics are fictional.
 // Icons: Tabler Icons (MIT), outline set, path data only.
 const ICO = {
+  menu: 'M4 6l16 0M4 12l16 0M4 18l16 0',
+  hammer: 'M11.414 10l-7.383 7.418a2.091 2.091 0 0 0 0 2.967a2.11 2.11 0 0 0 2.976 0l7.407 -7.385M18.121 15.293l2.586 -2.586a1 1 0 0 0 0 -1.414l-7.586 -7.586a1 1 0 0 0 -1.414 0l-2.586 2.586a1 1 0 0 0 0 1.414l7.586 7.586a1 1 0 0 0 1.414 0',
+  fast: 'M3 5v14l8 -7l-8 -7M14 5v14l8 -7l-8 -7',
+  star: 'M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245',
+  swords: 'M21 3v5l-11 9l-4 4l-3 -3l4 -4l9 -11l5 0M5 13l6 6M14.32 17.32l3.68 3.68l3 -3l-3.365 -3.365M10 5.5l-2 -2.5h-5v5l3 2.5',
+  hand: 'M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5M14 5.5a1.5 1.5 0 0 1 3 0v6.5M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47',
+  shield: 'M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3',
+  home: 'M5 12l-2 0l9 -9l9 9l-2 0M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6',
+  cash: 'M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0M3 8a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -8M18 12h.01M6 12h.01',
+  dozer: 'M2 17a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M12 17a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M19 13v4a2 2 0 0 0 2 2h1M14 19h-10M4 15h10M9 11v-5h2a3 3 0 0 1 3 3v6M5 15v-3a1 1 0 0 1 1 -1h8M19 17h-3',
+  tank: 'M2 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3M6 12l1 -5h5l3 5M21 9l-7.8 0',
+  target: 'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0',
   city: 'M8 9l5 5v7h-5v-4m0 4h-5v-7l5 -5m1 1v-6a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v17h-8M13 7l0 .01M17 7l0 .01M17 11l0 .01M17 15l0 .01',
   lighthouse: 'M12 3l2 3l2 15h-8l2 -15l2 -3M8 9l8 0M3 11l2 -2l-2 -2M21 11l-2 -2l2 -2',
   warn: 'M12 9v4M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0M12 16h.01',
@@ -92,7 +104,7 @@ class AlertPanel {
   /** older theatres number their towns; here they have names */
   nameOf(a) { return /^יישוב \d/.test(a.area) && near(this.P, a.x, a.z, 40)?.n || a.area; }
   areaOf(a) { const n = this.nameOf(a); return a.region || AREA[n] || this.P.find(p => p.n === n)?.area || (this.g.sim.m.geo ? band(a.z * 240 / (this.g.S || 240)) : this.g.sim.m.place); }
-  room() { return innerHeight / (this.g.uiZ || 1) - (this.top || 240) - (document.body.classList.contains('flip') ? 258 : 244); }
+  room() { return innerHeight / (this.g.uiZ || 1) - (this.top || 240) - (this.g.hud?.rise?.() || 300); }
   update(list, dt) {
     const c = this.g.cfg || {}, op = c.alertA ?? .92; if (this._op !== op) this.el.style.setProperty('--al-a', this._op = op); const low = !!c.alertSmall || innerHeight <= 760; if (this._sm !== low) this.el.classList.toggle('low', this._sm = low); if (this._nr !== !!c.alertSmall) this.el.classList.toggle('small', this._nr = !!c.alertSmall);
     if (!list.length) { if (this.on && (this.quiet += dt) > .8) this.over(); else if (this.end && (this.end -= dt) <= 0) this.hide(); return; }
@@ -187,13 +199,14 @@ class Newsroom {
     // breaking news strap
     if (this.showT > 0) { if ((this.showT -= dt) <= 0) { this.strap.classList.remove('in'); this.rest = .5; } } else if (!(this.rest > 0 && (this.rest -= dt) > 0)) { let o; while ((o = this.st.shift()) && this.t - o.born > 25); if (o) { this.head.textContent = o.t; this.sub.textContent = o.sub || ''; o.at ? this.at.set(this.line, o.at) : this.at.delete(this.line); this.line.disabled = !o.at; this.strap.classList.add('in'); this.showT = this.st.length ? 5.5 : 7.5; this.g.audio?.sfx?.('hover'); } }
     // ticker: every headline is its own compositor animation; layout is read once per headline
+    const L = this.live[this.live.length - 1]; if (L && L.currentTime * SPEED < (L.w + GAP) * 1000) this.next = Math.max(this.next, dt + .05);   // the last one is not clear yet
     if ((this.next -= dt) <= 0) { let o; while ((o = this.q.shift()) && this.t - o.born > 80); if (!o && this.t > this.quietT) { const t = this.word('colour', COLOUR, {}); if (t) { this.recent.push(t); if (this.recent.length > KEEP) this.recent.shift(); o = { t, prio: 0 }; } } if (o && this.w) this.crawl(o); else this.next = 1; }
     const E = this.g.sim.econ, h = E && isFinite(E.hour) ? Math.floor(E.hour * 6) * 10 : -1; if (this._h !== h) { this._h = h; this.time.hidden = h < 0; if (h >= 0) this.time.textContent = `${String(h / 60 % 24 | 0).padStart(2, '0')}:${String(h % 60).padStart(2, '0')}`; }
   }
   crawl(o) {
     const b = node(`<button type="button" class="p${o.prio}" ${o.at ? '' : 'disabled'}><i></i>${esc(o.t)}</button>`); if (o.at) this.at.set(b, o.at);
     if (this.calm) { this.run.replaceChildren(b); b.classList.add('still'); this.next = 7; return; }
-    this.run.append(b); const w = b.offsetWidth, a = b.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${this.w + w}px,0,0)` }], { duration: (this.w + w) / SPEED * 1000, easing: 'linear' }); this.live.push(a); this.next = (w + GAP) / SPEED;
+    this.run.append(b); const w = b.offsetWidth, a = b.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${this.w + w}px,0,0)` }], { duration: (this.w + w) / SPEED * 1000, easing: 'linear' }); a.w = w; this.live.push(a); this.next = (w + GAP) / SPEED;
     a.onfinish = a.oncancel = () => { b.remove(); this.live = this.live.filter(x => x !== a); };
   }
   show(on) { if (this.el.hidden === !on) return; this.el.hidden = !on; if (!on) { for (const a of [...this.live]) a.cancel(); this.q.length = this.st.length = 0; this.showT = 0; this.strap.classList.remove('in'); } else this.next = 1; }

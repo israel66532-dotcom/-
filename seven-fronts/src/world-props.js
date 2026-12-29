@@ -462,13 +462,13 @@ export const PROPS = {
 
 // hug: vertices follow the terrain; shadow: casts into the sun shadow map; v: geometry variants; wind: sways; tint: instance colour is free
 export const PROP_META = {
-  pole: { v: 3, shadow: 1 }, wire: { v: 1, span: 1 }, lamp: { v: 1, shadow: 1 }, flood: { v: 1, shadow: 1 }, sign: { v: 4 }, board: { v: 4, shadow: 1 },
+  pole: { v: 3, shadow: 1 }, wire: { v: 1, span: 1, minTier: 0.4 }, lamp: { v: 1, shadow: 1 }, flood: { v: 1, shadow: 1 }, sign: { v: 4 }, board: { v: 4, shadow: 1 },
   car: { v: 6, shadow: 1, tint: 1 }, wreck: { v: 3, shadow: 1 }, crate: { v: 4, shadow: 1 }, barrel: { v: 4 }, sandbag: { v: 2, shadow: 1, hug: 1 }, tank: { v: 2, shadow: 1 }, wtower: { v: 1, shadow: 1 },
   wall: { v: 4, hug: 1, shadow: 1 }, fence: { v: 5, hug: 1 }, bfence: { v: 1, hug: 1, shadow: 1 }, twall: { v: 1, hug: 1, shadow: 1 }, hesco: { v: 2, hug: 1, shadow: 1 }, guard: { v: 1, shadow: 1 },
   rubble: { v: 4, hug: 1 }, ruin: { v: 4, shadow: 1 }, ghouse: { v: 1, shadow: 1 }, shed: { v: 3, shadow: 1 }, umbrella: { v: 5 }, goal: { v: 1 },
   pumpjack: { v: 3, shadow: 1 }, otank: { v: 2, shadow: 1 }, pipe: { v: 1, hug: 1, shadow: 1 }, flare: { v: 1, shadow: 1 },
   crane: { v: 2, shadow: 1 }, cont: { v: 6, shadow: 1 }, whouse: { v: 2, shadow: 1 }, boat: { v: 3, shadow: 1 }, lhouse: { v: 1, shadow: 1 },
-  portal: { v: 1, shadow: 1 }, vent: { v: 1, shadow: 1 }, pylon: { v: 1, shadow: 1 }, hwire: { v: 1, span: 1 }, mast: { v: 1, shadow: 1 }, turbine: { v: 1, shadow: 1 },
+  portal: { v: 1, shadow: 1 }, vent: { v: 1, shadow: 1 }, pylon: { v: 1, shadow: 1 }, hwire: { v: 1, span: 1, minTier: 0.4 }, mast: { v: 1, shadow: 1 }, turbine: { v: 1, shadow: 1 },
   tuft: { v: 4, wind: 1, minTier: 0.5 }, reed: { v: 3, wind: 1 },
   block: { v: 6, shadow: 1 }, tower: { v: 3, shadow: 1 }, villa: { v: 4, shadow: 1 }, rail: { v: 1, hug: 1 }, solar: { v: 1, hug: 1, shadow: 1 }, radome: { v: 1, shadow: 1 },
   fmark: { v: 2 }, sock: { v: 1, shadow: 1 },

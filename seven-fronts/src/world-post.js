@@ -7,7 +7,7 @@ varying vec2 vUv;
 uniform sampler2D tSrc;
 uniform vec2 uTexel;
 uniform vec4 uP;                // threshold, knee, clamp, unused
-vec3 S( vec2 o ) { return min( texture2D( tSrc, vUv + o * uTexel ).rgb, vec3( uP.z ) ); }
+vec3 S( vec2 o ) { vec3 c = texture2D( tSrc, vUv + o * uTexel ).rgb; return dot( c, vec3( 1.0 ) ) >= 0.0 ? clamp( c, 0.0, uP.z ) : vec3( 0.0 ); }      // one invalid pixel must not spread through the glow
 float kw( vec3 c ) { return 1.0 / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
 void main() {
 	vec3 a = S( vec2( - 2.0, 2.0 ) ), b = S( vec2( 0.0, 2.0 ) ), c = S( vec2( 2.0, 2.0 ) );
@@ -129,6 +129,7 @@ uniform vec4 uTint;             // weather tint rgb, amount
 ${TONE_GLSL}
 void main() {
 	vec3 c = texture2D( tScene, vUv ).rgb;
+	if ( ! ( dot( c, vec3( 1.0 ) ) >= 0.0 ) ) c = vec3( 0.0 );
 #ifdef W_AO
 	float ao = texture2D( tAO, vUv ).r;
 	float lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -170,11 +171,13 @@ uniform sampler2D tSrc;
 uniform vec2 uTexel;
 void main() {
 	vec4 m = texture2D( tSrc, vUv );
-	float lN = texture2D( tSrc, vUv + vec2( 0.0, uTexel.y ) ).a, lS = texture2D( tSrc, vUv - vec2( 0.0, uTexel.y ) ).a;
-	float lE = texture2D( tSrc, vUv + vec2( uTexel.x, 0.0 ) ).a, lW = texture2D( tSrc, vUv - vec2( uTexel.x, 0.0 ) ).a;
+	vec4 cN = texture2D( tSrc, vUv + vec2( 0.0, uTexel.y ) ), cS = texture2D( tSrc, vUv - vec2( 0.0, uTexel.y ) ), cE = texture2D( tSrc, vUv + vec2( uTexel.x, 0.0 ) ), cW = texture2D( tSrc, vUv - vec2( uTexel.x, 0.0 ) );
+	float lN = cN.a, lS = cS.a, lE = cE.a, lW = cW.a;
+	// the same taps sharpen what is not an edge: ground, walls and water stay crisp at a reduced render scale
+	vec3 crisp = clamp( m.rgb + ( m.rgb - 0.25 * ( cN.rgb + cS.rgb + cE.rgb + cW.rgb ) ) * 0.55, 0.0, 1.0 );
 	float lMin = min( m.a, min( min( lN, lS ), min( lE, lW ) ) ), lMax = max( m.a, max( max( lN, lS ), max( lE, lW ) ) );
 	float range = lMax - lMin;
-	if ( range < max( 0.035, lMax * 0.11 ) ) { gl_FragColor = vec4( m.rgb, 1.0 ); return; }
+	if ( range < max( 0.035, lMax * 0.11 ) ) { gl_FragColor = vec4( crisp, 1.0 ); return; }
 	float lNW = texture2D( tSrc, vUv + vec2( - uTexel.x, uTexel.y ) ).a, lNE = texture2D( tSrc, vUv + uTexel ).a;
 	float lSW = texture2D( tSrc, vUv - uTexel ).a, lSE = texture2D( tSrc, vUv + vec2( uTexel.x, - uTexel.y ) ).a;
 	vec2 dir = vec2( - ( ( lNW + lNE ) - ( lSW + lSE ) ), ( lNW + lSW ) - ( lNE + lSE ) );

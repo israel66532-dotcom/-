@@ -14,6 +14,7 @@ export function createProps(T, tier, mats, look, ctx) {
   let propCount = 0, propTris = 0;
   const make = mats.prop.userData.wMake, own = [], bound = [], sets = [], cells = new Map();
   const bias = tier.decor >= 1 ? 1 : tier.decor >= 0.7 ? 0.75 : 0.55;
+  const low = tier.decor < 0.4, K0 = low ? 0.006 : 0.0028, K1 = low ? 0.022 : 0.014, K2 = low ? 0.06 : 0.04, FAR = low ? 190 : 1e9, small = [];      // smallest size on screen that is drawn, sizes of the detail steps, reach of the generated small things
   let dirty = true;
   const mat = new Map();
   // one material per picture set: the vehicle store, the scenery parts ('prp') or the buildings kit ('bld', the ordinary prop material)
@@ -85,7 +86,7 @@ export function createProps(T, tier, mats, look, ctx) {
       mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad + 1);
       mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad, y0 - rad, z0 - rad), new THREE.Vector3(x1 + rad, y1 + rad, z1 + rad));
       mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, ibr, big: false };
-      group.add(mesh); meshes.push(mesh); propCount += items.length; propTris += items.length * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+      if (low && rad < 9) small.push(mesh); group.add(mesh); meshes.push(mesh); propCount += items.length; propTris += items.length * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
     }
   }
 
@@ -100,14 +101,15 @@ export function createProps(T, tier, mats, look, ctx) {
     const cx = camera.matrixWorld.elements[12], cy = camera.matrixWorld.elements[13], cz = camera.matrixWorld.elements[14];
     // apparent size: radius over distance, for the field of view of the picture
     const zoom = camera.projectionMatrix.elements[5] / 2.4 * bias;
+    for (const m of small) { const c = m.boundingSphere, d = Math.hypot(c.center.x - cx, c.center.y - cy, c.center.z - cz) - c.radius; m.visible = m.count > 0 && d < FAR; }
     for (const s of sets) for (const v of s.pools) for (const l of v) if (l) l.n = 0;
     for (const c of cells.values()) {
       if (!c.list.length) continue;
       sp.center.set(c.x, (c.y0 + c.y1) / 2, c.z); sp.radius = CELL * 0.71 + (c.y1 - c.y0) / 2 + c.r + MARGIN; if (!fr.intersectsSphere(sp)) continue;
       for (const it of c.list) {
         sp.center.set(it.x, it.y, it.z); sp.radius = it.r + MARGIN; if (!fr.intersectsSphere(sp)) continue;
-        const dx = it.x - cx, dy = it.y - cy, dz = it.z - cz, k = it.r * zoom / Math.sqrt(dx * dx + dy * dy + dz * dz + 1); if (k < 0.0028) continue;
-        const l = sets[it.s].pools[it.v][k > 0.04 ? 0 : k > 0.014 ? 1 : 2], i = l.n++;
+        const dx = it.x - cx, dy = it.y - cy, dz = it.z - cz, k = it.r * zoom / Math.sqrt(dx * dx + dy * dy + dz * dz + 1); if (k < K0) continue;
+        const l = sets[it.s].pools[it.v][k > K2 ? 0 : k > K1 ? 1 : 2], i = l.n++;
         l.mesh.instanceMatrix.array.set(it.m, i * 16); l.mesh.instanceColor.array.set(it.c, i * 3);
       }
     }

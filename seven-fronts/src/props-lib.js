@@ -57,7 +57,9 @@ export const LIB = {
   stall: [[['b:e_stall', 0, 0, 0, 0, 0.85]]],
   gwall: [[['b:gwall', -1, 0, 0, 90, 1], ['b:gwall', 1, 0, 0, 90, 1], ['b:gpost', 0, 0, 0, 0, 1], ['b:gpost', 2, 0, 0, 0, 1]]],
   hedge: [[['b:hedge', -1, 0, 0, 0, 1], ['b:hedge', 1, 0, 0, 0, 1]]],
-  umbrella: [[['umb_b', 0, 0, 0, 0, 1]], [['umb_r', 0, 0, 0, 0, 1]], [['umb_b', 0, 0, 0, 20, 0.92, { tint: [2.4, 1.9, 1.3] }]]],
+  umbrella: [[['umb_b', 0, 0, 0, 0, 1.6]], [['umb_r', 0, 0, 0, 0, 1.6]], [['umb_b', 0, 0, 0, 20, 1.5, { tint: [2.4, 1.9, 1.3] }]]],
+  folk: ['a0', 'b2', 'c0', 'a2', 'b0', 'c2'].map((n) => ({ ext: ['lfolk', n], s: 1 })),
+  yacht: [{ ext: ['lmisc', 'yacht'], s: 0.65 }],
   goal: [[['goal', 0, 0, -0.18, 0, 1]]],
   rail: [[['rail', 0, 0, 0, 0, 1]]],
   // ---- camps and bases

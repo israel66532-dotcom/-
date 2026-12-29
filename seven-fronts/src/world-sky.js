@@ -16,6 +16,7 @@ uniform sampler2D wNoiseTex;
 uniform vec3 wSkyTop;
 uniform vec3 wSkyHor;
 uniform vec3 wHazeCol;
+uniform vec3 wHazeSunCol;
 uniform vec3 wGroundCol;
 uniform vec3 wSunDir;
 uniform vec3 wSunDisc;          // radiance of the disc
@@ -43,16 +44,18 @@ void main() {
 		vec3 cc = mix( wSkyHor * 1.05, wSkyTop * 0.6 + wSkyHor * 0.7, 0.4 ) + wSunDisc * 0.0006 * pow( s, 4.0 );
 		col = mix( col, cc, c * 0.75 );
 	}
+	vec3 hz = mix( wHazeCol, wHazeSunCol, s * s * s * 0.65 );                 // the same haze as on land and sea (wHaze), so the horizon has no seam
 	// below the horizon: the haze layer, then the ground colour (matters for reflections)
 	col = mix( wGroundCol, col, smoothstep( - 0.12, 0.0, d.y ) );
-	col = mix( col, wHazeCol, ( 1.0 - smoothstep( 0.0, 0.14, abs( d.y ) ) ) * 0.85 );
+	col = mix( col, hz, ( 1.0 - smoothstep( 0.0, 0.16, abs( d.y ) ) ) );
+	if ( d.y < 0.0 ) col = mix( col, hz, wSkyP.z );                     // in the picture itself: haze down from the horizon (not in reflections)
 	gl_FragColor = vec4( col, 1.0 );
 }
 `;
 
 export function createSky(renderer, U, env, groundCol) {
   const uniforms = {
-    wNoiseTex: U.wNoiseTex, wSunDir: U.wSunDir, wHazeCol: U.wHazeCol, wCloudP: U.wCloudP,
+    wNoiseTex: U.wNoiseTex, wSunDir: U.wSunDir, wHazeCol: U.wHazeCol, wHazeSunCol: U.wHazeSunCol, wCloudP: U.wCloudP,
     wSkyTop: { value: new THREE.Color().fromArray(env.skyTop) }, wSkyHor: { value: new THREE.Color().fromArray(env.skyHorizon) },
     wGroundCol: { value: new THREE.Color().fromArray(groundCol) },
     wSunDisc: { value: new THREE.Color(env.sun[0] * env.sunI * 9, env.sun[1] * env.sunI * 9, env.sun[2] * env.sunI * 9) },

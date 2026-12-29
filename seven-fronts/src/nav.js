@@ -13,7 +13,7 @@ const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1], DC = [
 export class Nav {
   constructor(land, sea, size = Math.round(Math.sqrt(land.length)) * CELL) {
     this.size = size; this.N = size / CELL; room(this.N * this.N);
-    this.base = { land, sea };
+    this.base = { land: new Uint8Array(land), sea };
     this.land = new Uint8Array(land); this.sea = new Uint8Array(sea);
     // cells next to an obstacle cost more so vehicles do not hug walls
     this.cost = new Float32Array(this.N * this.N); this.recost(0, 0, this.N - 1, this.N - 1);
@@ -40,9 +40,30 @@ export class Nav {
     for (let b = z0; b < z1; b++) for (let a = x0; a < x1; a++) { if (a < 0 || b < 0 || a >= N || b >= N) continue; const X = a * CELL + 1 - x, Z = b * CELL + 1 - z; if (Math.abs(X * c - Z * s) < w / 2 && Math.abs(X * s + Z * c) < d / 2) { const i = b * N + a; this.land[i] = on ? 0 : this.base.land[i]; this.sea[i] = on ? 0 : this.base.sea[i]; } }
     if (!this.batch) this.recost(x0 - 1, z0 - 1, x1, z1);
   }
+  // ground that never opens for ground units: test(x, z) is asked for the corners of every open cell inside the box
+  forbid(x0, z0, x1, z1, test) {
+    const N = this.N; for (let b = this.clampC(z0 / CELL | 0); b <= this.clampC(z1 / CELL | 0); b++) for (let a = this.clampC(x0 / CELL | 0); a <= this.clampC(x1 / CELL | 0); a++) { const i = b * N + a; const X = a * CELL, Z = b * CELL; if (this.base.land[i] && (test(X, Z) || test(X + CELL, Z) || test(X, Z + CELL) || test(X + CELL, Z + CELL))) this.base.land[i] = this.land[i] = 0; }
+  }
+  // the open cell nearest to x, z that a unit can reach from `home`
+  joined(x, z, home) {
+    const N = this.N, L = this.land, h = this.near(home[0], home[1]); if (!h) return this.near(x, z); const seen = new Uint8Array(N * N), f = [this.cell(h[0], h[1])]; seen[f[0]] = 1;
+    for (let k = 0; k < f.length; k++) { const i = f[k], a = i % N; for (const j of [a ? i - 1 : -1, a < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < N * N && !seen[j] && L[j]) { seen[j] = 1; f.push(j); } }
+    let b = h, bd = 1e9; for (const i of f) { const X = (i % N + .5) * CELL, Z = ((i / N | 0) + .5) * CELL, d = (X - x) ** 2 + (Z - z) ** 2; if (d < bd) { bd = d; b = [X, Z]; } } return b;
+  }
+  // open land that a building of w x d at x, z would cut off from `home`: lists of cells (two large halves: `split`)
+  cutOff(x, z, w, d, home) {
+    const N = this.N, L = this.land, x0 = Math.floor((x - w / 2) / CELL + .01), x1 = Math.ceil((x + w / 2) / CELL - .01), z0 = Math.floor((z - d / 2) / CELL + .01), z1 = Math.ceil((z + d / 2) / CELL - .01);
+    const under = i => { const a = i % N, b = i / N | 0; return a >= x0 && a < x1 && b >= z0 && b < z1; }, open = i => L[i] && !under(i), ring = []; for (let b = z0 - 1; b <= z1; b++) for (let a = x0 - 1; a <= x1; a++) { if (a < 0 || b < 0 || a >= N || b >= N || (a === x0 - 1 || a === x1) && (b === z0 - 1 || b === z1)) continue; const i = b * N + a; if (open(i)) ring.push(i); }
+    if (ring.length < 2) return [];
+    // the usual case: the cells round the building stay joined within a few steps
+    const near = new Set([ring[0]]), q = [ring[0]], M = 10; for (let k = 0; k < q.length; k++) { const i = q[k], a = i % N; for (const j of [a ? i - 1 : -1, a < N - 1 ? i + 1 : -1, i - N, i + N]) { if (j < 0 || j >= N * N || near.has(j) || !open(j)) continue; const u = j % N, v = j / N | 0; if (u < x0 - M || u > x1 + M || v < z0 - M || v > z1 + M) continue; near.add(j); q.push(j); } }
+    if (ring.every(i => near.has(i))) return [];
+    const mark = this.mark ||= new Uint8Array(N * N); mark.fill(0); const flood = s => { const f = [s]; mark[s] = 1; for (let k = 0; k < f.length; k++) { const i = f[k], a = i % N; for (const j of [a ? i - 1 : -1, a < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < N * N && !mark[j] && open(j)) { mark[j] = 1; f.push(j); } } return f; };
+    const h = this.near(home[0], home[1]), s = h && this.cell(h[0], h[1]); if (h && open(s)) flood(s); return ring.filter(i => !mark[i]).map(i => mark[i] ? null : flood(i)).filter(Boolean);
+  }
   free(x, z, layer = 'land') { return x >= 0 && z >= 0 && x < this.size && z < this.size && !!this[layer][(z / CELL | 0) * this.N + (x / CELL | 0)]; }
   // nearest open cell centre
-  near(x, z, layer = 'land', max = 30) {
+  near(x, z, layer = 'land', max = 48) {
     const N = this.N, L = this[layer], a0 = this.clampC(x / CELL | 0), b0 = this.clampC(z / CELL | 0);
     if (L[b0 * N + a0]) return [x, z];
     for (let r = 1; r < max; r++) {

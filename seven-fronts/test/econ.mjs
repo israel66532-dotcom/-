@@ -1,23 +1,26 @@
 // Tests of the living country (src/econ.js, src/cities.js) on the big map. node test/econ.mjs [real]   (real: with the terrain the game uses)
-import { Sim } from '../src/sim.js'; import { MISSIONS } from '../src/data.js'; import { cityPlans } from '../src/cities.js'; import { flatWorld } from './sim.mjs';
+import { Sim } from '../src/sim.js'; import { MISSIONS } from '../src/data.js'; import { cityPlans, skyline } from '../src/cities.js'; import { flatWorld } from './sim.mjs';
 const M = MISSIONS.find(m => m.id === 'isr'), real = process.argv[2] === 'real', world = real ? (await import('./terrain.mjs')).realWorld('isr') : () => flatWorld(M); let bad = 0;
 const ok = (c, n, v = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, v); };
 // a quiet country: no enemy at all unless the test adds one
 const quiet = (over = {}, diff = 'normal') => { const ev = [], s = new Sim({ mission: { ...M, foes: [], barrage: null, raids: [], goals: [{ t: 'survive', n: '' }], survive: 1e9, ...over }, world: world(), diff, on: (k, ...a) => ev.push([k, ...a]) }); s.ev = ev; return s; };
 const run = (s, t, f) => { const e = s.t + t; while (s.t < e - 1e-6) { s.step(.05); f?.(); } }, ev = (s, k) => s.ev.filter(e => e[0] === k), S = (s, n) => s.econ.sites.find(q => q.n === n), threat = (s, x, z, cls = 'rocket') => s.launch({ cls, n: 1, dmg: 0, splash: 5, speed: 27, arc: .2, scatter: 0 }, x + 160, 3, z, x, z);
 
-{ // cities: 25 to 30 buildings, everything reachable, a tank passes through every street
-  const s = quiet(), P = cityPlans(M), hq = s.exitOf(s.hq); let least = 1e9;
+// the streets are closed to the army; for the civil traffic they must be free of buildings: open the ground again, except under them
+const openTowns = s => { const N = s.nav, dry = s.world.land, on = new Uint8Array(N.N * N.N); for (const e of s.ents) if (e.isB) { const [w, d] = e.def.s, h = e.turned ? e.h : 0, c = Math.cos(h), n = Math.sin(h), R = Math.hypot(w, d) / 2 + 2; for (let x = e.x - R; x <= e.x + R; x += .7) for (let z = e.z - R; z <= e.z + R; z += .7) { const X = Math.floor(x / 2) * 2 + 1 - e.x, Z = Math.floor(z / 2) * 2 + 1 - e.z; if (Math.abs(X * c - Z * n) < w / 2 && Math.abs(X * n + Z * c) < d / 2) on[N.cell(x, z)] = 1; } } for (let i = 0; i < on.length; i++) N.land[i] = dry[i] && !on[i] ? 1 : 0; };
+{ // cities: 25 to 30 buildings, everything reachable along the streets
+  const s = quiet(), P = cityPlans(M), hq = s.exitOf(s.hq); let least = 1e9; openTowns(s);
   for (const c of P) {
     least = Math.min(least, c.lots.length); let block = 0; for (const st of c.streets) for (let i = 1; i < st.pts.length; i++) { const [a, b] = st.pts[i - 1], [d, e] = st.pts[i]; for (let t = 0; t <= 1; t += .25) if (!s.nav.free(a + (d - a) * t, b + (e - b) * t)) block++; }
-    const ends = [c.streets[0].pts[0], c.streets[0].pts.at(-1), ...c.streets.filter((q, i) => i && q.w === 8).flatMap(q => [q.pts[0], q.pts.at(-1)])]; let fail = 0, worst = 0;
+    const ends = [c.streets[0].pts[0], c.streets[0].pts.at(-1), ...c.streets.filter((q, i) => i && q.w > 6).flatMap(q => [q.pts[0], q.pts.at(-1)])]; let fail = 0, worst = 0;
     for (const e of ends) { const p = s.nav.path(hq[0], hq[1], e[0], e[1]); if (p.partial) fail++; for (const f of ends) if (f !== e) { const q = s.nav.path(e[0], e[1], f[0], f[1]); let L = 0, x = e[0], z = e[1]; for (const [a, b] of q) { L += Math.hypot(a - x, b - z); x = a; z = b; } if (q.partial) fail++; worst = Math.max(worst, L / Math.hypot(f[0] - e[0], f[1] - e[1])); } }
     let through = 0; for (const st of c.streets) { const a = st.pts[1], b = st.pts.at(-2), q = s.nav.path(...a, ...b); let L = 0, x = a[0], z = a[1]; for (const [d, e] of q) { L += Math.hypot(d - x, e - z); x = d; z = e; } if (!q.partial && L < Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.25 + 4) through++; }
     ok(!block && !fail && through === c.streets.length && worst < 1.6, `city ${c.n}`, `${c.lots.length} buildings, streets passed ${through}/${c.streets.length}, blocked points ${block}, unreachable ${fail}, longest way round ${worst.toFixed(2)}`);
   }
   ok(least >= 25, 'at least 25 buildings in every city', least);
-  // a tank really drives through each city along the avenue
-  const T = P.map(c => { const a = c.streets[0].pts[0], b = c.streets[0].pts.at(-1), u = s.addU('merkava', a[0], a[1], 0); s.go(u, b[0], b[1], 'move'); return [u, b]; }); run(s, 40); ok(T.every(([u, b]) => Math.hypot(u.x - b[0], u.z - b[1]) < 6), 'a tank crosses every city in 40 s', T.map(([u, b]) => Math.round(Math.hypot(u.x - b[0], u.z - b[1]))).join(' '));
+  const tw = c => c.lots.filter(l => l.k.startsWith('ctower')), ta = tw(P[2]); ok(ta.length >= 9 && ta.length <= 12 && new Set(ta.map(l => l.k)).size >= 5 && P.every(c => skyline(tw(c))), 'a mixed skyline', ta.length + ' towers, ' + new Set(ta.map(l => l.k)).size + ' designs');
+  // a column drives round the cities, from the headquarters to each of the other bases, and arrives together
+  for (const b of M.geo.bases.slice(0, 1).concat(M.geo.bases.slice(2))) { const s = quiet(), us = []; for (let i = 0; i < 8; i++) us.push(s.addU('merkava', 296 + i % 4 * 5, 425 + (i / 4 | 0) * 5, 0)); s.move(us, b[1], b[2] + 18, 'move'); run(s, 130); const far = us.map(u => Math.round(Math.hypot(u.x - b[1], u.z - b[2] - 18))); ok(far.every(d => d < 25), 'a column reaches ' + b[0], far.join(' ')); }
 }
 { // income follows the working day
   const s = quiet(), at = {}; run(s, 330, () => { const h = Math.floor(s.econ.hour); at[h] = s.econ.perMin; }); ok(at[12] > at[2] * 1.8, 'income at noon against the night', `${at[12]} / ${at[2]}`); ok(at[7] < at[10], 'morning rises', `${at[7]} -> ${at[10]}`); ok(Math.abs(Object.values(s.econ.by).reduce((a, b) => a + b, 0) - s.stats.earned) < s.stats.earned * .7, 'earned money is on the books');
@@ -43,7 +46,7 @@ const run = (s, t, f) => { const e = s.t + t; while (s.t < e - 1e-6) { s.step(.0
   const p = s.mine('cport')[0]; ok(s.makes(p).sort().join() === 'patrol,saar', 'the port builds ships', s.makes(p).join()); s.money = 9000; ok(s.enqueue(p, 'patrol') === null, 'order a patrol boat'); run(s, 20); ok(s.ents.filter(e => e.k === 'patrol').some(e => Math.hypot(e.x - p.x, e.z - p.z) < 50), 'it leaves the port');
 }
 { // a fallen base brings help once, the cease-fire decides by what was achieved
-  const s = quiet(), said = k => ev(s, 'news').filter(e => e[1].key === k).length; run(s, 170); const near = e => e.team === 0 && Math.hypot(e.x - 424, e.z - 226) < 50, m = s.money, n = s.ents.filter(e => e.k === 'merkava').length; ok(s.ents.some(e => near(e) && e.isB), 'the northern base stands');
+  const s = quiet(), said = k => ev(s, 'news').filter(e => e[1].key === k).length; run(s, 170); const near = e => e.team === 0 && Math.hypot(e.x - M.geo.bases[0][1], e.z - M.geo.bases[0][2]) < 50, m = s.money, n = s.ents.filter(e => e.k === 'merkava').length; ok(s.ents.some(e => near(e) && e.isB), 'the northern base stands');
   for (const e of s.ents) if (near(e) && e.isB && !e.def.civ && !e.def.econ) s.kill(e); run(s, 2); ok(said('basefall') === 1 && said('comeback') === 1, 'base lost, help is on its way'); ok(s.money >= m + 4000 && s.ents.filter(e => e.k === 'merkava').length === n + 3, 'money and tanks arrive'); run(s, 5); ok(said('comeback') === 1, 'only once for a base');
   const end = part => { const s = quiet({ foes: M.foes }); let L = s.ents.filter(e => e.team === 1 && e.isB && !e.k.startsWith('etower')); for (const e of L.slice(0, Math.ceil(L.length * part))) s.kill(e); s.t = s.truce.t - 1; run(s, 2); return s.ended; };
   const a = end(.7), b = end(.3); ok(a?.win && a.stars === 1, 'cease-fire with most targets gone is a one-star win', a?.why); ok(b && !b.win, 'cease-fire with most targets standing is a loss', b?.why);

@@ -9,6 +9,8 @@ Surface scans (buildings, vehicles): asphalt_02, bitumen, clay_roof_tiles_02, co
 Plant scans (rendered to sprite sheets, some combined with generated trunks): island_tree_01, island_tree_02, pine_sapling_small, searsia_burchellii, searsia_lucida, shrub_02, wild_rooibos_bush.
 Rock scans (rendered to sprite sheets): namaqualand_boulder_02, namaqualand_boulder_04, rock_07.
 
+Sea foam: "Foam 001" by ambientCG, https://ambientcg.com/view?id=Foam001, CC0 1.0, modified (reduced, levels changed).
+
 [Vehicles, aircraft, soldiers]
 Vehicle, aircraft, drone and soldier models are built from the models listed here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ,
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modified for the game: polygon count reduced, parts removed,
@@ -304,6 +306,9 @@ CC BY 3.0: https://creativecommons.org/licenses/by/3.0/ — CC0: https://creativ
 [Interface]
 Icons of the news desk, the alert panel and the economy panel: Tabler Icons 3.63 (https://tabler.io/icons), Copyright (c) 2020-2026 Paweł Kuna, MIT License.
 Typefaces: Rubik (The Rubik Project Authors) and Karantina (The Karantina Project Authors), SIL Open Font License 1.1, packaged by Fontsource.
+Metal of the console, windows and buttons: our own relief renderings, with surface scans PaintedMetal006, Metal046B and Metal009 by ambientCG (Lennart Demes, https://ambientcg.com, CC0) and "Metal Plate 02" by Rob Tuytel (https://polyhaven.com/a/metal_plate_02, CC0).
+Backgrounds of the button pictures and of the loading screen: crops of the HDRIs goegap, kloofendal_43d_clear and thompsons_beach_overlook from Poly Haven (https://polyhaven.com, CC0). The models in the pictures are the game's own, credited in their sections.
+The crest of seven arrows was drawn for this game.
 The news channel "מגדלור", its headlines and all alert graphics are fictional and belong to the game.
 MIT License: permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files
 (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,

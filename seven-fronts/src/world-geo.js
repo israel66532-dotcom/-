@@ -2,6 +2,7 @@
 // cities, bases, fronts; map units) into the fields the terrain generator needs. No three.js; seeded and deterministic.
 // Generic landscape only: no real landmarks, no real base layouts. (Part of the terrain generator: world agent's file.)
 import { gnoise, fbm, smoothstep, clamp, lerp } from './world-noise.js';
+import { cityPlans } from './cities.js';
 import { ELEV, TINT } from './world-mapdata.js';
 
 // real elevation (metres) and ground colour of the region, on the same projection as the map
@@ -87,6 +88,28 @@ export function makeGeo(mission, seed, size = 240) {
   const bodies = [[medPoly, med, false], [red, red, true], [kin, kin, true], [dead, dead, true]];
   const bbox = bodies.map(([poly]) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < poly.length; k += 2) { x0 = Math.min(x0, poly[k]); x1 = Math.max(x1, poly[k]); z0 = Math.min(z0, poly[k + 1]); z1 = Math.max(z1, poly[k + 1]); } return [x0, x1, z0, z1]; });
   const geo = { body: 0 };
+  // town beaches: along a city by the sea the sand reaches out from the coast line of the mission. line: the old shore, smoothed, one unit apart;
+  // sea(i): unit vector to the water there; rocks: breakwaters and the mole, [[x, z, ...], ...] (built into the height map, scanned rocks on top)
+  const beaches = []; (mission.cities || []).forEach((c, i) => {
+    const share = c.beach !== undefined ? +c.beach : c.mix === 'metro' ? 1 : 0; if (!(share > 0)) return; const pl = cityPlans(mission)[i]; let z0 = 1e9, z1 = -1e9;
+    for (const l of pl.lots) if (distPoly(med, l.x, l.z, false) < 42) { z0 = Math.min(z0, l.z - 5); z1 = Math.max(z1, l.z + 5); } for (const e of mission.econ || []) if (e.k === 'cport' && Math.abs(e.x - c.x) < 160) { if (e.z > c.z) z1 = Math.min(z1, e.z - 46); else z0 = Math.max(z0, e.z + 46); } if (z1 - z0 < 30) return;
+    const run = []; for (let k = 0; k < med.length; k += 2) if (med[k + 1] > z0 - 40 && med[k + 1] < z1 + 40) run.push(med[k], med[k + 1]); if (run.length < 8) return;
+    let p = resample(run, 1); for (let it = 0; it < 3; it++) { const q = p.slice(), n = p.length >> 1; for (let k = 0; k < n; k++) { const r = Math.min(7, k, n - 1 - k); let x = 0, z = 0; for (let j = k - r; j <= k + r; j++) { x += q[j * 2]; z += q[j * 2 + 1]; } p[k * 2] = x / (2 * r + 1); p[k * 2 + 1] = z / (2 * r + 1); } }
+    const n = p.length >> 1, sea = (k) => { const a = Math.max(0, k - 3), b = Math.min(n - 1, k + 3), x = p[b * 2] - p[a * 2], z = p[b * 2 + 1] - p[a * 2 + 1], l = Math.hypot(x, z) || 1, s = inPoly(medPoly, p[k * 2] + z / l * 6, p[k * 2 + 1] - x / l * 6) ? 1 : -1; return [z / l * s, -x / l * s]; };
+    const at = (k, o) => { const j = Math.max(0, Math.min(n - 1, Math.round(k))), s = sea(j); return [p[j * 2] + s[0] * o, p[j * 2 + 1] + s[1] * o]; }, w = 25 * share, rocks = []; let a = 0, b = n - 1; while (a < n && p[a * 2 + 1] < z0) a++; while (b > 0 && p[b * 2 + 1] > z1) b--;
+    if (a > b) { const t = a; a = b; b = t; }
+    const mole = Math.round(a + (b - a) * 0.36);
+    if (share > 0.6) {
+      const m0 = at(mole, w - 7), m1 = at(mole, w + 27), s = sea(mole), t = [-s[1], s[0]], line = []; for (let k = 0; k <= 12; k++) line.push(m0[0] + (m1[0] - m0[0]) * k / 12, m0[1] + (m1[1] - m0[1]) * k / 12);
+      rocks.push({ pts: line, r: 1.7, mole: 1 }, { pts: [m1[0] - t[0] * 9 - s[0] * 2, m1[1] - t[1] * 9 - s[1] * 2, m1[0], m1[1], m1[0] + t[0] * 8 - s[0] * 1.5, m1[1] + t[1] * 8 - s[1] * 1.5], r: 1.9 });
+      for (let k = a + 8; k < b - 4; k += 27) if (Math.abs(k + 8 - mole) > 22) { const q = []; for (let j = 0; j <= 15; j += 3) { const e = at(k + j, w + 17 - 1.6 * Math.sin(j / 15 * Math.PI)); q.push(e[0], e[1]); } rocks.push({ pts: q, r: 1.8 }); }
+    }
+    beaches.push({ i, w, line: p, n, a, b, z0, z1, at, sea, mole, rocks });
+  });
+  geo.beaches = beaches;
+  geo.farShore = { north, west, red: [103 * K, 37 * K] };      // where the shores leave the generated area (src/world-far.js)
+  // how far the sand of a town beach reaches out at x, z, where the coast line of the mission is d away
+  const advance = (x, z, d) => { let v = 0; for (const b of beaches) { if (z < b.z0 - 30 || z > b.z1 + 30) continue; v = Math.max(v, b.w * smoothstep(b.z0 - 24, b.z0 + 4, z) * (1 - smoothstep(b.z1 - 4, b.z1 + 24, z)) * (1 - smoothstep(b.w + 26, b.w + 90, -d)) * (1 - smoothstep(30, 60, d))); } return v; };
   // signed distance to the nearest shore (land positive); geo.body = which water it belongs to
   function coastRaw(x, z) {
     let d = 1e9, id = 0;
@@ -94,7 +117,7 @@ export function makeGeo(mission, seed, size = 240) {
       const bb = bbox[b], far = Math.max(bb[0] - x, x - bb[1], bb[2] - z, z - bb[3]); if (far > d || far > 60) { if (far < d) { d = far; id = b; } continue; }
       const q = distPoly(bodies[b][1], x, z, bodies[b][2]), s = inPoly(bodies[b][0], x, z) ? -q : q; if (s < d) { d = s; id = b; }
     }
-    geo.body = id; const k = id >= 2 ? 0.45 : 1;
+    geo.body = id; geo.adv = 0; if (id === 0 && beaches.length) { geo.adv = advance(x, z, d); d += geo.adv; } const k = id >= 2 ? 0.45 : 1 - 0.75 * smoothstep(4, 18, geo.adv);
     return d + k * (1.3 * gnoise(x / 17, z / 17, seed + 14) + 0.5 * gnoise(x / 6.5, z / 6.5, seed + 15));
   }
   const cen = (p) => { let x = 0, z = 0; for (let k = 0; k < p.length; k += 2) { x += p[k] * 2 / p.length; z += p[k + 1] * 2 / p.length; } return [x, z]; };

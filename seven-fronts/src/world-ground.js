@@ -20,17 +20,17 @@ function axis(step, outer) {
 export function buildTerrainMeshes(T, tier, material) {
   const xs = axis(tier.grid, tier.outer), n = xs.length, H = T.H;
   // chunk boundaries in world units -> node index ranges
-  const cuts = [-EXT, -40]; for (let v = 0; v <= MAP; v += 60) cuts.push(v); cuts.push(MAP + 40, MAP + EXT);
+  const cuts = [-EXT, -40]; for (let v = 0, st = tier.grid > 1 && MAP > 300 ? 120 : 60; v <= MAP; v += st) cuts.push(v); cuts.push(MAP + 40, MAP + EXT);
   const idxOf = (v) => { let b = 0, bd = 1e9; for (let i = 0; i < n; i++) { const d = Math.abs(xs[i] - v); if (d < bd) { bd = d; b = i; } } return b; };
   const ci = cuts.map(idxOf);
   const meshes = [], group = new THREE.Group(); group.name = 'world-terrain';
   let tris = 0, verts = 0; const shapes = new Map();
-  const lattice = (w, h, odd) => {
-    const key = w + 'x' + h + '.' + odd; let at = shapes.get(key); if (at) return at;
-    const W = w + 1, idx = new (W * (h + 1) > 65535 ? Uint32Array : Uint16Array)(w * h * 6); let k = 0;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
-      if ((i + j + odd) & 1) { idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; }
+  const lattice = (w, h, odd, st = 1) => {      // st: every st-th node only, for chunks far from the camera
+    const key = w + 'x' + h + '.' + odd + '.' + st; let at = shapes.get(key); if (at) return at;
+    const W = w + 1, idx = new (W * (h + 1) > 65535 ? Uint32Array : Uint16Array)(w * h * 6 / st / st); let k = 0;
+    for (let j = 0; j < h; j += st) for (let i = 0; i < w; i += st) {
+      const a = j * W + i, b = a + st, c = a + W * st, d = c + st;
+      if (((i + j) / st + odd) & 1) { idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; }
       else { idx[k++] = a; idx[k++] = c; idx[k++] = d; idx[k++] = a; idx[k++] = d; idx[k++] = b; }
     }
     shapes.set(key, at = new THREE.BufferAttribute(idx, 1)); return at;
@@ -46,9 +46,14 @@ export function buildTerrainMeshes(T, tier, material) {
     g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, lo, z0), new THREE.Vector3(x1, hi, z1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (lo + hi) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, hi - lo, z1 - z0) / 2);
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; m.name = 'terrain';
+    if (tier.grid > 1 && MAP > 300 && w % 4 === 0 && h % 4 === 0) m.userData.lod = [g.index, lattice(w, h, (i0 + j0) & 1, 2), lattice(w, h, (i0 + j0) & 1, 4)];
     group.add(m); meshes.push(m); tris += cells * 2;
   }
-  return { group, meshes, tris, verts, dispose() { for (const m of meshes) m.geometry.dispose(); } };
+  const update = (camera) => {
+    const p = camera.matrixWorld.elements;
+    for (const m of meshes) { const l = m.userData.lod; if (!l) continue; const b = m.geometry.boundingBox, dx = Math.max(b.min.x - p[12], 0, p[12] - b.max.x), dz = Math.max(b.min.z - p[14], 0, p[14] - b.max.z), d = Math.hypot(dx, dz, Math.max(0, p[13] - b.max.y)), ix = l[d > 330 ? 2 : d > 150 ? 1 : 0]; if (m.geometry.index !== ix) m.geometry.setIndex(ix); }
+  };
+  return { group, meshes, tris, verts, update, dispose() { for (const m of meshes) m.geometry.dispose(); } };
 }
 
 // ------------------------------------------------------------------ ground material
@@ -172,11 +177,11 @@ const TERRAIN_COLOR = /* glsl */`
 	strata = mix( nC.r, strata, wTerrP.y );
 	vec3 cRock = mix( mix( wPal[ 5 ], wPalD[ 3 ], arid ), mix( wPal[ 6 ], wPalD[ 4 ], arid ), smoothstep( 0.25, 0.75, strata * 0.75 + nB.a * 0.35 ) );
 	cRock = mix( cRock, wPalX[ 2 ] * ( 0.8 + 0.5 * nB.a ), basK );
-	C[ 0 ] = wPal[ 0 ] * ( 0.84 + 0.32 * nB.r );
-	C[ 1 ] = cDry * ( 0.86 + 0.28 * nB.b );
-	C[ 2 ] = cSoil * ( 0.86 + 0.28 * nC.b );
+	C[ 0 ] = wPal[ 0 ] * ( 0.92 + 0.16 * nB.r );
+	C[ 1 ] = cDry * ( 0.93 + 0.14 * nB.b );
+	C[ 2 ] = cSoil * ( 0.93 + 0.14 * nC.b );
 	C[ 3 ] = wPal[ 3 ] * ( 0.93 + 0.14 * nB.r );
-	C[ 4 ] = cGrav * ( 0.88 + 0.24 * nC.g );
+	C[ 4 ] = cGrav * ( 0.93 + 0.14 * nC.g );
 	C[ 5 ] = cRock * ( 0.86 + 0.28 * nC.a );
 	C[ 6 ] = wPalX[ 1 ];
 	C[ 7 ] = cTrack * ( 0.9 + 0.2 * nC.r );
@@ -184,12 +189,12 @@ const TERRAIN_COLOR = /* glsl */`
 	C[ 9 ] = cSoil;
 
 	// --- natural ground: lush / dry cover with bare soil showing through, and the biome's second open ground
-	float veg = clamp( z1.g + ( nA.r - 0.5 ) * 0.55 + ( nB.g - 0.5 ) * 0.4, 0.0, 1.0 );
-	float lushK = smoothstep( 0.32, 0.72, veg + ( nC.r - 0.5 ) * 0.4 );
+	float veg = clamp( z1.g + ( nA.r - 0.5 ) * 0.7 + ( nB.g - 0.5 ) * 0.14, 0.0, 1.0 );      // (large quiet patches: units and buildings are the busy things)
+	float lushK = smoothstep( 0.24, 0.8, veg + ( nC.r - 0.5 ) * 0.12 );
 	L[ 0 ] = lushK; L[ 1 ] = 1.0 - lushK;
-	float bare = smoothstep( 0.5, 0.78, nB.a * 0.55 + nA.g * 0.65 + ( nC.g - 0.5 ) * 0.3 - veg * 0.4 ) * 0.7;
+	float bare = smoothstep( 0.5, 0.78, nB.a * 0.25 + nA.g * 0.95 + ( nC.g - 0.5 ) * 0.1 - veg * 0.4 ) * 0.5;
 	W_TO( 2, bare )
-	float altK = smoothstep( wAltP.x, wAltP.x + 0.2, nA.b * 0.62 + nB.r * 0.38 + ( nC.a - 0.5 ) * 0.2 + wSlope * wAltP.y + z1.b * wAltP.z + arid * wAltP.w - veg * 0.35 );
+	float altK = smoothstep( wAltP.x, wAltP.x + 0.2, nA.b * 0.8 + nB.r * 0.2 + ( nC.a - 0.5 ) * 0.08 + wSlope * wAltP.y + z1.b * wAltP.z + arid * wAltP.w - veg * 0.35 );
 	W_TO( 8, altK )
 	// --- sand sheets and dunes
 	float sandK = smoothstep( 0.22, 0.62, z1.r + ( nB.g - 0.5 ) * 0.25 );
@@ -241,9 +246,9 @@ const TERRAIN_COLOR = /* glsl */`
 	trod = max( trod, mk.b * ( 0.55 + 0.45 * nC.b ) );
 	C[ 7 ] = mix( C[ 7 ], mix( cTrack, cGrav, nC.g * 0.6 ) * ( 0.9 + 0.2 * nB.r ), trod );
 	W_TO( 7, trod )
-	float debris = mk.a * ( 0.6 + 0.4 * nC.a );
-	C[ 4 ] = mix( C[ 4 ], vec3( 0.40, 0.39, 0.37 ) * ( 0.8 + 0.4 * nC.r ), debris );
-	W_TO( 4, debris * 0.85 )
+	float debris = mk.a * ( 0.84 + 0.16 * nC.a );
+	C[ 4 ] = mix( C[ 4 ], vec3( 0.40, 0.39, 0.37 ) * ( 0.92 + 0.16 * nB.r ), debris );
+	W_TO( 4, smoothstep( 0.08, 0.6, debris ) )
 
 	// --- wadis: pale gravel beds
 	float wadi = smoothstep( 0.12, 0.7, rd.b * wRoadFade ) * 0.85;
@@ -321,8 +326,8 @@ const TERRAIN_COLOR = /* glsl */`
 		float beach = ( 1.0 - smoothstep( 0.45, 1.25, wHgt + ( nB.r - 0.5 ) * 0.5 ) ) * ( 1.0 - L[ 5 ] );
 		C[ 3 ] = mix( C[ 3 ], wPal[ 3 ] * ( 1.0 + 0.12 * nC.r ), beach );
 		W_TO( 3, beach )
-		float swash = 0.06 * sin( wTimeV.x * 0.9 + wxz.y * 0.13 + nB.g * 6.0 );
-		wetS = 1.0 - smoothstep( 0.04, 0.3, wHgt + swash );
+		float swash = 0.07 * sin( wTimeV.x * 0.98 + wxz.y * 0.13 + nB.g * 6.0 );
+		wetS = 1.0 - smoothstep( 0.05, 0.42, wHgt + swash );
 	}
 
 	// --- sample the candidate slots: two taps of each scan at offsets picked by a low-frequency index, mixed by height ...
@@ -392,6 +397,7 @@ const TERRAIN_COLOR = /* glsl */`
 		dnT *= 1.0 - 0.6 * snowK; rgh = mix( rgh, 0.6, snowK );
 	}
 	col *= 1.0 - wTerrQ.y * smoothstep( 0.1, 0.9, z2.g ) * ( 0.75 + 0.5 * nC.r );                               // under the trees
+	col *= 1.0 + wTerrQ.w * ( 1.0 - smoothstep( 0.04, 0.34, dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );        // dark open country is lifted by day, pale ground keeps its place
 	col *= mix( 1.0, 0.55, wetS );
 	col = mix( col, col * vec3( 0.55, 0.8, 0.85 ), smoothstep( 0.0, - 1.5, wHgt ) );                             // sea floor
 
@@ -502,129 +508,4 @@ export function createTerrainMaterial(U, TU, detail, env) {
 
 // ------------------------------------------------------------------ sea
 // (the sea takes the sun's shadow map through three's own chunks: ships, piers and shore trees shade the water they stand in)
-const WATER_VERT = /* glsl */`
-#include <common>
-#include <shadowmap_pars_vertex>
-varying vec3 vWPos;
-void main() {
-	vec4 worldPosition = modelMatrix * vec4( position, 1.0 );
-	vec4 mvPosition = viewMatrix * worldPosition;
-	vWPos = worldPosition.xyz;
-	gl_Position = projectionMatrix * mvPosition;
-	#include <shadowmap_vertex>
-}
-`;
-const WATER_FRAG = /* glsl */`
-#include <common>
-#include <bsdfs>
-#include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-#include <shadowmask_pars_fragment>
-varying vec3 vWPos;
-${GLSL_COMMON}
-uniform vec3 wWaterDeep;
-uniform vec3 wWaterShallow;
-uniform vec3 wFoamCol;
-uniform vec3 wSunCol;           // colour * intensity
-uniform vec3 wSkyCol;           // hemisphere sky * intensity
-uniform vec3 wSkyTop;
-uniform vec3 wSkyHor;
-uniform vec4 wWaterP;           // wave amplitude, glint power, foam amount, glitter gain
-uniform vec4 wLakeP;            // salt lake: centre xz, radius, on
-uniform sampler2D wOpenTex;     // share of water within a dozen units: 1 open sea, about 0.5 at a coast, low in rivers and streams
-float wWaveH( vec2 p, float t ) {
-	float h = texture2D( wNoiseTex, p * ( 1.0 / 37.0 ) + vec2( t * 0.009, t * 0.005 ) ).r * 1.0;
-	h += texture2D( wNoiseTex, p * ( 1.0 / 11.3 ) + vec2( - t * 0.017, t * 0.012 ) ).g * 0.42;
-	h += texture2D( wNoiseTex, p * ( 1.0 / 3.7 ) + vec2( t * 0.031, - t * 0.027 ) ).b * 0.16;
-	return h;
-}
-void main() {
-	vec2 xz = vWPos.xz;
-	float h = texture2D( wHeightTex, W_UVH( xz ) ).r;
-	float depth = - h;
-	if ( depth < - 0.25 ) discard;
-	float t = wTimeV.x;
-	float calm = smoothstep( 0.0, 2.5, depth );
-	// the salt lake: heavy still brine, milky turquoise, a white crust instead of surf
-	float lake = wLakeP.w * ( 1.0 - smoothstep( wLakeP.z - 5.0, wLakeP.z, distance( xz, wLakeP.xy ) ) );
-	// rivers and streams: slow, silty, green-brown water; no surf, only a thin wet line at the banks
-	float river = ( 1.0 - smoothstep( 0.26, 0.46, texture2D( wOpenTex, ( xz + 104.0 ) / ( wGrid.w + 208.0 ) ).r ) ) * ( 1.0 - lake );
-	// surface slope from a drifting height field (central differences), calmer in the shallows
-	float e = 0.35;
-	float h0 = wWaveH( xz, t ), hx = wWaveH( xz + vec2( e, 0.0 ), t ), hz = wWaveH( xz + vec2( 0.0, e ), t );
-	float wamp = wWaterP.x * ( 1.0 - 0.75 * lake ) * ( 1.0 - 0.6 * river );
-	vec2 sl = vec2( h0 - hx, h0 - hz ) * ( wamp * ( 0.35 + 0.65 * calm ) / e );
-	vec2 mic = ( texture2D( wNoiseTex, xz * ( 1.0 / 1.3 ) + vec2( t * 0.06, - t * 0.05 ) ).ba - 0.5 ) * 0.22 * wamp;
-	vec3 N = normalize( vec3( sl.x + mic.x, 1.0, sl.y + mic.y ) );
-	vec3 V = normalize( cameraPosition - vWPos );
-	float ndv = max( dot( N, V ), 0.0 );
-	float fres = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );
-	float sunK = wSunAt( vWPos ) * wCloud( vWPos ) * mix( 1.0, getShadowMask(), 0.85 );
-	// body colour: light scattered back from the water column, bottom showing in the shallows
-	float dep = 1.0 - exp( - max( depth, 0.0 ) * 0.62 );
-	vec3 body = mix( wWaterShallow, wWaterDeep, dep );
-	body = mix( body, mix( vec3( 0.16, 0.30, 0.27 ), vec3( 0.035, 0.13, 0.14 ), dep ) * ( wWaterShallow.g * 4.8 ), lake );
-	body = mix( body, mix( vec3( 0.125, 0.135, 0.07 ), vec3( 0.05, 0.068, 0.04 ), dep ) * ( wWaterShallow.g * 4.8 ), river );
-	float ndl = max( dot( N, wSunDir ), 0.0 );
-	vec3 lit = body * ( wSkyCol * 0.32 + wSunCol * ( 0.1 + 0.22 * ndl ) * sunK );
-	lit += wWaterShallow * wSunCol * ( 0.05 * sunK * max( h0 - 0.95, 0.0 ) * calm );                    // light through the wave crests
-	// sky reflection
-	vec3 R = reflect( - V, N ); R.y = abs( R.y );
-	vec3 sky = mix( wSkyHor, wSkyTop, pow( clamp( R.y, 0.0, 1.0 ), 0.55 ) );
-	// sun: a soft sheen plus sparse glitter on the facets that happen to line up
-	float sd = max( dot( R, wSunDir ), 0.0 );
-	float spark = texture2D( wNoiseTex, xz * ( 1.0 / 0.61 ) + vec2( - t * 0.11, t * 0.09 ) ).a;
-	float glit = pow( sd, wWaterP.y ) * smoothstep( 0.55, 0.9, spark ) * wWaterP.w;
-	vec3 spec = wSunCol * ( glit * 1.6 + pow( sd, 22.0 ) * 0.035 ) * sunK;
-	vec3 col = mix( lit, sky, fres ) + spec;
-	// shore foam: breaking lines that travel in with the swell, lace near the waterline; whitecaps further out
-	float lace = texture2D( wNoiseTex, xz * ( 1.0 / 3.3 ) + vec2( t * 0.02, - t * 0.015 ) ).a;
-	float lace2 = texture2D( wNoiseTex, xz * ( 1.0 / 1.1 ) - vec2( t * 0.03, t * 0.01 ) ).b;
-	float band = sin( depth * 5.2 + t * 1.15 + h0 * 5.0 ) * 0.5 + 0.5;
-	float surf = ( 1.0 - smoothstep( 0.0, 1.15, depth ) ) * smoothstep( 0.55, 0.95, band * 0.7 + lace * 0.5 );
-	float edge = 1.0 - smoothstep( 0.0, 0.22, depth + ( lace2 - 0.5 ) * 0.22 );
-	float caps = smoothstep( 1.3, 1.44, h0 + lace * 0.22 ) * calm * 0.32 * smoothstep( 0.5, 0.8, lace2 );
-	surf *= ( 1.0 - lake ) * ( 1.0 - river ); caps *= ( 1.0 - lake ) * ( 1.0 - river ); edge *= 1.0 - 0.8 * river;
-	float foam = clamp( max( max( surf * 0.85, edge ), caps ) * smoothstep( 0.25, 0.6, lace2 * 0.6 + lace * 0.6 ) * wWaterP.z, 0.0, 1.0 );
-	foam = max( foam, lake * ( 1.0 - smoothstep( 0.0, 0.3, depth + ( lace - 0.5 ) * 0.3 ) ) );
-	vec3 foamLit = wFoamCol * ( wSkyCol * 0.3 + wSunCol * 0.26 * sunK );
-	col = mix( col, foamLit, foam );
-	float alpha = clamp( smoothstep( - 0.06, 0.5, depth ) * ( 0.55 + 0.45 * ( 1.0 - exp( - max( depth, 0.0 ) * 1.3 ) ) ) + fres * 0.5 + foam, 0.0, 1.0 );
-	alpha *= smoothstep( - 0.2, 0.02, depth );
-	col = wHaze( wFow( col, vWPos ), vWPos );
-	gl_FragColor = vec4( col, alpha );
-}
-`;
-
-export function createWater(T, U, WU) {
-  // bounds of everything below sea level (+ margin), one quad
-  const H = T.H; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-  const hj2 = Math.round(2 / HS); for (let j = 0; j < HN; j += hj2) for (let i = 0; i < HN; i += hj2) if (H[j * HN + i] < 0.25) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < z0) z0 = j; if (j > z1) z1 = j; }
-  if (x1 < x0) return null;
-  const wx0 = Math.max(-EXT, x0 * HS - EXT - 3), wx1 = Math.min(MAP + EXT, x1 * HS - EXT + 3), wz0 = Math.max(-EXT, z0 * HS - EXT - 3), wz1 = Math.min(MAP + EXT, z1 * HS - EXT + 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([wx0, 0, wz0, wx0, 0, wz1, wx1, 0, wz0, wx1, 0, wz1]), 3));
-  geo.setIndex([0, 1, 2, 2, 1, 3]);
-  geo.computeBoundingSphere(); geo.computeBoundingBox();
-  const uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);        // filled by the renderer (lights: true)
-  for (const k in U) uniforms[k] = U[k]; for (const k in WU) uniforms[k] = WU[k];
-  // how open the water is around each point: share of water cells in a 4 u grid, blurred over about a dozen units
-  const ON = (MAP + 2 * EXT) / 4, OC = 4, fr = new Float32Array(ON * ON), tmp = new Float32Array(ON * ON);
-  for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) {
-    let c = 0, n = 0;
-    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const hi = Math.min(HN - 1, Math.round((i + (a + 0.5) / 4) * OC / HS)), hj = Math.min(HN - 1, Math.round((j + (b + 0.5) / 4) * OC / HS)); if (H[hj * HN + hi] < 0) c++; n++; }
-    fr[j * ON + i] = c / n;
-  }
-  for (let pass = 0; pass < 2; pass++) {
-    for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) { let a = 0; for (let d = -2; d <= 2; d++) a += fr[j * ON + Math.min(ON - 1, Math.max(0, i + d))]; tmp[j * ON + i] = a / 5; }
-    for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) { let a = 0; for (let d = -2; d <= 2; d++) a += tmp[Math.min(ON - 1, Math.max(0, j + d)) * ON + i]; fr[j * ON + i] = a / 5; }
-  }
-  const od = new Uint8Array(ON * ON); for (let i = 0; i < od.length; i++) od[i] = Math.round(Math.min(1, fr[i]) * 255);
-  const openTex = new THREE.DataTexture(od, ON, ON, THREE.RedFormat, THREE.UnsignedByteType);
-  openTex.magFilter = openTex.minFilter = THREE.LinearFilter; openTex.wrapS = openTex.wrapT = THREE.ClampToEdgeWrapping; openTex.needsUpdate = true;
-  uniforms.wOpenTex = { value: openTex };
-  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, transparent: true, depthWrite: false, lights: true });
-  mat.toneMapped = false;
-  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = T.waterY; mesh.renderOrder = 1; mesh.receiveShadow = true; mesh.name = 'world-water'; mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
-  return { mesh, dispose() { geo.dispose(); mat.dispose(); openTex.dispose(); } };
-}
+export { createWater } from './world-sea.js';
