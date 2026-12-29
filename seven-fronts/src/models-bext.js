@@ -238,6 +238,7 @@ export function buildCity(key, far = false) {
   const make = () => {
     const m = BX[key](CITY_PAL), X = m.nodes[0][2].X || [], g = new G(), f = m.lot || [6, 6];
     g.box(0, -1.5, 0, f[0], 1.7, f[1], M(0x8f8a7e, 2), { nb: true });
+    m.nodes[0][2].sunFar?.(g, m.nodes[0][2].sun);
     const fid = x => (D.index.parts[x.id + '_f'] ? x.id + '_f' : FLAT.has(x.id) ? x.id : null);
     const stamps = X.filter(fid).map(x => ({ x: Object.assign({}, x, { id: fid(x), o: Object.assign({}, x.o, { lod: 0 }) }), P: decode(fid(x), 0) }));
     if (!stamps.length) return null;

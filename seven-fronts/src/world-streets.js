@@ -156,7 +156,7 @@ export function paintStreets(T, res) {
   const cities = T.cities, TILE = frameCities(cities), n = Math.ceil(Math.sqrt(cities.length)), cv = document.createElement('canvas'); cv.width = cv.height = n * res;
   const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
   cities.forEach((ct, ci) => {
-    const pl = ct.plan, S = ct.streets; g.save(); g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
+    const pl = ct.plan, S = ct.streets, LAWN = pl.z > 480 ? '#005400' : '#00c000'; g.save();   // no lawns in Be'er Sheva and Eilat: trodden earth g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
     g.translate(ci % n * res + res / 2, (ci / n | 0) * res + res / 2); g.scale(k, k); g.translate(-ct.cx, -ct.cz); g.lineJoin = 'round';
     const line = (pts, w, col, cap = 'butt') => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = cap; g.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? g.lineTo(pts[i], pts[i + 1]) : g.moveTo(pts[0], pts[1]); g.stroke(); };
     const box = (f, u0, v0, u1, v1, col) => { g.fillStyle = col; g.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = local(f, u, v); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.fill(); };

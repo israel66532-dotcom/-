@@ -13,7 +13,7 @@ import { Batches, sidePaint } from './models-ext-draw.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
-import { noPower } from './ui-marks.js';
+import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
 // Civil buildings and ships never wear a side's colours: whatever palette the entity has, they are built with this neutral one.
@@ -35,6 +35,7 @@ function cityModel(key) {
   cities.set(key, m); return m;
 }
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
+const FACE = { stone: new THREE.Color(1.04, .955, .82), desert: new THREE.Color(1.03, .93, .79), small: new THREE.Color(1, .985, .95) };   // Jerusalem in pale stone, Be'er Sheva in the colour of sand
 const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
 const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
 const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]], WIDE = [[.1, 1.25], [-1.55, .1], [1.5, -.75]], TURN = [0, -.12, .3], MIX = [[1, 1, 1], [.74, .82, .92], [1.12, .92, .7]];   // WIDE: the large, finely made soldiers stand further apart, every man with a pose of his own. MIX: men without a uniform differ in the shade of their clothes
@@ -61,7 +62,7 @@ export class View {
     this.sim = sim; this.world = world; this.fx = fx; this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
     this.dark = world.env.lights > 0 || !!world.cycle; this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
-    this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
+    this.after = new Aftermath(this); this.face = new THREE.Color(); this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
     // instanced units
     this.lean = world.quality === 'low' || world.quality === 'med';   // weak graphics chips: shadows from the coarsest level, only around the point the camera looks at
     this.tgt = new THREE.Vector3(); this.tgtR = 0; this.cb = new Map(); this.minPx = world.quality === 'low' ? 2 : 1;
@@ -243,7 +244,7 @@ export class View {
         if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; if (n.radar && on) n.radar.rotation.y += dt * 1.1; if (o.rm.anim && on && o.lod < 2 && this.inView(o.g.position, o.rm.radius + 6)) o.rm.anim(n, t); const pr = o.body && o.body.props; if (pr && pr.length) for (const q of pr) q.rotation.z = t * 38 % 6.283;
       }
       const site = e.isB && e.built < 1 && !isCivil(e.def) && this.siteOf(e, o, fx); if (!(e.isB && e.built < 1)) o.site = null;
-      if (!site) { const off = e.isB && noPower(e, s); if (o.body) o.body.off = off && this.dark; this.draw(o, e.isB && e.mhp ? this.worn(e, off) : o.rm.tint); }
+      if (!site) { const off = e.isB && noPower(e, s); if (o.body) o.body.off = off && this.dark; let c = e.isB && e.mhp ? this.worn(e, off) : o.rm.tint; if (e.city !== undefined) { const k = FACE[s.m.cities[e.city].mix]; if (k) c = this.face.copy(c).multiply(k); } this.draw(o, c); }
       if (e.isB && !o.rm.moving && !o.still && e.built >= 1) { o.g.updateMatrixWorld(true); o.still = true; o.sx = e.x; o.sy = e.y; o.sz = e.z; o.sh = e.h; }
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {
@@ -255,7 +256,7 @@ export class View {
       }
     }
     for (const [id, o] of this.obs) if (!s.byId.has(id)) this.obs.delete(id);
-    this.projectiles(s.proj); this.projectiles(s.flys); this.stepWrecks(dt);
+    this.projectiles(s.proj); this.projectiles(s.flys); this.after.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
     this.bat.end(); if (this.dark && this.world.env.lights > .02) this.lights();
@@ -279,6 +280,7 @@ export class View {
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;
   }
   die(e) {
+    this.after.fall(e);
     const o = this.obs.get(e.id); if (!o) return; this.obs.delete(e.id); if (!o.g.visible || e.kind === 'inf' || o.quads || e.sold) return;
     o.still = false; this.wrecks.push({ g: o.g, o, e, t: 0, h: o.h, air: !!e.def.alt && !(e.st === 'park'), v: [Math.sin(e.h) * e.sp * .7, 0, Math.cos(e.h) * e.sp * .7], sx: Math.random() * 3 - 1.5, y0: o.g.position.y, tilt: (Math.random() - .5) * .3, f: 0, ruin: e.isB && this.ruin(e, o.h) });
   }

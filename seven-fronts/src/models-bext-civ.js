@@ -50,7 +50,12 @@ BX.house3 = () => { const g = new G();
 const plot = (g, w, d, top = PAVE, o = {}) => slab(g, w, d, Object.assign({ top, panel: 1.5, gap: 0.03, stain: 0.34, var: 0.07 }, o));
 const city = (g, h, lot) => Object.assign(out(g, h), { lot });
 // row of roof heaters along x
-const heaters = (g, y, z, x0, x1, n, s = 0.9) => { for (let i = 0; i < n; i++) g.part('heater', [x0 + (x1 - x0) * (n > 1 ? i / (n - 1) : 0.5), y, z], [0, 0, 0], s); };
+// The sight of every roof here: a white tank lying above a dark tilted panel. g.sun keeps the places, so that the far body shows them too (buildCity)
+const TANK = M(0xf4f3ee, 0), PANEL = M(0x131c2c, 3), LEG = M(0x8d9294, 1);
+const sun1 = (g, x, y, z, s) => { g.tube([x - 0.5 * s, y + 0.78 * s, z - 0.45 * s], [x + 0.5 * s, y + 0.78 * s, z - 0.45 * s], 0.235 * s, TANK, { n: 7 }); g.box(x, y + 0.12 * s, z + 0.2 * s, 0.95 * s, 0.07 * s, 1.15 * s, PANEL, { b: 0, r: [0.62, 0, 0] }); for (const q of [-0.36, 0.36]) g.box(x + q * s, y, z - 0.45 * s, 0.05 * s, 0.6 * s, 0.05 * s, LEG, { b: 0, nb: true }); };
+const heaters = (g, y, z, x0, x1, n, s = 1.05) => { for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * (n > 1 ? i / (n - 1) : 0.5); sun1(g, x, y, z, s); (g.sun ||= []).push([x, y, z, s]); } g.sunFar = sunFar; };
+/** the same, eight times lighter */
+export const sunFar = (g, L) => { for (const [x, y, z, s] of L || []) { g.box(x, y + 0.55 * s, z - 0.45 * s, 1.05 * s, 0.42 * s, 0.42 * s, TANK, { b: 0, nb: true }); g.box(x, y + 0.12 * s, z + 0.2 * s, 0.95 * s, 0.07 * s, 1.15 * s, PANEL, { b: 0, nb: true, r: [0.62, 0, 0] }); } };
 const hedge = (g, x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.9)), ry = -Math.atan2(z1 - z0, x1 - x0);
   for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; g.part('hedge', [x0 + (x1 - x0) * t, T, z0 + (z1 - z0) * t], [0, ry, 0], [L / n / 2, 0.85, 0.8]); } };
 
@@ -62,7 +67,7 @@ BX.cstone = () => { const g = new G();
 // apartment block with balcony bands, shops at street level
 BX.capt0 = () => { const g = new G();
   plot(g, 7, 7);
-  g.part('c_bal', [0, T, -0.35]);
+  g.part('c_bal', [0, T, -0.35]); heaters(g, T + 7.4, -0.2, -2.4, 2.4, 4);
   hedge(g, -3.2, 3.15, -0.9, 3.15); hedge(g, 0.9, 3.15, 3.2, 3.15);
   return city(g, 9, [7, 7]); };
 // five storeys, windows on both fronts: heaters and tanks in a row on the roof
@@ -87,7 +92,7 @@ BX.cshop = () => { const g = new G(), y = T + 4.95;
 // school or clinic
 BX.cschool = () => { const g = new G();
   plot(g, 10, 8);
-  g.part('c_clin', [0, T, -0.7]);
+  g.part('c_clin', [0, T, -0.7]); heaters(g, T + 3.5, -0.4, 1.2, 3.2, 2);
   hedge(g, -4.7, 3.6, -1.2, 3.6); hedge(g, 1.2, 3.6, 4.7, 3.6);
   return city(g, 5, [10, 8]); };
 // office block
@@ -113,7 +118,7 @@ BX.capt3 = () => { const g = new G(), y = T + 11.0;
 // tall block, balconies on every side
 BX.ctower = () => { const g = new G();
   plot(g, 10, 10);
-  g.part('c_tower', [0, T, -0.4]);
+  g.part('c_tower', [0, T, -0.4]); heaters(g, T + 13.5, 1.2, -2.6, 2.6, 5);
   hedge(g, -4.6, 4.6, -1.2, 4.6); hedge(g, 1.2, 4.6, 4.6, 4.6); hedge(g, -4.65, 4.2, -4.65, -4.4); hedge(g, 4.65, 4.2, 4.65, -4.4);
   return city(g, 15.2, [10, 10]); };
 // shopping centre with its car park in front

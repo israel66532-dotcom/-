@@ -11,9 +11,10 @@ const L = s => s.split(' ').map(q => ({ v: 'house0', o: 'house1', b: 'house2', h
 const MIX = {
   metro: { core: L('O l M t O S t'), mid: L('l t S w a O a'), edge: L('a w S a t w'), max: { cmall: 2, coffice: 4 }, tall: L('H R G B K A H G R B A T'), shore: 62 },
   mixed: { core: L('l S t O w t M a'), mid: L('a S w b a h t'), edge: L('v h b o s h'), max: { cmall: 1, capt3: 4 }, tall: L('G t B O K l t') },
-  stone: { core: L('s a S s w s M'), mid: L('s a s h S s'), edge: L('s s o s h'), max: { cmall: 1, capt0: 5, capt1: 3 }, tall: L('T A') },
+  stone: { core: L('a S b w b M s'), mid: L('b a w S b s'), edge: L('b a s b o'), max: { cmall: 1, cstone: 5, capt0: 8, capt1: 6 }, tall: L('T l'), fill: L('b s b') },   // flat roofs, few tiled ones, no glass
+  desert: { core: L('l S t O w t M a'), mid: L('a S w a b t'), edge: L('b w a o b'), max: { cmall: 1, capt3: 4 }, tall: L('l T t l t'), fill: L('b o b') },
   small: { core: L('S a b w M S'), mid: L('b o a h s h'), edge: L('v h v o s v'), max: { cmall: 1, capt0: 4, capt1: 2 } },
-  resort: { core: L('S a b w M S'), mid: L('b o a h v h'), edge: L('v h v o v'), max: { cmall: 1, capt0: 4, capt1: 2, capt3: 4 }, tall: L('H l H l'), edgeOnly: 1 },
+  resort: { core: L('S a b w M S'), mid: L('b o a h v h'), edge: L('o b o h o b'), max: { cmall: 1, capt0: 4, capt1: 2, capt3: 4 }, tall: L('H l H l'), edgeOnly: 1, fill: L('o b o') },
 };
 const TALL = { ctower: 15, ctowerr: 32, ctowerg: 30, ctowert: 28, ctowerb: 25, ctowerh: 20, ctowerk: 26, capt3: 13, capt2: 11, coffice: 11 };   // heights of the high buildings
 // a mixed skyline: a tower never has its own design as a neighbour, and no neighbourhood holds a rounded, a tapering and a square one together
@@ -58,7 +59,7 @@ function plan(m, city, i) {
     let left = R() * 3, k = null; for (let q = 1; q < st.pts.length; q++) {
       const p = st.pts[q - 1], b = st.pts[q], l = hyp(b[0] - p[0], b[1] - p[1]), dx = (b[0] - p[0]) / l, dz = (b[1] - p[1]) / l, nx = -dz * sd, nz = dx * sd;
       for (; left < l; left += fill > 1 ? .5 : 1) {
-        const X0 = p[0] + dx * left, Z0 = p[1] + dz * left, o = hyp(((X0 - x) * ux + (Z0 - z) * uz) * .75, (X0 - x) * uz - (Z0 - z) * ux) / L; if (!k || fill < 0) { const K = fill ? B0.edge : o < .42 ? B0.core : o < .72 ? B0.mid : B0.edge, free = K.filter(q => !(count[q] >= B0.max[q])); k = fill < 0 ? pick(X0 + nx * 8, Z0 + nz * 8) : fill > 1 ? ['cstone', 'house3', 'house1'][R() * 3 | 0] : fill ? free[R() * free.length | 0] : !school && o > .3 && R() < .3 ? 'cschool' : work < 2 && o > .6 && R() < .2 ? 'cwork' : free[R() * free.length | 0]; }
+        const X0 = p[0] + dx * left, Z0 = p[1] + dz * left, o = hyp(((X0 - x) * ux + (Z0 - z) * uz) * .75, (X0 - x) * uz - (Z0 - z) * ux) / L; if (!k || fill < 0) { const K = fill ? B0.edge : o < .42 ? B0.core : o < .72 ? B0.mid : B0.edge, free = K.filter(q => !(count[q] >= B0.max[q])); k = fill < 0 ? pick(X0 + nx * 8, Z0 + nz * 8) : fill > 1 ? (B0.fill || ['cstone', 'house3', 'house1'])[R() * 3 | 0] : fill ? free[R() * free.length | 0] : !school && o > .3 && R() < .3 ? 'cschool' : work < 2 && o > .6 && R() < .2 ? 'cwork' : free[R() * free.length | 0]; }
         const put = q => { const [w, d] = BLDS[q].s, off = st.w / 2 + d / 2 + .5 + R() * (fill > 1 ? 7 : fill ? 2 : .4), X = r1(X0 + nx * off), Z = r1(Z0 + nz * off), rot = r1(Math.atan2(-nx, -nz)); return { k: q, w, d, X, Z, rot, B: box(X, Z, w, d, rot, .45) }; };
         if (fill < 0 && (!tall.length || o > .95 || B0.shore && coastD(X0, Z0) > B0.shore || B0.edgeOnly && Z0 < z + 12 || !k || R() < .45)) { left += 3; continue; }
         let c0 = put(k); if (fill < 0 && hides(k, c0.X, c0.Z, c0.w, c0.d, c0.rot)) continue; if (hides(k, c0.X, c0.Z, c0.w, c0.d, c0.rot)) c0 = put(k = 'house2'); const { w, d, X, Z, rot, B } = c0;

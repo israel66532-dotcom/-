@@ -1124,7 +1124,7 @@ export function generateTerrain(mission, sunDir) {
         let near = 0; for (const s of civSites) { const d = Math.hypot(x - s.x, z - s.z); near = Math.max(near, 1 - smoothstep(30, 95, d)); }
         const fm = (geo ? geo.farm(x, z, dCoast[c]) : B.farm * (0.35 + 0.65 * near)) + 0.3 * fbm(x / 60, z / 60, 2, seed + 44) * (geo ? 0.5 : 1) - 0.25;
         farmC[c] = clamp(fm * 2.2, 0, 1) * (geo ? 1 - smoothstep(0.45, 0.9, townF[c]) : 1 - smoothstep(0.3, 0.7, sPad[c])) * (geo ? smoothstep(4, 10, dCoast[c]) * (1 - smoothstep(2, 6, advC[c]) * (1 - smoothstep(advC[c] + 2, advC[c] + 8, dCoast[c]))) : sea ? smoothstep(10, 22, dCoast[c]) : 1);
-        if (homeZones.length && dCoast[c] > 9 && slopeC[c] < 0.16 && !inYard(x, z, 5) && foreignAt(x, z) === 0) { const d = zoneDepth(x, z); if (d > -9 && d < CORE - 1 && beltField(x, z)) farmC[c] = Math.max(farmC[c], smoothstep(-9, -5, d) * (1 - smoothstep(CORE - 3, CORE - 0.5, d))); }
+        if (homeZones.length && !(geo && geo.arid(x, z) > 0.6) && dCoast[c] > 9 && slopeC[c] < 0.16 && !inYard(x, z, 5) && foreignAt(x, z) === 0) { const d = zoneDepth(x, z); if (d > -9 && d < CORE - 1 && beltField(x, z)) farmC[c] = Math.max(farmC[c], smoothstep(-9, -5, d) * (1 - smoothstep(CORE - 3, CORE - 0.5, d))); }
       }
     }
   }
@@ -1254,11 +1254,11 @@ export function generateTerrain(mission, sunDir) {
     const dry = geo.arid(q.x, q.z) > 0.55, sp = 3.3, R = Math.ceil(q.r / sp) + 1; let k = 0;
     if (!q.vill) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const u = i * sp, v = j * sp, x = q.x + u * parcel.cos - v * parcel.sin + (hash2f(i, j, seed + 7720) - 0.5) * 0.5, z = q.z + u * parcel.sin + v * parcel.cos + (hash2f(i, j, seed + 7721) - 0.5) * 0.5, d = zoneDepth(x, z);
-      if (d < 1.8 || d > CORE - 0.8 || farmAt(x, z) > 0.4 || hash2f(i, j, seed + 7722) < 0.12 || !free(x, z, 1.5)) continue; const park = gnoise(x / 19, z / 19, seed + 7711) > 0.12;
-      if (park && hash2f(i, j, seed + 7723) < 0.45) { put(4, x, z, 0.5 + 0.4 * hash2f(i, j, seed + 7724), i, tintOf(k++, 0.85, 1.1), hash2f(i, j, seed + 7725), 0); continue; }
+      if (d < 1.8 || dry && hash2f(i, j, seed + 7729) < 0.8 || d > CORE - 0.8 || farmAt(x, z) > 0.4 || hash2f(i, j, seed + 7722) < 0.12 || !free(x, z, 1.5)) continue; const park = gnoise(x / 19, z / 19, seed + 7711) > 0.12;
+      if (park && !dry && hash2f(i, j, seed + 7723) < 0.45) { put(4, x, z, 0.5 + 0.4 * hash2f(i, j, seed + 7724), i, tintOf(k++, 0.85, 1.1), hash2f(i, j, seed + 7725), 0); continue; }
       put(dry ? 3 : park ? (hash2f(i, j, seed + 7726) < 0.6 ? 0 : hash2f(i, j, seed + 7726) < 0.78 ? 1 : 2) : 2, x, z, dry ? 0.62 : park ? 0.75 : 0.66, hash2f(i, j, seed + 7727) * 6.283, tintOf(k++, 0.9, 1.08), 0.7 * hash2f(i, j, seed + 7728), 0);
     }
-    const P0 = q.poly; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 3.6); for (let s = 0; s < n; s++) { const x = a[0] + (b[0] - a[0]) * s / n, z = a[1] + (b[1] - a[1]) * s / n; const g3 = gnoise(x / 11, z / 11, seed + 7733); if (free(x, z, 1.8)) put(dry ? 3 : g3 > 0.16 ? 1 : g3 > -0.14 ? 0 : 2, x + (g3 > 0.16 ? 0 : 1.6 * g3), z, dry ? 0.6 : 0.74 + 0.14 * hash2f(i, s, seed + 7730), hash2f(i, s, seed + 7731) * 6.283, tintOf(k++, 0.88, 1.05), 0.5 * hash2f(i, s, seed + 7732), 0); } }
+    const P0 = q.poly; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 3.6); for (let s = 0; s < n; s++) { const x = a[0] + (b[0] - a[0]) * s / n, z = a[1] + (b[1] - a[1]) * s / n; const g3 = gnoise(x / 11, z / 11, seed + 7733); if ((!dry || hash2f(i, s, seed + 7734) < 0.3) && free(x, z, 1.8)) put(dry ? 3 : g3 > 0.16 ? 1 : g3 > -0.14 ? 0 : 2, x + (g3 > 0.16 ? 0 : 1.6 * g3), z, dry ? 0.6 : 0.74 + 0.14 * hash2f(i, s, seed + 7730), hash2f(i, s, seed + 7731) * 6.283, tintOf(k++, 0.88, 1.05), 0.5 * hash2f(i, s, seed + 7732), 0); } }
   }
   // decor outside the map (backdrop only, thins out with distance)
   const M0 = 28 / CS; for (let j = M0; j < CN - M0; j += 1) for (let i = M0; i < CN - M0; i += 1) {
