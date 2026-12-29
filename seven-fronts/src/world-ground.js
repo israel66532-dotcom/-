@@ -162,6 +162,8 @@ const TERRAIN_COLOR = /* glsl */`
 	vec4 nC = texture2D( wNoiseTex, wxz * ( 1.0 / 6.7 ) + 0.11 );
 	vec4 nD = texture2D( wNoiseTex, wxz * ( 1.0 / 1.63 ) + 0.71 );
 	vec2 gX = dFdx( wxz ), gY = dFdy( wxz );
+	float yin = 0.0, yhalo = 0.0, yst = 0.0; vec3 yA = vec3( 0.0 ), yB = vec3( 0.0 );      // base yards: inside, the land around, the two pictures of world-streets.js paintYards
+	// W_YARD_READ
 	float wPx = max( abs( gX.x ) + abs( gY.x ), abs( gX.y ) + abs( gY.y ) );
 	float camD = length( vWPos - cameraPosition );
 	float arid = rg.b * wRegionP.x, basK = rg.g * wRegionP.x;
@@ -240,8 +242,9 @@ const TERRAIN_COLOR = /* glsl */`
 		}
 	}
 
+	// W_YARD_LAND
 	// --- settlements: trodden earth around buildings; worn paths and pale debris from the mark map
-	float padK = max( rd.a * wRoadFade, 0.0 );
+	float padK = max( rd.a * wRoadFade, 0.0 ) * ( 1.0 - yin ); mk.ba *= 1.0 - yin;
 	float trod = smoothstep( 0.25, 0.95, padK * 0.75 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.45 ) * 0.82 * ( 1.0 - farmK * 0.5 );
 	trod = max( trod, mk.b * ( 0.55 + 0.45 * nC.b ) );
 	C[ 7 ] = mix( C[ 7 ], mix( cTrack, cGrav, nC.g * 0.6 ) * ( 0.9 + 0.2 * nB.r ), trod );
@@ -274,8 +277,8 @@ const TERRAIN_COLOR = /* glsl */`
 	if ( rtype > 0.2 ) {
 		bool asph = rtype > 0.75;
 		float hw = asph ? 2.25 : 1.5;
-		float onRoad = 1.0 - smoothstep( hw - 0.22, hw + 0.2, rdist );
-		float verge = ( 1.0 - smoothstep( hw, hw + 1.6, rdist ) ) * ( 1.0 - onRoad ) * 0.8;
+		float onRoad = ( 1.0 - smoothstep( hw - 0.22, hw + 0.2, rdist ) ) * ( 1.0 - yin );
+		float verge = ( 1.0 - smoothstep( hw, hw + 1.6, rdist ) ) * ( 1.0 - onRoad ) * 0.8 * ( 1.0 - yin );
 		C[ 4 ] = mix( C[ 4 ], mix( cGrav, cTrack, 0.5 ) * ( 0.9 + 0.2 * nC.r ), verge );
 		W_TO( 4, verge )
 		if ( asph ) {
@@ -319,6 +322,8 @@ const TERRAIN_COLOR = /* glsl */`
 			rutK = max( rutK, rut * onRoad );
 		}
 	}
+
+	// W_YARD_MIX
 
 	// --- shoreline: beach sand
 	float wetS = 0.0;
@@ -397,7 +402,7 @@ const TERRAIN_COLOR = /* glsl */`
 		dnT *= 1.0 - 0.6 * snowK; rgh = mix( rgh, 0.6, snowK );
 	}
 	col *= 1.0 - wTerrQ.y * smoothstep( 0.1, 0.9, z2.g ) * ( 0.75 + 0.5 * nC.r );                               // under the trees
-	col *= 1.0 + wTerrQ.w * ( 1.0 - smoothstep( 0.04, 0.34, dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );        // dark open country is lifted by day, pale ground keeps its place
+	col *= 1.0 + wTerrQ.w * ( 1.0 - 0.8 * max( max( yin, yst ), yhalo * 0.6 ) ) * ( 1.0 - smoothstep( 0.04, 0.34, dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );        // dark open country is lifted by day, pale ground keeps its place
 	col *= mix( 1.0, 0.55, wetS );
 	col = mix( col, col * vec3( 0.55, 0.8, 0.85 ), smoothstep( 0.0, - 1.5, wHgt ) );                             // sea floor
 

@@ -120,7 +120,11 @@ const FRAG_COLOR = /* glsl */`
 		else { bl -= wBldP.x; bA = textureGrad( wBA1, vec3( vBUv, bl ), wBdx, wBdy ); bN = textureGrad( wBN1, vec3( vBUv, bl ), wBdx, wBdy ); }
 #ifdef W_PRP
 		// wire mesh thinner than a pixel: keep its share of the pixels instead of losing it to the mip levels
+#ifdef W_COV
+		if ( bA.a < 0.05 ) discard; diffuseColor.a = min( bA.a * 1.15, 1.0 ); bA.rgb = min( bA.rgb / max( bA.a, 0.45 ), vec3( 1.0 ) );      // the share of the pixel goes to its samples
+#else
 		if ( bA.a < 0.06 + 0.7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+#endif
 #else
 		if ( bA.a < 0.5 ) discard;
 #endif
@@ -441,7 +445,7 @@ function pixel(r, g, b, srgb) {
   t.needsUpdate = true; return t;
 }
 
-export function createUnitMaterials(U, UU, envMap, envI) {
+export function createUnitMaterials(U, UU, envMap, envI, msaa = 0) {
   const all = new Set();
   // dark scenes: units and buildings get a little more light than the land and a sky-coloured rim; night-only lights follow env.lights
   const env = lastEnv() || {}, eu = env.unit || { gain: 1, rim: [0, 0, 0] }, lights = env.lights !== undefined ? env.lights : 0;
@@ -523,7 +527,7 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (variant === 'rock') m.defines = Object.assign(m.defines || {}, { W_ROCK: 1 });
     const pset = PU && opts.set === 'prp', tex = (bld || pset) && (variant === '' || variant === 'prop' || variant === 'prophug'), rtex = RU && variant === 'rock';
     if (tex) m.defines = Object.assign(m.defines || {}, { W_BLD: 1 });
-    if (pset) m.defines = Object.assign(m.defines || {}, { W_PRP: 1 });
+    if (pset) { m.defines = Object.assign(m.defines || {}, { W_PRP: 1 }); if (msaa) { m.alphaToCoverage = true; m.defines.W_COV = 1; } }
     if (opts.wind) m.defines = Object.assign(m.defines || {}, { W_GRASS: 1 });
     if (rtex) m.defines = Object.assign(m.defines || {}, { W_ROCKTEX: 1 });
     const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');

@@ -25,10 +25,16 @@ const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: tru
         window.__hold = 1;
         const s = __g.sim, P = s.m.player, miss = []; s.money = 60000;
         const run = n => { for (let i = 0; i < n && !s.ended; i++) s.step(.04); };
-        const F = s.m.fields?.[0]; const put = k => { if (F && k === 'airbase' && !s.place(k, F[0], F[1])) return; for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 15 + i * .6, x = P[0] + Math.cos(a) * d, z = P[1] + Math.sin(a) * d; if (F && k !== 'airbase' && Math.abs(x - F[0]) < 19 && Math.abs(z - F[1]) < 15) continue; if (!s.place(k, x, z)) return; } miss.push(k); };
-        for (const st of [['power'], ['supply', 'barracks', 'irondome'], ['factory', 'tower', 'power'], ['airbase', 'irondome']]) { st.forEach(put); run(900); }
         const en = (b, k, n) => { const e = s.mine(b)[0]; if (!e) return miss.push('no ' + b); while (n--) s.enqueue(e, k); };
-        for (let i = 0; i < 60 && !s.mine('airbase').length; i++) run(25);
+        const F = s.m.fields?.[0]; const put = k => { if (F && k === 'airbase' && !s.place(k, F[0], F[1])) return; for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 15 + i * .6, x = P[0] + Math.cos(a) * d, z = P[1] + Math.sin(a) * d; if (F && k !== 'airbase' && Math.abs(x - F[0]) < 19 && Math.abs(z - F[1]) < 15) continue; if (!s.place(k, x, z)) return; } miss.push(k); };
+        for (const st of [['power'], ['supply', 'barracks', 'irondome'], ['factory', 'tower', 'power']]) { st.forEach(put); run(900); }
+        // the airbase needs the most room and lies far out: as a player would, take the free site farthest from the enemy
+        { let at = null, far = -1; if (!F) for (let x = P[0] - 60; x <= P[0] + 60; x += 4) for (let z = P[1] - 60; z <= P[1] + 60; z += 4) { const q = s.snap('airbase', x, z); if (s.canPlace('airbase', q[0], q[1])) continue; let m = 999; for (const e of s.ents) if (e.team === 1) m = Math.min(m, Math.hypot(e.x - q[0], e.z - q[1])); if (m > far) { far = m; at = q; } }
+          if (at) { if (s.place('airbase', at[0], at[1])) miss.push('airbase'); } else put('airbase'); }
+        put('irondome'); run(900);
+        let site0 = s.ents.find(e => e.k === 'airbase'), again = 0; if (site0) site0 = [site0.x, site0.z];
+        const lost = () => !s.ents.some(e => e.k === 'airbase' && !e.dead);
+        for (let i = 0; i < 110 && !s.mine('airbase').length; i++) { if (lost() && again < 3 && i % 10 === 9) { again++; if (!site0 || s.place('airbase', site0[0], site0[1])) put('airbase'); } run(25); } // a wave may raze the bare site: build it again
         en('factory', 'merkava', 4); en('barracks', 'rifle', 3); en('airbase', 'f15', 2); run(1200);
         const nan = s.ents.filter(e => !Number.isFinite(e.x + e.z + (e.y || 0) + e.hp)).length;
         __g.goal.d = 60; window.__hold = 0;

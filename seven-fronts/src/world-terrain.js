@@ -3,7 +3,7 @@
 // carved roads / wadis / exact pads -> nav masks -> decor placement -> baked sun shadow volume -> zone maps -> minimap.
 import { cityPlans, cityZones } from './cities.js';
 import { BLDS } from './data.js';
-import { trimStreets } from './world-streets.js';
+import { trimStreets, yardAreas } from './world-streets.js';
 import { hash2i, hash2f, gnoise, fbm, ridged, smoothstep, clamp, lerp, MinHeap } from './world-noise.js';
 import { featureSites, planFeatures, placeFeatures, finishFeatures, setFeatureSize } from './world-features.js';
 import { makeGeo, distPoly, houseTargets, tintAt } from './world-geo.js';
@@ -399,7 +399,7 @@ export function generateTerrain(mission, sunDir) {
   // keeps its shape between the terraces.
   const LEVEL = { player: [13, 17], base: [19.5, 23], town: [1.5, 3], vill: [1.5, 3] };
   const setLevel = () => { for (const s of sites) {
-    s.px = s.hx || 0; s.pz = s.hz || 0; s.p0 = s.r0; s.p1 = s.r1; if (!geo) continue;
+    s.px = s.hx || 0; s.pz = s.hz || 0; s.p0 = s.r0; s.p1 = s.r1; if (!geo) { if (s.kind === 'player') { s.p0 = 46; s.p1 = 76; } continue; }      // (the start base of a small map: level as far as its buildings reach)
     const l = LEVEL[s.kind]; if (l) { s.p0 = Math.min(l[0], s.r0); s.p1 = Math.min(l[1], s.r1); continue; }
     if (s.kind === 'area') { s.px = s.hx - 9; s.pz = s.hz - 9; s.p0 = 8.5; s.p1 = 15; } else if (s.lot) { s.px = s.lot[0] / 2 - 1; s.pz = s.lot[1] / 2 - 1; s.p0 = 1.6; s.p1 = 3.6; }
     else if (s.kind === 'field') { s.p0 = 0.8; s.p1 = 3; } else if (s.kind === 'pile') { s.px = s.pz = 2; s.p0 = 1.5; s.p1 = 3.4; }
@@ -413,10 +413,10 @@ export function generateTerrain(mission, sunDir) {
   const pext = (s) => s.rot ? Math.hypot(s.px, s.pz) : Math.max(s.px, s.pz);
   // reserved airfields (mission.fields: centres of clear 26 x 18 rectangles, x along the long side): level open ground with an
   // access road from the base each one belongs to. The game keeps its houses off them; nothing of ours stands there either.
-  const fields = (mission.fields || []).map((f) => ({ x: f[0], z: f[1], hx: 13, hz: 9 }));
+  const fields = (mission.fields || []).map((f) => ({ x: f[0], z: f[1], hx: BLDS.airbase.s[0] / 2, hz: BLDS.airbase.s[1] / 2 }));
   if (fields.length) {
     // buildings the game is known to put down by itself: the headquarters, the start list, the bases that open later (src/sim.js)
-    const occ = [[mission.player[0], mission.player[1], 6, 6]], OFF = [[0, 0], [15, 2], [-14, 6], [2, 15]];
+    const occ = [[mission.player[0], mission.player[1], BLDS.hq.s[0] / 2, BLDS.hq.s[1] / 2]], OFF = [[0, 0], [15, 2], [-14, 6], [2, 15]];
     for (const st of mission.start || []) if (BLDS[st[0]]) occ.push([st[1], st[2], BLDS[st[0]].s[0] / 2, BLDS[st[0]].s[1] / 2]);
     for (const o of mission.outposts || []) (o.b || []).forEach((k, i) => { if (BLDS[k] && OFF[i]) occ.push([o.x + OFF[i][0], o.z + OFF[i][1], BLDS[k].s[0] / 2, BLDS[k].s[1] / 2]); });
     for (const f of fields) {
@@ -856,7 +856,7 @@ export function generateTerrain(mission, sunDir) {
   }
   // (overlapping pads share one level; a rectangle or a house takes the level of the bigger pad it touches)
   const sgap = (A, Bs) => A.hx ? sdist(A, Bs.x, Bs.z) - sext(Bs) : Bs.hx ? sdist(Bs, A.x, A.z) : Math.hypot(A.x - Bs.x, A.z - Bs.z);
-  const sWt = (s) => s.kind === 'house' || s.kind === 'gate' ? 0.4 : s.hx ? 6 : s.r0;
+  const sWt = (s) => s.kind === 'house' || s.kind === 'gate' ? 0.4 : s.hx ? 6 : Math.max(s.r0, s.p0);
   if (geo) {
     // (country map) every site is a terrace at the height of the land it stands on. Level cores that touch share one height; between
     // the others the difference may not ask for more than an easy slope over the gap, so every terrace stays connected on all sides.
@@ -869,7 +869,7 @@ export function generateTerrain(mission, sunDir) {
     for (let it = 0; it < 80; it++) { let mx = 0; for (const [a, b, lim] of links) { const i = find(a), j = find(b), d = sh[i] - sh[j], o = Math.abs(d) - lim; if (o <= 1e-3) continue; if (o > mx) mx = o; const s = d > 0 ? 1 : -1, wi = sw[j] / (sw[i] + sw[j]); sh[i] -= s * o * wi; sh[j] += s * o * (1 - wi); } if (mx < 0.01) break; }
     sites.forEach((q, i) => { const r = find(i); q.dh = Math.max(1.05, sh[r]) - q.h; q.h = Math.max(1.05, sh[r]); q.group = r; });
   } else for (let pass = 0; pass < 4; pass++) for (let a = 0; a < sites.length; a++) for (let b = a + 1; b < sites.length; b++) {
-    const A = sites[a], Bs = sites[b]; if (sgap(A, Bs) < A.r0 + Bs.r0 + 2.5 && Math.abs(A.h - Bs.h) > 1e-4) { const m = (A.h * sWt(A) + Bs.h * sWt(Bs)) / (sWt(A) + sWt(Bs)); A.h = Bs.h = m; }
+    const A = sites[a], Bs = sites[b]; if (sgap(A, Bs) < Math.max(A.r0, A.p0) + Math.max(Bs.r0, Bs.p0) + 2.5 && Math.abs(A.h - Bs.h) > 1e-4) { const m = (A.h * sWt(A) + Bs.h * sWt(Bs)) / (sWt(A) + sWt(Bs)); A.h = Bs.h = m; }
   }
   for (const s of sites) {
     const rr = s.p1 + pext(s); const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
@@ -1099,7 +1099,7 @@ export function generateTerrain(mission, sunDir) {
       if (geo) { const wl = mil ? 0.5 * (1 - smoothstep(8, 19, d)) : 0.5 * (1 - smoothstep(2.5, 7.5, d)); if (wl > townC[c]) townC[c] = wl; }
     }
   }
-  const inYard = (x, z, m) => { for (const a of mission.areas || []) if (Math.abs(x - a[1]) < a[3] / 2 + m && Math.abs(z - a[2]) < a[3] / 2 + m) return true; return false; };
+  const areas = yardAreas(mission), inYard = (x, z, m) => { for (const a of areas) if (Math.abs(x - a[1]) < a[3] / 2 + m && Math.abs(z - a[2]) < a[3] / 2 + m) return true; return false; };
   if (geo && mission.areas) for (let c = 0; c < CN2; c++) if (inYard(C0 + (c % CN) * CS, C0 + ((c / CN) | 0) * CS, 5)) townF[c] = 1;      // (no fields inside a base)
   if (homeZones.length) for (let c = 0; c < CN2; c++) { const d = zoneDepth(C0 + (c % CN) * CS, C0 + ((c / CN) | 0) * CS); if (d > CORE - 1) townF[c] = 1; }
   if (geo) for (const h of houses) { const i0 = Math.max(0, Math.floor((h[0] - 7 - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((h[0] + 7 - C0) / CS)), j0 = Math.max(0, Math.floor((h[1] - 7 - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((h[1] + 7 - C0) / CS)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const w = 1 - smoothstep(4.5, 7, Math.hypot(C0 + i * CS - h[0], C0 + j * CS - h[1])), c = j * CN + i; if (w > townF[c]) townF[c] = w; } }
@@ -1145,7 +1145,7 @@ export function generateTerrain(mission, sunDir) {
   Object.assign(G, { land, protect, blockedByDecor, parcel, farmAt, vegC, slopeN, hN, put });
   placeFeatures(G, F);
   mark('featPlace');
-  const keepP = geo ? sites[0].r0 + 3 : 50;             // nothing that blocks near the base
+  const keepP = geo ? sites[0].r0 + 3 : 74;             // nothing that blocks near the base
   { // forest clumps on walkable land: threshold calibrated to the allowed blocked share
     const cand = [];
     for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
@@ -1200,7 +1200,8 @@ export function generateTerrain(mission, sunDir) {
   for (let cz = 0; cz < NAV; cz++) for (let cx = 0; cx < NAV; cx++) {
     const c = cz * NAV + cx, x0 = cx * 2, z0 = cz * 2, xm = x0 + 1, zm = z0 + 1, bd = blockedByDecor[c];
     const kk = c * 7;
-    if (geo && ((mission.areas && inYard(xm, zm, 3)) || zoneDepth(xm, zm) > CORE || onBeach(xm, zm) || (geo.beaches.length && hN[c] < 1.3 && dCoast[Math.round((zm - C0) / CS) * CN + Math.round((xm - C0) / CS)] < 4 && geo.beaches.some((b) => zm > b.z0 - 20 && zm < b.z1 + 20)))) continue;
+    if (inYard(xm, zm, 3)) continue;
+    if (geo && (zoneDepth(xm, zm) > CORE || onBeach(xm, zm) || (geo.beaches.length && hN[c] < 1.3 && dCoast[Math.round((zm - C0) / CS) * CN + Math.round((xm - C0) / CS)] < 4 && geo.beaches.some((b) => zm > b.z0 - 20 && zm < b.z1 + 20)))) continue;
     if (bd === 1) {
       const n = 1 + (hash2f(cx, cz, seed + 56) < 0.6 ? 1 : 0);
       for (let q = 0; q < n; q++) { const x = x0 + 0.35 + hash2f(kk + q, 3, seed + 57) * 1.3, z = z0 + 0.35 + hash2f(kk + q, 4, seed + 57) * 1.3; const t = pickTree(x, z, kk + q); put(t, x, z, (t === 2 ? 0.8 : 0.9) + hash2f(kk + q, 6, seed + 57) * 0.5, hash2f(kk + q, 7, seed + 57) * 6.283, tintOf(kk + q, treeTint[0], treeTint[1]), 0, 1); }
@@ -1251,9 +1252,9 @@ export function generateTerrain(mission, sunDir) {
       const u = i * sp, v = j * sp, x = q.x + u * parcel.cos - v * parcel.sin + (hash2f(i, j, seed + 7720) - 0.5) * 0.5, z = q.z + u * parcel.sin + v * parcel.cos + (hash2f(i, j, seed + 7721) - 0.5) * 0.5, d = zoneDepth(x, z);
       if (d < 1.8 || d > CORE - 0.8 || farmAt(x, z) > 0.4 || hash2f(i, j, seed + 7722) < 0.12 || !free(x, z, 1.5)) continue; const park = gnoise(x / 19, z / 19, seed + 7711) > 0.12;
       if (park && hash2f(i, j, seed + 7723) < 0.45) { put(4, x, z, 0.5 + 0.4 * hash2f(i, j, seed + 7724), i, tintOf(k++, 0.85, 1.1), hash2f(i, j, seed + 7725), 0); continue; }
-      put(dry ? 3 : park ? (hash2f(i, j, seed + 7726) < 0.5 ? 0 : 1) : 2, x, z, dry ? 0.62 : park ? 0.75 : 0.66, hash2f(i, j, seed + 7727) * 6.283, tintOf(k++, 0.9, 1.08), 0.7 * hash2f(i, j, seed + 7728), 0);
+      put(dry ? 3 : park ? (hash2f(i, j, seed + 7726) < 0.6 ? 0 : hash2f(i, j, seed + 7726) < 0.78 ? 1 : 2) : 2, x, z, dry ? 0.62 : park ? 0.75 : 0.66, hash2f(i, j, seed + 7727) * 6.283, tintOf(k++, 0.9, 1.08), 0.7 * hash2f(i, j, seed + 7728), 0);
     }
-    const P0 = q.poly; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 3.6); for (let s = 0; s < n; s++) { const x = a[0] + (b[0] - a[0]) * s / n, z = a[1] + (b[1] - a[1]) * s / n; if (free(x, z, 1.8)) put(dry ? 3 : 1, x, z, dry ? 0.6 : 0.74 + 0.14 * hash2f(i, s, seed + 7730), hash2f(i, s, seed + 7731) * 6.283, tintOf(k++, 0.88, 1.05), 0.5 * hash2f(i, s, seed + 7732), 0); } }
+    const P0 = q.poly; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 3.6); for (let s = 0; s < n; s++) { const x = a[0] + (b[0] - a[0]) * s / n, z = a[1] + (b[1] - a[1]) * s / n; const g3 = gnoise(x / 11, z / 11, seed + 7733); if (free(x, z, 1.8)) put(dry ? 3 : g3 > 0.16 ? 1 : g3 > -0.14 ? 0 : 2, x + (g3 > 0.16 ? 0 : 1.6 * g3), z, dry ? 0.6 : 0.74 + 0.14 * hash2f(i, s, seed + 7730), hash2f(i, s, seed + 7731) * 6.283, tintOf(k++, 0.88, 1.05), 0.5 * hash2f(i, s, seed + 7732), 0); } }
   }
   // decor outside the map (backdrop only, thins out with distance)
   const M0 = 28 / CS; for (let j = M0; j < CN - M0; j += 1) for (let i = M0; i < CN - M0; i += 1) {

@@ -122,7 +122,7 @@ export class Beams {
       transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
     });
     const mesh = this.mesh = new THREE.Mesh(geo, this.mat);
-    mesh.frustumCulled = false; mesh.renderOrder = renderOrder; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.name = 'fx-beams';
+    mesh.frustumCulled = false; mesh.renderOrder = renderOrder; mesh.matrixAutoUpdate = false; mesh.name = 'fx-beams';
     this.used = 0;
   }
   begin() { this.used = 0; }
@@ -136,7 +136,7 @@ export class Beams {
   }
   flush() {
     const n = this.used;
-    this.geo.instanceCount = n; this.mesh.visible = n > 0;
+    this.geo.instanceCount = n;
     if (n > 0) { this.range.start = 0; this.range.count = n * STRIDE; this.ib.updateRanges.length = 0; this.ib.updateRanges.push(this.range); this.ib.needsUpdate = true; }
   }
   dispose() { this.geo.dispose(); this.mat.dispose(); }

@@ -16,43 +16,53 @@ Vehicle, aircraft, drone and soldier models are built from the models listed her
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modified for the game: polygon count reduced, parts removed,
 separated or re-posed, resized, repainted or re-graded, national and unit markings, numbers and lettering removed, textures re-baked into one
 sheet per model; soldier poses were baked from the rig. The names in brackets are the game units that use the model.
+"«Progress» motorboat" by isiosiusin, https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15, CC BY 4.0, modified (armed, repainted) [boat]
+"9M133 Kornet" by XEPCOH_552, https://sketchfab.com/3d-models/8b1d8e081c9744598b2ec4127d1c72df, CC BY 4.0, modified (tubes only, as a rocket rack) [boat, kornet, spike]
 "9P117 Scud Launcher with R-17 Missile" by xFORTUNAx, https://sketchfab.com/3d-models/9p117-scud-launcher-with-r-17-missile-c96467e15eb94e818cd9b35ac2a0de98, CC BY 4.0, modified (the missile only, proportions changed, pictures re-baked) [ballistic]
-"Abrams M1" by Fri13Day, https://sketchfab.com/3d-models/abrams-m1-34fcc7e772724a1c810652171f1c506d, CC BY 4.0, modified (markings removed, repainted) [abrams]
+"Abrams M1" by Fri13Day, https://sketchfab.com/3d-models/abrams-m1-34fcc7e772724a1c810652171f1c506d, CC BY 4.0, modified (markings removed, repainted; gun thickened, repainted) [abrams]
 "AGM-114 Hellfire (K/R) Missile" by xFORTUNAx, https://sketchfab.com/3d-models/agm-114-hellfire-kr-missile-4dbd961727b4492bac190840aa85669a, CC BY 4.0, modified (proportions changed, pictures re-baked) [missile]
-"AH-64 Apache" by Thomas Koenders, https://sketchfab.com/3d-models/ah-64-apache-715f96dc3e484a4da943302142abe5d2, CC BY 4.0, modified [apache]
+"AH-64 Apache" by Thomas Koenders, https://sketchfab.com/3d-models/ah-64-apache-715f96dc3e484a4da943302142abe5d2, CC BY 4.0, modified (stub wings and gun enlarged, repainted) [apache]
 "AIM-120 AMRAAM Missile (Low Poly, Textured)" by xFORTUNAx, https://sketchfab.com/3d-models/aim-120-amraam-missile-low-poly-textured-e3031538223e4aa79b6c06e32c2494c0, CC BY 4.0, modified (proportions changed, pictures re-baked) [interceptor]
-"Armoured army bulldozer – Ukraine" by renat3846, https://sketchfab.com/3d-models/armoured-army-bulldozer-ukraine-0e96132174d14adcbc3ae28dad793184, CC BY 4.0, modified [d9]
+"Armoured army bulldozer – Ukraine" by renat3846, https://sketchfab.com/3d-models/armoured-army-bulldozer-ukraine-0e96132174d14adcbc3ae28dad793184, CC BY 4.0, modified (blade enlarged, repainted engineer yellow) [d9, roem]
 "Army Parachute" by amaraklov, https://sketchfab.com/3d-models/army-parachute-af52e08feebc4d94a244692212ac25bb, CC BY 4.0, modified (simplified, pictures re-baked) [chute]
-"BM-21 Grad" by Basic Hsu, https://sketchfab.com/3d-models/21-bm-21-grad-c90559a30e6a414d993a0d3bdf6c5ff8, CC BY 4.0, modified (tube pack, also used on the boat) [boat, grad]
-"BMP-1 (outdated)" by buh, https://sketchfab.com/3d-models/bmp-1-outdated-9b00c6b1da094bb3802af5ca6a3081bf, CC BY 4.0, modified (repainted) [bmp]
+"BM-21 Grad" by Basic Hsu, https://sketchfab.com/3d-models/21-bm-21-grad-c90559a30e6a414d993a0d3bdf6c5ff8, CC BY 4.0, modified (painted by the pipeline; tubes enlarged, repainted) [grad]
+"BMP-1 (outdated)" by buh, https://sketchfab.com/3d-models/bmp-1-outdated-9b00c6b1da094bb3802af5ca6a3081bf, CC BY 4.0, modified (repainted; nose drawn out, gun thickened, repainted) [bmp]
 "Bulk Carrier - TFCC HERITAGE" by Gwenaël Hervé, https://sketchfab.com/3d-models/bulk-carrier-tfcc-heritage-ibee-corp-e78b4f1fdc094a63bb7d6c24d8e7e7dd, CC BY 4.0, modified (names and emblems removed, hull recoloured, pictures re-baked) [tcargo]
 "Container Ship" by RM02, https://sketchfab.com/3d-models/container-ship-aaa41cca946b4a08bc08cf692b7757be, CC BY 4.0, modified (company names and logos removed, boxes recoloured, pictures re-baked) [tcontainer]
-"F-15 Model" by AConnorB, https://sketchfab.com/3d-models/f-15-model-f945dc1fc12e4fd9a3c88a9676ff60a0, CC BY 4.0, modified [f15]
+"F-15 Model" by AConnorB, https://sketchfab.com/3d-models/f-15-model-f945dc1fc12e4fd9a3c88a9676ff60a0, CC BY 4.0, modified (enlarged, repainted) [f15]
+"FGM-148 Javelin Low-Poly" by GoldbergR, https://sketchfab.com/3d-models/140a6ed5943b4b668401a46750fb0686, CC BY 4.0, modified (enlarged, recoloured) [spike]
 "Fishing Ship game-ready asset" by Dominik Biały, https://sketchfab.com/3d-models/fishing-ship-game-ready-asset-f791868a8b5f4996a49a3c8cd99336f6, CC BY 4.0, modified (numbers removed, pictures re-baked) [tfishing]
 "GBU-31 JDAM Bomb - Low Poly, Textured" by xFORTUNAx, https://sketchfab.com/3d-models/gbu-31-jdam-bomb-low-poly-textured-8dedf70020a540558b75e21eb78870dd, CC BY 4.0, modified (proportions changed, pictures re-baked) [bomb]
-"Harpy Drone" by Late Nite Game Studios, https://sketchfab.com/3d-models/harpy-drone-84d8d2dc8ca14d64ac05b19e3c88b385, CC BY 4.0, modified (painted by the pipeline) [harop]
+"Harpy Drone" by Late Nite Game Studios, https://sketchfab.com/3d-models/harpy-drone-84d8d2dc8ca14d64ac05b19e3c88b385, CC BY 4.0, modified (painted by the pipeline; enlarged, repainted) [harop]
 "Hydra 70 (2.75" FFAR) Rocket — Low Poly" by xFORTUNAx, https://sketchfab.com/3d-models/hydra-70-275-ffar-rocket-low-poly-50bf3b3cd8ec4823801ca8507ec78008, CC BY 4.0, modified (proportions changed, pictures re-baked) [rocket]
-"INS Lahav (502) - Sa'ar 5 Corvette" by xFORTUNAx, https://sketchfab.com/3d-models/ins-lahav-502-saar-5-corvette-9f9a41be816d48afaba09e1247797ab0, CC BY 4.0, modified (pictures re-baked, gun mount enlarged, mast shortened) [saar]
+"INS Lahav (502) - Sa'ar 5 Corvette" by xFORTUNAx, https://sketchfab.com/3d-models/ins-lahav-502-saar-5-corvette-9f9a41be816d48afaba09e1247797ab0, CC BY 4.0, modified (pictures re-baked, gun mount enlarged, mast shortened; enlarged, repainted) [saar]
 "Kh-55 Air-Launched Cruise Missile — Low Poly" by xFORTUNAx, https://sketchfab.com/3d-models/kh-55-air-launched-cruise-missile-low-poly-8a75b43ab65e43b39507d0d1d4ae2c03, CC BY 4.0, modified (proportions changed, pictures re-baked) [tomahawk]
-"Lightbody Lifted '85 - Low poly model" by Daniel Zhabotinsky, https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3, CC BY 4.0, modified (plates, badges and cabin interior removed, repainted) [technical]
-"Lockheed AC-130 "Hercules"" by helijah, https://sketchfab.com/3d-models/lockheed-ac-130-hercules-361991c9874d4680931b3e0d23500e43, CC BY 4.0, modified (geometry only, repainted; guns, interior and landing gear removed) [c130]
-"Lockheed Martin F35 Lightning II" by andertan, https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6, CC BY 4.0, modified (geometry only, repainted) [f35]
-"Lowpoly B2 Spirit bomber" by SIpriv, https://sketchfab.com/3d-models/lowpoly-b2-spirit-bomber-2ab3be1422064393a70485ee26e84cbe, CC BY 4.0, modified (landing gear and bombs removed, repainted) [b2]
-"M109A6 Paladin" by Txy2u, https://sketchfab.com/3d-models/m109a6-paladin-9c64279e743f4c14acf19000edba3ae2, CC BY 4.0, modified (painted by the pipeline) [roem]
-"M142 HIMARS with MGM-140 ATACMS" by xFORTUNAx, https://sketchfab.com/3d-models/m142-himars-with-mgm-140-atacms-55ed3212b3194ef798e4d109f923243a, CC BY 4.0, modified (pictures re-baked and repainted) [lahak]
-"M153 CROWS (untextured)" by Krisdian Hristov, https://sketchfab.com/3d-models/m153-crows-untextured-7e3e7713876749ed97c24866776e1019, CC BY 4.0, modified (enlarged, painted, gun thickened) [namer]
-"M2 Browning" by buh, https://sketchfab.com/3d-models/m2-browning-ccf212e16b6748419cea6d7b14b30b48, CC BY 4.0, modified (gun and post, enlarged) [technical]
-"Merkava Mk.4" by Arlassar, https://sketchfab.com/3d-models/5720c5369ea24c71af475aff769ffa8b, CC BY 4.0, modified [merkava, namer]
-"MQ-9 Reaper" by Tyler V Howell, https://sketchfab.com/3d-models/mq-9-reaper-eff549610fee4f20904f7b388a3a0830, CC BY 4.0, modified (markings removed, pictures re-baked) [hermes]
+"Lightbody Lifted '85 - Low poly model" by Daniel Zhabotinsky, https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3, CC BY 4.0, modified (plates, badges and cabin interior removed, repainted; gun enlarged, rusty repaint) [technical]
+"Lockheed AC-130 "Hercules"" by helijah, https://sketchfab.com/3d-models/lockheed-ac-130-hercules-361991c9874d4680931b3e0d23500e43, CC BY 4.0, modified (geometry only, repainted; guns, interior and landing gear removed; enlarged, repainted) [c130]
+"Lockheed Martin F35 Lightning II" by andertan, https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6, CC BY 4.0, modified (geometry only, repainted; enlarged, repainted) [f35]
+"Low Poly Game Ready Military Tactical Backpack" by DanlyVostok, https://sketchfab.com/3d-models/95a4fc7300584384b56ce3add58dbc9f, CC BY 4.0, modified (recoloured) [commando, merkava]
+"Low-Poly AKM" by TastyTony, https://sketchfab.com/3d-models/849b7cdf8622487485febc40db89e734, CC BY 4.0, modified (crew) [boat, kornet, militant]
+"Low-Poly L118A1" by TastyTony, https://sketchfab.com/3d-models/5e2f001d6e6245bcacf2b1e2de8892f4, CC BY 4.0, modified (enlarged, recoloured) [commando]
+"Low-Poly RPG-7" by TastyTony, https://sketchfab.com/3d-models/5243ac034391491f9a47f797ea212afe, CC BY 4.0, modified (enlarged, recoloured) [militant]
+"Low-Poly Tavor Tar-21" by TastyTony, https://sketchfab.com/3d-models/42ce28f1f3594cc58c80ae276e337eb5, CC BY 4.0, modified (crew) [patrol, rifle, spike]
+"Lowpoly B2 Spirit bomber" by SIpriv, https://sketchfab.com/3d-models/lowpoly-b2-spirit-bomber-2ab3be1422064393a70485ee26e84cbe, CC BY 4.0, modified (landing gear and bombs removed, repainted; enlarged, repainted) [b2]
+"M109A6 Paladin" by Txy2u, https://sketchfab.com/3d-models/m109a6-paladin-9c64279e743f4c14acf19000edba3ae2, CC BY 4.0, modified (turret and gun enlarged, painted by the pipeline) [roem]
+"M142 HIMARS with MGM-140 ATACMS" by xFORTUNAx, https://sketchfab.com/3d-models/m142-himars-with-mgm-140-atacms-55ed3212b3194ef798e4d109f923243a, CC BY 4.0, modified (cab and chassis of the launcher truck, cabin and aerials on it, enlarged, repainted) [ew, lahak, truck]
+"M153 CROWS (untextured)" by Krisdian Hristov, https://sketchfab.com/3d-models/m153-crows-untextured-7e3e7713876749ed97c24866776e1019, CC BY 4.0, modified (enlarged, painted, gun thickened) [namer, patrol]
+"M2 Browning" by buh, https://sketchfab.com/3d-models/m2-browning-ccf212e16b6748419cea6d7b14b30b48, CC BY 4.0, modified (repainted) [boat, merkava, namer, roem, t72, technical]
+"Merkava Mk.4" by Arlassar, https://sketchfab.com/3d-models/5720c5369ea24c71af475aff769ffa8b, CC BY 4.0, modified (turret and gun enlarged, repainted, stowage added) [merkava, namer]
+"Military Duffel bag" by Sousinho, https://sketchfab.com/3d-models/d69478f0c5334e189e98f99e84bbe3e6, CC BY 4.0, modified (repainted) [abrams, bmp, merkava, namer, roem, t72, technical]
+"MQ-9 Reaper" by Tyler V Howell, https://sketchfab.com/3d-models/mq-9-reaper-eff549610fee4f20904f7b388a3a0830, CC BY 4.0, modified (markings removed, pictures re-baked; fuselage widened, repainted) [hermes]
 "P-18 Terek Radar (Spoon Rest D) on Ural-4320" by xFORTUNAx, https://sketchfab.com/3d-models/p-18-terek-radar-spoon-rest-d-on-ural-4320-5958ea3b6776430e9df24e5cb1b2d5bc, CC BY 4.0, modified (truck: "Ural 4320" by Brout; aerial array and mast shortened, repainted) [ew]
-"Patrol Boat I" by gogiart, https://sketchfab.com/3d-models/patrol-boat-i-8df5b3bb282742a4a40fd3900502a6c0, CC BY 4.0, modified (geometry only, repainted; dinghy removed) [boat]
-"Polish soldier" by buh, https://sketchfab.com/3d-models/fb96a663fc4a4246a57ca85de3228c00, CC BY 4.0, modified [commando, kornet, militant, rifle, spike]
+"Polish soldier" by buh, https://sketchfab.com/3d-models/fb96a663fc4a4246a57ca85de3228c00, CC BY 4.0, modified (masked heads of the crew) [boat, kornet, militant]
 "PRIDE OF KENT" by iPierre, https://sketchfab.com/3d-models/pride-of-kent-po-ferries-f7c269fbb81e4072b72e28b085e52c7e, CC BY 4.0, modified (geometry only: company name and pictures removed, own paint) [tferry]
-"Realistic FPV Kamikaze Drone" by loundzzz, https://sketchfab.com/3d-models/realistic-fpv-kamikaze-drone-cd3a5d5aef7041d7a324fe1939cd5e54, CC BY 4.0, modified [quad]
-"Shahed 136" by faintastic18, https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7, CC BY 4.0, modified (painted by the pipeline) [shahed]
-"T-72M1" by BBDAYLC, https://sketchfab.com/3d-models/t-72m1-673f659618b748c4847c659aadcd2aba, CC BY 4.0, modified (painted by the pipeline) [t72]
+"Realistic FPV Kamikaze Drone" by loundzzz, https://sketchfab.com/3d-models/realistic-fpv-kamikaze-drone-cd3a5d5aef7041d7a324fe1939cd5e54, CC BY 4.0, modified (body thickened, repainted) [quad]
+"Shahed 136" by faintastic18, https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7, CC BY 4.0, modified (painted by the pipeline; enlarged, repainted) [shahed]
+"Soldier Full Tactical Gear" by DanlyVostok, https://sketchfab.com/3d-models/850593a8c7114c188395ba1849a66eb9, CC BY 4.0, modified (crew) [boat, commando, kornet, militant, patrol, rifle, spike]
+"T-72M1" by BBDAYLC, https://sketchfab.com/3d-models/t-72m1-673f659618b748c4847c659aadcd2aba, CC BY 4.0, modified (painted by the pipeline; turret rounder and larger, repainted) [t72]
 "Tanker Ship" by Art Blender, https://sketchfab.com/3d-models/tanker-ship-96ebf61af42b4062ae98a6ad848e1a25, CC BY 4.0, modified (own weathered paint) [ttanker]
 "Ural 4320" by Brout, https://sketchfab.com/3d-models/ural-4320-f953c51a5dbc4a15949f4dcc0905c4e8, CC BY 4.0, modified (repainted) [truck]
+"Zodiac" by DenisGLabrecque, https://sketchfab.com/3d-models/zodiac-c95fc3bf29e947bfb9f12a8d68066ccc, CC BY 4.0, modified (armed, repainted) [patrol]
 
 [Buildings and props]
 Base buildings and props are assembled from parts of the models listed here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ,
@@ -60,7 +70,10 @@ CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modi
 removed or separated, resized, colours re-graded, lettering and printed marks painted out, textures repacked into shared sheets.
 "[FREE] Atlanta, Corperate Office Building" by 99.Miles, https://sketchfab.com/3d-models/free-atlanta-corperate-office-building-d96380fb001345cca9a9be121f3e43d5, CC BY 4.0, modified
 "9P117 Scud Launcher with R-17 Missile" by xFORTUNAx, https://sketchfab.com/3d-models/9p117-scud-launcher-with-r-17-missile-c96467e15eb94e818cd9b35ac2a0de98, CC BY 4.0, modified
+"Abandoned Brick Building" by AspectStudios, https://sketchfab.com/3d-models/abandoned-brick-building-a2a3b5fca065481f849fdf5254ee3f71, CC BY 4.0, modified
+"Abandoned Brick Building" by AspectStudios, https://sketchfab.com/3d-models/abandoned-brick-building-4f5ce406ce4e42ee8c8713259818953e, CC BY 4.0, modified
 "Air Conditioner Outdoor Unit" by Pert Doherty, https://sketchfab.com/3d-models/air-conditioner-outdoor-unit-940781484cb64c6db6c615473bee996a, CC BY 4.0, modified
+"Air Control Tower – Full Interior + Exterior" by AVALMesh, https://sketchfab.com/3d-models/air-control-tower-full-interior-exterior-56c7d128be4e4717b98e94467413de66, CC BY 4.0, modified
 "Air Traffic Control Tower" by abass20, https://sketchfab.com/3d-models/air-traffic-control-tower-84f215391662453680e646649d42b264, CC BY 4.0, modified
 "Airbus A320-200 V2" by Dlourine, https://sketchfab.com/3d-models/airbus-a320-200-v2-c078f9af15884a6b820c7e778831b110, CC BY 4.0, modified
 "Ammunition Depot — Intact and Destroyed" by xFORTUNAx, https://sketchfab.com/3d-models/ammunition-depot-intact-and-destroyed-977c9860b6684739be3b1dbcbc5319f4, CC BY 4.0, modified
@@ -69,10 +82,13 @@ removed or separated, resized, colours re-graded, lettering and printed marks pa
 "Arabic house 4" by Anatoli Sechenikov Vasiliev, https://sketchfab.com/3d-models/arabic-house-4-e4069e94d7b64f8da969b2c1adb3e7b3, CC BY 4.0, modified
 "Architecture House" by Luis Adrian V., https://sketchfab.com/3d-models/architecture-house-df02805252a24ce29507468e1a472ab4, CC BY 4.0, modified
 "Arctic Fuel Depot — Intact and Destroyed" by xFORTUNAx, https://sketchfab.com/3d-models/arctic-fuel-depot-intact-and-destroyed-11b27ac432ed4c00af4d8ceb65e221ab, CC BY 4.0, modified
+"Barricade fence (Game ready)" by PT34, https://sketchfab.com/3d-models/barricade-fence-game-ready-cecaa44a38374162b79b0c8b4e64f987, CC BY 4.0, modified
+"Broadcast tower (Game ready)" by PT34, https://sketchfab.com/3d-models/broadcast-tower-game-ready-e0bd9e8f693c496280e0afeb32fece26, CC BY 4.0, modified
 "City Command Post — Intact and Destroyed" by xFORTUNAx, https://sketchfab.com/3d-models/city-command-post-intact-and-destroyed-5be5fac574704d65ac0707aa2f4874f7, CC BY 4.0, modified
 "City Game ready free" by CG Lads, https://sketchfab.com/3d-models/city-game-ready-free-9095f8bcff1e4c9088ea98a306d5887d, CC BY 4.0, modified
 "Classic Shipping Container (Free/Gameready)" by Sebastian Webster, https://sketchfab.com/3d-models/classic-shipping-container-freegameready-772f4be391a245f699c54e6cf157c58d, CC BY 4.0, modified
 "Cloth Hangar" by CommonSpence, https://sketchfab.com/3d-models/cloth-hangar-dd53c69aa57b4c048d32363149b9966c, CC BY 4.0, modified
+"Construction" by Stas Gunko, https://sketchfab.com/3d-models/construction-84e65d542fa9456593b10ffb0d0802ec, CC BY 4.0, modified
 "Crate of Pears (Game Ready / 4K PBR)" by Meerschaum Digital, https://sketchfab.com/3d-models/crate-of-pears-game-ready-4k-pbr-f4c3ab39ce8b429082a6f0f598e6b2cf, CC BY 4.0, modified
 "Crates And Barrels" by SpatialNeglect, https://sketchfab.com/3d-models/crates-and-barrels-5ae3c72285474862a89d69c2f2ad2246, CC BY 4.0, modified
 "Curved Metal Frame Greenhouse" by NickGaru, https://sketchfab.com/3d-models/curved-metal-frame-greenhouse-110c19a88e45480e80029d6689fbef32, CC BY 4.0, modified
@@ -81,22 +97,25 @@ removed or separated, resized, colours re-graded, lettering and printed marks pa
 "Dumpster" by txnomod, https://sketchfab.com/3d-models/dumpster-337b3a4424b745699cda776545070e04, CC BY 4.0, modified
 "Forklift low poly" by Ricardo Sanchez, https://sketchfab.com/3d-models/forklift-low-poly-8ab650b3982243f8b661142de50f79c9, CC BY 4.0, modified
 "Free Building" by 3DHorse, https://sketchfab.com/3d-models/free-building-333910f2d3fa44f0958a2b3b598a4bfa, CC BY 4.0, modified
+"Gantry crane" by Randonavt, https://sketchfab.com/3d-models/gantry-crane-de8c4164d41742b395f78c20231d18b8, CC BY 4.0, modified
 "Generic passenger car pack" by Comrade1280, https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5, CC BY 4.0, modified
 "Gorge Arsenal — Intact and Destroyed" by xFORTUNAx, https://sketchfab.com/3d-models/gorge-arsenal-intact-and-destroyed-c323833ab1af4811bbfb3487f69ad7b6, CC BY 4.0, modified
-"Hardened Aircraft Shelter HAS -DRAFT-" by samuelbrunner, https://sketchfab.com/3d-models/hardened-aircraft-shelter-has-draft-ccc398978c0f4bb3955ada9d9a1dcf3c, CC BY 4.0, modified
 "Hawk XXI Launcher with AIM-120 Missiles" by xFORTUNAx, https://sketchfab.com/3d-models/hawk-xxi-launcher-with-aim-120-missiles-c9e32f76f45440ebbb57e1231d45aac1, CC BY 4.0, modified
 "Hesco Barrier PBR" by polbrainstorm, https://sketchfab.com/3d-models/hesco-barrier-pbr-ab21217481094e9a84f989e71fd56a59, CC BY 4.0, modified
 "Hilltop Radar Post — Intact and Destroyed" by xFORTUNAx, https://sketchfab.com/3d-models/hilltop-radar-post-intact-and-destroyed-fea336419bc34d43be69f5e01384f988, CC BY 4.0, modified
 "Hin Yerevantsi St 47A, Yerevan — Tiny Yerevan" by 032zolotarev, https://sketchfab.com/3d-models/hin-yerevantsi-st-47a-yerevan-tiny-yerevan-6262f1ce17c64b2f9207ba24147b52fd, CC BY 4.0, modified
 "Hospital" by VertexForge, https://sketchfab.com/3d-models/hospital-06ef9c5578aa4fd4814986b31d2165f1, CC BY 4.0, modified
+"Industrial Air Conditioning Unit - 2048px²" by Mark Peters, https://sketchfab.com/3d-models/industrial-air-conditioning-unit-2048px2-b287991d98b84af1999a0d5ce1f9c5b2, CC BY 4.0, modified
 "Industrial Buildings Set - Low poly models" by Daniel Zhabotinsky, https://sketchfab.com/3d-models/industrial-buildings-set-low-poly-models-e0b0d0342be24e6c923319991a2a4d3d, CC BY 4.0, modified
+"Industrial Smoke Stacks" by FrodoUndead, https://sketchfab.com/3d-models/industrial-smoke-stacks-ffaf6bfbd8b84eb985dee2a35ba79440, CC BY 4.0, modified
+"j type hanger" by ElectricL, https://sketchfab.com/3d-models/j-type-hanger-d86713d61b4941378a6ad21569e0cbac, CC BY 4.0, modified
 "Large Industrial Storage Tanks" by Duane's Mind, https://sketchfab.com/3d-models/large-industrial-storage-tanks-bd3ac97071104b64bc388a155b64f79e, CC BY 4.0, modified
 "Laser Turret" by Phyllomedusa, https://sketchfab.com/3d-models/laser-turret-33bc7f989ef84f0da8c6295437dbea99, CC BY 4.0, modified
 "Lettuce" by SirWyrm, https://sketchfab.com/3d-models/lettuce-1dfd949d61ae4d378d7c65571746f693, CC BY 4.0, modified
 "Limassol, 4 Bedroom property" by UnicoHoldings3D, https://sketchfab.com/3d-models/limassol-4-bedroom-property-349957e5bafe43138399981aee224f42, CC BY 4.0, modified
-"Locomotive Storage Building" by CommonSpence, https://sketchfab.com/3d-models/locomotive-storage-building-c1c431c2ee324a1a9a130ad36ca5377d, CC BY 4.0, modified
 "Low Poly - Power Pole" by tadeus, https://sketchfab.com/3d-models/low-poly-power-pole-2b0d1feb52474d808ae6999c81d42e89, CC BY 4.0, modified
 "Low Poly | Pallets" by Anna Denisova, https://sketchfab.com/3d-models/low-poly-pallets-18fbfb830f294b44aa8dff530cc2ea12, CC BY 4.0, modified
+"Low Poly Military Building - Game Ready" by AVALMesh, https://sketchfab.com/3d-models/low-poly-military-building-game-ready-241c8df97f8c46cf8864740b446e411e, CC BY 4.0, modified
 "Low Poly Silo" by CevoCreative, https://sketchfab.com/3d-models/low-poly-silo-a7814afddf2b4736a65e551a4e8ff1ed, CC BY 4.0, modified
 "Low rise wall to wall office building" by aitortilla01, https://sketchfab.com/3d-models/low-rise-wall-to-wall-office-building-be7583ca46f5411d8921ac85d8c33f3f, CC BY 4.0, modified
 "Low rise wall to wall office building" by aitortilla01, https://sketchfab.com/3d-models/low-rise-wall-to-wall-office-building-2dd3bdd5e0724eb1b1025a922fa754cf, CC BY 4.0, modified
@@ -104,7 +123,9 @@ removed or separated, resized, colours re-graded, lettering and printed marks pa
 "Macchiato Mansion" by Dreaming Dogg, https://sketchfab.com/3d-models/macchiato-mansion-c9d13217f4cc4f098d8c221a9dbbbc27, CC BY 4.0, modified
 "Mamikonyants 41 Oval Tower — Tiny Yerevan" by 032zolotarev, https://sketchfab.com/3d-models/mamikonyants-41-oval-tower-tiny-yerevan-6b28adf2a3b94beba78465abe74c67d8, CC BY 4.0, modified
 "Melodia City Hotel" by Dreaming Dogg, https://sketchfab.com/3d-models/melodia-city-hotel-a2fb8e4065ce470296d6d801daa37f18, CC BY 4.0, modified
+"Merkava Mk4" by Arlassar, https://sketchfab.com/3d-models/merkava-mk4-5720c5369ea24c71af475aff769ffa8b, CC BY 4.0, modified
 "Miami style condominium" by aitortilla01, https://sketchfab.com/3d-models/miami-style-condominium-b3e16399830045a7b67ec8e02447fd27, CC BY 4.0, modified
+"Military Control Building - Game Ready" by AVALMesh, https://sketchfab.com/3d-models/military-control-building-game-ready-2bff5075256e4370b93ad58237567008, CC BY 4.0, modified
 "Military Outpost Kit 1.0 (CC0)" by britdawgmasterfunk, https://sketchfab.com/3d-models/military-outpost-kit-10-cc0-010dc4f0a73a48e7a53598c6f24fe9cf, CC BY 4.0, modified
 "Military watchtower #1" by zachari-blinn, https://sketchfab.com/3d-models/military-watchtower-1-33bbf3553e464270867f70bede244982, CC BY 4.0, modified
 "Modern luxury villa house building home" by zigurat architecture studio, https://sketchfab.com/3d-models/modern-luxury-villa-house-building-home-4958b4ac23eb445aaa6115278676d5df, CC BY 4.0, modified
@@ -114,6 +135,7 @@ removed or separated, resized, colours re-graded, lettering and printed marks pa
 "Oil barrel" by farsmok, https://sketchfab.com/3d-models/oil-barrel-ec37cc2a844f4f0ca0873d85a8b3b976, CC BY 4.0, modified
 "Oil Rig - Low Poly" by Benkos, https://sketchfab.com/3d-models/oil-rig-low-poly-9bbb61d0e1434d9f8dba7a0ecf28a2fe, CC BY 4.0, modified
 "Old Building [3D Scan]" by MrUnity, https://sketchfab.com/3d-models/old-building-3d-scan-f220479855da4aa0a5bbfda99e5a86e4, CC BY 4.0, modified
+"Old Industrial Building" by Hrvoje Wächter, https://sketchfab.com/3d-models/old-industrial-building-0dafa7aaadfd4666bb4a32776c84b14e, CC BY 4.0, modified
 "Old Scifi satellite dish" by CGKnuenz, https://sketchfab.com/3d-models/old-scifi-satellite-dish-f01a91e9773e4622b25c4d27903e85c6, CC BY 4.0, modified
 "Old, dirty, stacked tires, PBR textures [free]" by ZiemniaQ, https://sketchfab.com/3d-models/old-dirty-stacked-tires-pbr-textures-free-f9d64bd1fdde49fe8571f83f59114663, CC BY 4.0, modified
 "Orbeli 67/2 Tower — Tiny Yerevan" by 032zolotarev, https://sketchfab.com/3d-models/orbeli-672-tower-tiny-yerevan-1a6c022545fd43d7a1237263a28b6a4a, CC BY 4.0, modified
@@ -123,26 +145,35 @@ removed or separated, resized, colours re-graded, lettering and printed marks pa
 "Pepper Crate (Game Ready / 4K PBR)" by Meerschaum Digital, https://sketchfab.com/3d-models/pepper-crate-game-ready-4k-pbr-690b5725419e4b05938f9a00ce818e78, CC BY 4.0, modified
 "PLA Type 63 rocket launcher 107mm" by kumeli1, https://sketchfab.com/3d-models/pla-type-63-rocket-launcher-107mm-c74cc81f8c684ed6b65d6e5eff766179, CC BY 4.0, modified
 "Port crane "Sokol"" by Vitaliy Kovalchuk, https://sketchfab.com/3d-models/port-crane-sokol-4964eaa7634e47c9bac4c2a74fa91c20, CC BY 4.0, modified
-"Portacabin" by NG, https://sketchfab.com/3d-models/portacabin-8d3bac9c63cf471caeddbf124b7337ef, CC BY 4.0, modified
 "Radio tower" by Gunnar Correa, https://sketchfab.com/3d-models/radio-tower-b179114c6b104b0a86fed9c88795b6eb, CC BY 4.0, modified
+"Realistic Metal Scaffolding" by Jungle Jim, https://sketchfab.com/3d-models/realistic-metal-scaffolding-c1f03864ec72449c8968f0630c287c8d, CC BY 4.0, modified
+"Red tuff hall, Ajapnyak — Tiny Yerevan" by 032zolotarev, https://sketchfab.com/3d-models/red-tuff-hall-ajapnyak-tiny-yerevan-9f375416e01a44588bf5266c29ab0c48, CC BY 4.0, modified
 "Rubble Pile - Photoscan (Optimized)" by Coozy, https://sketchfab.com/3d-models/rubble-pile-photoscan-optimized-5986d1487d9443b883d67b121c2c903c, CC BY 4.0, modified
 "Rusted Tank storage" by Mkc, https://sketchfab.com/3d-models/rusted-tank-storage-57be2eaf4d6b4d2980bcee4ccb35f780, CC BY 4.0, modified
 "S-75 Volkhov launcher SM-90 with 5Ya23 missile" by xFORTUNAx, https://sketchfab.com/3d-models/s-75-volkhov-launcher-sm-90-with-5ya23-missile-69a6b347d2ff4f4e921bf9a4ac6cad0e, CC BY 4.0, modified
 "Sandbags Pro" by 00amza, https://sketchfab.com/3d-models/sandbags-pro-3e814da0420b4ccf941e405edb104778, CC BY 4.0, modified
 "SAS Supermarket Halabyan St — Tiny Yerevan" by 032zolotarev, https://sketchfab.com/3d-models/sas-supermarket-halabyan-st-tiny-yerevan-de1261d7bd444f4593b61027748e28b4, CC BY 4.0, modified
+"Satellite Comms" by Duane's Mind, https://sketchfab.com/3d-models/satellite-comms-4be56951da39429a963ee12140bbff57, CC BY 4.0, modified
 "Shahed 136" by faintastic18, https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7, CC BY 4.0, modified
 "Side Stalls" by Seven.Four, https://sketchfab.com/3d-models/side-stalls-fa330c8f231d42ef933e420eb08fe8c8, CC BY 4.0, modified
 "Simple rubber conveyor" by scailman, https://sketchfab.com/3d-models/simple-rubber-conveyor-0819b51c59c3407cb98f0e2c75029e30, CC BY 4.0, modified
 "Solar Water Heater- Anil" by aniljaco, https://sketchfab.com/3d-models/solar-water-heater-anil-7cef30aeac9c49e6867f4fad18488026, CC BY 4.0, modified
 "Soviet Block Apartment" by Reinaw13, https://sketchfab.com/3d-models/soviet-block-apartment-f33d988dbfd84bbf9b610f3848203058, CC BY 4.0, modified
+"Soviet Brick Storage / Garage (Low Poly)" by mindchamber222, https://sketchfab.com/3d-models/soviet-brick-storage-garage-low-poly-c1e93ea3b27747d2a05f28c59d426600, CC BY 4.0, modified
 "Stone Wall | Low Poly | Game Ready" by kEam, https://sketchfab.com/3d-models/stone-wall-low-poly-game-ready-53b1128497e34d4b9766dcde10df230b, CC BY 4.0, modified
 "Substation Transformer" by HalfCarrot, https://sketchfab.com/3d-models/substation-transformer-3a033547daaa4ec8b7b0426a3ecac987, CC BY 4.0, modified
+"Tarp-Covered Palettes" by dayuchuu, https://sketchfab.com/3d-models/tarp-covered-palettes-f0eb9522edf14d94baf9f748f3a2e843, CC BY 4.0, modified
 "Tent" by VENIKAMEN, https://sketchfab.com/3d-models/tent-979c0784868b4fdeb2b4563f65e0b5b4, CC BY 4.0, modified
 "Tent Canopy - rectangular" by MozillaHubs, https://sketchfab.com/3d-models/tent-canopy-rectangular-256b7c9e92d54a49af295be120b5ec59, CC BY 4.0, modified
+"Tower Crane" by Chamod1999, https://sketchfab.com/3d-models/tower-crane-49851dc7a51b43bda6aea06856c26a85, CC BY 4.0, modified
 "Twisting Skyscraper" by scrufflebungles, https://sketchfab.com/3d-models/twisting-skyscraper-ccbc9d3f2a89441a9722ba8fde74d771, CC BY 4.0, modified
 "Vagharshyan 24/6 Tower — Tiny Yerevan" by 032zolotarev, https://sketchfab.com/3d-models/vagharshyan-246-tower-tiny-yerevan-b7b6b67c0038403c8ddc2232cfecef49, CC BY 4.0, modified
+"Warehouse Building" by OmegaRedZA, https://sketchfab.com/3d-models/warehouse-building-0c37b0f92cb54e07a1e1c6c3df9f8439, CC BY 4.0, modified
+"Warehouse Workshop" by Tzandar The Great, https://sketchfab.com/3d-models/warehouse-workshop-693e9306f4c24ce2bd9162c17cc41862, CC BY 4.0, modified
+"Warehouses" by 99.Miles, https://sketchfab.com/3d-models/warehouses-e6e105d35b3f486292c42ffa52f363c0, CC BY 4.0, modified
 "Water Treament Plant" by novusod, https://sketchfab.com/3d-models/water-treament-plant-9d6775bf625f46c1bfe000319392b8f0, CC BY 4.0, modified
 "White Silver Green Residence" by Francesco Coldesina, https://sketchfab.com/3d-models/white-silver-green-residence-ec516ba32f03403f97954472c5d4b2cf, CC BY 4.0, modified
+"WW2 Field Bunker" by Golden, https://sketchfab.com/3d-models/ww2-field-bunker-6ea5cebdaa82455aa3aad26baa6e0375, CC BY 4.0, modified
 "Ελληνική πολυκατοικία" by Wikiquik, https://sketchfab.com/3d-models/33f73662ea104a08b37d3fd79ae25ef9, CC BY 4.0, modified
 Outlines of the "Tiny Yerevan" buildings: (c) OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright
 Inside "Pepper Crate" and "Crate of Pears": "Paprika" by nedo, https://skfb.ly/ZFNY ; "Red Pepper 3D Scan - Artec Spider" by CIMtech Inc., https://skfb.ly/E6vQ ; "Red Pear #1" by mjkzz, https://skfb.ly/6TDWo ; "Simple Crate" by Blender3D, https://skfb.ly/6zswK ; all CC BY 4.0

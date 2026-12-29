@@ -10,7 +10,10 @@ import { makeNoiseTexture, patchMaterial } from './world-glsl.js';
 import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
-import { paintStreets, yardTiles } from './world-streets.js';
+import { paintStreets, paintYards, yardPlan, yardTiles } from './world-streets.js';
+import { BLDS } from './data.js';
+import { GROUND_META } from './assets-meta.js';
+const GROUND_CONC = Math.max(0, ((GROUND_META && GROUND_META.layers) || []).findIndex((l) => l.key === 'concrete')), GROUND_STRAW = Math.max(0, ((GROUND_META && GROUND_META.layers) || []).findIndex((l) => l.key === 'straw'));
 import { farField, createFar } from './world-far.js';
 import { PROPS } from './world-props.js';
 import { createSky } from './world-sky.js';
@@ -20,7 +23,7 @@ import { createDetailTextures } from './world-detail.js';
 // What each tier pays for. Estimates only (see the hand-over notes): low targets integrated GPUs, med/high a mid-range card at 1440p.
 const TIERS = {
   low: { grid: 2, outer: [[104, 8]], shadow: 1024, msaa: 0, bloom: 0, ao: 0, decor: 0.3, plants: 0.55, decorShadow: false, rockShadow: false, aniso: 2, bump: 0.7, detail: 0.6, detailTex: 0 },
-  med: { grid: 1, outer: [[40, 2], [64, 4]], shadow: 2048, msaa: 4, bloom: 1, ao: 0, decor: 0.62, plants: 0.75, decorShadow: true, rockShadow: false, aniso: 4, bump: 1, detail: 0.85, detailTex: 512 },
+  med: { grid: 1, outer: [[40, 2], [64, 4]], shadow: 2048, msaa: 4, bloom: 1, ao: 1, decor: 0.62, plants: 0.75, decorShadow: true, rockShadow: false, aniso: 4, bump: 1, detail: 0.85, detailTex: 512 },
   high: { grid: 0.5, outer: [[16, 1], [24, 2], [64, 4]], shadow: 2048, msaa: 4, bloom: 1, ao: 1, decor: 0.86, decorShadow: true, rockShadow: true, aniso: 8, bump: 1, detail: 1, detailTex: 512 },
   ultra: { grid: 0.5, outer: [[16, 0.5], [24, 1], [64, 2]], shadow: 4096, msaa: 4, bloom: 2, ao: 2, decor: 1.01, decorShadow: true, rockShadow: true, aniso: 16, bump: 1, detail: 1, detailTex: 1024 },
 };
@@ -33,7 +36,7 @@ function tintGround(mat, keep, aniso, T, tier) {
   let streets = null, wStreetTex = null, wCity = null;
   if (T.cities && T.cities.length && typeof document !== 'undefined') {      // the street map of the planned cities
     const m = paintStreets(T, tier.aniso >= 8 ? 768 : tier.aniso >= 4 ? 640 : 512), t = keep(new THREE.CanvasTexture(m.canvas)); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace;
-    const all = T.cities.concat(yardTiles(T)); streets = { n: all.length, side: m.side, tile: m.tile }; wStreetTex = { value: t }; wCity = { value: all.map((c) => new THREE.Vector2(c.cx, c.cz)) };
+    const all = T.cities; streets = { n: all.length, side: m.side, tile: m.tile }; wStreetTex = { value: t }; wCity = { value: all.map((c) => new THREE.Vector2(c.cx, c.cz)) };
   }
   const src = tintBytes(), n = Math.round(Math.sqrt(src.length / 3)), px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { px[i * 4] = src[i * 3]; px[i * 4 + 1] = src[i * 3 + 1]; px[i * 4 + 2] = src[i * 3 + 2]; px[i * 4 + 3] = 255; }
   const setup = (t) => { t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, aniso); t.flipY = false; t.needsUpdate = true; return keep(t); };
@@ -51,9 +54,9 @@ function tintGround(mat, keep, aniso, T, tier) {
 	` + R);
     f = f.replace(B, `{ vec3 sat = texture2D( wSatTex, ( wxz * ( 240.0 / wGrid.w ) + 52.0 ) / 344.0, 1.5 ).rgb; vec3 fl = max( wFlat / wSum, vec3( 0.004 ) );
 	vec3 grain = clamp( col / fl, 0.0, 2.5 ); grain = 1.0 + ( mix( vec3( dot( grain, vec3( 0.3333 ) ) ), grain, 0.25 ) - 1.0 ) * 0.55; float lf = dot( fl, vec3( 0.2126, 0.7152, 0.0722 ) ), ls = dot( sat, vec3( 0.2126, 0.7152, 0.0722 ) );
-	col = mix( col, sat * mix( 1.0, lf / max( ls, 0.01 ), 0.3 ) * grain, 0.82 * ( 1.0 - wOwn / wSum ) * ( 1.0 - 0.9 * debris ) ); }
+	col = mix( col, sat * mix( 1.0, lf / max( ls, 0.01 ), 0.3 ) * grain, 0.82 * ( 1.0 - wOwn / wSum ) * ( 1.0 - 0.9 * debris ) * ( 1.0 - max( max( yin, yst ), yhalo * 0.8 ) ) ); }
 	// R of the region map: over a half the watered land round a town, under a half the pale sand of a town beach
-	{ float gb = texture2D( wRegionTex, W_UVC( wxz ) ).r * 2.0 - 1.0, own = 1.0 - wOwn / wSum;
+	{ float gb = texture2D( wRegionTex, W_UVC( wxz ) ).r * 2.0 - 1.0, own = ( 1.0 - wOwn / wSum ) * ( 1.0 - max( yin, yst ) );
 	col = mix( col, col * vec3( 0.62, 0.95, 0.5 ), smoothstep( 0.1, 0.9, gb ) * 0.55 * own );
 	col = mix( col, vec3( 0.66, 0.565, 0.42 ) * ( 0.8 + 0.4 * mix( nC.r, nD.g, 0.4 ) ) * ( 0.92 + 0.16 * nB.b ), smoothstep( 0.15, 0.8, - gb ) * 0.88 * smoothstep( -0.9, 0.1, wHgt ) ); }
 ${streets ? `	// planned streets, from their map (src/world-streets.js): red asphalt, blue pavement (full blue: kerb), red + green paint, green alone lawn
@@ -70,6 +73,85 @@ ${streets ? `	// planned streets, from their map (src/world-streets.js): red asp
   };
   mat.customProgramCacheKey = () => key + ':sat' + (streets ? streets.n : 0);
   if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { const old = uni.value; uni.value = setup(new THREE.Texture(im)); old.dispose(); }; im.src = SAT; }
+}
+
+// The ground of the bases, on every map: the painted yards (world-streets.js), the calm land round them, and the sites map, which follows
+// what stands on the ground: R a slab under a building, G its spur to the ring road, B the trodden dirt of an enemy camp, A soot and oil.
+function yardGround(mat, keep, aniso, T, tier) {
+  const tiles = yardTiles(T); if (!tiles.length || typeof document === 'undefined') return null;
+  const MAP = T.size, biome = T.geo ? 'isr' : T.mission.biome, DRY = { desert: 1, redsand: 1, mount: 0.7, steppe: 0.22, basalt: 0.3 }[biome] || 0, HALO = T.geo ? 70 : 42;
+  const m = paintYards(T, tier.aniso >= 4 ? 1024 : 512), t = keep(new THREE.CanvasTexture(m.canvas)); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace;
+  const N = 1024, data = new Uint8Array(N * N * 4), st = keep(new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType)); st.minFilter = st.magFilter = THREE.LinearFilter; st.generateMipmaps = false; st.colorSpace = THREE.NoColorSpace; st.needsUpdate = true;
+  const yards = { n: m.n, tile: m.tile, tex: { value: t }, site: { value: st }, at: { value: tiles.map((y) => new THREE.Vector3(y.cx, y.cz, y.area[3] / 2)) } }, plans = tiles.map((y) => yardPlan(T, y.area));
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    base(sh, r); let f = sh.fragmentShader; if (!f.includes('// W_YARD_READ')) { console.warn('world: ground shader changed, base yards left out'); return; }
+      sh.uniforms.wYardTex = yards.tex; sh.uniforms.wSiteTex = yards.site; sh.uniforms.wYard = yards.at;
+      f = `uniform sampler2D wYardTex; uniform sampler2D wSiteTex; uniform vec3 wYard[ ${yards.n} ];\n` + f.replace('// W_YARD_READ', `vec4 ySite = texture2D( wSiteTex, wxz * ${(1 / MAP).toFixed(7)} ) * step( 0.0, min( wxz.x, wxz.y ) ) * step( max( wxz.x, wxz.y ), ${MAP.toFixed(1)} );
+	for ( int i = 0; i < ${yards.n}; i++ ) { vec2 q = wxz - wYard[ i ].xy; vec2 qe = abs( q ) - wYard[ i ].z + 14.0; float d = length( max( qe, 0.0 ) ) + min( max( qe.x, qe.y ), 0.0 ) - 14.0 + ( nB.r - 0.5 ) * 3.0 + ( nC.g - 0.5 ) * 1.2 + ( nA.r - 0.5 ) * 12.0;      // (rounded and uneven: no square seen from high up)
+		if ( d < ${HALO.toFixed(1)} ) { yhalo = max( yhalo, 1.0 - smoothstep( 6.0, ${HALO.toFixed(1)}, d + ( nA.g - 0.5 ) * 40.0 ) ); float yi = 1.0 - smoothstep( 1.0, 14.0, d );
+			if ( yi > 0.0 ) { yin = yi; vec2 u = clamp( q / ${yards.tile.toFixed(1)} + 0.5, 0.004, 0.996 ), k = vec2( 0.5, ${(1 / yards.n).toFixed(6)} ), o = vec2( 0.0, float( i ) ); vec2 yx = gX * k * ${(1 / yards.tile).toFixed(7)}, yy = gY * k * ${(1 / yards.tile).toFixed(7)};
+				yA = textureGrad( wYardTex, ( o + u ) * k, yx, yy ).rgb; yB = textureGrad( wYardTex, ( o + vec2( 1.0, 0.0 ) + u ) * k, yx, yy ).rgb; } } }`)
+      .replace('// W_YARD_LAND', `float gr = 1.0 - ${T.geo ? '0.8 * arid' : DRY.toFixed(2)}; vec3 gG = mix( vec3( ${T.geo ? '0.115, 0.088, 0.052' : '0.078, 0.059, 0.036'} ), vec3( 0.0255, 0.0395, 0.0165 ), gr ), gD = mix( vec3( ${T.geo ? '0.16, 0.122, 0.074' : '0.112, 0.085, 0.052'} ), vec3( 0.051, 0.052, 0.026 ), gr ), gE = mix( vec3( ${T.geo ? '0.125, 0.09, 0.058' : '0.088, 0.064, 0.042'} ), vec3( 0.047, 0.036, 0.026 ), gr );
+	if ( yhalo > 0.0 ) {      // the land round a base: rough dark grass between the fields, dry on the open places
+		float dk = smoothstep( 0.4, 0.75, nA.b * 0.5 + nB.a * 0.36 + nC.r * 0.14 ), k_ = yhalo * 0.8 * ( 1.0 - farmK );
+		SP[ 9 ] = farmK > 0.3 ? SP[ 9 ] : vec4( W_STRAW, 1.0 / 5.3, 0.9, 0.12 ); C[ 9 ] = mix( mix( gG, gD, dk * 0.85 ) * ( 0.88 + 0.24 * nB.g ), C[ 9 ], step( 0.3, farmK ) );
+		C[ 1 ] = mix( C[ 1 ], gD * ( 0.88 + 0.24 * nB.b ), yhalo * 0.7 ); C[ 2 ] = mix( C[ 2 ], gE * 1.25, yhalo * 0.7 ); C[ 3 ] = mix( C[ 3 ], gE * 2.0, yhalo * 0.85 ); C[ 4 ] = mix( C[ 4 ], gE * 1.9, yhalo * 0.7 ); C[ 7 ] = mix( C[ 7 ], gE * 1.9, yhalo * 0.85 );
+		W_TO( 9, k_ )
+	}`.replace('W_STRAW', GROUND_STRAW.toFixed(1)))
+      .replace('// W_YARD_MIX', `if ( yin > 0.0 ) {      // short grass, dry patches, dark earth; hard ground only where the picture says so
+		float wob = ( nC.g - 0.5 ) * 0.5 + ( nD.a - 0.5 ) * 0.28;
+		if ( yin > 0.0 ) {
+			float dryK = smoothstep( 0.42, 0.78, nA.b * 0.5 + nB.a * 0.38 + nC.r * 0.12 ), earth = smoothstep( 0.4, 0.9, yB.r + wob * 0.8 + ( nB.r - 0.5 ) * 0.5 ), asK = smoothstep( 0.42, 0.58, yA.r + wob * 0.34 * step( yA.r, 0.97 ) ), coK = smoothstep( 0.42, 0.58, yA.g + wob * 0.3 * step( yA.g, 0.97 ) );
+			for ( int j = 0; j < NS; j ++ ) L[ j ] *= 1.0 - yin;
+			L[ 9 ] += yin; C[ 9 ] = mix( gG, gD, dryK * 0.7 ) * ( 0.88 + 0.24 * nB.g ); C[ 2 ] = gE * ( 0.86 + 0.28 * nC.b ); vec3 dust = gE * 2.0;
+			W_TO( 2, earth * yin * 0.85 )
+			if ( coK > 0.01 ) { SP[ 4 ] = vec4( W_CONC, 1.0 / 6.0, 0.5, 0.35 ); C[ 4 ] = mix( vec3( 0.215, 0.205, 0.182 ) * ( 0.84 + 0.32 * nB.g ) * ( 0.94 + 0.12 * wHash2( floor( wxz / 2.9 ) ) ), dust, ( 1.0 - smoothstep( 0.6, 1.0, yA.g ) ) * 0.7 ); }
+			W_TO( 4, coK * yin )
+			C[ 6 ] = mix( C[ 6 ], mix( vec3( 0.033, 0.0345, 0.038 ) * ( 0.84 + 0.32 * ( nB.r * 0.5 + nC.b * 0.5 ) ), dust, smoothstep( 0.35, 0.9, ( 1.0 - yA.r ) * 1.5 + yB.r * 0.05 + ( nB.g - 0.62 ) * 0.7 ) * 0.6 ), yin );
+			W_TO( 6, asK * yin )
+			paintC = mix( paintC, vec3( 0.52, 0.52, 0.49 ), yin ); paintK = max( paintK, smoothstep( 0.3, 0.62, yA.b ) * yin * smoothstep( 0.14, 0.42, nD.b * 0.6 + nC.a * 0.5 - 0.06 ) * 0.85 );
+		}
+	}
+	if ( ySite.r + ySite.g + ySite.b > 0.02 ) {      // what stands there now: slabs and spurs of our buildings, the trodden dirt of an enemy camp
+		float wb = ( nC.g - 0.5 ) * 0.34 + ( nD.a - 0.5 ) * 0.22, dirt = smoothstep( 0.22, 0.8, ySite.b + ( nB.r - 0.5 ) * 0.75 + wb * 0.9 ) * step( 0.02, ySite.b ), spur = smoothstep( 0.4, 0.6, ySite.g + wb * 0.5 ), slab = smoothstep( 0.4, 0.58, ySite.r + wb * 0.42 );
+		if ( dirt > 0.01 ) { vec3 eE = mix( gE, vec3( 0.05, 0.038, 0.027 ), 0.4 ), dc = mix( eE * 1.15, eE * 1.9, smoothstep( 0.35, 0.75, nB.b * 0.6 + nC.r * 0.4 ) ); C[ 2 ] = mix( C[ 2 ], dc * ( 0.82 + 0.36 * nC.b ), dirt ); W_TO( 2, dirt * 0.94 ) paintK *= 1.0 - dirt; }
+		if ( spur > 0.01 ) { C[ 6 ] = mix( vec3( 0.033, 0.0345, 0.038 ) * ( 0.84 + 0.32 * ( nB.r * 0.5 + nC.b * 0.5 ) ), gE * 2.0, ( 1.0 - smoothstep( 0.5, 0.95, ySite.g ) ) * 0.55 ); W_TO( 6, spur ) paintK *= 1.0 - spur; }
+		if ( slab > 0.01 ) { SP[ 4 ] = vec4( W_CONC, 1.0 / 6.0, 0.5, 0.35 ); C[ 4 ] = mix( vec3( 0.185, 0.177, 0.158 ) * ( 0.84 + 0.32 * nB.g ) * ( 0.92 + 0.16 * wHash2( floor( wxz / 2.9 ) ) ), gE * 1.8, ( 1.0 - smoothstep( 0.5, 0.95, ySite.r ) ) * 0.6 ); W_TO( 4, slab ) paintK *= 1.0 - slab; yB *= 1.0 - slab; }
+		yst = max( dirt, max( spur, slab ) );
+	}`.replaceAll('W_CONC', GROUND_CONC.toFixed(1)));
+      // the marks lie over everything else; the land around keeps its own dark green
+      f = f.replace('// --- overlays that sit on top of the blended ground', `col *= 1.0 - 0.6 * ySite.a * ( 0.55 + 0.45 * nC.r );
+	if ( yin > 0.0 ) { float kb = smoothstep( 0.35, 0.8, yB.b ) * yin * ( 1.0 - smoothstep( 0.45, 0.6, max( yA.r, yA.g ) ) ); col = mix( col, vec3( 0.27, 0.255, 0.225 ) * ( 0.8 + 0.4 * nC.a ), kb * 0.9 ); col *= 1.0 - min( yB.g * 1.05, 0.72 ) * yin; }
+	// --- overlays that sit on top of the blended ground`);
+    sh.fragmentShader = f;
+  };
+  mat.customProgramCacheKey = () => key + ':y' + yards.n + ':' + biome;
+  // ---- the sites map
+  const U = MAP / N, boxes = []; let live = false; st.onUpdate = () => { live = true; };
+  // a rounded box with a soft edge, grown by g: the value is a half exactly on the line, so the shader finds a clean edge between texels
+  const box = (ch, x, z, hx, hz, g, soft, top = 255) => {
+    const R = g + soft, i0 = Math.max(0, Math.floor((x - hx - R) / U)), i1 = Math.min(N - 1, Math.ceil((x + hx + R) / U)), j0 = Math.max(0, Math.floor((z - hz - R) / U)), j1 = Math.min(N - 1, Math.ceil((z + hz + R) / U));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const ax = Math.abs((i + 0.5) * U - x) - hx, az = Math.abs((j + 0.5) * U - z) - hz, d = (ax > 0 || az > 0 ? Math.hypot(Math.max(ax, 0), Math.max(az, 0)) : Math.max(ax, az)) - g, v = top * Math.max(0, Math.min(1, 0.5 - d / soft / 2)), o = (j * N + i) * 4 + ch; if (v > data[o]) data[o] = v; }
+    if (live && i1 >= i0) for (let j = j0; j <= j1; j++) st.addUpdateRange((j * N + i0) * 4, (i1 - i0 + 1) * 4); st.needsUpdate = true;      // (after the first upload only the rows that changed)
+  };
+  /** def: entry of BLDS; team 0 ours, 1 the other side */
+  function site(x, z, def, team) {
+    if (!def || def.civ || def.neutral || def.econ || def.pile || def.sea || (team !== 0 && team !== 1)) return;
+    const hx = def.s[0] / 2, hz = def.s[1] / 2;
+    if (team === 1 || def.e) { box(2, x, z, hx, hz, 4.5, 3.4); for (let k = 0; k < 3; k++) { const a = x * 0.7 + z * 1.3 + k * 2.1; box(3, x + Math.cos(a) * (hx + 1.8), z + Math.sin(a) * (hz + 1.8), 0.4, 0.4, 0.8, 1.5, 190); } return; }
+    box(2, x, z, hx, hz, 2.6, 1.8, 215); box(0, x, z, hx, hz, 1.1, Math.max(0.6, U * 0.9)); boxes.push([x, z, hx + 1, hz + 1]);
+    for (const P of plans) {
+      const r = P.ring, cx = Math.max(r.x0, Math.min(r.x1, x)), cz = Math.max(r.z0, Math.min(r.z1, z)), dx = cx - x, dz = cz - z; if ((!dx && !dz) || Math.hypot(dx, dz) > 34) continue;
+      // straight out of the side that faces the ring; nothing when the way is long, round a corner or across another building
+      const alongX = Math.abs(dx) >= Math.abs(dz), off = alongX ? Math.abs(dz) : Math.abs(dx), L = (alongX ? Math.abs(dx) - hx : Math.abs(dz) - hz); if (off > (alongX ? hz : hx) - 2 || L < 0.5 || L > 20) continue;
+      const w = 2.1, sx = Math.sign(dx), sz = Math.sign(dz), B = alongX ? [x + sx * (hx + L / 2), cz, L / 2, w] : [cx, z + sz * (hz + L / 2), w, L / 2];
+      if (boxes.some((q) => q[0] !== x && Math.abs(q[0] - B[0]) < q[2] + B[2] && Math.abs(q[1] - B[1]) < q[3] + B[3])) continue;
+      box(1, B[0], B[1], B[2], B[3], 0, Math.max(0.5, U * 0.8)); break;
+    }
+  }
+  const M = T.mission; site(M.player[0], M.player[1], BLDS.hq, 0); for (const q of M.start || []) if (BLDS[q[0]]) site(q[1], q[2], BLDS[q[0]], 0); for (const q of M.foes || []) site(q.x, q.z, BLDS[q.k], 1);
+  return { site };
 }
 
 // Background buildings of the towns (T.props['bg_*'], placed by world-features.js): library models from models.js buildProp(), one instanced
@@ -166,7 +248,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wCloudQ: { value: new THREE.Vector4(1 - env.cloudCover, 0.13, env.shadowI, T.far ? 0 : 1) },
     wFowP: { value: new THREE.Vector4(...env.fow, 1) },
     wFowTint: { value: env.time === 'night' ? new THREE.Color(0.8, 0.95, 1.3) : new THREE.Color(0.95, 0.99, 1.06) },
-    wVeilP: { value: new THREE.Vector4(sand ? 0.9 : 0, 1 / 170, 6, 0) },
+    wVeilP: { value: new THREE.Vector4(sand ? 0.32 : 0, 1 / 170, 6, 0) },
     wWindV: { value: new THREE.Vector4(windDir.x, windDir.y, sand ? 0.05 : rain ? 0.04 : 0.022, 0.012) },
     wLampTex: { value: lampTex }, wLampP: { value: new THREE.Vector4(T.lampTex ? 7.5 * nightK : 0, 0, 0, 0) },
   };
@@ -210,6 +292,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   if (detail) { TU.wDetA = { value: detail.texA }; TU.wDetN = { value: detail.texN }; }
   const terrainMat = keep(createTerrainMaterial(U, TU, !!detail));
   if (T.geo) tintGround(terrainMat, keep, maxAniso, T, tier);
+  const yards = yardGround(terrainMat, keep, maxAniso, T, tier);
   const terrain = keep(buildTerrainMeshes(T, tier, terrainMat)); scene.add(terrain.group);
   const farLand = createFar(T, U, tier.grid > 1); if (farLand) { keep(farLand); scene.add(farLand.mesh); }
 
@@ -228,7 +311,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wDustCol: { value: C3(look.track) },
     wUnitP: { value: new THREE.Vector4(env.glow, tier.detail, 1, nightK) },
   };
-  const umats = keep(createUnitMaterials(U, UU, envMap, env.envI));
+  const umats = keep(createUnitMaterials(U, UU, envMap, env.envI, tier.msaa));
   const unitMat = umats.make(); unitMat.name = 'unitMat';
   const makeUnitMat = (opts) => umats.make(opts || {});
   const decorMats = { decor: umats.make({}, 'decor'), rock: umats.make({}, 'rock'), depthWind: umats.makeDepth(), prop: umats.make({}, 'prop'), prophug: umats.make({}, 'prophug'), depthHug: umats.makeDepth(true) };
@@ -314,7 +397,9 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   }
 
   // ---------------------------------------------------------------- decor clearing (new buildings)
-  function clearDecor(x, z, r) {
+  // (e: the building that comes to stand there; the ground follows it)
+  function clearDecor(x, z, r, e) {
+    if (e && e.def && yards) yards.site(x, z, e.def, e.team);
     if (!(r > 0)) return 0;
     return decor.clear(x, z, r, Math.max(0, r - 2), (bx, bz, br) => {
       const open = (c) => { if (T.blockedByDecor[c] && T.terrainLand[c]) { T.blockedByDecor[c] = 0; T.land[c] = 1; } };

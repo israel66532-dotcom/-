@@ -68,11 +68,11 @@ const WEATHER = {
     grade: { lift: [0.0, 0.002, 0.006], gain: [0.97, 1.0, 1.03], sat: 0.92, contrast: 1.08, vig: 0.18 },
   },
   sand: {
-    sunMul: 0.62, sunTint: [1.0, 0.86, 0.64], hemiMul: 1.5, hemiTint: [1.0, 0.86, 0.66],
-    haze: [0.80, 0.63, 0.41], hazeSun: [1.0, 0.80, 0.50], fogDensityMul: 1.9, fogHeightMul: 1.6,
+    sunMul: 0.84, sunTint: [1.0, 0.86, 0.64], hemiMul: 1.05, hemiTint: [1.0, 0.86, 0.66],
+    haze: [0.80, 0.63, 0.41], hazeSun: [1.0, 0.80, 0.50], fogDensityMul: 1.35, fogHeightMul: 1.4,
     skyTop: [0.60, 0.52, 0.38], skyHorizon: [0.84, 0.68, 0.45],
-    cloud: 0.07, cloudCover: 0.3, shadowI: 0.8, wet: 0, exposureMul: 1.0,
-    grade: { lift: [0.008, 0.004, 0.0], gain: [1.04, 0.995, 0.9], sat: 0.95, contrast: 1.04, vig: 0.16 },
+    cloud: 0.07, cloudCover: 0.3, shadowI: 0.92, wet: 0, exposureMul: 1.14,
+    grade: { lift: [0.008, 0.004, 0.0], gain: [1.04, 0.995, 0.9], sat: 1.05, contrast: 1.26, vig: 0.12 },
   },
 };
 
@@ -158,7 +158,10 @@ const MINERAL = 0.8;
 
 const MISSION_TWEAK = {
   // id: partial overrides merged on top (after weather)
-  gaza: { az: 232, el: 49 },
+  isr: { sun: [1.0, 0.875, 0.67], sunI: 6.5, hemiSky: [0.42, 0.63, 1.04], hemiI: 0.8, bounce: 0.7, shadowI: 0.96, land: 0.5, exposure: 1.09,
+    grade: { lift: [0.002, 0.003, 0.007], gain: [1.012, 1.0, 0.985], sat: 1.3, contrast: 1.46, vig: 0.05 } },
+  gaza: { az: 232, el: 49, sun: [1.0, 0.875, 0.67], sunI: 6.5, hemiSky: [0.42, 0.63, 1.04], hemiI: 0.8, bounce: 0.7, shadowI: 0.96, land: 0.5, exposure: 1.09,
+    grade: { lift: [0.002, 0.003, 0.007], gain: [1.012, 1.0, 0.985], sat: 1.3, contrast: 1.46, vig: 0.05 } },
   leb: { az: 262, el: 14.5 },
   // the shower is passing: a low warm sun under broken cloud, wet ground, cool shade
   syr: { az: 252, el: 19, sun: [1.0, 0.76, 0.50], sunI: 4.8, hemiSky: [0.50, 0.66, 1.0], hemiI: 1.15, haze: [0.52, 0.57, 0.66], hazeSun: [1.0, 0.76, 0.52], fogDensity: 0.0009,

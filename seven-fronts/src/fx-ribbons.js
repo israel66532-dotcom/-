@@ -33,15 +33,19 @@ export const TRAIL_KINDS = {
   frag:        { w0: 0.05, w1: 0.45, grow: 0.9,  life: 3.4, hot: 0.4,  hotI: 1.2, hotC: [1.0, 0.7, 0.4],    op: 0.3,  alb: [0.5, 0.48, 0.47],  turb: 0.6,  rise: 0.2,  wind: 1.0, space: 1.0 },
 };
 // with the library smoke strip: thin, bright only right behind the motor, then grey smoke that spreads, drifts and tears
+// by type: an interceptor is a thin bright arc that glows for a while, a ballistic missile a thick column, a rocket a brown
+// rope, a guided missile a short white thread, a cruise missile a low pale line, a drone a wisp of exhaust
 const LIB_KINDS = {
-  interceptor: { w0: 0.05, w1: 0.62, grow: 0.42, life: 5.5, hot: 0.2, hotI: 1.3, op: 0.56, turb: 1.1 },
-  missile:     { w0: 0.04, w1: 0.36, grow: 0.8,  life: 2.3, hot: 0.1, hotI: 1.0, op: 0.44, turb: 0.5 },
-  rocket:      { w0: 0.05, w1: 0.5,  grow: 0.6,  life: 3.2, hot: 0.14, hotI: 1.1, op: 0.52, turb: 0.7 },
-  ballistic:   { w0: 0.09, w1: 0.85, grow: 0.4,  life: 5.0, hot: 0.2, hotI: 1.2, op: 0.55, turb: 1.2 },
-  drone:       { w1: 0.22, op: 0.08 }, cruise: { w1: 0.36, hot: 0.06, life: 2.0, op: 0.2 }, jet: { w1: 0.5, hot: 0.05, life: 3.2, op: 0.16 },
-  debris:      { w0: 0.05, w1: 0.32, hot: 0.05, life: 1.2, op: 0.5 }, debris2: { w0: 0.08, w1: 0.6, hot: 0.06, life: 1.9, op: 0.5 },
+  interceptor: { w0: 0.055, w1: 0.36, grow: 0.6, life: 7, hot: 0.75, hotI: 2.1, hotC: [1.0, 0.95, 0.88], alb: [1.15, 1.15, 1.17], op: 0.78, turb: 0.8 },
+  missile:     { w0: 0.06, w1: 0.5, grow: 1.1,  life: 4, hot: 0.14, hotI: 1.3, alb: [1.05, 1.05, 1.06], op: 0.85, turb: 0.5 },
+  rocket:      { w0: 0.08, w1: 0.82, grow: 0.8,  life: 5.2, hot: 0.2, hotI: 1.4, alb: [0.82, 0.78, 0.72], op: 0.88, turb: 0.7 },
+  ballistic:   { w0: 0.15, w1: 1.4, grow: 0.55,  life: 7.5, hot: 0.3, hotI: 1.5, alb: [1.0, 0.98, 0.95], op: 0.9, turb: 1.2 },
+  drone:       { w0: 0.05, w1: 0.32, life: 2.6, alb: [0.42, 0.42, 0.43], op: 0.5 }, cruise: { w0: 0.07, w1: 0.5, hot: 0.09, life: 3.8, alb: [1.0, 1.0, 1.02], op: 0.62 }, jet: { w1: 0.5, hot: 0.05, life: 3.2, op: 0.16 },
+  debris:      { w0: 0.05, w1: 0.34, hot: 0.05, life: 1.3, op: 0.5 }, debris2: { w0: 0.08, w1: 0.65, hot: 0.06, life: 2.1, op: 0.5 },
   frag:        { w0: 0.03, w1: 0.26, hot: 0.1, life: 1.8, op: 0.26 },
 };
+// whose it is: a slight tint of the smoke, cool white for ours, brown for theirs (0 not told, 1 ours, 2 theirs)
+const SIDE = 32;
 export const TRAIL_KIND_LIST = Object.keys(TRAIL_KINDS);
 const NK = TRAIL_KIND_LIST.length;
 
@@ -80,7 +84,7 @@ vec3 drift(vec3 p, float age, float turb, float rise, float wind, float seed) {
 }
 
 void main() {
-  int kind = int(aK.x + 0.5);
+  int kv = int(aK.x + 0.5), kind = kv % 32, side = kv / 32;      // see SIDE
   vec4 k0 = uK0[kind], k1 = uK1[kind], k2 = uK2[kind], k3 = uK3[kind];
   vec3 P1 = aB.xyz, P2 = aC.xyz;
   vec3 sg = P2 - P1; float L = length(sg);
@@ -122,7 +126,7 @@ void main() {
   vK = vec4(life, k1.x, k1.y, k1.z / (1.0 + 0.3 * uCrowd));
   vHotC = vec4(k2.rgb, k0.x * 1.5 + 0.02);
   vPxw = pxw; vPer = 30.0 * k0.y;
-  vAlb = vec4(k3.rgb, seed);
+  vAlb = vec4(k3.rgb * (side == 1 ? vec3(0.94, 1.02, 1.12) : side == 2 ? vec3(0.96, 0.8, 0.64) : vec3(1.0)), seed);
   flashLight(Cd, vFl, vFlDir);
 }
 `;
@@ -162,11 +166,12 @@ void main() {
   float young = 1.0 - smoothstep(0.0, 0.55, age);
   float e = av;
   ds = max(ds, young * (1.0 - av * av) * 0.8);
+  ds = max(ds, (1.0 - av * av) * (0.62 - 0.35 * t));           // torn, but still one line to the eye
   float thick = sqrt(1.0 - e * e);
   float d = smoothstep(0.35 * t, 0.35 * t + 0.75, ds);
   vec2 g = vec2(0.0);
   vec4 n1 = vec4(0.5, 0.5, 0.5, sm.r);
-  float fade = pow(1.0 - t, 1.5);
+  float fade = pow(1.0 - t, 1.15);
 #else
   // noise that sticks to the smoke: arc length along the trail, physical width across it
   float f = 0.15 / sqrt(max(w, 0.12));
@@ -222,7 +227,7 @@ void main() {
     float Tc = max(Tx, 0.56), dim = Tx / Tc;
     vec3 fr = fireRamp(Tc);
     // the kind's own tint where it is hottest, plain incandescence as it cools
-    vec3 hue = mix(fr / max(fr.r, 1e-4), fxTint(vHotC.rgb), smoothstep(0.75, 1.15, Tx));
+    vec3 hue = mix(fr / max(fr.r, 1e-4), fxTint(vHotC.rgb), smoothstep(hot > 0.5 ? 0.3 : 0.75, hot > 0.5 ? 0.75 : 1.15, Tx));     // (an interceptor's arc stays white)
     // the table stops near what a screen can show; exhaust right behind the nozzle is far brighter than that
     float hI = fr.r * dim * dim * (1.0 + 2.5 * smoothstep(0.55, 1.2, Tx));
     em = hue * (hI * vK.z * prof * uGain);
@@ -243,6 +248,8 @@ class TrailHandle {
   end() { const s = this.s; if (s.gen[this.i] === this.g) s.end(this.i); }
 }
 const NULL_HANDLE = { add() {}, end() {} };
+
+export const kindOf = (k) => k & (SIDE - 1);
 
 export class Ribbons {
   constructor(tier, common, renderOrder, strip) {
@@ -300,17 +307,18 @@ export class Ribbons {
 
   kindIndex(name) { const i = TRAIL_KIND_LIST.indexOf(name); return i < 0 ? 1 : i; }
 
+  // side: 0 not told, 1 ours, 2 the enemy's
   // reserve: keep this many trail slots for more important trails (debris streamers pass > 0)
-  begin(kindIdx, reserve) {
+  begin(kindIdx, reserve, side) {
     if (this.freeN <= (reserve | 0)) return -1;
     const id = this.free[--this.freeN];
-    this.active[id] = 1; this.n[id] = 0; this.kind[id] = kindIdx; this.last[id] = this.time; this.gen[id]++;
+    this.active[id] = 1; this.n[id] = 0; this.kind[id] = kindIdx + SIDE * (side | 0); this.last[id] = this.time; this.gen[id]++;
     let s = this.seedState + 0.6180339887; if (s >= 1) s -= 1; this.seedState = s; this.seed[id] = s;
     this.activeCount++; this.recent += this.heavy[kindIdx];
     return id;
   }
-  handle(kindName) {
-    const id = this.begin(this.kindIndex(kindName), 0);
+  handle(kindName, side) {
+    const id = this.begin(this.kindIndex(kindName), 0, side);
     return id < 0 ? NULL_HANDLE : new TrailHandle(this, id, this.gen[id]);
   }
 
@@ -356,7 +364,7 @@ export class Ribbons {
       this._finish(id); this.n[id] = 0; this._add(id); return;
     }
     p[o + 9] = x; p[o + 10] = y; p[o + 11] = z; this.tH[id] = now;
-    if (dist >= this.spacing[kind]) {
+    if (dist >= this.spacing[kind & (SIDE - 1)]) {
       if (n >= 2) { this._stageBC(id, n); q[9] = x; q[10] = y; q[11] = z; this._put(this.ring.alloc(), kind, n === 2 ? 1 : 0, 0); }
       p[o] = p[o + 3]; p[o + 1] = p[o + 4]; p[o + 2] = p[o + 5];
       p[o + 3] = p[o + 6]; p[o + 4] = p[o + 7]; p[o + 5] = p[o + 8];

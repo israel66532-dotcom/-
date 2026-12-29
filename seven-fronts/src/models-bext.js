@@ -8,6 +8,7 @@
 // and a vertex-coloured preview with ordinary surface ids before that. Geometry already handed out is upgraded in place.
 import * as THREE from 'three';
 import { G, M, bake } from './models-core.js';
+import { siteParts, clipBody } from './models-bext-site.js';
 import { SIDED, ROOF, dress, sideCol, faded } from './models-bext-paint.js';
 
 let D = null;                                   // { bin: Uint8Array, index, ready, quality, onChange }
@@ -65,8 +66,8 @@ function ghost(gh, P, x) {
 }
 
 // Build (or rebuild) a composed model. Returns null when the key has no composition or the data is missing.
-function assemble(key, pal, budget) {
-  const m = BX[key](pal), side = SIDED.has(key) ? sideCol(pal) : null; if (side) dress(m, pal);
+function assemble(key, pal, budget, own = null) {
+  const m = own || BX[key](pal), side = SIDED.has(key) ? sideCol(pal) : null; if (side) dress(m, pal);
   const textured = bextTextured(), light = D.quality === 'low' && /^ruin/.test(key), lod = light ? 2 : lodNow(), bkey = 'bx:' + key + ':' + lod;
   const parts = m.nodes.map(([, pos, g, o]) => ({ g, pos, ...(o || {}) }));
   // resolve the stamps
@@ -98,9 +99,9 @@ function assemble(key, pal, budget) {
   if (fresh) { ax = fresh; AOX.set(bkey, ax); }
   const nodes = m.nodes.map(([name, pos], i) => ({ name, pos, geo: merge(geos[i], stamps[i], ax && ax[i], textured, side) }));
   // army and enemy sites bring their own light shell: the far level of every part and the plain slab, kerb and flags
-  if (side) { const fs = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = decode(D.index.parts[x.id + '_f'] ? x.id + '_f' : x.id, 2); return { x, P: P && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
+  if (side || own) { const fs = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = decode(D.index.parts[x.id + '_f'] ? x.id + '_f' : x.id, 2); return { x, P: P && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
     const fg = bake(m.nodes.map(([, , g]) => ({ g, pos: [0, 0, 0] })), { key: null, ao: 0, refine: false }); nodes.forEach((n, i) => { n.far = merge(fg[i], fs[i], null, textured, side); }); }
-  return { nodes, muzzle: m.muzzle, height: m.height, vents: m.vents };
+  return { nodes, muzzle: m.muzzle, height: m.height, vents: m.vents, anim: m.anim, weld: m.weld };
 }
 
 // a part cut along the edges of its painted fields (roof band, wall stripe), so that the paint has straight borders at any triangle size
@@ -191,10 +192,21 @@ function refreshLive() {
   }
 }
 
+// a building site 'key@n': the body cut at the height of this stage, and what stands round it. The last assembled body is kept for the next stages.
+let lastFull = null;
+const cutGeo = (geo, mass, n) => clipBody(geo, ATTRS, L => { const g = new THREE.BufferGeometry(); for (const [a, v, s] of L) g.setAttribute(a, new THREE.BufferAttribute(v, s)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }, mass, n);
+function assembleStage(key, n, pal, budget) {
+  const m = BX[key](pal), s = assemble(key + '@' + n, pal, 60000, siteParts(pal, m, n)); if (n === 3) return s;
+  const id = key + '|' + pal.accent + '|' + stateNow(); if (!lastFull || lastFull.id !== id) lastFull = { id, f: assemble(key, pal, budget) };
+  const f = lastFull.f.nodes[0], mass = m.mass || [[0, -(m.nodes[0][2].slabD || 10) * 0.1, (m.nodes[0][2].slabW || 10) * 0.6, (m.nodes[0][2].slabD || 10) * 0.5, 2.6]];
+  s.nodes.unshift({ name: 'body', pos: [0, 0, 0], geo: cutGeo(f.geo, mass, n), far: f.far ? cutGeo(f.far, mass, n) : undefined }); return s;
+}
+
 // models.js entry: composed model for a key, or null (caller falls back to the procedural model)
 export function buildExt(key, pal, budget) {
-  if (!bextReady() || !BX[key]) return null;
-  let out = null;
+  if (!bextReady()) return null;
+  const q = /^(\w+)@([0-3])$/.exec(key); if (q ? !BX[q[1]] : !BX[key]) return null;
+  let out = null; if (q) { const make = () => assembleStage(q[1], +q[2], pal, budget); try { out = make(); } catch (e) { if (typeof console !== 'undefined') console.warn('models-bext: ' + key + ' (' + e.message + ')'); return null; } LIVE.push({ out, st: stateNow(), make }); return out; }
   try { out = assemble(key, pal, budget); } catch (e) { if (typeof console !== 'undefined') console.warn('models-bext: ' + key + ' falls back to the procedural model (' + e.message + ')'); return null; }
   LIVE.push({ out, st: stateNow(), make: () => assemble(key, pal, budget) });
   return out;

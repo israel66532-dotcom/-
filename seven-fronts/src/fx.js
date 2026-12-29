@@ -8,8 +8,8 @@ import { TIERS, makeRng, makeNoiseTexture, makeHeightField, makeCommonUniforms }
 import { RAMP_N, VIEW_LEN, guessView, readView, buildRamp, chromaFor } from './fx-view.js';
 import { Particles, P_FIRE, P_SMOKE, P_DUST, P_FLAME, P_CLOD, P_MIST, P_GLOW, P_FLARE, P_RING, P_TWINKLE } from './fx-particles.js';
 import { Streaks, S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
-import { Ribbons, TRAIL_KIND_LIST } from './fx-ribbons.js';
-import { Decals, D_SCORCH, D_SHOCK, D_GLOW, D_PULSE, D_FOAM, D_DUST } from './fx-decals.js';
+import { Ribbons, TRAIL_KIND_LIST, kindOf } from './fx-ribbons.js';
+import { Decals, D_SCORCH, D_SHOCK, D_GLOW, D_PULSE, D_FOAM, D_DUST, D_TRACK } from './fx-decals.js';
 import { Debris } from './fx-debris.js';
 import { Beams } from './fx-beams.js';
 import { BOOK, getBooks } from './fx-books.js';
@@ -371,17 +371,65 @@ export function createFx(scene, world, quality) {
     flash(x, y + r, z, 1, 0.62, 0.3, 4, 8 + r * 7, 0.02, 0.2, 60 * r * r, delay);
   }
 
+  // burn mark of a hit, with a crater where a heavy one lands in open ground. Marks last the whole battle, so a place that is
+  // already burnt does not take a new one unless the new one is clearly larger
+  const MK = tier.decalLong, mk = new Float32Array(MK * 3), mkn = new Int32Array(1);
+  function mark(x, z, R, size, crater) {
+    const sr = R * 1.6 * (0.9 + 0.25 * rnd());
+    let n = 0;
+    for (let i = 0; i < MK; i++) { const o = i * 3, r = mk[o + 2]; if (r < sr * 0.72) continue; const dx = mk[o] - x, dz = mk[o + 1] - z, q = r * 0.45; if (dx * dx + dz * dz < q * q && ++n > 1) return; }
+    const o = (mkn[0]++ % MK) * 3; mk[o] = x; mk[o + 1] = z; mk[o + 2] = sr;
+    decals.spawn(D_SCORCH, 1, x, z, sr * 1.5, sr * 1.5, 0.04, 1e6, rnd() * TAU, dustCol.r, dustCol.g, dustCol.b, 0.9, DRAPE, 2 + size * 0.7, crater ? 0.75 + 0.25 * rnd() : 0);
+  }
+  // Track scars: vehicles report themselves only through the dust they raise, a call every fifth of a second from behind the
+  // hull. Calls that follow one another in place and time are one vehicle; every few units a strip is laid along its way.
+  const TK = 48, tk = new Float32Array(TK * 7);         // x, z of the strip's start, x, z last seen, time last seen, heading, set
+  function track(x, z, size) {
+    const now = st[TIME]; let best = -1, bd = 9, free = 0, ft = 1e9;
+    for (let i = 0; i < TK; i++) {
+      const o = i * 7; if (tk[o + 4] < ft) { ft = tk[o + 4]; free = o; }
+      if (!tk[o + 6] || now - tk[o + 4] > 1.2) continue;
+      const dx = x - tk[o + 2], dz = z - tk[o + 3], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = o; }
+    }
+    if (best < 0) { tk[free] = tk[free + 2] = x; tk[free + 1] = tk[free + 3] = z; tk[free + 4] = now; tk[free + 6] = 1; return; }
+    const o = best, dx = x - tk[o], dz = z - tk[o + 1], L = Math.sqrt(dx * dx + dz * dz), sx = x - tk[o + 2], sz = z - tk[o + 3], sl = Math.sqrt(sx * sx + sz * sz);
+    // the strip ends where the way bends or after seven units
+    const bend = L > 1.2 && sl > 0.15 && (dx * sx + dz * sz) < 0.94 * L * sl;
+    if (L > 7 || bend) {
+      const ex = bend ? tk[o + 2] : x, ez = bend ? tk[o + 3] : z, lx = ex - tk[o], lz = ez - tk[o + 1], l = Math.sqrt(lx * lx + lz * lz);
+      if (l > 1 && groundAt(ex, ez) > waterY + 0.05) decals.spawn(D_TRACK, 2, tk[o] + lx * 0.5, tk[o + 1] + lz * 0.5, l * 0.5 + 0.5, l * 0.5 + 0.5, 0.1, 1e6, Math.atan2(-lx, lz), dirtCol.r * 0.75, dirtCol.g * 0.75, dirtCol.b * 0.75, 0.8, DRAPE, 1.45 / (l * 0.5 + 0.5), 0);
+      tk[o] = ex; tk[o + 1] = ez;
+    }
+    tk[o + 2] = x; tk[o + 3] = z; tk[o + 4] = now;
+  }
+
+  // Things that go on after the call: the stages of a building's fall and wrecks that keep smoking
+  const JOBS = 48, jb = new Float32Array(JOBS * 7);     // seconds left, what, x, y, z, size, spare
+  function later(t, what, x, y, z, s, q) { for (let i = 0; i < JOBS; i++) { const o = i * 7; if (jb[o + 1]) continue; jb[o] = t; jb[o + 1] = what; jb[o + 2] = x; jb[o + 3] = y; jb[o + 4] = z; jb[o + 5] = s; jb[o + 6] = q; return; } }
+  const SM = 20, sm = new Float32Array(SM * 7);         // x, y, z, size, seconds left, seconds in all, next puff
+  function smoulder(x, y, z, size, secs) { let b = 0; for (let i = 0; i < SM; i++) if (sm[i * 7 + 4] < sm[b * 7 + 4]) b = i; const o = b * 7; sm[o] = x; sm[o + 1] = y; sm[o + 2] = z; sm[o + 3] = size; sm[o + 4] = sm[o + 5] = secs; sm[o + 6] = 0; }
+  function runLater(dt) {
+    for (let o = 0; o < JOBS * 7; o += 7) if (jb[o + 1] && (jb[o] -= dt) <= 0) { const w = jb[o + 1]; jb[o + 1] = 0; if (lib) lib.stage(w, jb[o + 2], jb[o + 3], jb[o + 4], jb[o + 5], jb[o + 6]); }
+    for (let o = 0; o < SM * 7; o += 7) {
+      if (sm[o + 4] <= 0) continue; sm[o + 4] -= dt; if ((sm[o + 6] -= dt) > 0) continue; sm[o + 6] = 0.4 + 0.3 * rnd();
+      const k = sm[o + 4] / sm[o + 5], s = sm[o + 3]; if (k > 0.97) continue;
+      smokePuff(sm[o] + (rnd() - 0.5) * s * 1.2, sm[o + 1], sm[o + 2] + (rnd() - 0.5) * s * 1.2, s * (0.5 + 0.5 * k), 0.62 + 0.2 * k, 2.4, 2);
+    }
+  }
+
   // A salvo landing in a single tick is started over the next few frames (EX_FRAME blasts per frame):
   // forty simultaneous explosions become a ripple a tenth of a second long instead of one long frame.
+  const MATTER = { earth: 1, concrete: 2, metal: 3 }, last = new Float64Array(4);      // what was hit; the latest blast (see debrisBurst)
   const EX_FRAME = 6, EX_MAX = 64, exq = new Float32Array(EX_MAX * 5), exs = new Int32Array(3);   // exs: head, queued, started this frame
-  function explosion(x, y, z, size, kind) {
+  function explosion(x, y, z, size, kind, target) {
     if (disposed || !ok(x, y, z)) return;
     size = +size > 0 ? Math.min(+size, 24) : 1;
-    const code = kind === 'air' ? 1 : (typeof kind === 'string' && kind.indexOf('big') >= 0) ? 2 : 0;
+    const code = (kind === 'air' ? 1 : (typeof kind === 'string' && kind.indexOf('big') >= 0) ? 2 : 0) + 4 * (MATTER[target] || 0);
+    last[0] = x; last[1] = z; last[2] = size; last[3] = st[TIME];
     if (!seen(x, y + size, z, 14 + size * 3, WIDE)) {
       // out of sight: only the mark it leaves on the ground
       addShake(x, y, z, 0.1 * Math.pow(size, 1.15));
-      if (size >= 1.4 && code !== 1 && y - groundAt(x, z) < 1.3 + size * 0.3 && groundAt(x, z) > waterY) { const sr = 1.3 * Math.pow(size, 0.88); decals.spawn(D_SCORCH, true, x, z, sr, sr, 0.04, (55 + 30 * rnd()) * tier.life, rnd() * TAU, 0.02, 0.017, 0.015, 0.86, DRAPE, 2 + size * 0.6, 0); }
+      if (size >= 1.4 && (code & 3) !== 1 && y - groundAt(x, z) < 1.3 + size * 0.3 && groundAt(x, z) > waterY) mark(x, z, 1.0 * Math.pow(size, 0.88), size, size >= 2.2 && size < 8 && code < 8);
       return;
     }
     if (size >= 0.8) {
@@ -395,14 +443,15 @@ export function createFx(scene, world, quality) {
     explode(x, y, z, size, code);
   }
   function explode(x, y, z, size, code) {
-    if (lib) { lib.explode(x, y, z, size, code); return; }
+    if (lib) { lib.explode(x, y, z, size, code & 3, code >> 2); return; }
+    code &= 3;
     const air = code === 1;
     const big = !air && (code === 2 || size >= 11);
     const g = groundAt(x, z), wet = g < waterY, surf = wet ? waterY : g;
     if (!air && y < surf + 0.05) y = surf + 0.05;
     const onGround = !air && y - surf < 1.3 + size * 0.3;
     if (size < 0.8) { smallHit(x, y, z, size, onGround, surf, wet); return; }
-    const R = 0.82 * Math.pow(size, 0.9), tau = 0.62 + 0.2 * Math.pow(size, 0.62);
+    const R = 0.98 * Math.pow(size, 0.9), tau = 0.62 + 0.2 * Math.pow(size, 0.62);
     const LIFE = tier.life, p08 = Math.pow(size, 0.8), sq = Math.sqrt(size);
     const cy = y + (onGround ? R * 0.32 : 0);
 
@@ -478,9 +527,7 @@ export function createFx(scene, world, quality) {
             dirtCol.r, dirtCol.g, dirtCol.b, 0.95, 0, 0, 1.2, 0, rnd() * TAU, 0);
         }
         // --- marks on the ground ----------------------------------------------------------
-        const sr = R * 1.6 * (0.9 + 0.25 * rnd());
-        decals.spawn(D_DUST, true, x, z, sr * 1.9, sr * 1.9, 0.1, (40 + 25 * rnd()) * LIFE, rnd() * TAU, dustCol.r * 1.15, dustCol.g * 1.12, dustCol.b * 1.08, 0.3, DRAPE, 0, 0);
-        decals.spawn(D_SCORCH, true, x, z, sr, sr, 0.04, (55 + 30 * rnd()) * LIFE, rnd() * TAU, 0.02, 0.017, 0.015, 0.88, DRAPE, 2.5 + size * 0.9, 0);
+        mark(x, z, R, size, size >= 2.2 && size < 8);
       }
       if (wet) decals.spawn(D_SHOCK, false, x, z, R * 1.2, R * (5.4 + size * 0.12), 0, 0.3 * tau + 0.1, rnd() * TAU, 0.8, 0.86, 0.9, 0.22, waterY + 0.03, 0, 0);
       else decals.spawn(D_SHOCK, false, x, z, R * 1.2, R * (5.4 + size * 0.12), 0, 0.3 * tau + 0.1, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.3, DRAPE, 0, 0);
@@ -820,8 +867,10 @@ export function createFx(scene, world, quality) {
 
   function dust(x, y, z, size, colorHex) {
     if (disposed || !ok(x, y, z)) return;
+    size = pos(size, 20, 1);
+    if (size > 1.2 && size < 2.4 && size !== 1.6 && size !== 1.4) track(x, z, size);      // (1.6 is the builder's dust, 1.4 a soldier who falls)
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
-    size = pos(size, 20, 1); if (!seen(x, y, z, 6 + size * 2, size > 2.4 ? WIDE : FINE)) return;
+    if (!seen(x, y, z, 6 + size * 2, size > 2.4 ? WIDE : FINE)) return;
     let r = dustCol.r, g = dustCol.g, b = dustCol.b;
     if (colorHex !== undefined && colorHex !== null) { _c.setHex(colorHex); r = _c.r; g = _c.g; b = _c.b; }
     const gh = groundAt(x, z); if (gh < waterY - 0.05) return; if (y < gh) y = gh;
@@ -836,17 +885,49 @@ export function createFx(scene, world, quality) {
     }
   }
 
+  // colour and amount tell what broke: pale and many is a building, dark a vehicle. A building goes down in stages after the
+  // first blast (its size is that of the explosion just before, at the same place); a wreck keeps smoking.
   function debrisBurst(x, y, z, n, colorHex, power) {
     if (disposed || !ok(x, y, z)) return;
-    if (!seen(x, y, z, 25, WIDE)) return;
     n = Math.max(0, Math.min(60, n | 0)); power = pos(power, 40, 8);
     _c.setHex(colorHex === undefined || colorHex === null ? 0x4a4a44 : colorHex);
-    const k = Math.min(1, 0.45 + 0.55 * dens()), m = Math.max(1, Math.round(n * k));
-    let smoking = Math.min(6, 2 + (m >> 2));
-    for (let i = 0; i < m; i++) {
-      const sh = 0.55 + 0.6 * rnd(), hot = rnd() < 0.4;
-      chunk(x, y, z, power * 0.3, power * 1.05, 0.2, 0.15, 0.55, _c.r * sh, _c.g * sh, _c.b * sh, 3.4 + rnd() * 3.2, hot ? 0.9 + rnd() * 0.4 : 0, smoking-- > 0 ? trailKindIdx.debris + 1 : 0);
+    const stone = _c.r + _c.g + _c.b > 0.35, gy = groundAt(x, z), low = y - gy < 4 && gy > waterY - 0.05;
+    if (low && n >= 5) {
+      const mine = st[TIME] - last[3] < 0.2 && Math.abs(last[0] - x) + Math.abs(last[1] - z) < 1, big = mine ? last[2] : 8;
+      if (stone && n >= 18) {
+        const F = Math.min(9, Math.max(3, (big - 5) * 1.25));          // about half the building's side
+        smoulder(x, gy + 0.6, z, Math.min(3.4, 1.5 + F * 0.22), 75);
+        if (seen(x, y, z, 30, WIDE)) {
+          for (let i = 0; i < 4; i++) { const a = rnd() * TAU, o = F * (0.15 + 0.45 * rnd()); later(0.18 + 0.3 * i + 0.15 * rnd(), 1, x + Math.cos(a) * o, gy + 1.2 + 2.4 * rnd(), z + Math.sin(a) * o, F, i); }
+          later(0.55, 2, x, gy, z, F, 0); later(1.25, 2, x, gy, z, F, 1); later(2.1, 3, x, gy, z, F, 0); later(2.75, 2, x, gy, z, F * 1.15, 2);
+        }
+      } else if (!stone) smoulder(x, gy + 0.5, z, 1.25, 48);
     }
+    if (!seen(x, y, z, 25, WIDE)) return;
+    const k = Math.min(1, 0.45 + 0.55 * dens()), m = Math.max(1, Math.round(n * k));
+    let smoking = Math.min(5, 2 + (m >> 2));
+    for (let i = 0; i < m; i++) shard(x, y, z, power, stone, smoking-- > 0);
+  }
+  // one piece: a slab of concrete or a bent plate of metal, in the colour set in _c
+  function shard(x, y, z, power, stone, smoking) {
+    dirHemi(0.2);
+    const sp = power * (0.3 + 0.75 * rnd()), sh = 0.55 + 0.6 * rnd(), q = rnd(), s = stone ? 0.22 + 0.6 * q * q : 0.2 + 0.42 * q, hot = !stone && rnd() < 0.6 ? 0.9 + rnd() * 0.4 : 0;
+    const tid = smoking ? ribbons.begin(trailKindIdx.debris, 14) : -1;
+    debris.spawn(x + D[0] * 0.3, y + D[1] * 0.3, z + D[2] * 0.3, D[0] * sp, D[1] * sp, D[2] * sp, s * (0.7 + rnd() * 0.9), stone ? s * (0.45 + rnd() * 0.5) : s * 0.16, s * (0.7 + rnd() * 0.7), _c.r * sh, _c.g * sh, _c.b * sh, 3.8 + rnd() * 3.6, hot, tid, 0.9 + rnd() * 0.9);
+  }
+  function bits(x, y, z, n, stone, power) {
+    if (stone) _c.setRGB(0.3, 0.27, 0.23); else _c.setRGB(0.05, 0.05, 0.045);
+    for (let i = cnt(n); i > 0; i--) shard(x, y, z, power, stone, false);
+  }
+
+  // Welding on a building site: call it about ten times a second while the arc burns (a second or two, then a pause)
+  function weld(x, y, z) {
+    if (disposed || !ok(x, y, z) || !seen(x, y, z, 6, FINE)) return;
+    const f = 0.5 + 0.5 * rnd();
+    glow(x, y, z, 0.2, 0.9, 0.96, 1, 13 * f, 0.09, 1.2, 0, 24); glow(x, y, z, 1.1, 0.42, 0.62, 1, 0.7 * f, 0.13, 1.4, 0);
+    for (let i = cnt(5 * f + 1); i > 0; i--) { dirSphere(); const sp = 1.5 + 3.5 * rnd(); streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp * 0.7 + 0.8, D[2] * sp, rnd() * 0.08, 0.35 + 0.55 * rnd(), 0.6, -11, 0.018 + 0.01 * rnd(), 0.05, 1, 0.9, 0.72, 1, 1.15, 0); }
+    if (rnd() < 0.12) smokePuff(x, y + 0.2, z, 0.5, 0.15, 1.2, 1.2);
+    flashKeep(x, y, z, 0.6, 0.78, 1, 1.1 * f, 6, 0.08, 7 * f);
   }
 
   function ring(x, y, z, r, colorHex, life) {
@@ -868,22 +949,25 @@ export function createFx(scene, world, quality) {
     }
   }
 
-  function trail(kind) {
+  // team: 0 ours, 1 the enemy's; left out, the types only one side flies are told by themselves
+  const SIDE_OF = { interceptor: 1, jet: 1, ballistic: 2, drone: 2 };
+  function trail(kind, team) {
     if (disposed) return { add() {}, end() {} };
-    return new Trail(trailKindIdx[kind] === undefined ? 'missile' : kind);
+    if (trailKindIdx[kind] === undefined) kind = 'missile';
+    return new Trail(kind, team === 0 ? 1 : team === 1 ? 2 : SIDE_OF[kind] || 0);
   }
   // a missile's trail exists only while the missile is in (or near) the picture: it is cut on the way out and begun anew on the way in
   class Trail {
-    constructor(kind) { this.k = kind; this.h = null; }
+    constructor(kind, side) { this.k = kind; this.s = side; this.h = null; }
     add(x, y, z) {
       if (disposed || !ok(x, y, z)) return;
       if (!seen(x, y, z, 28, WIDE)) { this.end(); return; }
-      (this.h || (this.h = ribbons.handle(this.k))).add(x, y, z);
+      (this.h || (this.h = ribbons.handle(this.k, this.s))).add(x, y, z);
     }
     end() { if (this.h) { this.h.end(); this.h = null; } }
   }
 
-  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere, mark, bits, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
   // ----------------------------------------------------------------------------------------
   // per frame
@@ -924,12 +1008,13 @@ export function createFx(scene, world, quality) {
 
     debris.update(dt);
     updateBeams(dt);
+    runLater(dt);
     // engine glows ride the trail heads
     if (ribbons.activeCount > 0) {
       const T = ribbons.maxTrails;
       for (let i = 0; i < T; i++) {
         if (!ribbons.active[i]) continue;
-        const hg = headGlowByIdx[ribbons.kind[i]];
+        const hg = headGlowByIdx[kindOf(ribbons.kind[i])];
         if (hg && ribbons.headInto(i, head)) {
           const f = 0.86 + 0.28 * rnd();
           const l = lib ? Math.sqrt(head.dx * head.dx + head.dy * head.dy + head.dz * head.dz) : 0;
@@ -943,7 +1028,7 @@ export function createFx(scene, world, quality) {
   }
 
   function rebase(d) {
-    st[TIME] -= d;
+    st[TIME] -= d; for (let o = 4; o < TK * 7; o += 7) tk[o] -= d; last[3] -= d;
     parts.rebase(d); streaks.rebase(d); ribbons.rebase(d); decals.rebase(d);
   }
 
@@ -961,7 +1046,7 @@ export function createFx(scene, world, quality) {
 
   return {
     explosion, intercept, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
-    debris: debrisBurst, ring, wake,
+    debris: debrisBurst, ring, wake, weld,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras

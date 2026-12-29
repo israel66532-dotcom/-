@@ -1,6 +1,6 @@
 // Headless balance / crash test: a simple scripted commander plays every mission.
 // node test/sim.mjs [levels] [seed] [missions] [novice]
-import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS } from '../src/data.js';
+import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS, BLDS } from '../src/data.js';
 const inP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [e, f] = P[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) c = !c; } return c; };
 export function flatWorld(m) {
   const size = m.size || 240, N = size / 2, land = new Uint8Array(N * N), sea = new Uint8Array(N * N), g = m.geo, c = g?.coast, gulf = g && [...g.redSea, [size * .44, size + 9], [size * .4, size + 9]], S = g && [[-9, -9], ...(c[0][0] > size / 2 ? [[c[0][0], -9]] : []), ...c, [-9, size * .73]];
@@ -8,11 +8,15 @@ export function flatWorld(m) {
   return { land, sea, waterY: -.6, heightAt: g ? () => 0 : x => m.sea && x < m.sea.w - 2 ? -3 : 0 };
 }
 // who 'novice': a beginner who acts slowly, builds little, never uses commander powers and only the plainest choices of the economy
+// like a person: buildings go behind the headquarters, away from the enemy, towers and air defence in front; a lost key building is built again
+const spotFor = (s, k, pi, px, pz) => { let ox = px, oz = pz; if (k === 'irondome' && s.m.towns.length) { const t = s.m.towns[pi % s.m.towns.length]; ox = (px + t[0] * 2) / 3; oz = (pz + t[1] * 2) / 3; } const F = s.m.foes.filter(f => Math.hypot(f.x - px, f.z - pz) < 190), fx = F.length ? F.reduce((a, f) => a + f.x, 0) / F.length : px, fz = F.length ? F.reduce((a, f) => a + f.z, 0) / F.length : pz, front = k === 'tower' ? -1 : 1, L = []; for (let i = 0; i < 44; i++) { const a = i * 2.4 + pi, r = 16 + i * .8, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r; L.push([x, z, k === 'irondome' ? i : r * 1.6 - front * Math.hypot(x - fx, z - fz) * .45]); } return L.sort((a, b) => a[2] - b[2]); };
 export function bot(s, who) {
+  s.build1 = (k, pi, px, pz) => { for (const [x, z] of spotFor(s, k, pi, px, pz)) { const e = s.place(k, x, z); if (!e) return true; if (e === 'אין מספיק תקציב') return false; } return false; };
   const slow = who === 'novice'; let next = 0; const plan = ['power', 'supply', 'irondome', 'barracks', 'tower', 'power', 'factory', 'supply', 'irondome', 'dronebase', 'tower', 'power', 'airbase', 'tech', 'power', 'sling', 'irondome', 'arrow', 'power', 'beam', 'tower']; let pi = 0;
   return () => {
     if (s.t < next) return; next = s.t + (slow ? 7 : 1.5); const [px, pz] = s.m.player;
-    if (pi < plan.length) { let k = plan[pi]; if (s.m.ban.includes(k)) { pi++; return; } if (!s.locked(k) && s.money >= (s.pwUse > s.pwGen ? 0 : 0)) { for (let i = 0; i < 40; i++) { let ox = px, oz = pz; if (k === 'irondome' && s.m.towns.length) { const t = s.m.towns[pi % s.m.towns.length]; ox = (px + t[0] * 2) / 3; oz = (pz + t[1] * 2) / 3; } const a = i * 2.4 + pi, r = 14 + i * 1.1; const e = s.place(k, ox + Math.cos(a) * r, oz + Math.sin(a) * r); if (!e) { pi++; break; } if (e === 'אין מספיק תקציב') break; } } }
+    for (const k of ['supply', 'barracks', 'factory']) if (plan.indexOf(k) < pi && !s.ents.some(e => e.k === k && e.team === 0 && !e.dead) && !s.locked(k)) { if (s.money >= BLDS[k].cost) s.build1(k, 3, px, pz); if (k !== 'factory') return; }
+    if (pi < plan.length) { let k = plan[pi]; if (s.m.ban.includes(k)) { pi++; return; } if (!s.locked(k) && s.money >= (s.pwUse > s.pwGen ? 0 : 0)) { { if (s.build1(k, pi, px, pz)) pi++; } } }
     const q = (b, k, max) => { for (const e of s.mine(b)) if (e.q.length < 1 && s.ents.filter(u => u.team === 0 && u.k === k).length < max) s.enqueue(e, k); };
     q('hq', 'd9', 2); q('supply', 'truck', 5); const rich = s.money > 1500 || pi > 8; if (rich) { q('factory', 'merkava', 10); q('barracks', 'spike', 6); q('barracks', 'rifle', 6); q('factory', 'roem', 3); q('dronebase', 'hermes', 2); q('airbase', 'f15', 4); q('factory', 'namer', 3); if (s.up.x === undefined) q('tech', 'ammo', 1); }
     if (s.econ) { const c = k => s.econ.choices.find(q => q.k === k), free = k => c(k).cd <= 0 && !c(k).err; if (free('aid')) s.econCmd('aid'); if (free('bond') && s.money < 1500 && pi < plan.length) s.econCmd('bond'); if (free('repair') && s.econ.sites.some(q => q.state === 'closed')) s.econCmd('repair'); if (!slow && free('reserve')) s.econCmd('reserve');

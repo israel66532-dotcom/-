@@ -6,15 +6,16 @@ import * as THREE from 'three';
 import { RingUpload, GLSL_COMMON, GLSL_VERT, GLSL_TONE } from './fx-core.js';
 
 const STRIDE = 16;
-export const D_SCORCH = 0, D_SHOCK = 1, D_GLOW = 2, D_PULSE = 3, D_FOAM = 4, D_DUST = 5;
+export const D_SCORCH = 0, D_SHOCK = 1, D_GLOW = 2, D_PULSE = 3, D_FOAM = 4, D_DUST = 5, D_TRACK = 6;
 
 const VERT = /* glsl */`
 attribute vec4 aD0;   // x, z, radius at birth, radius at death
 attribute vec4 aD1;   // birth, life, rotation, type
 attribute vec4 aD2;   // colour, strength
 attribute vec4 aD3;   // flat height (or < -9000: drape on terrain), seed, p1, p2
-uniform vec2 uRingN; uniform vec2 uRingC;
+uniform vec3 uRingN; uniform vec3 uRingC;
 varying vec2 vL;
+flat varying vec2 vRot;
 varying vec3 vLight;
 varying float vFog;
 flat varying vec4 vCol;
@@ -30,21 +31,24 @@ void main() {
   float rad = mix(aD0.z, aD0.w, grow);
   vec2 l = position.xy;
   float cs = cos(aD1.z), sn = sin(aD1.z);
-  vec2 rl = vec2(cs * l.x - sn * l.y, sn * l.x + cs * l.y) * rad;
+  vec2 lw = aD1.w > 5.5 ? l * vec2(aD3.z, 1.0) : l;       // track scars: a strip, p1 = width / length
+  vec2 rl = vec2(cs * lw.x - sn * lw.y, sn * lw.x + cs * lw.y) * rad;
   vec3 P = vec3(aD0.x + rl.x, 0.0, aD0.y + rl.y);
   P.y = (aD3.x > -9000.0 ? aD3.x : max(groundH(P.xz), uWaterY)) + 0.045;
   vec4 mv = viewMatrix * vec4(P, 1.0);
-  mv.xyz *= 1.0 - 0.14 / max(length(mv.xyz), 1.0);        // slide a touch towards the eye: no z-fighting, no visible parallax
+  float id = float(gl_InstanceID);
+  // slide towards the eye: no z-fighting, no visible parallax. Marks that stay slide further, over kerbs, slabs and yards
+  mv.xyz *= 1.0 - (id < uRingN.x + uRingN.y ? 0.36 : 0.14) / max(length(mv.xyz), 1.0);
   gl_Position = projectionMatrix * mv;
 
-  float id = float(gl_InstanceID);
   float rs = 0.0, rn = uRingN.x, rc = uRingC.x;
-  if (id >= uRingN.x) { rs = uRingN.x; rn = uRingN.y; rc = uRingC.y; }
+  if (id >= uRingN.x + uRingN.y) { rs = uRingN.x + uRingN.y; rn = uRingN.z; rc = uRingC.z; }
+  else if (id >= uRingN.x) { rs = uRingN.x; rn = uRingN.y; rc = uRingC.y; }
   float press = clamp(mod(id - rs - rc + rn, rn) / (rn * 0.12), 0.0, 1.0);
 
   vec3 fl, fd; flashLight(P + vec3(0.0, 0.5, 0.0), fl, fd);
   vLight = mix(uAmbGnd, uAmbSky, 0.85) + uSunCol * max(uSunDir.y, 0.0) + fl * 0.6;
-  vL = l;
+  vL = l; vRot = vec2(cs, sn);
   vFog = fogFactor(-mv.z);
   vCol = aD2;
   vP = vec4(t, age, aD3.y, aD1.w);
@@ -58,6 +62,7 @@ uniform highp sampler3D uNoise;
 uniform highp sampler2DArray uBookA;
 #endif
 varying vec2 vL;
+flat varying vec2 vRot;
 varying vec3 vLight;
 varying float vFog;
 flat varying vec4 vCol;
@@ -66,33 +71,47 @@ flat varying vec4 vQ;
 
 void main() {
   vec2 l = vL; float r2 = dot(l, l);
-  if (r2 >= 1.0) discard;
+  if (r2 >= 1.0 && vP.w < 5.5) discard;
   float r = sqrt(r2), t = vP.x, age = vP.y, seed = vP.z, type = vP.w, env = vQ.w;
   vec3 rgb = vec3(0.0); float alpha = 0.0;
   float efog = 1.0 - vFog;
   if (type < 0.5) {
-    // ---- scorch: soot blasted outwards in rays, embers dying in the middle ----
-    vec4 n = texture(uNoise, vec3(l * 0.42 + seed * vec2(3.1, 7.7), seed * 3.0));
-    vec4 n2 = texture(uNoise, vec3(l * 1.25 + seed * vec2(5.3, 1.9), seed * 7.0));
+    // ---- burn mark: soot blasted outwards in rays, a pale apron of thrown soil around it, embers dying in the
+    //      middle, and (p2 > 0) the crater itself: a dug bowl with a raised rim, lit by the sun ----
+    float q = r * 1.55;                                          // the soot fills the inner two thirds, the apron the rest
+    vec4 n = texture(uNoise, vec3(l * 0.65 + seed * vec2(3.1, 7.7), seed * 3.0));
+    vec4 n2 = texture(uNoise, vec3(l * 1.9 + seed * vec2(5.3, 1.9), seed * 7.0));
     float ang = atan(l.y, l.x) * 0.159155;
-    float rays = texture(uNoise, vec3(ang * 3.0, r * 0.22 + seed, seed * 5.0)).a;
-    float rays2 = texture(uNoise, vec3(ang * 7.0, r * 0.1 + seed * 2.0, seed * 9.0)).a;
-    float edge = r + (n.a - 0.5) * 0.36 + ((rays - 0.5) * 0.62 + (rays2 - 0.5) * 0.3) * smoothstep(0.1, 0.7, r);
-    float soot = 1.0 - smoothstep(0.3, 0.98, edge);
-    soot *= 0.62 + 0.38 * n2.r;
+    float rays = texture(uNoise, vec3(ang * 3.0, q * 0.22 + seed, seed * 5.0)).a;
+    float edge = q + (n.a - 0.5) * 0.36 + (rays - 0.5) * 0.8 * smoothstep(0.1, 0.7, q);
+    float soot = (1.0 - smoothstep(vQ.z > 0.01 ? 0.5 : 0.3, vQ.z > 0.01 ? 1.12 : 0.98, edge)) * (0.62 + 0.38 * n2.r);
 #ifdef FX_SCORCH
-    float mark = texture(uBookA, vec3(l * 0.55 + 0.5, FX_SCORCH + floor(seed * 2.999))).b;       // library burn mark, broken up by the noise
+    float mark = texture(uBookA, vec3(clamp(l * 0.85 + 0.5, 0.0, 1.0), FX_SCORCH + floor(seed * 2.999))).b;       // library burn mark, broken up by the noise
     soot = soot * 0.62 + clamp(mark * (0.6 + 0.8 * n.a), 0.0, 1.0) * 0.55;
 #endif
-    soot *= 1.0 - smoothstep(0.82, 1.0, r);
-    float fin = smoothstep(0.0, 0.35, age), fout = 1.0 - smoothstep(0.82, 1.0, t);
-    alpha = soot * vCol.a * fin * fout * env;
-    vec3 col = vCol.rgb * vLight;
-    rgb = mix(col, uFogCol, vFog) * alpha;
+    soot = min(soot * (vQ.z > 0.01 ? 1.45 : 1.0), 1.0) * vCol.a * (1.0 - smoothstep(0.66, 0.95, r));
+    float apron = (1.0 - smoothstep(0.35, 1.0, r + (n.a - 0.5) * 0.3 + (rays - 0.5) * 0.9 * r)) * (0.4 + 0.6 * n.r) * 0.24 * vQ.z;
+    float fin = smoothstep(0.0, 0.35, age), fout = 1.0 - smoothstep(0.82, 1.0, t), k = fin * fout * env;
+    vec3 soil = mix(vCol.rgb, vec3(dot(vCol.rgb, vec3(0.33))), 0.45) * uView.z;
+    alpha = soot + apron * (1.0 - soot);
+    vec3 col = (vec3(0.02, 0.017, 0.015) * soot + soil * 0.8 * apron * (1.0 - soot)) * vLight;
+    if (vQ.z > 0.01) {
+      float cr = r / (0.25 * vQ.z) + (n.a - 0.5) * 0.5 + (rays - 0.5) * 0.35, rim = exp(-(cr - 1.0) * (cr - 1.0) * 16.0);
+      float bowl = 1.0 - smoothstep(0.7, 1.05, cr), m = max(bowl * 0.95, rim * 0.5);
+      // slope of the dug ground along the radius: falls into the bowl, climbs to the rim, runs off outside
+      float sl = cr < 1.0 ? -1.1 * smoothstep(0.1, 0.75, cr) : 0.9 * exp(-(cr - 1.0) * 3.0);
+      vec2 dw = l / max(r, 1e-3); dw = vec2(vRot.x * dw.x - vRot.y * dw.y, vRot.y * dw.x + vRot.x * dw.y);
+      vec3 N = normalize(vec3(dw.x * sl + (n2.g - 0.5) * 1.2, 1.0, dw.y * sl + (n2.b - 0.5) * 1.2));
+      float sh = 0.35 + 0.65 * clamp(dot(N, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.9);
+      vec3 dug = soil * mix(0.5, 0.13, bowl) * (0.7 + 0.6 * n2.r) * vLight * sh;
+      col = mix(col, dug, m); alpha = mix(alpha, 1.0, m);
+    }
+    alpha *= k;
+    rgb = mix(col * k, uFogCol * alpha, vFog);
     float hotT = vQ.y > 0.0 ? max(0.0, 1.0 - age / vQ.y) : 0.0;
     if (hotT > 0.0) {
       float spots = smoothstep(0.5, 0.2, n2.r) * (0.4 + 0.6 * n.a);
-      float core = 1.0 - smoothstep(0.1, 0.72, r);
+      float core = 1.0 - smoothstep(0.1, 0.72, q);
       float fl = 0.8 + 0.2 * sin(age * 7.0 + n.a * 30.0);
       float T = hotT * hotT * (spots * 0.9 + core * 0.25) * core * fl;
       rgb += fireRamp(T * 0.95) * (0.9 * fout * env * efog * uGain);
@@ -100,9 +119,9 @@ void main() {
   } else if (type < 1.5) {
     // ---- shock ring: a thin pressure front skimming dust off the ground ----
     vec4 n = texture(uNoise, vec3(l * (1.5 + vQ.x * 0.1) + seed * 9.0, seed * 3.0 + age * 0.3));
-    float x = (r - 0.86) / 0.075;
-    float br = smoothstep(t * 0.7, t * 0.7 + 0.45, n.r * 0.85 + n.a * 0.55);      // the ring tears apart as it spreads
-    float I = exp(-x * x) * (0.3 + 1.2 * n.a) * br;
+    float x = (r - 0.84) / 0.1;
+    float br = smoothstep(t * 0.6 + 0.22, t * 0.6 + 0.75, n.r * 0.85 + n.a * 0.55);      // the ring tears apart as it spreads
+    float I = exp(-x * x) * (0.1 + 1.6 * n.a) * br;
     float fade = pow(1.0 - t, 1.6) * smoothstep(0.0, 0.08, t);
     alpha = I * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
@@ -139,6 +158,16 @@ void main() {
     float fade = pow(1.0 - t, 1.3) * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.8, 1.0, r));
     alpha = d * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
+  } else if (type > 5.5) {
+    // ---- track scar: two strips of torn soil with the print of the links across them ----
+    vec2 w = vec2(l.x * vQ.y, l.y) * vQ.x;                       // world units across and along
+    float hw = vQ.y * vQ.x, x = abs(w.x) / hw;
+    vec4 n = texture(uNoise, vec3(w * 0.09 + seed * vec2(3.7, 1.3), seed * 5.0));
+    float strip = smoothstep(0.36, 0.46, x + (n.a - 0.5) * 0.08) * (1.0 - smoothstep(0.86, 0.98, x + (n.a - 0.5) * 0.1));
+    float link = 0.72 + 0.28 * sin(w.y * 14.0) * (1.0 - smoothstep(0.02, 0.05, fwidth(w.y)));
+    float ends = 1.0 - smoothstep(0.86, 1.0, abs(l.y));
+    alpha = strip * link * (0.45 + 0.75 * n.r) * ends * vCol.a * smoothstep(0.0, 0.5, age) * env;
+    rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
   } else {
     // ---- dust stain / ejecta apron ----
     vec4 n = texture(uNoise, vec3(l * 0.5 + seed * vec2(1.7, 6.1), seed * 4.0));
@@ -158,15 +187,15 @@ void main() {
 
 export class Decals {
   constructor(tier, common, renderOrder, scorchLayer) {
-    const L = tier.decalLong, S = tier.decalShort, n = this.count = L + S;
+    const L = tier.decalLong, T = tier.decalTrack, S = tier.decalShort, n = this.count = L + T + S;
     this.array = new Float32Array(n * STRIDE);
     for (let i = 0; i < n; i++) { this.array[i * STRIDE + 4] = -1e6; this.array[i * STRIDE + 5] = 1; }
     const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
     ib.setUsage(THREE.DynamicDrawUsage);
-    this.rings = [new RingUpload(ib, STRIDE, 0, L), new RingUpload(ib, STRIDE, L, S)];
-    ib.onUpload(() => { this.rings[0].uploaded(); this.rings[1].uploaded(); });
+    this.rings = [new RingUpload(ib, STRIDE, 0, L), new RingUpload(ib, STRIDE, L + T, S), new RingUpload(ib, STRIDE, L, T)];   // marks, pulses, tracks
+    ib.onUpload(() => { for (const q of this.rings) q.uploaded(); });
 
-    const G = 10, nv = (G + 1) * (G + 1), pos = new Float32Array(nv * 3), idx = new Uint16Array(G * G * 6);
+    const G = tier.decalGrid, nv = (G + 1) * (G + 1), pos = new Float32Array(nv * 3), idx = new Uint16Array(G * G * 6);
     for (let j = 0, k = 0; j <= G; j++) for (let i = 0; i <= G; i++, k += 3) { pos[k] = i / G * 2 - 1; pos[k + 1] = j / G * 2 - 1; }
     for (let j = 0, k = 0; j < G; j++) for (let i = 0; i < G; i++, k += 6) {
       const a = j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1;
@@ -178,9 +207,9 @@ export class Decals {
     const names = ['aD0', 'aD1', 'aD2', 'aD3'];
     for (let i = 0; i < 4; i++) geo.setAttribute(names[i], new THREE.InterleavedBufferAttribute(ib, 4, i * 4));
     geo.instanceCount = n;
-    this.uRingC = new THREE.Vector2();
+    this.uRingC = new THREE.Vector3();
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { ...common, uRingN: { value: new THREE.Vector2(L, S) }, uRingC: { value: this.uRingC } },
+      uniforms: { ...common, uRingN: { value: new THREE.Vector3(L, T, S) }, uRingC: { value: this.uRingC } },
       defines: { NFL: tier.nfl, ...(scorchLayer >= 0 ? { FX_SCORCH: scorchLayer.toFixed(1) } : {}) },
       vertexShader: GLSL_COMMON + GLSL_VERT + VERT,
       fragmentShader: GLSL_COMMON + FRAG,
@@ -192,9 +221,10 @@ export class Decals {
     this.time = 0; this.seedState = 0.71;
   }
 
-  // long: true for marks that stay (scorch), false for transient pulses
+  // long: 0 transient pulses, 1 burn marks and craters, 2 track scars. Marks stay for the whole battle; when a ring is full
+  // its oldest marks fade out ahead of the new ones
   spawn(type, long, x, z, r0, r1, delay, life, rot, r, g, b, strength, flatY, p1, p2) {
-    const o = this.rings[long ? 0 : 1].alloc() * STRIDE, A = this.array;
+    const o = this.rings[long === 2 ? 2 : long ? 0 : 1].alloc() * STRIDE, A = this.array;
     let s = this.seedState + 0.6180339887; if (s >= 1) s -= 1; this.seedState = s;
     A[o] = x; A[o + 1] = z; A[o + 2] = r0; A[o + 3] = r1;
     A[o + 4] = this.time + delay; A[o + 5] = life; A[o + 6] = rot; A[o + 7] = type;
@@ -204,15 +234,15 @@ export class Decals {
 
   flush() {
     this.ib.updateRanges.length = 0;     // see Particles.flush
-    const a = this.rings[0].flush(), b = this.rings[1].flush();
-    if (a || b) this.ib.needsUpdate = true;
-    this.uRingC.set(this.rings[0].cursor, this.rings[1].cursor);
+    const a = this.rings[0].flush(), b = this.rings[1].flush(), c = this.rings[2].flush();
+    if (a || b || c) this.ib.needsUpdate = true;
+    this.uRingC.set(this.rings[0].cursor, this.rings[2].cursor, this.rings[1].cursor);
   }
 
   rebase(dt) {
     const A = this.array;
     for (let i = 4, n = A.length; i < n; i += STRIDE) A[i] = A[i] < -1e5 ? -1e6 : A[i] - dt;
-    this.rings[0].pending = this.rings[0].size; this.rings[1].pending = this.rings[1].size;
+    for (const q of this.rings) q.pending = q.size;
   }
 
   dispose() { this.geo.dispose(); this.mat.dispose(); }

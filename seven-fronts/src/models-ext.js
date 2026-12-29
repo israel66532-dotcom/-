@@ -65,14 +65,15 @@ function texture(bmp, srgb, aniso) {
 }
 /** Decode the three pictures of a model at `size` (0 = as stored). -> { map, normalMap, ormMap } (the last two may be null) */
 export async function decodeTextures(key, size, aniso) {
-  const f = fileOf(key); if (!f) return null;
+  const f = fileOf(key); if (!f) return null; const near = f.header.tex && f.header.tex.near;   // finely painted models: colours one step larger than the tier gives, relief and gloss smaller
+  const half = near ? (!size || size > 1024 ? 1024 : Math.min(512, size)) : 0, fine = !size || size > 512; if (near) size = size ? Math.min(2048, size * 2) : 2048;
   const S = Math.min(size || 4096, f.header.tex && f.header.tex.size || 1024), a = textureBytes(f, 'a'), n = textureBytes(f, 'n'), o = textureBytes(f, 'o');
   if (!a) return null;
-  const [ba, bn, bo] = await Promise.all([bitmap(a, S), n ? bitmap(n, S).catch(() => null) : null, o ? bitmap(o, S).catch(() => null) : null]);   // relief and gloss may be missing, the colours not
+  const [ba, bn, bo] = await Promise.all([bitmap(a, S), n ? bitmap(n, half || S).catch(() => null) : null, o ? bitmap(o, near && !fine ? 256 : half || S).catch(() => null) : null]);   // relief and gloss may be missing, the colours not
   return { map: texture(ba, true, aniso), normalMap: bn ? texture(bn, false, aniso) : null, ormMap: bo ? texture(bo, false, aniso) : null };
 }
 
-const TEX_SIZE = { low: 256, med: 512, high: 1024, ultra: 1024 };
+const TEX_SIZE = { low: 256, med: 512, high: 1024, ultra: 2048 };
 /** Picture store for one renderer and quality tier. Pictures are decoded when a model is first shown; until then a 1x1 picture of
  *  the model's mean colour stands in, so nothing flashes white. */
 export function loadExtModels(renderer, quality, ctx) {
@@ -84,9 +85,9 @@ export function loadExtModels(renderer, quality, ctx) {
   function textures(key, ahead = false) {
     let e = entries.get(key); if (e) { const i = ahead ? -1 : wait.findIndex(w => w.key === key); if (i > 0) wait.unshift(wait.splice(i, 1)[0]); return e; }   // shown now: before what is only prepared
     const f = fileOf(key); if (!f) return null;
-    const mats = new Set(), avg = f.header.avg || [128, 128, 128];
+    const mats = new Set(), avg = f.header.tex && f.header.tex.near && f.header.paint || f.header.avg || [128, 128, 128];
     // alpha 120: the stand-in is painted as well (see sidePaint), a unit is never seen without the colour of its side
-    e = { map: pixel(f.header.side ? [avg[0], avg[1], avg[2], 120] : avg, true), normalMap: flatN, ormMap: flatO, ready: false, failed: false,
+    e = { map: pixel(f.header.side ? [avg[0], avg[1], avg[2], f.header.tex.near ? 240 : 120] : avg, true), normalMap: flatN, ormMap: flatO, ready: false, failed: false,
       bind(m) { mats.add(m); apply(m); }, unbind(m) { mats.delete(m); } };
     const apply = m => { m.map = e.map; m.normalMap = e.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = e.ormMap; };
     entries.set(key, e);

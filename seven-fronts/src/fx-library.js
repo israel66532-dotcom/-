@@ -3,12 +3,12 @@
 // books, mirrored and turned at random, over dust and dirt taken from the same smoke in the colour of the soil.
 import { P_BOOK, P_CLOD } from './fx-particles.js';
 import { S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
-import { D_SCORCH, D_SHOCK, D_GLOW, D_DUST } from './fx-decals.js';
+import { D_SHOCK, D_GLOW } from './fx-decals.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 
 export function makeLibraryFx(c) {
-  const { BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere } = c;
+  const { BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere, mark, bits } = c;
   const LIFE = tier.life;
   const EX = [BOOK.ex0, BOOK.ex2, BOOK.ex1], SM = [BOOK.sm0, BOOK.sm1], FL = [BOOK.fl0, BOOK.fl1];
   // how much smoke is already hanging over the field (area of recent large sprites): the more there is the thinner the
@@ -51,20 +51,29 @@ export function makeLibraryFx(c) {
     }
   }
 
-  function explode(x, y, z, size, code) {
+  // a ring of dust racing outwards along the ground: a broken front with low rolling smoke behind it
+  function dustRing(x, surf, z, R, reach, a, life) {
+    decals.spawn(D_SHOCK, false, x, z, R * 0.8, R * reach, 0, life, rnd() * TAU, dustCol.r * 1.25, dustCol.g * 1.25, dustCol.b * 1.25, a, DRAPE, 0, 0.6);
+  }
+  // target: 0 not told, 1 earth, 2 concrete, 3 metal
+  function explode(x, y, z, size, code, target) {
     const air = code === 1, big = !air && (code === 2 || size >= 11);
     const g = groundAt(x, z), wet = g < waterY, surf = wet ? waterY : g;
     if (!air && y < surf + 0.05) y = surf + 0.05;
     const ground = !air && y - surf < 1.3 + size * 0.3;
     if (size < 0.8) { hit(x, y, z, size, ground, surf, wet); return; }
-    const R = 0.82 * Math.pow(size, 0.88), sq = Math.sqrt(size), k = thin(), fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2));
-    hang[0] += R * R * 4;
+    const R = 1.0 * Math.pow(size, 0.88), sq = Math.sqrt(size), k = thin(), fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2));
+    hang[0] += R * R * 2.8;
+    // what flies: a hit well above the ground met something solid; metal throws sparks and plates, concrete pale dust and blocks
+    const solid = target > 1 || (!air && !target && size < 5 && y - surf > 0.75), stone = target === 2;
     // a shell bursting on soil is a flash and a fountain of earth; fuel and ammunition make the rolling fireball
     const fuel = size >= 3 || air, H = R * (fuel ? 1.95 : 1.35), cy = ground ? surf + H * 0.5 : y;
     const dur = (fuel ? 1.45 + 0.42 * sq : 0.95 + 0.2 * sq);
 
-    glow(x, cy, z, R * 2.6 / (1 + R * 0.05), 1, 0.8, 0.5, 9 * fk, 0.07 + 0.005 * size, 2.2, 0, 40);
-    flash(x, cy + R * 0.5, z, 1, 0.62, 0.3, (2.2 * sq + 1) * fk, 6 + R * 6, 0.02, 0.16 + 0.04 * sq, 22 * R * R * fk, 0);
+    // the core: white for a blink, then a small yellow heart that the fire takes over
+    glow(x, cy, z, R * 2.6 / (1 + R * 0.05), 1, 0.8, 0.5, 11 * fk, 0.08 + 0.005 * size, 2.2, 0, 40);
+    glow(x, cy - H * 0.12, z, R * 0.85 / (1 + R * 0.04), 1, 0.84, 0.56, 7 * fk, 0.2 + 0.03 * sq, 1.5, 0.02, 14);
+    flash(x, cy + R * 0.5, z, 1, 0.62, 0.3, (2.2 * sq + 1) * fk, 6 + R * 6, 0.02, 0.17 + 0.04 * sq, 30 * R * R * fk / (1 + size * 0.05), 0);
     if (fuel) flash(x, cy + R * 0.7, z, 1, 0.45, 0.15, 0.8 * sq * fk, 5 + R * 4, 0.08, 0.35 * dur, 4 * R * R, 0.05);
     addShake(x, y, z, 0.1 * Math.pow(size, 1.15) * (air ? 0.5 : 1));
 
@@ -86,20 +95,18 @@ export function makeLibraryFx(c) {
       sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (4.6 + 2.6 * rnd() + 0.9 * sq) * LIFE, R * 0.95, R * (1.9 + 0.8 * rnd()), 0.9, 0.8 + 0.7 * rnd(),
         t, t * 0.97, t * 0.94, 0.95 * k, 0, 0, 0);
     }
-    sparks(x, cy, z, Math.min(40, cnt(5 + 3.4 * size)), (13 + 5 * rnd()) * Math.pow(size, 0.34), ground ? 0.05 : -1, size, S_SPARK, 0.7);
+    sparks(x, cy, z, Math.min(44, cnt((5 + 3.4 * size) * (solid && !stone ? 1.8 : 1))), (14 + 5 * rnd()) * Math.pow(size, 0.34), ground ? 0.05 : -1, size, S_SPARK, 0.7);
 
     if (ground && wet) { splash(x, surf, z, R * 1.5); splashSmoke(x, surf, z, R * 1.5); }
     else if (ground) {
       // earth: a burst of soil-coloured smoke, clods, a low skirt of dust
-      const e = fuel ? 0.85 : 1.25, t = 0.75 + 0.3 * rnd();
-      sheet(BOOK.ex1, x, surf + R * e * 0.55, z, 0, 1.6 * R, 0, 0, (1.3 + 0.35 * sq) * LIFE, R * e * 1.25, R * e * 1.5, 2, 0.3, dustCol.r * t * 0.8, dustCol.g * t * 0.78, dustCol.b * t * 0.75, 0.75 * (0.5 + 0.5 * k), -1, 0, 0);
-      dirtSpray(x, surf, z, R, size < 1.6 ? 1 : 2, 0.9);
+      const e = solid ? 0.8 : fuel ? 0.85 : 1.25, t = 0.75 + 0.3 * rnd();
+      sheet(BOOK.ex1, x, surf + R * e * 0.55, z, 0, 1.6 * R, 0, 0, (1.3 + 0.35 * sq) * LIFE, R * e * 1.25, R * e * 1.5, 2, 0.3, dustCol.r * t * (stone ? 1.15 : 0.8), dustCol.g * t * (stone ? 1.2 : 0.78), dustCol.b * t * (stone ? 1.35 : 0.75), 0.75 * (0.5 + 0.5 * k), -1, 0, 0);
+      if (solid) bits(x, cy, z, stone ? 5 + size : 3 + size * 0.6, stone, 6 + 1.6 * sq); else dirtSpray(x, surf, z, R, size < 1.6 ? 1 : 2, 0.9);
       skirt(x, surf, z, R, Math.max(2, cnt((3 + 0.5 * size) * k)), 0.7 * k, (1.3 + 0.3 * sq) * LIFE, 0, 0);
-      const sr = R * 1.6 * (0.9 + 0.25 * rnd());
-      decals.spawn(D_DUST, true, x, z, sr * 1.9, sr * 1.9, 0.1, (40 + 25 * rnd()) * LIFE, rnd() * TAU, dustCol.r * 1.1, dustCol.g * 1.08, dustCol.b * 1.05, 0.26, DRAPE, 0, 0);
-      decals.spawn(D_SCORCH, true, x, z, sr, sr, 0.04, (55 + 30 * rnd()) * LIFE, rnd() * TAU, 0.02, 0.017, 0.015, 0.86, DRAPE, 2 + size * 0.6, 0);
-      if (size >= 3) decals.spawn(D_SHOCK, false, x, z, R * 1.2, R * 4.0, 0, 0.32 + 0.03 * size, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.2, DRAPE, 0, 1);
-      decals.spawn(D_GLOW, false, x, z, R * 4, R * 4, 0, 0.35 * dur, 0, 1, 0.56, 0.24, 0.3 * fk, DRAPE, 2.2, 0);
+      mark(x, z, R, size, !solid && size >= 2.2 && size < 8);
+      if (size >= 1.5) dustRing(x, surf, z, R, 3.6, 0.42, 0.36 + 0.035 * size);
+      decals.spawn(D_GLOW, false, x, z, R * 4.2, R * 4.2, 0, 0.2 + 0.18 * dur, 0, 1, 0.6, 0.28, 0.6 * fk, DRAPE, 2.4, 0);
     }
     if (size >= 2.5) {
       const n = Math.min(6, cnt(0.8 + size * 0.45));
@@ -122,13 +129,33 @@ export function makeLibraryFx(c) {
   }
 
   function hit(x, y, z, size, ground, surf, wet) {
-    const s = 0.4 + size;
+    const s = 0.55 + size * 1.25;
     glow(x, y, z, 0.35 + s * 0.35, 1, 0.82, 0.55, 7, 0.05, 2.5, 0, 30);
     sparks(x, y, z, cnt(2 + size * 4), 8, ground ? 0.1 : -1, size, S_SPARK, 0.5);
     if (ground && wet) { splash(x, surf, z, 0.5 + size); return; }
     puff(x, y, z, s * 0.75, ground, 0.6);
     flash(x, y + 0.3, z, 1, 0.7, 0.4, 0.8, 3 + s * 2, 0.01, 0.05, 6 * size, 0);
   }
+  // The fall of a large building, called over about three seconds after the first blast. F: about half its side.
+  // 1: something inside goes up. 2: a wave of dust rolls out from under the walls. 3: the roof comes down.
+  function stage(what, x, y, z, F, q) {
+    const surf = groundAt(x, z), k = thin(), wet = surf < waterY; if (wet) return;
+    if (what === 1) { explode(x, y, z, 1.7 + F * 0.16 + rnd(), 0, 2); return; }
+    const last = what === 3, R = F * (last ? 0.62 : 0.5 + 0.07 * q), n = Math.max(5, cnt((last ? 11 : 8) * (0.45 + 0.55 * k))), o = rnd() * TAU, life = (last ? 4.4 : 3.2) * LIFE;
+    hang[0] += F * F * 0.6;
+    for (let i = 0; i < n; i++) {
+      // from the edge of the footprint outwards, low, turning over as it slows down
+      const w = o + (i + 0.6 * rnd()) / n * TAU, sp = F * (0.75 + 0.5 * rnd()) * (last ? 2.1 : 1.5), t = 0.8 + 0.25 * rnd();
+      sheet(SM[i & 1], x + Math.cos(w) * F * 0.7, surf + R * 0.38, z + Math.sin(w) * F * 0.7, Math.cos(w) * sp, 0.6, Math.sin(w) * sp, 0.12 * rnd(), life * (0.8 + 0.4 * rnd()), R * 0.5, R * (1.15 + 0.4 * rnd()), 1.5, 0.25,
+        dustCol.r * t * 1.6, dustCol.g * t * 1.7, dustCol.b * t * 1.9, 0.9 * (0.75 + 0.25 * k), -1, 0, 0);
+    }
+    dustRing(x, surf, z, F * 0.9, last ? 2.9 : 2.1, last ? 0.4 : 0.22, last ? 0.9 : 0.7);
+    if (!last) return;
+    for (let i = 0; i < 2; i++) sheet(SM[i], x + (rnd() - 0.5) * F, surf + F * 0.35, z + (rnd() - 0.5) * F, 0, F * 0.55, 0, 0.08 * i, life * 1.15, F * 0.6, F * (1.05 + 0.3 * rnd()), 1.1, 0.5, dustCol.r * 1.35, dustCol.g * 1.42, dustCol.b * 1.55, 0.85 * (0.75 + 0.25 * k), -1, 0, 0);
+    bits(x, surf + 1.4, z, 14, true, 11);
+    addShake(x, y, z, 0.35);
+  }
+
   // one small burst of soil (or grey smoke off a hard surface)
   function puff(x, y, z, r, soil, a) {
     const t = 0.8 + 0.35 * rnd();
@@ -137,15 +164,15 @@ export function makeLibraryFx(c) {
 
   function impact(x, y, z, type) {
     if (type === 'metal') {
-      glow(x, y, z, 0.26, 1, 0.86, 0.6, 9, 0.045, 2, 0, 20);
+      glow(x, y, z, 0.42, 1, 0.86, 0.6, 10, 0.06, 2, 0, 20);
       const n = cnt(4);
-      for (let i = 0; i < n; i++) { dirHemi(-0.2); const sp = 4 + 12 * rnd(); streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp + 1, D[2] * sp, 0, 0.12 + rnd() * 0.25, 1.2, -12, 0.02 + 0.01 * rnd(), 0.03, 1, 0.92, 0.82, 1, 1.15 + 0.3 * rnd(), 0); }
-      if (rnd() < 0.4) puff(x, y, z, 0.28, false, 0.3);
+      for (let i = 0; i < n; i++) { dirHemi(-0.2); const sp = 4 + 12 * rnd(); streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp + 1, D[2] * sp, 0, 0.15 + rnd() * 0.3, 1.2, -12, 0.026 + 0.012 * rnd(), 0.03, 1, 0.92, 0.82, 1, 1.15 + 0.3 * rnd(), 0); }
+      if (rnd() < 0.4) puff(x, y, z, 0.4, false, 0.34);
       return;
     }
     const gh = groundAt(x, z); if (y < gh + 0.05) y = gh + 0.05;
-    puff(x, y, z, 0.38 + 0.25 * rnd(), true, 0.6);
-    if (rnd() < 0.5) parts.spawn(P_BOOK + BOOK.dt0, x, y + 0.15, z, 0, 2.6, 0, 0, 0.36, 0.12, 0.42, 0.6, -11, dirtCol.r, dirtCol.g, dirtCol.b, 0.8, -1, 0, 0, 0, rnd() * TAU, 0);
+    puff(x, y, z, 0.55 + 0.35 * rnd(), true, 0.68);
+    if (rnd() < 0.5) parts.spawn(P_BOOK + BOOK.dt0, x, y + 0.15, z, 0, 2.6, 0, 0, 0.42, 0.18, 0.62, 0.6, -11, dirtCol.r, dirtCol.g, dirtCol.b, 0.8, -1, 0, 0, 0, rnd() * TAU, 0);
   }
 
   // Scales the simulation uses: 0.55 rifle, 1.1 heavy machine gun, 1.2 missile or rocket off a rail, 2.4 interceptor off
@@ -153,8 +180,8 @@ export function makeLibraryFx(c) {
   function muzzle(x, y, z, dx, dy, dz, scale) {
     const gh = groundAt(x, z), low = gh >= waterY && y - gh < 5, k = thin();
     if (scale < 1.15) {
-      jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.05, 0.12 + 0.17 * scale, 0.15 + 0.2 * scale, 1.9, 1.0, 0, 1.6);
-      glow(x + dx * 0.2, y + dy * 0.2, z + dz * 0.2, 0.3 + 0.3 * scale, 1, 0.74, 0.42, 2.4, 0.05, 2, 0);
+      jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.055, 0.17 + 0.23 * scale, 0.21 + 0.27 * scale, 1.9, 1.02, 0, 1.7);
+      glow(x + dx * 0.2, y + dy * 0.2, z + dz * 0.2, 0.42 + 0.4 * scale, 1, 0.74, 0.42, 2.6, 0.055, 2, 0);
       if (rnd() < 0.35 * c.load()) sheet(BOOK.sm1, x + dx * 0.5, y + dy * 0.5, z + dz * 0.5, dx * 3, dy * 3 + 0.2, dz * 3, 0.02, 0.6 + 0.4 * rnd(), 0.2, 0.5 + 0.35 * scale, 4, 0.5, 0.42, 0.42, 0.43, 0.2, 0, 0, 0);
       flash(x, y + 0.2, z, 1, 0.72, 0.4, 0.9, 4, 0.008, 0.04, 9 * scale, 0);
       return;
@@ -162,7 +189,7 @@ export function makeLibraryFx(c) {
     const launch = scale < 2.5;
     if (launch) {
       // back-blast: the flame and the smoke leave opposite to the missile, dust jumps up under the launcher
-      const s = scale * 0.75;
+      const s = scale * 0.92;
       jet(BOOK.mz0, x, y, z, -dx, -dy - 0.12, -dz, 0, 0.13, 0.3 * s, 0.42 * s, 2.1, 1.05, 1, 1.3);
       glow(x, y, z, 0.8 * s, 1, 0.78, 0.5, 5, 0.1, 2, 0, 20);
       const n = Math.max(2, cnt(3 * k + 1));
@@ -175,18 +202,18 @@ export function makeLibraryFx(c) {
       return;
     }
     // guns: a hard forked flash, a rolling ball of lit smoke, dust slapped off the ground on both sides of the barrel
-    const s = scale / 2.6, jx = dz, jz = -dx;
-    jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.09, 0.62 * s, 0.85 * s, 2.0, 1.08, 1, 1.5);
-    for (let q = -1; q <= 1; q += 2) jet(BOOK.mz0, x, y, z, jx * q + dx * 0.25, 0.05, jz * q + dz * 0.25, 0, 0.07, 0.24 * s, 0.34 * s, 1.8, 0.85, 2, 1.1);
-    sheet(BOOK.ex1, x + dx * 1.5 * s, y + dy * 1.5 * s, z + dz * 1.5 * s, dx * 7, dy * 7 + 0.3, dz * 7, 0, (1.1 + 0.3 * rnd()) * LIFE, 1.3 * s, 2.5 * s, 4, 0.5, 0.33, 0.32, 0.31, 0.6 * (0.4 + 0.6 * k), 0.9, 5, 1);
-    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.5 * s, 3.4, 0.5, 0.36, 0.36, 0.36, 0.5 * k, 0, 0, 0);
+    const s = scale / 2.1, jx = dz, jz = -dx;
+    jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.09, 0.84 * s, 1.15 * s, 2.0, 1.12, 1, 1.7);
+    for (let q = -1; q <= 1; q += 2) jet(BOOK.mz0, x, y, z, jx * q + dx * 0.25, 0.05, jz * q + dz * 0.25, 0, 0.07, 0.34 * s, 0.48 * s, 1.8, 0.9, 2, 1.1);
+    sheet(BOOK.sm1, x + dx * 1.1 * s, y + dy * 1.1 * s, z + dz * 1.1 * s, dx * 8, dy * 8 + 0.3, dz * 8, 0, (1.3 + 0.3 * rnd()) * LIFE, 0.8 * s, 1.9 * s, 4, 0.5, 0.42, 0.41, 0.4, 0.75 * (0.4 + 0.6 * k), 0, 0, 0);
+    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.5 * s, 3.4, 0.5, 0.42, 0.42, 0.42, 0.62 * k, 0, 0, 0);
     glow(x + dx * 0.6, y + dy * 0.6, z + dz * 0.6, 1.5 * s, 1, 0.78, 0.48, 8, 0.07, 2.2, 0, 30);
     const n = cnt(4);
     for (let i = 0; i < n; i++) { const sp = 14 + 24 * rnd(), j = 0.25; streaks.spawn(S_SPARK, x, y, z, (dx + (rnd() - 0.5) * j) * sp, (dy + (rnd() - 0.5) * j) * sp, (dz + (rnd() - 0.5) * j) * sp, 0, 0.08 + rnd() * 0.15, 2.5, -6, 0.03, 0.03, 1, 0.9, 0.78, 1, 1.2, 0); }
     if (low) {
       const gx = x + dx * 1.6 * s, gz = z + dz * 1.6 * s;
-      skirt(gx, gh, gz, 1.6 * s, Math.max(3, cnt(5 * k)), 0.65 * k, 1.5 * LIFE, dx * 4, dz * 4);
-      decals.spawn(D_SHOCK, false, gx, gz, 0.8 * s, 3.4 * s, 0, 0.28, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.2, DRAPE, 0, 1);
+      skirt(gx, gh, gz, 1.6 * s, Math.max(4, cnt(6 * k)), 0.85 * k, 1.5 * LIFE, dx * 4, dz * 4);
+      decals.spawn(D_SHOCK, false, gx, gz, 0.8 * s, 3.4 * s, 0, 0.32, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.24, DRAPE, 0, 1);
       decals.spawn(D_GLOW, false, gx, gz, 4.5 * s, 4.5 * s, 0, 0.1, 0, 1, 0.6, 0.3, 0.45, DRAPE, 2, 0);
     }
     flash(x + dx * 0.5, y + 0.3, z + dz * 0.5, 1, 0.74, 0.44, 3, 6 + 4 * scale, 0.01, 0.06, 6 * scale * scale, 0);
@@ -224,6 +251,7 @@ export function makeLibraryFx(c) {
     if (rnd() > (dark > 0.6 && size > 2 ? 0.85 : 0.55)) return;
     // dark smoke is something burning: it stands as a column that is seen from the other end of the map
     const col = dark > 0.6, k = col ? Math.max(0.7, thin()) : thin(), a = (col ? 0.22 - 0.2 * dark : 0.44 - 0.38 * dark) * (0.85 + 0.35 * rnd());
+    size *= size > 2 ? 1.25 : 1.15;
     if (col) { life *= size > 2 ? 2.3 : 1.9; rise *= size > 2 ? 1.5 : 1.15; } else hang[0] += size * size * 0.5;
     const grow = col ? 1.5 : 1;
     sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()) * grow, 1.1, rise,
@@ -231,8 +259,9 @@ export function makeLibraryFx(c) {
   }
 
   function fire(x, y, z, size) {
-    // size 1.4 and up is a burning building: a patch of fire several flames wide, taller towards the middle
-    const house = size >= 1.4, n = Math.max(house ? 2 : 1, cnt(house ? 3.4 : 1.8)), ss = Math.sqrt(size);
+    size *= size >= 1.4 ? 1.4 : 1.15;
+    // size 1.6 and up is a burning building: a patch of fire several flames wide, taller towards the middle
+    const house = size >= 1.6, n = Math.max(house ? 2 : 1, cnt(house ? 3.4 : 1.8)), ss = Math.sqrt(size);
     for (let i = 0; i < n; i++) {
       const w = rnd() * TAU, q = Math.sqrt(rnd()), o = q * size * (house ? 1.15 : 0.55), s = size * (0.5 + 0.4 * rnd()) * (house ? 1.35 - 0.6 * q : 1), ox = Math.cos(w) * o, oz = Math.sin(w) * o;
       jet(FL[(rnd() * 2) | 0], x + ox, y - size * 0.15, z + oz, (rnd() - 0.5) * 0.25 + 0.12, 1, (rnd() - 0.5) * 0.25, rnd() * 0.1, 0.6 + 0.45 * rnd(), s * 0.85, s * 1.1, 1.5 + 0.5 * rnd(), 0.86, 0.15, 1);
@@ -254,5 +283,5 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, intercept, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  return { explode, stage, intercept, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }

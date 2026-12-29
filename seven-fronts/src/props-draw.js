@@ -35,7 +35,7 @@ export function createProps(T, tier, mats, look, ctx) {
       const mesh = new THREE.InstancedMesh(g, matOf(vr, meta.hug), count[v]); mesh.name = 'prop-' + name + '-' + v + '-' + l; mesh.count = 0; mesh.visible = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count[v] * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
       mesh.castShadow = !!(tier.decorShadow && meta.shadow); mesh.receiveShadow = true; if (meta.hug && !vr.tex && mats.depthHug) mesh.customDepthMaterial = mats.depthHug;
-      mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; group.add(mesh); return { mesh, n: 0, was: 0 };
+      mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; group.add(mesh); return { mesh, n: 0, was: 0, tiny: mesh.castShadow && vr.geo[0].boundingSphere.radius < 2.1 };
     }));
     const si = sets.length, rad = vars.map((vr) => vr.geo[0].boundingSphere.radius + vr.geo[0].boundingSphere.center.length() * 0.5);
     sets.push({ name, pools, f: low && meta.coarse || 1 });
@@ -122,7 +122,7 @@ export function createProps(T, tier, mats, look, ctx) {
       }
     }
     for (const s of sets) for (const v of s.pools) for (const l of v) {
-      if (!l) continue; const m = l.mesh; m.count = l.n; m.visible = l.n > 0; if (!l.n) continue;
+      if (!l) continue; const m = l.mesh; m.count = l.n; m.visible = l.n > 0; if (!l.n) continue; if (l.tiny) m.castShadow = cy < 120;      // (from high up the shadow of a crate is less than a pixel)
       m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, l.n * 16); m.instanceMatrix.needsUpdate = true;
       m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, l.n * 3); m.instanceColor.needsUpdate = true;
     }

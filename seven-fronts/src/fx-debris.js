@@ -81,7 +81,7 @@ export class Debris {
       vertexShader: GLSL_COMMON + GLSL_VERT + VERT, fragmentShader: GLSL_COMMON + FRAG,
     });
     const mesh = this.mesh = new THREE.Mesh(geo, this.mat);
-    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.name = 'fx-debris';
+    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.name = 'fx-debris';
     // simulation state
     this.count = 0;
     this.p = new Float32Array(M * 3); this.v = new Float32Array(M * 3); this.q = new Float32Array(M * 4);
@@ -119,7 +119,7 @@ export class Debris {
 
   update(dt) {
     const n0 = this.count;
-    if (n0 === 0) { if (this.mesh.visible) { this.mesh.visible = false; this.geo.instanceCount = 0; } return; }
+    if (n0 === 0) { this.geo.instanceCount = 0; return; }      // (the mesh stays in the scene when empty: its shader is built before the battle, not at the first blast)
     const p = this.p, v = this.v, q = this.q, w = this.w, s = this.s, c = this.c, A = this.array, ground = this.ground, waterY = this.waterY;
     const G = 17, dragK = Math.exp(-0.22 * dt);
     let n = n0;
@@ -186,7 +186,7 @@ export class Debris {
       A[o + 12] = c[i3]; A[o + 13] = c[i3 + 1]; A[o + 14] = c[i3 + 2]; A[o + 15] = 0;
     }
     this.count = n;
-    this.geo.instanceCount = n; this.mesh.visible = n > 0;
+    this.geo.instanceCount = n;
     if (n > 0) { this.range.start = 0; this.range.count = n * STRIDE; this.ib.updateRanges.length = 0; this.ib.updateRanges.push(this.range); this.ib.needsUpdate = true; }
   }
 

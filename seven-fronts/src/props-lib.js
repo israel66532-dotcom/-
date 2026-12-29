@@ -71,6 +71,14 @@ export const LIB = {
     [['drum', 0, 0, 0, 0, 1, { tint: [1.5, 0.8, 0.45] }], ['drum', 0.5, 0, -0.1, 0, 1, { tint: [1.5, 0.8, 0.45] }], ['drum', -0.35, 0.21, 0.5, 30, 1, { roll: 90 }]],
     [['drum', 0, 0, 0, 0, 1, { tint: [1.3, 1.1, 0.5] }], ['drum', 0.47, 0, 0, 0, 1, { tint: [1.3, 1.1, 0.5] }], ['drum', 0, 0, 0.47, 0, 1], ['drum', 0.47, 0, 0.47, 0, 1]],
   ],
+  // the gate of a base: barrier, guard's hut, concrete blocks, a small board in the colour of the side
+  boom: [[['rail', -1.6, 0.25, 0, 0, [0.8, 1, 1]], ['rail', 1.6, 0.25, 0, 0, [0.8, 1, 1]], ['cone', -3.5, 0, 0.6, 0, 1.3], ['cone', 3.5, 0, 0.6, 0, 1.3], ['cone', 0, 0, 0.8, 0, 1.2]]],
+  booth: [[['b:e_kpp', 0, 0, 0, 0, 0.95], ['#glow', 0, 2.1, 0.95, 0, [0.5, 0.05, 0.05], WARM]]],
+  cblock: [[['b:cbar', 0, 0, 0, 0, 0.8]]],
+  gsign: [[['#glow', 0, 1.5, 0.05, 0, [1.7, 0.5, 0.05], { tint: [0.05, 0.16, 0.55] }], ['#glow', 0, 1.5, 0.085, 0, [1.5, 0.05, 0.02], { tint: [0.8, 0.8, 0.8] }]]],
+  tyres: [[['b:tyres', 0, 0, 0, 0, 0.72], ['b:tyres', 0.85, 0, 0.1, 60, [0.7, 0.5, 0.7]]]],
+  genset: [[['b:genset_m', 0, 0, 0, 0, 0.8]]],
+  pallets: [[['b:pallet', 0, 0, 0, 0, 0.95], ['b:pallet', 0.02, 0.19, 0.03, 4, 0.95], ['b:pallet', 1.3, 0, 0.1, 86, 0.95], ['b:crates', -1.1, 0, 0.1, 90, 0.4]]],
   mast: [[['b:rmast', 0, 0, 0, 0, 1.06], ['#glow', 0, 8.5, 0, 0, [0.09, 0.09, 0.09], RED]]],
   tank: [[['b:tank_r', 0, 0, 0, 0, 0.6]]],
   sock: [[['sock', 0.7, 0, 0, 0, 1]]],
@@ -101,6 +109,7 @@ const LIGHT = { bfence: [() => [POSTS(-1), POSTS(1)], () => [PANEL(-1), PANEL(1)
 export const LIB_META = {
   van: { shadow: 1, tint: 1 }, wall: { hug: 1, shadow: 1 }, rubble: { hug: 1, shadow: 1 }, fence: { hug: 1 }, bfence: { hug: 1, shadow: 0, coarse: 1.5 }, barrel: { shadow: 1 }, umbrella: { shadow: 1 },
   villa: { coarse: 1.6 }, twall: { hug: 1, shadow: 1, coarse: 1.5 }, hesco: { hug: 1, shadow: 1, coarse: 1.4 },      // coarse: changes to the lighter levels at a larger size on screen (low tier)
+  boom: { shadow: 1 }, booth: { shadow: 1 }, cblock: { shadow: 1 }, gsign: {}, tyres: { shadow: 1 }, genset: { shadow: 1 }, pallets: { shadow: 1 },
   busstop: { shadow: 1 }, bench: { shadow: 1 }, bin: { shadow: 1 }, dumpster: { shadow: 1 }, ubox: { shadow: 1 }, cone: {}, roadwork: {}, stall: { shadow: 1 }, gwall: { hug: 1, shadow: 1 }, hedge: { hug: 1, shadow: 1 },
 };
 
