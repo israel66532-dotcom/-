@@ -8,6 +8,6 @@ for (const [k, [part]] of Object.entries(KINDS)) BX[k] = () => { const g = new G
 
 export const RUIN_KEYS = Object.keys(KINDS);
 export function ruinOf(w, d, side, h, seed = 0) {
-  const big = Math.max(w, d), key = side === 'civ' ? (h > 9 ? 'ruin_block' : big > 9 ? 'ruin_city' : seed & 1 ? 'ruin_home' : 'ruin_city') : side === 'il' ? (big > 9 ? 'ruin_box' : 'ruin_shed') : big > 11 ? 'ruin_hq' : big > 7 ? (seed & 1 ? 'ruin_box' : 'ruin_city') : 'ruin_mound';
+  const big = Math.max(w, d), key = side === 'civ' ? (h > 9 ? 'ruin_block' : big > 9 ? 'ruin_city' : seed & 1 ? 'ruin_shed' : 'ruin_city') : side === 'il' ? (big > 9 ? 'ruin_box' : 'ruin_shed') : big > 11 ? 'ruin_hq' : big > 7 ? (seed & 1 ? 'ruin_box' : 'ruin_city') : 'ruin_mound';
   return { key, s: Math.min(1.5, big / KINDS[key][1]), turn: d > w };
 }

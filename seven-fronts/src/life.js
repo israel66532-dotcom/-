@@ -63,7 +63,7 @@ function carLights(scene, max) {
         else { bool f = vK < 2.5; float sd = mod(vK, 2.) < .5 ? -1. : 1.; vec2 p = aP.xz + d * aS.x * (f ? 1. : -1.) + r * sd * aS.y * .72; mv = viewMatrix * vec4(p.x, aP.y + .48, p.y, 1.); mv.xy += q * (f ? .5 : .36); mv.z += .25; }
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec2 vQ; varying float vK, vB;
-      void main() { vec3 c; if (vK < .5) { float t = vQ.y * .5 + .5, e = 1. - vQ.x * vQ.x; c = vec3(1., .88, .66) * e * e * smoothstep(0., .1, t) * (1. - t) * (1. - t) * .34; }
+      void main() { vec3 c; if (vK < .5) { float t = vQ.y * .5 + .5, e = 1. - vQ.x * vQ.x; c = vec3(1., .88, .66) * e * e * smoothstep(0., .1, t) * (1. - t) * (1. - t) * .5; }
         else { float r = length(vQ); if (r >= 1.) discard; float h = (1. - r) * (1. - r); c = (vK < 2.5 ? vec3(1., .92, .74) : vec3(1., .07, .03)) * (h * h * .8 + (1. - smoothstep(0., .24, r)) * (vK < 2.5 ? 2.6 : 1.3)); }
         gl_FragColor = vec4(c * vB, 0.); }` }); m.toneMapped = false;
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 3; o.visible = false; o.name = 'car-lights'; scene.add(o); let n = 0;
@@ -130,6 +130,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   }
   let near = [], full = new Set();   // full: road sides with a queue at their beginning
  
+  const folk = [];
   function drive(dt) {
     const h = hour(); let want = Math.round(total * (econ ? 0.14 + 0.5 * bump(h, 5.5, 8, 18, 22) + 0.36 * Math.max(bump(h, 6, 7, 8.5, 10), bump(h, 15.5, 16.5, 18, 19.5)) : 0.35 + 0.35 * sun) * Math.min(1, near.sum / 420 + 0.1)); want = Math.min(want, near.sum / 13 | 0); let n = 0; C.want = want;
     while (cars.length < want) cars.push({ on: false, h: 0, x: 0, z: 0 });
@@ -145,6 +146,8 @@ export function createLife(scene, world, sim, quality = 'high') {
       c.hold = false; for (const u of mob) { const dx = u.x - c.x, dz = u.z - c.z, f = dx * c.dx + dz * c.dz, r = Math.abs(-dx * c.dz + dz * c.dx); if (f > -2 && f < 9 && r < 3.2) { o += 0.9; v = Math.min(v, f < 5 ? 0 : 2); if (f < 3.4 && r < 2.2) c.hold = true; } }
       // at crossings: whoever has somebody close in front of him waits, but not for ever
       if (!q && v > 0.5 && c.jam < 2.2) for (const a of cars) if (a.on && a !== c && a.e !== e) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 81) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t, w = Math.abs(dx * t - dz * s); if (f > 0.3 && f < K.half + kinds[a.k].half + 1.6 && w < 1.5) { v = 0; break; } }
+      // people on the crossing go first
+      if (v > 0.5 && c.jam < 2.2) for (const a of folk) if (a.on && !a.gone) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.9) { v = 0; break; } }
       c.jam = clamp((c.jam || 0) + (c.v < 0.4 && !e.calm ? dt : -dt * 0.8), 0, 4);
       if (c.hold && !seen(c.x, c.z, 4)) { c.on = false; continue; }
       if (e.calm) { o = e.w / 2 + 0.35; const mid = e.len < 14 || c.s > 6 && e.len - c.s > 6; v = c.stop > 0.8 && mid ? 0 : Math.min(v, 3); if (c.stop < 0.8 || mid) c.stop += dt * (0.6 + c.top * 0.4); } else if (c.stop > 0) { c.stop = c.stop > 1 ? 1 : c.stop - dt * 0.5 * c.top; v = 0; }
@@ -160,21 +163,23 @@ export function createLife(scene, world, sim, quality = 'high') {
   // (a market has its own round: `loop`, a closed path that is no part of the road graph)
   const loops = (econ ? econ.sites : []).filter(q => q.k === 'cmarket').map(q => { const c = Math.cos(q.e.h || 0), n = Math.sin(q.e.h || 0), pts = [[-4.7, -4.9], [4.7, -4.9], [4.7, 4.9], [-4.7, 4.9], [-4.7, -4.9]].map(([a, b]) => [q.e.x + a * c + b * n, q.e.z - a * n + b * c]), D = [0, 9.4, 19.2, 28.6, 38.4]; return { pts, D, len: 38.4, w: 0, k: 'street', x: q.e.x, z: q.e.z, loop: true, site: q }; });
   if (!civil) for (const e of sim.ents) if (e.isB && e.team === 0 && /^house|^capt|^cstone/.test(e.k) && e.def.s) { const w = e.def.s[0] / 2 + 1.1, d = e.def.s[1] / 2 + 1.1, c = Math.cos(e.h || 0), n = Math.sin(e.h || 0), pts = [[-w, -d], [w, -d], [w, d], [-w, d], [-w, -d]].map(([a, b]) => [e.x + a * c + b * n, e.z - a * n + b * c]), D = [0, 2 * w, 2 * w + 2 * d, 4 * w + 2 * d, 4 * w + 4 * d]; loops.push({ pts, D, len: D[4], w: 0, k: 'street', x: e.x, z: e.z, loop: true, one: true, site: e }); }
-  const folk = [], FK = [['a', 3], ['b', 4], ['c', 4]]; let kerbs = [];
+  const FK = [['a', 3], ['b', 4], ['c', 4]]; let kerbs = [];
   const doors = []; for (const e of sim.ents) if (e.def && (e.def.civ || e.k === 'cmarket')) doors.push(e);
   function walk(dt) {
     if (!Q.folk || !kinds.pa0) return; const h = hour(), want = C.h > 95 || !kerbs.length ? 0 : Math.round(Q.folk * (econ ? 0.1 + 0.9 * bump(h, 6, 8, 19, 22.5) : sun) * clamp(kerbs.length / 7, 0.2, civil ? 1 : 0.45)); while (folk.length < want) folk.push({ on: false }); let n = 0, round = 0; for (const f of folk) if (f.on && f.e.loop) round++;
     for (const f of folk) {
-      if (!f.on) { if (n >= want || !(warm < 3 || R() < dt * 1.5)) continue; const e = kerbs[R() * kerbs.length | 0]; if (e.hot || e.calm) continue; f.e = e; f.f = R() < 0.5; f.s = R() * e.len; spot(f, f.s, e.w / 2 + 0.6); if (hyp(f.tx - C.x, f.tz - C.z) > C.fr || e.loop && !e.one && ++round > want / 3) continue;
+      if (!f.on) { if (n >= want || !(warm < 3 || R() < dt * 1.5)) continue; const e = kerbs[R() * kerbs.length | 0]; if (e.hot || e.calm) continue; f.e = e; f.f = R() < 0.5; f.s = R() * e.len; spot(f, f.s, e.w / 2 + 0.6); if (hyp(f.tx - C.x, f.tz - C.z) > C.fr || e.loop && !e.one && ++round > want / 3 || folk.some(o => o.on && hyp(o.x - f.tx, o.z - f.tz) < (e.loop ? 2.4 : 5))) continue;
         let px = f.tx, pz = f.tz; if (warm >= 3 && seen(px, pz, 2)) { let b = null, bd = 15; for (const d of doors) if (!d.dead) { const q = hyp(d.x - px, d.z - pz); if (q < bd) { bd = q; b = d; } } if (!b) continue; px = b.x; pz = b.z; }   // in sight of the player they come out of a house
         f.on = true; f.g = pickW(FK); f.v = 1.15 + R() * 0.35; f.p = R() * 4; f.x = px; f.z = pz; f.o = f.e.w / 2 + 0.55 + R() * 0.3; f.h = Math.atan2(f.dx, f.dz); f.in = 0; f.gone = false; n++; continue; }
       n++; if ((n > want || hyp(f.x - C.x, f.z - C.z) > C.fr * 1.15 || f.e.hot) && !seen(f.x, f.z, 2)) { f.on = false; continue; }
       let v = f.v, x, z;
       if (alert(f.x, f.z)) {   // into the nearest house, at a run
-        if (f.gone) continue; if (!f.door) { let b = null, bd = 30; for (const d of doors) if (!d.dead) { const q = hyp(d.x - f.x, d.z - f.z); if (q < bd) { bd = q; b = d; } } f.door = b || { x: f.x - f.dz * 3, z: f.z + f.dx * 3, def: { s: [1, 1] } }; }
-        x = f.door.x; z = f.door.z; v *= 2.3; if (hyp(x - f.x, z - f.z) < Math.min(f.door.def.s[0], f.door.def.s[1]) / 2 + 0.4) { f.gone = true; continue; }
+        if (f.gone) continue; if (!f.door) { f.run = 0; let b = null, bd = 30; for (const d of doors) if (!d.dead) { const q = hyp(d.x - f.x, d.z - f.z); if (q < bd) { bd = q; b = d; } } f.door = b || { x: f.x - f.dz * 3, z: f.z + f.dx * 3, def: { s: [1, 1] } }; }
+        x = f.door.x; z = f.door.z; v *= 2.3; if ((f.run += dt) > 7 || hyp(x - f.x, z - f.z) < Math.min(f.door.def.s[0], f.door.def.s[1]) / 2 + 0.4) { f.gone = true; continue; }
       } else { if (f.gone) { f.gone = false; } f.door = null; f.s += v * dt; if (f.s >= f.e.len && f.e.loop) f.s = 0; else if (f.s >= f.e.len) { const N = f.f ? f.e.b : f.e.a, L = G.nodes[N].out.filter(e => e !== f.e && e.k === 'street' && !e.dead && !e.cut); if (L.length) { f.e = L[R() * L.length | 0]; f.f = f.e.a === N; } else f.f = !f.f; f.s = 0; } spot(f, f.s, f.o); x = f.tx; z = f.tz; if (hyp(x - f.x, z - f.z) > 2) f.s -= v * dt; }
-      const dx = x - f.x, dz = z - f.z, d = hyp(dx, dz) || 1, st = Math.min(d, v * 1.25 * dt); f.x += dx / d * st; f.z += dz / d * st; if (d > 0.02) f.h += clamp(angd(f.h, Math.atan2(dx, dz)), -5 * dt, 5 * dt); f.p = (f.p + v * dt * 2.6) % 4;
+      const dx = x - f.x, dz = z - f.z, d = hyp(dx, dz) || 1; let st = Math.min(d, v * 1.25 * dt);
+      for (const c of cars) if (c.on) { const ax = c.x - f.x, az = c.z - f.z; if (ax * ax + az * az > 30) continue; const K = kinds[c.k], s = Math.sin(c.h), t = Math.cos(c.h), al = -(ax * s + az * t), si = -(ax * t - az * s);   // place of the walkers seen from the car
+        if (c.v > 1 && !f.door && al > 0 && Math.abs(si) > K.wide + 0.5 && Math.abs(si) < 3.4 && (ax * dx + az * dz) > 0.3 * d) { st = 0; f.s = Math.max(0, f.s - v * dt); } else if (Math.abs(al) < K.half + 0.4 && Math.abs(si) < K.wide + 0.6) { const o = (K.wide + 0.6 - Math.abs(si)) * Math.min(1, dt * 5) * (si < 0 ? -1 : 1); f.x += t * o; f.z -= s * o; } } f.x += dx / d * st; f.z += dz / d * st; if (d > 0.02) f.h += clamp(angd(f.h, Math.atan2(dx, dz)), -5 * dt, 5 * dt); f.p = (f.p + v * dt * 2.6) % 4;
     }
     C.folk = n;
   }
