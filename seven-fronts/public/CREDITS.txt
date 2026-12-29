@@ -1,7 +1,10 @@
 שבע חזיתות: קרדיטים ורישיונות
 
 [Materials, plants, skies]
-Poly Haven (polyhaven.com), CC0
+All ground and surface materials, plants, rocks and skies are CC0 (public domain) assets from Poly Haven, https://polyhaven.com
+(licence: https://polyhaven.com/license). No attribution is required; they are listed here with thanks. All were resampled,
+colour-normalised and repacked for the game ("modified").
+Ground scans: aerial_asphalt_01, aerial_beach_01, aerial_grass_rock, aerial_ground_rock, aerial_rocks_02, aerial_sand, coast_sand_01, dirt_aerial_03, dirty_concrete, dry_ground_01, farm_soil, marble_cliff_05, rocks_ground_06, rocky_terrain, rocky_terrain_02, snow_field_aerial, withered_grass.
 
 [Vehicles, aircraft, soldiers]
 
