@@ -9,3 +9,15 @@
 - acf5: src/life-files.js exports CAR_SCALE (.75, import it), LORRY_SCALE, CAR_PAINTS [[hex, share]], LIFE_FILES (import calls addExtFiles). lwork.bin nodes bus van refuse flat box(container, tint). small boats to follow.
 - ac34: world.js calls decor.update(camera) (done). bg_* meshes (createTownBuildings) must be left alone. New on 720: twall/bfence round base yards, flood/guard at gates.
 - Design: props-draw.js: library names = pooled InstancedMesh per model x LOD, cell culling; names without library + wind (tuft, reed) = old static region path, verbatim. Factory access through m.userData.wMake (world-unit).
+- 2026-12-29: first group in game (props-lib.js, props-draw.js, props-data.js; hooks in world-decor/world-unit via hooks.py). run.sh before|after, pos.mjs = prop positions, install.py = copy dist into repo. Pair: out/first-group.jpg. Rotor shader rule was catching surf>=32, fixed.
+- map moves props over time: take spots from pos.mjs, not audit/props.json.
+- TODO: ruin contrast, rb_b stray triangle, normals budget, groups 2+3, globe, credits, smoke.
+
+## Second round
+- Ruin: collapsed house and shelled stone house; border fence: see-through mesh, posts, coil, no shadow. Port: slewing cranes, containers, hall, lighthouse. Street furniture placed by the map agent (bus stops, benches, bins, vans, stalls, hedges, garden walls).
+- Oil tanks, pump jacks, pipes, pylons (wire heights changed in world-props.js hwire), turbines, solar rows, farm houses (kit houses at 0.68), grass and reeds (cards rendered from the Poly Haven grass scan: tools/sprite.cjs, tools/cards.py).
+- world-unit.js: wMake({ set:'prp', wind:1 }, 'prop') = W_GRASS (matt, no dust, bends in the wind).
+- Globe: NASA Blue Marble world + Middle East + Levant crops in assets/globe (2.0 MB); Israel highlight merged into one area.
+- Credits: python3 -I credits-props.py writes [Scenery props]. Smoke low: gaza yem leb syr irq irn ok before the grass, solar, villa and tank changes.
+- Still generated: wires, sign, board, water tower, tunnel portal, flare, airfield marker; block, tower, radome are not placed anywhere.
+- Second smoke: all 8 theatres ok on low; 12:34
