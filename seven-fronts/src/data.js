@@ -169,7 +169,7 @@ const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases
 // the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
 const TOWN = { 'קריית שמונה': [80, 36, 24, 'small'], 'חיפה': [-8, 48, 18, 'mixed'], 'תל אביב': [-28, 46, 17, 'metro'], 'ירושלים': [12, 40, 24, 'stone'], 'אשקלון': [-48, 40, 18, 'small'], 'באר שבע': [82, 40, 24, 'mixed'], 'אילת': [78, 40, 18, 'resort'], 'אריאל': [95, 40, 17, 'small'], 'קריית ארבע': [100, 40, 18, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
 const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
-    lv: { hard: { dmg: 1.33, inc: 1.47, wave: 0.81, money: 0.86 } },
+    lv: { hard: { dmg: 1.32, inc: 1.44, wave: 0.82, money: 0.87 } },
   pile: 5000, load: 180, cap: 70, period: 150, salvo: 1.6, tick: 1.1, inc: 43, wave: [240, 95, 10], bhp: 7, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
@@ -202,7 +202,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישר
 // ---------- the seven theatres ---------- map is 240x240 unless the mission has a size, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
-    lv: { hard: { dmg: 1.72, inc: 2.15, wave: 0.68, money: 0.77 } },
+    lv: { hard: { dmg: 1.76, inc: 2.2, wave: 0.67, money: 0.76 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
     foes: [E('ehq', 56, 122), E('erocket', 66, 60), E('erocket', 62, 186), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 122, 72), E('tunnel', 124, 178), E('tunnel', 112, 108), E('etower', 100, 92), E('etower', 98, 152), E('etower', 74, 112)],
     mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, wave: [130, 80, 5], ban: ['arrow', 'sling'],
@@ -223,7 +223,7 @@ export const MISSIONS = [
     brief: 'טורי שריון מתרכזים ממזרח. זו חזית של טנקים: בנה מרכבות וצוותי ספייק, עצור את הגלים, ואז השמד את סדנאות השריון.',
     goals: [{ t: 'kill', k: 'eworkshop', n: 'השמד את סדנאות השריון' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הגולן' }] },
   { id: 'irq', n: 4, name: 'מערב עיראק', place: 'המדבר המערבי', lat: 33.3, lon: 41.5, foe: 'מיליציות בעיראק', pal: 'irq', biome: 'desert', seed: 48, hills: 6, time: 'day', weather: 'sand', money: 7500,
-    lv: { hard: { dmg: 1.09, inc: 1.11, wave: 0.925, money: 0.955 } },
+    lv: { hard: { dmg: 1.11, inc: 1.15, wave: 0.91, money: 0.945 } },
     player: [48, 196], towns: [], vill: [[134, 142, 4]], piles: [[84, 208], [44, 154], [104, 160], [150, 200]],
     foes: [E('ehq', 196, 44), E('edrone', 120, 40), E('edrone', 206, 112), E('edrone', 158, 72), E('ecamp', 142, 48), E('ecamp', 196, 82), E('eworkshop', 166, 36), E('esam', 172, 62), E('esam', 110, 60), E('etower', 126, 78), E('etower', 172, 112), E('eballistic', 214, 30)],
     mix: { technical: 5, militant: 4, kornet: 2, bmp: 2, grad: 1 }, inc: 16, wave: [150, 75, 7], ban: [],
