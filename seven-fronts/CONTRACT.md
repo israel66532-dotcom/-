@@ -149,3 +149,10 @@ Reference for the look: /tmp/claude-0/s/259554362446/scratchpad/ref/coast-city.j
 5. Sea: turquoise over shallow sand, deep blue offshore, readable swell, breaking waves and foam lines at the beach, wet sand, sun glitter and sky reflection, wakes behind ships. Unexplored sea is a light haze, not a black stain.
 
 Owners: zones, layout, rules, SIDES, e.pal = economy agent. Terrain, streets, beach, breakwaters, green belts, base yards = map agent. Sea, light, haze, camera, fog of war look = light agent (including the camera in src/main.js for this task). Towers and building paint = buildings agent. Paint on vehicles, soldiers, aircraft, ships, rings and bars in src/view.js = vehicles agent. Minimap and texts = Claude in the main session.
+
+## The user's computer (target machine, binding)
+Windows 64-bit, Intel Core i5-13400T, 16 GB RAM, integrated Intel UHD Graphics 730 (no graphics card; it shares system memory).
+- The game must run well HERE first: aim for 30 frames a second or more on 'isr' in a large battle at a 1920x1080 window, with the render scale the governor picks. Everything heavier is optional.
+- So the low tier is the real product: sea, light, side colours, towers and people must look good on low, not only on high. High and ultra are for other machines.
+- Budgets on low for a normal play view, shadows included: at most about 250 draw calls and 500,000 triangles, few full-screen passes, short fragment shaders, small shadow map updated only when needed, no reads back from the GPU. World textures at most about 350 MB.
+- On first start the quality is chosen from the graphics chip: integrated Intel chips start on low.
