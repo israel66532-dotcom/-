@@ -111,3 +111,8 @@ Working dir: /tmp/claude-0/s/259554362446/scratchpad/models2/  (src/ = staging c
 - Ruins: models-bext-ruin.js composes broken walls (r_garage, r_city, r_box, r_mag) with scanned heaps (rub_a); ruinOf returns sx, sy, sz; hook in view.js: ruin(), stepWrecks(), add() (bext/work/viewpatch.py + viewpatch2.py).
 - bg_* background houses: models-bext-town.js. Tall block capt3 and house2 have heaters, tanks, air units on the roof.
 - Light proposal, NOT applied: bext/work/nightpatch.py for src/world-unit.js.
+
+## Round two (towers, side colours, building sites): deployed
+Towers ctowerr/g/t/b/k/h, painted army and enemy sites (models-bext-paint.js), far shells, building site `site`, plant smoke, bg_kiosk/bg_cafe/bg_villa.
+A part ships only when its id is quoted in a models-bext source. `<id>_f` in the index is taken as the far shell in assemble().
+Measure: gs/meas.cjs <dist> low (calls, triangles, texture memory).

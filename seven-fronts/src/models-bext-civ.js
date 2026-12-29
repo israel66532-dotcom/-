@@ -1,7 +1,7 @@
 // Seven Fronts — civil houses composed from library parts: town houses (house0-3) and village houses (vill0-2).
 // Bodies are baked library houses (weathered plaster, muted tile, flat roofs); roofs carry what roofs here carry:
 // solar water heaters, water tanks, dishes. Yards are our own layout. Everything stays inside the 6 x 6 footprint.
-import { G, M } from './models-core.js';
+import { G, M, glow } from './models-core.js';
 import { T, slab } from './models-bkit.js';
 import { BX } from './models-bext.js';
 
@@ -16,7 +16,9 @@ function gwall(g, x0, z0, x1, z1, p0 = 1, p1 = 1) {
   if (p0) g.part('gpost', [x0, T, z0], [0, ry, 0], 0.88); if (p1) g.part('gpost', [x1, T, z1], [0, ry, 0], 0.88);
 }
 // light bodies for the far level of the city buildings (buildCity)
-export const FAR_PARTS = ['h_cy_f', 'h_lui_f', 'h_mac_f', 'h_vil_f', 'c_stone_f', 'c_blk_f', 'c_bal_f', 'c_bal2_f', 'c_gr_f', 'c_off_f', 'c_clin_f', 'c_work_f', 'c_long_f', 'c_tower_f', 'c_mall_f'];
+export const FAR_PARTS = ['h_cy_f', 'h_lui_f', 'h_mac_f', 'h_vil_f', 'c_stone_f', 'c_blk_f', 'c_bal_f', 'c_bal2_f', 'c_gr_f', 'c_off_f', 'c_clin_f', 'c_work_f', 'c_long_f', 'c_tower_f', 'c_mall_f', 't_taper_f', 't_curve_f', 't_glass_f'];
+// lamp over a door, lit at night (bodies whose source has no panes)
+const PORCH = glow(M(0xffcf8a, 3), 0.9), porch = (g, x, y, z) => g.box(x, y, z, 0.2, 0.12, 0.1, PORCH, { nb: true, b: 0 });
 const yard = (g, top, o = {}) => slab(g, 6, 6, Object.assign({ top, panel: 1.5, gap: 0.03, stain: 0.34, var: 0.07 }, o));
 const out = (g, h) => ({ nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 2, 0], height: h, bake: BAKE });
 
@@ -96,7 +98,7 @@ BX.coffice = () => { const g = new G();
 // workshop with sheet doors
 BX.cwork = () => { const g = new G();
   plot(g, 8, 6);
-  g.part('c_work', [0, T, -0.2]);
+  g.part('c_work', [0, T, -0.2]); porch(g, -1.6, T + 2.1, 2.4); porch(g, 0.6, T + 2.1, 2.4);
   g.part('dump', [3.4, T, 2.5], [0, 0.1, 0], 0.6);
   return city(g, 3.8, [8, 6]); };
 
@@ -122,18 +124,47 @@ BX.cmall = () => { const g = new G();
   hedge(g, -5.8, 4.75, -1.4, 4.75); hedge(g, 1.4, 4.75, 5.8, 4.75);
   return city(g, 5.6, [12, 10]); };
 
+// ───────────────────────────── high-rise district ─────────────────────────────
+// podium planting along the street, entrance left open
+const street = (g, w, z) => { hedge(g, -w, z, -1.4, z); hedge(g, 1.4, z, w, z); };
+// round pale tower
+BX.ctowerr = () => { const g = new G(); plot(g, 10, 10);
+  g.part('t_round', [0, T, 0]); g.part('ac', [2.4, T + 28.9, 0.9], null, 1.2); g.part('ac', [-2.6, T + 28.9, 0.8], [0, HP, 0], 1.2);
+  return city(g, 30.2, [10, 10]); };
+// dark glass slab
+BX.ctowerg = () => { const g = new G(), y = T + 29.5; plot(g, 10, 8);
+  g.part('t_slab', [0, T, 0], [0, HP, 0]); for (let i = 0; i < 4; i++) for (const z of [-0.7, 0.7]) g.part('ac', [-2.4 + i * 0.95, y, z], null, 0.9); g.part('wt_a', [2.6, y, 0.6], null, 1.1); g.part('wt_a', [2.6, y, -0.8], null, 1.1);
+  street(g, 4.7, 3.75);
+  return city(g, 30.4, [10, 8]); };
+// tapering tower, every floor turned a little against the one below
+BX.ctowert = () => { const g = new G(); plot(g, 10, 10);
+  g.part('t_taper', [0, T, 0]);
+  return city(g, 28.3, [10, 10]); };
+// flats with rounded balconies above a podium with a pool
+BX.ctowerb = () => { const g = new G(); plot(g, 12, 8);
+  g.part('t_curve', [0, T, 0]); street(g, 5.7, 3.8);
+  return city(g, 25.3, [12, 8]); };
+// second glass tower, blue, with a pale blade wall
+BX.ctowerk = () => { const g = new G(); plot(g, 10, 10);
+  g.part('t_glass', [0, T, 0]);
+  return city(g, 26.3, [10, 10]); };
+// hotel, pool deck beside it
+BX.ctowerh = () => { const g = new G(); plot(g, 12, 8);
+  g.part('t_hotel', [0, T, 0]); street(g, 5.7, 3.8);
+  return city(g, 19.8, [12, 8]); };
+
 // ───────────────────────────── village houses ─────────────────────────────
 // parapet house with the arched door: black tanks and a dish on the roof, stone wall before the yard
 BX.vill0 = () => { const g = new G(), y = T + 2.6;
   yard(g, EARTH, { gap: 0, panel: 6, stain: 0.45, side: STONE });
-  g.part('h_ar4', [-0.45, T, -0.65]);
+  g.part('h_ar4', [-0.45, T, -0.65]); porch(g, 0.2, T + 2.05, 1.5);
   g.part('wt_b', [0.55, y, -1.9], [0, 0.3, 0], 0.85); g.part('wt_b', [-0.45, y, -2.0], [0, 1.9, 0], 0.75); g.part('dish_r', [-1.9, y, -1.6], [0, -0.5, 0], 0.8);
   gwall(g, -2.75, 2.7, -1.2, 2.7); gwall(g, 0.2, 2.7, 2.7, 2.7, 1, 0); gwall(g, 2.72, 2.7, 2.72, -1.2);
   return out(g, 3.3); };
 // bare block house with a brick upper course: tanks, heater and dish on the roof
 BX.vill1 = () => { const g = new G(), y = T + 3.66;
   yard(g, EARTH, { gap: 0, panel: 6, stain: 0.45, side: STONE });
-  g.part('h_ar1', [0, T, -0.5], [0, HP, 0]);
+  g.part('h_ar1', [0, T, -0.5], [0, HP, 0]); porch(g, 0, T + 2.2, 1.95);
   g.part('wt_b', [1.1, y, -2.0], [0, 0.7, 0], 0.9); g.part('wt_b', [0.1, y, -2.1], [0, 2.2, 0], 0.8);
   g.part('heater', [-0.9, y, 0.1], [0, 0, 0], 0.95); g.part('dish_r', [1.5, y, 0.4], [0, 0.5, 0], 0.8);
   gwall(g, -2.75, 2.7, -0.7, 2.7); gwall(g, 0.6, 2.7, 2.72, 2.7);
@@ -141,7 +172,7 @@ BX.vill1 = () => { const g = new G(), y = T + 3.66;
 // two levels round an outside stair, roof terrace under an awning: tank and dish on the upper roof
 BX.vill2 = () => { const g = new G(), y = T + 3.3;
   yard(g, EARTH, { gap: 0, panel: 6, stain: 0.45, side: STONE });
-  g.part('h_des', [0, T, -0.75]);
+  g.part('h_des', [0, T, -0.75]); porch(g, 0.4, T + 1.9, 1.45);
   g.part('wt_b', [-1.1, y, -2.0], [0, 0.5, 0], 0.85); g.part('dish_r', [0.2, y, -1.8], [0, 0.4, 0], 0.75);
   gwall(g, -2.75, 2.7, -0.4, 2.7); gwall(g, 1.1, 2.7, 2.72, 2.7);
   return out(g, 3.6); };

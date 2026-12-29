@@ -39,7 +39,7 @@ const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
 const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]];
 // projected radius in pixels above which the fine / middle level of detail is used
 const LOD_BLD = { low: [230, 74], med: [150, 52], high: [112, 40], ultra: [88, 30] };        // the same for buildings
-const LOD_PX = { low: [1e9, 190, 64, 13], med: [150, 40, 22, 9], high: [92, 21, 11, 5], ultra: [78, 18, 9, 4] };   // third and fourth: the two lightest levels of downloaded models
+const LOD_PX = { low: [1e9, 170, 60, 13], med: [150, 40, 22, 9], high: [92, 21, 11, 5], ultra: [78, 18, 9, 4] };   // third and fourth: the two lightest levels of downloaded models
 // colours of a side (SIDES in data.js) for paint, ground markers, bars and names: { c, t: full and second colour (linear), css, css2 }.
 // Civil things and unknown palettes give the neutral grey of the markers and no paint (k = 0)
 // Sunlight pales the paint, so some are mixed deeper (blue, purple) or brighter (yellow) than the table; m is the table's own colour, for markers
@@ -73,14 +73,21 @@ export class View {
     g.setAttribute('position', new THREE.BufferAttribute(this.gpos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.gcol, 4).setUsage(THREE.DynamicDrawUsage));
     this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0; this.warm();
   }
-  /** Pictures of what the battle shows first: what stands on the map, then what both sides build and fire early, then ships. The rest is
+  /** Pictures of what the battle shows first: what stands on the map, nearest to the headquarters first, then what both sides build and fire early, then ships. The rest is
    *  decoded when it first appears. ready(ms) resolves when they are there, at the latest after ms; the loading screen can wait for it. */
   warm() {
     if (!this.store) return; const s = this.sim, K = new Set(), add = k => { const n = nameOf(k); if (!BLDS[k]) K.add(n); };
-    for (const e of s.ents) if (!e.isB) add(e.k); for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
+    const p = s.m.player, far = e => (e.x - p[0]) ** 2 + (e.z - p[1]) ** 2;
+    for (const e of s.ents.filter(e => !e.isB).sort((a, b) => far(a) - far(b))) add(e.k); for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
     if (s.econ) for (const k in UNITS) if (UNITS[k].trade) add(k); this.store.prewarm([...K]);
   }
   ready(ms = 2000) { return this.store ? this.store.ready(ms) : Promise.resolve(); }
+  // a truss frame on the prepared slab stands round a building while it is under construction
+  siteOf(e, o) {
+    if (typeof MODELS.bextReady !== 'function' || !MODELS.bextReady()) return; let q = o.site;
+    if (!q) { const rm = this.bmodel('site', e.pal), b = this.spawn(rm), g = new THREE.Group(); g.add(b.g); q = o.site = { g, rm, body: b, lod: 1 }; q.g.position.set(e.x, e.y, e.z); q.g.rotation.y = e.h || 0; q.g.scale.set(e.def.s[0] / 10, Math.min(1.7, Math.max(.65, (o.h + .6) / 5)), e.def.s[1] / 10); }
+    this.draw(q, WHITE);
+  }
   // ---- models ----
   // what the instanced path draws for (key, side): { nodes:[{ name, pos, parent, lods:[geo x3] }], mat, radius, height, pose, tint }
   rmodel(key, pal) {
@@ -109,7 +116,7 @@ export class View {
   bmodel(key, pal) {
     const k = 'B|' + key + '|' + pal; let r = this.rms.get(k); if (r) return r; const md = cityModel(key) || model(key, pal); let rad = .5;
     for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
-    r = { key, ext: false, bld: true, lamps: this.dark ? modelLamps(md.nodes) : null, nodes: md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, null, p.far || null], far: p.far || null, src: null })), mat: this.litMat[pal === 'civ' ? 'home' : pal === 'il' ? 'base' : 'foe'], radius: rad, height: md.height, pose: null, tint: WHITE, moving: md.nodes.length > 1 };
+    r = { key, ext: false, bld: true, lamps: this.dark ? modelLamps(md.nodes) : null, nodes: md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, null, p.far || null], far: p.far || null, src: null })), mat: this.litMat[pal === 'civ' ? 'home' : pal === 'il' ? 'base' : 'foe'], radius: rad, height: md.height, pose: null, tint: WHITE, moving: md.nodes.length > 1, vents: md.vents || null };
     this.rms.set(k, r); return r;
   }
   freshLods(rm) {
@@ -222,12 +229,14 @@ export class View {
         }
         if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; if (n.radar && on) n.radar.rotation.y += dt * 1.1; const pr = o.body && o.body.props; if (pr && pr.length) for (const q of pr) q.rotation.z = t * 38 % 6.283;
       }
+      if (e.isB && e.built < 1 && !isCivil(e.def)) this.siteOf(e, o); else o.site = null;
       this.draw(o, e.isB && e.mhp ? this.worn(e) : o.rm.tint);
       if (e.isB && !o.rm.moving && !o.still && e.built >= 1) { o.g.updateMatrixWorld(true); o.still = true; o.sx = e.x; o.sy = e.y; o.sz = e.z; o.sh = e.h; }
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {
         o.fxT = .16 + Math.random() * .1; const f = e.hp / e.mhp;
         if (e.isB && e.built >= 1 && f < .55) { const P = this.roofOf(o.rm), q = P[(e.id + (f < .18 ? o.fxN = (o.fxN | 0) + 1 : 0)) % P.length], S = Math.sin(e.h || 0), K = Math.cos(e.h || 0), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1], z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, 1.6 + (1 - f) * 2.4, .75, 2.6, 2.4); if (f < .33) fx.fire(x, y + .05, z, 1.5); }   // near the end it burns in several places
+        else if (e.isB && o.rm.vents && e.built >= 1 && !(e.off > s.t) && Math.random() < .45) { const q = o.rm.vents[(Math.random() * o.rm.vents.length) | 0], S = Math.sin(e.h || 0), K = Math.cos(e.h || 0); fx.smokePuff(e.x + q[0] * K + q[2] * S, e.y + q[1], e.z - q[0] * S + q[2] * K, .7 * q[3], .3, 2.2, 1.6); }   // stacks of a running plant
         else if (!e.isB && e.kind !== 'inf' && f < .45) fx.smokePuff(e.x, e.y + 1.4, e.z, 1.1, .7, 1.4, 2);
         if (e.kind === 'veh' && e.sp > 2.5) fx.dust(e.x - Math.sin(e.h) * e.r, g(e), e.z - Math.cos(e.h) * e.r, 1.1 + e.sp * .06); else if (e.kind === 'ship' && e.sp > 1) fx.wake(e.x, e.z, e.h, e.r);
       }

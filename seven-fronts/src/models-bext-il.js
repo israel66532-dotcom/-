@@ -3,7 +3,7 @@
 import { G, M, C, mix, sh, rng } from './models-core.js';
 import { T, bpal, slab, stripe, dashes, flag, lampPost, rail, acUnit, dish, pipeRun, vent, flood, bollards, camoNet } from './models-bkit.js';
 import { BX } from './models-bext.js';
-import { mast, mark } from './models-bext-il2.js';
+import { mast } from './models-bext-il2.js';
 
 const BAKE = { dust: { a: 0.22, h: 0.7 } };
 
@@ -20,7 +20,7 @@ BX.barracks = p => {
   // yard: sandbag position by the gate, stores under a tarp
   g.part('sandbags', [1.9, T, 3.05], [0, Math.PI, 0], [0.62, 0.9, 0.9]);
   g.part('crates', [-2.6, T, 2.35], [0, Math.PI / 2, 0], 0.8);
-  flag(g, B, 3.3, T, 1.25, 4.1, B.acc, { ry: 0.5, cf: (i, j) => (i === 1 || i === 2 ? B.white : B.acc) });
+  flag(g, B, 3.3, T, 1.25, 4.1, B.acc, { ry: 0.5, crest: true });
   mast(g, -3.4, 1.0, 0.8, 0.7);
   return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 2, 0], height: 3.9, bake: BAKE };
 };
@@ -35,7 +35,7 @@ BX.hq = p => {
   // left block: two cabins stacked, doors to the yard, a steel stair along the wall
   g.part('cabin', [-3.9, T, -2.4]);
   g.part('cabin', [-3.9, T + H, -2.4], null, 1, { tint: [0.95, 0.97, 0.93] });
-  mark(g, B, -3.9, T + 2 * H - 0.02, -2.6, 1.9, 2.4);
+
   // right block: one cabin, the radar on a pedestal on its roof
   g.part('cabin', [2.6, T, -4.2], [0, -HP, 0], 1, { tint: [1.02, 1.0, 0.97] });
   rdr.part('m_rhead', [0, -0.95, 0]);
@@ -43,7 +43,6 @@ BX.hq = p => {
   g.part('rmast', [-1.35, T, -4.95]);
   g.box(-1.35, T, -4.95, 1.3, 0.14, 1.3, B.concD, { b: 0.03, nb: true });
   g.part('ac', [0.5, T + H, -4.3], [0, HP, 0]); g.part('ac', [-3.9, T + 2 * H, -0.6]); g.part('ac', [1.8, T + H, -4.9], [0, HP, 0]); g.part('dish_r', [-3.4, T + 2 * H, -4.5], [0, 2.4, 0]);
-  g.keep(() => g.box(2.05, T + 1.35, -2.56, 0.7, 0.42, 0.04, B.acc, { b: 0 }));
   // yard: blast wall on the right and along the front, gabions and a boom gate at the entrance, generator, light tower, flag
   for (let i = 0; i < 6; i++) g.part('twall', [5.45, T, -1.55 + i * 1.26], [0, HP, 0], [1, 1 + (R() - 0.5) * 0.06, 1], { tint: [1 - R() * 0.07, 1 - R() * 0.07, 1 - R() * 0.07] });
   for (let i = 0; i < 4; i++) g.part('twall', [1.32 + i * 1.26, T, 5.5], null, [1, 1 + (R() - 0.5) * 0.06, 1], { tint: [1 - R() * 0.07, 1 - R() * 0.07, 1 - R() * 0.07] });
@@ -52,7 +51,7 @@ BX.hq = p => {
   g.part('genset_m', [3.9, T, -1.35]);
   pipeRun(g, [[3.3, T + 0.05, -2.0], [3.3, T + 0.05, -2.45], [3.3, T + 0.5, -2.5]], 0.04, B.black);
   g.part('flood', [4.2, T, 3.7], [0, -2.3, 0]);
-  flag(g, B, -0.7, T, 3.2, 4.6, B.acc, { ry: 0.35, w: 1.25, h: 0.8, cf: (i, j) => (i === 1 || i === 2 ? B.white : B.acc) });
+  flag(g, B, -0.7, T, 3.2, 4.6, B.acc, { ry: 0.35, w: 1.9, h: 1.15, crest: true });
   mast(g, -4.9, 2.6, 0.8, 0.7);
   return { nodes: [['hull', [0, 0, 0], g], ['radar', [4.3, 3.54, -4.2], rdr]], muzzle: [0, 3, 0], height: 8.2, bake: BAKE };
 };
@@ -101,8 +100,7 @@ BX.power = p => {
   // perimeter: barriers at the front, bollards by the gate, yard lamp
   g.part('cbar', [-2.75, T, 3.55], null, 1, { tint: tw(R) }); g.part('cbar_s', [3.3, T, 3.55], null, 1, { tint: tw(R) });
   mast(g, -3.05, 0.1, 0.8, 0.7);
-  g.keep(() => g.box(-3.3 + 0.86, T + 1.82, 1.35, 0.5, 0.2, 0.04, B.acc, { b: 0 }));
-  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 5.8, bake: BAKE };
+  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 5.8, bake: BAKE, vents: [[-2.5, T + 3.5, -2.75, 1], [-0.95, T + 3.5, -2.75, 1]] };
 };
 
 // ── supply depot (10 x 10): steel store shed, shipping containers (one stacked), palletised stores, drums, a forklift at work ──
@@ -111,9 +109,9 @@ BX.supply = p => {
   slab(g, 10, 10, { top: B.slab, panel: 2.5 });
   stripe(g, 0.4, 1.0, 4.7, 1.0, 0.07, B.lineW); stripe(g, 0.4, 1.0, 0.4, 4.7, 0.07, B.lineW);
   g.part('shed', [-1.15, T, -2.1]);
-  g.part('container', [3.7, T, -2.2], [0, -HP, 0], 1, { tint: [0.62, 0.68, 0.5] });
-  g.part('container', [3.7, T + CH, -2.35], [0, -HP, 0], 1, { tint: [0.9, 0.82, 0.66] });
-  g.part('container', [-2.3, T, 3.75], [0, Math.PI, 0], 1, { tint: [0.74, 0.5, 0.4] });
+  g.part('container', [3.7, T, -2.2], [0, -HP, 0], 1, { tint: [0.62, 0.68, 0.5], paint: false });
+  g.part('container', [3.7, T + CH, -2.35], [0, -HP, 0], 1, { tint: [0.9, 0.82, 0.66], paint: false });
+  g.part('container', [-2.3, T, 3.75], [0, Math.PI, 0], 1, { tint: [0.74, 0.5, 0.4], paint: false });
   // palletised stores
   const y1 = pallets(g, R, 1.45, 2.0, 1, 0.05); g.part('crates', [1.45, y1, 2.0], [0, HP, 0], [0.45, 0.8, 0.42]);
   pallets(g, R, 1.5, 3.75, 5, HP);
@@ -121,7 +119,6 @@ BX.supply = p => {
   g.part('barrels', [4.15, T, 4.05], [0, 2.2, 0]); g.part('tyres', [0.75, T, 0.45], [0, 0.3, 0], 0.85);
   g.part('forklift', [3.4, T, 3.4], [0, -2.5, 0]);
   mast(g, -4.05, 1.6, 0.8, 0.7);
-  g.keep(() => g.box(-1.15, T + 2.2, 0.72, 0.9, 0.3, 0.04, B.acc, { b: 0 }));
   return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 3.6, bake: BAKE };
 };
 
@@ -132,16 +129,15 @@ BX.factory = p => {
   for (const x of [-3.95, -0.25]) stripe(g, x, 4.5, x, 4.95, 0.08, B.yellow);
   g.part('hall', [-2.1, T, -0.25], [0, Math.PI, 0]);
   stack(g, B, -4.9, T + 3.4, -3.7, 2.2, 0.15); stack(g, B, -4.9, T + 3.4, -2.7, 2.2, 0.15);
-  g.part('cabin', [4.05, T, -1.7], null, 1, { tint: [0.97, 0.97, 0.93] });
-  g.part('ac', [4.05, T + 2.43, -3.9]); mark(g, B, 4.05, T + 2.42, -1.5, 1.7, 2.2);
+  g.part('cabin', [4.05, T, -1.7], null, 1, { tint: [0.97, 0.97, 0.93], paint: false });
+  g.part('ac', [4.05, T + 2.43, -3.9]);
   // yard: spare tyres, pallets, drums, generator, forklift
   g.part('tyres', [2.4, T, 2.3]); g.part('tyres', [3.35, T, 2.1], [0, 1.1, 0], [1, 0.76, 1]);
   const y1 = pallets(g, R, 5.0, 2.4, 2, HP); g.part('barrels', [5.0, y1, 2.35], [0, 2.6, 0], 0.9);
   pallets(g, R, 5.05, 4.1, 4, 0);
   g.part('forklift', [3.3, T, 3.9], [0, 2.0, 0]);
   mast(g, 1.4, 4.0, 0.8, 0.7);
-  g.keep(() => g.box(-2.1, T + 3.25, 4.47, 1.2, 0.34, 0.04, B.acc, { b: 0 }));
-  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 6, bake: BAKE };
+  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 6, bake: BAKE, vents: [[-4.9, T + 5.9, -3.7, 1.3]] };
 };
 
 // supply depot in the open: container, tarpaulin stacks, pallets and drums on packed ground
@@ -151,3 +147,10 @@ BX.pile = p => { const g = new G(), DRY = { tint: [0.9, 0.84, 0.7] };
   for (const [x, z, a] of [[0.55, 1.5, 0.1], [1.75, 1.35, -0.2]]) { g.part('pallet', [x, 0, z], [0, a, 0], 0.95); g.part('barrels', [x, 0.16, z], [0, a + 0.6, 0], 0.85); }
   g.part('tyres', [2.1, 0, 0.45], null, 0.75); g.part('hesco', [-2.1, 0, -0.1], null, [0.55, 0.6, 0.55]);
   return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 1, 0], height: 2.7, bake: { dust: { a: 0.3, h: 0.7 } } }; };
+
+// building site: truss frame over the prepared slab, stores beside it; view.js stretches it to the footprint while something is built
+BX.site = p => { const B = bpal(p), g = new G(), R = rng(77);
+  slab(g, 10, 10, { top: B.slab, panel: 2.5, stain: 0.4 });
+  g.part('scaf', [0, T, 0]);
+  pallets(g, R, -3.6, 3.7, 3, 0.1); g.part('crates', [3.4, T, 3.6], [0, HP, 0], 0.5); g.part('cbar_s', [-1.2, T, 4.5]); 
+  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 1, 0], height: 5, bake: BAKE }; };

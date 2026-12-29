@@ -1,10 +1,5 @@
-// per-node summary of a model: node tools/nodes.mjs <file.glb> [depth]   (groups draws by the first <depth> path elements after the scene root)
+// nodes.mjs <uid|glb> [max] : groups of nodes with triangle counts and boxes
 import { readGltf } from './gltf.mjs';
-const g = readGltf(process.argv[2]), depth = +(process.argv[3] || 99), acc = new Map();
-for (const d of g.draws) {
-  const parts = d.node.split('/').filter(Boolean), key = parts.slice(0, depth).join('/');
-  let e = acc.get(key); if (!e) acc.set(key, e = { tris: 0, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], mats: new Set() });
-  e.tris += d.idx.length / 3; e.mats.add((g.materials[d.material] || {}).name || '-');
-  for (let k = 0; k < d.pos.length; k += 3) for (let c = 0; c < 3; c++) { const v = d.pos[k + c]; if (v < e.bb[c]) e.bb[c] = v; if (v > e.bb[c + 3]) e.bb[c + 3] = v; }
-}
-for (const [k, e] of acc) console.log(k.split('/').slice(-2).join('/').slice(-60).padEnd(60), String(e.tris).padStart(6), 'size', [e.bb[3] - e.bb[0], e.bb[4] - e.bb[1], e.bb[5] - e.bb[2]].map(v => v.toFixed(2)).join(' x '), 'at', [(e.bb[0] + e.bb[3]) / 2, e.bb[1], (e.bb[2] + e.bb[5]) / 2].map(v => v.toFixed(2)).join(','), '|', [...e.mats].join(',').slice(0, 60));
+const a = process.argv[2], g = readGltf(a.includes('/') ? a : `raw/${a}/model.glb`), m = {};
+for (const d of g.draws) { const k = String(d.node || d.mesh).split('/').slice(-2).join('/').replace(/[._]?\d+$/, '').slice(-60); const b = m[k] ??= [0, 1e9, 1e9, 1e9, -1e9, -1e9, -1e9, 0]; b[7]++; b[0] += (d.idx ? d.idx.length : d.pos.length / 3) / 3; for (let i = 0; i < d.pos.length; i += 3) for (let c = 0; c < 3; c++) { b[1 + c] = Math.min(b[1 + c], d.pos[i + c]); b[4 + c] = Math.max(b[4 + c], d.pos[i + c]); } }
+console.log(a, Object.keys(m).length, 'groups'); for (const k of Object.keys(m).slice(0, +process.argv[3] || 40)) console.log('  ', k, 'x' + m[k][7], m[k].slice(0, 7).map(v => +v.toFixed(1)).join(' '));

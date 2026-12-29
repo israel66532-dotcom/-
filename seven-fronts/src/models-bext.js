@@ -8,6 +8,7 @@
 // and a vertex-coloured preview with ordinary surface ids before that. Geometry already handed out is upgraded in place.
 import * as THREE from 'three';
 import { G, M, bake } from './models-core.js';
+import { SIDED, ROOF, dress, sideCol, faded } from './models-bext-paint.js';
 
 let D = null;                                   // { bin: Uint8Array, index, ready, quality, onChange }
 try { D = require('./models-bext-data.js').BLD; } catch (e) { D = null; }   // bundlers only; plain ESM has no require
@@ -23,7 +24,7 @@ export const bextTextured = () => !!(D && D.ready);
 export const hasPart = id => !!(D && D.index && D.index.parts[id]);
 export const partInfo = id => (D && D.index && D.index.parts[id]) || null;
 // tools and tests: supply the data by hand ({ bin, index, ready, quality })
-export function setBuildingData(d) { D = d; decoded.clear(); AOX.clear(); if (D) D.onChange = refreshLive; refreshLive(); }
+export function setBuildingData(d) { D = d; decoded.clear(); cutDone.clear(); AOX.clear(); if (D) D.onChange = refreshLive; refreshLive(); }
 if (D) D.onChange = refreshLive;
 
 const lodNow = () => (D && D.ready && (D.quality === 'high' || D.quality === 'ultra') ? 0 : 1);
@@ -33,7 +34,7 @@ const S2L = new Float32Array(256); for (let i = 0; i < 256; i++) S2L[i] = s2l(i 
 // quantised part -> float arrays (cached). Layout per lod: pos u16 x3, normal oct i8 x2, uv u16 x2, preview colour u8 x3, indices.
 function decode(id, lod) {
   const E = D.index.parts[id]; if (!E) return null;
-  lod = Math.min(lod, E.lods.length - 1);
+  lod = E.f2 && lod === 1 ? 0 : Math.min(lod, E.lods.length - 1);     // f2: fine and far level only
   const key = id + '|' + lod; let p = decoded.get(key); if (p) return p;
   const L = E.lods[lod], bb = E.bb, ub = E.uvb, nv = L.nv, nt = L.nt, bin = D.bin;
   let o = L.o;
@@ -65,11 +66,11 @@ function ghost(gh, P, x) {
 
 // Build (or rebuild) a composed model. Returns null when the key has no composition or the data is missing.
 function assemble(key, pal, budget) {
-  const m = BX[key](pal);
-  const textured = bextTextured(), lod = lodNow(), bkey = 'bx:' + key + ':' + lod;
+  const m = BX[key](pal), side = SIDED.has(key) ? sideCol(pal) : null; if (side) dress(m, pal);
+  const textured = bextTextured(), light = D.quality === 'low' && /^ruin/.test(key), lod = light ? 2 : lodNow(), bkey = 'bx:' + key + ':' + lod;
   const parts = m.nodes.map(([, pos, g, o]) => ({ g, pos, ...(o || {}) }));
   // resolve the stamps
-  const stamps = m.nodes.map(([, , g]) => (g.X || []).map(x => ({ x, P: decode(x.id, x.o && x.o.lod != null ? x.o.lod : lod) })).filter(s => s.P));
+  const stamps = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = decode(x.id, light ? 2 : x.o && x.o.lod != null ? x.o.lod : lod); return { x, P: P && side && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
   let extTris = 0, ghostTris = 0; const ghosts = [];
   m.nodes.forEach(([, pos], i) => {
     if (!stamps[i].length) return;
@@ -95,12 +96,46 @@ function assemble(key, pal, budget) {
   };
   const geos = bake(parts.concat(ghosts), { key: bkey, maxTris: Math.max(600, budget - extTris + ghostTris), ...(m.bake || {}), onAO });
   if (fresh) { ax = fresh; AOX.set(bkey, ax); }
-  const nodes = m.nodes.map(([name, pos], i) => ({ name, pos, geo: merge(geos[i], stamps[i], ax && ax[i], textured) }));
-  return { nodes, muzzle: m.muzzle, height: m.height };
+  const nodes = m.nodes.map(([name, pos], i) => ({ name, pos, geo: merge(geos[i], stamps[i], ax && ax[i], textured, side) }));
+  // army and enemy sites bring their own light shell: the far level of every part and the plain slab, kerb and flags
+  if (side) { const fs = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = decode(D.index.parts[x.id + '_f'] ? x.id + '_f' : x.id, 2); return { x, P: P && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
+    const fg = bake(m.nodes.map(([, , g]) => ({ g, pos: [0, 0, 0] })), { key: null, ao: 0, refine: false }); nodes.forEach((n, i) => { n.far = merge(fg[i], fs[i], null, textured, side); }); }
+  return { nodes, muzzle: m.muzzle, height: m.height, vents: m.vents };
+}
+
+// a part cut along the edges of its painted fields (roof band, wall stripe), so that the paint has straight borders at any triangle size
+const cutDone = new Map();
+function cutPart(P) {
+  const q = ROOF[P.id]; if (!q || (!q.r && !q.b)) return P; const key = P.id + '|' + P.nt; let r = cutDone.get(key); if (r) return r;
+  const pos = [...P.pos], nor = [...P.nor], uv = [...P.uv], col = [...P.col]; let tris = [], t = 0; P.groups.forEach((g, gi) => { for (const e = t + g[0]; t < e; t++) tris.push([P.idx[t * 3], P.idx[t * 3 + 1], P.idx[t * 3 + 2], gi]); });
+  const steep = T => { const [a, b, c] = T.map(i => i * 3), u = [0, 1, 2].map(k => pos[b + k] - pos[a + k]), v = [0, 1, 2].map(k => pos[c + k] - pos[a + k]), x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0]; return Math.abs(y) / (Math.hypot(x, y, z) || 1); };
+  const cut = (ax, at, pick) => { const out = [], seen = new Map(), mid = (i, j) => { const k = i < j ? i + '_' + j : j + '_' + i; let v = seen.get(k); if (v != null) return v; const f = (at - pos[i * 3 + ax]) / (pos[j * 3 + ax] - pos[i * 3 + ax]); v = pos.length / 3;
+      for (const [A, n] of [[pos, 3], [nor, 3], [uv, 2], [col, 3]]) for (let c = 0; c < n; c++) A.push(A[i * n + c] + (A[j * n + c] - A[i * n + c]) * f); seen.set(k, v); return v; };
+    for (const T of tris) { const d = [0, 1, 2].map(k => pos[T[k] * 3 + ax] - at), lo = Math.min(...d), hi = Math.max(...d); if (lo > -0.01 || hi < 0.01 || hi - lo < 0.35 || !pick(T)) { out.push(T); continue; }
+      const poly = [[], []]; for (let k = 0; k < 3; k++) { const i = T[k], j = T[(k + 1) % 3], a = d[k], b = d[(k + 1) % 3]; if (a >= 0) poly[0].push(i); if (a <= 0) poly[1].push(i); if (a * b < 0) { const m = mid(i, j); poly[0].push(m); poly[1].push(m); } }
+      for (const L of poly) for (let k = 1; k + 1 < L.length; k++) out.push([L[0], L[k], L[k + 1], T[3]]); } tris = out; };
+  const top = T => (pos[T[0] * 3 + 1] + pos[T[1] * 3 + 1] + pos[T[2] * 3 + 1]) / 3 >= q.y && steep(T) >= q.n * 0.8, wall = T => steep(T) < 0.3;
+  if (q.r) { cut(q.r[0], q.r[1], top); cut(q.r[0], q.r[2], top); } if (q.b) { cut(1, q.b[0], wall); cut(1, q.b[1], wall); }
+  tris.sort((a, b) => a[3] - b[3]); const cnt = P.groups.map((_, i) => tris.filter(T => T[3] === i).length);
+  r = { id: P.id, pos: new Float32Array(pos), nor: new Float32Array(nor), uv: new Float32Array(uv), col: new Float32Array(col), idx: new Uint32Array(tris.flatMap(T => [T[0], T[1], T[2]])), nv: pos.length / 3, nt: tris.length, groups: P.groups.map((g, i) => [cnt[i], ...g.slice(1)]), bb: P.bb };
+  cutDone.set(key, r); return r;
+}
+// faces of a part that carry the side's colour (1 roof, 2 wall stripe), and the multipliers that move their mean texture colour to it
+function paintOf({ P, x }, side) {
+  const q = ROOF[x.id]; if (!q) return null; const { pos, col, idx, nt } = P, m = x.m, on = new Uint8Array(nt), sum = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  for (let t = 0; t < nt; t++) {
+    const T = [idx[t * 3] * 3, idx[t * 3 + 1] * 3, idx[t * 3 + 2] * 3], [a, b, c] = T, mid = k => (pos[a + k] + pos[b + k] + pos[c + k]) / 3, y = mid(1);
+    const w = T.map(i => [0, 4, 8].map(r => m[r] * pos[i] + m[r + 1] * pos[i + 1] + m[r + 2] * pos[i + 2])), u = [0, 1, 2].map(i => w[1][i] - w[0][i]), v = [0, 1, 2].map(i => w[2][i] - w[0][i]);
+    const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], l = Math.hypot(nx, ny, nz); if (l < 1e-9) continue; const up = Math.abs(ny) / l;
+    if (y >= q.y && up >= q.n && (!q.r || (mid(q.r[0]) >= q.r[1] && mid(q.r[0]) <= q.r[2]))) on[t] = 1; else if (q.b && up < 0.3 && y >= q.b[0] && y <= q.b[1]) on[t] = 2; else continue;
+    const S = sum[on[t] - 1]; S[3] += l; for (let i = 0; i < 3; i++) S[i] += l * (col[a + i] + col[b + i] + col[c + i]) / 3;
+  }
+  const mul = (S, c0) => { const c = c0.map((v, i) => v / Math.max(0.005, S[i] / (S[3] || 1))); return Math.max(...c) > 6 ? { c: c0, plain: true } : { c }; };   // a dark texture would be blown up to blotches: plain paint there
+  return { on, k: [null, mul(sum[0], q.r ? faded(side) : side), mul(sum[1], side)] };
 }
 
 // procedural geometry + stamped parts -> one non-indexed geometry with uv
-function merge(geo, stamps, aox, textured) {
+function merge(geo, stamps, aox, textured, side = null) {
   const p0 = geo.getAttribute('position').array, n0 = geo.getAttribute('normal').array, c0 = geo.getAttribute('color').array, g0 = geo.getAttribute('glow').array, s0 = geo.getAttribute('surf').array;
   let nv = g0.length; const base = nv; for (const s of stamps) nv += s.P.nt * 3;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), glw = new Float32Array(nv), srf = new Float32Array(nv), uv = new Float32Array(nv * 2);
@@ -108,20 +143,21 @@ function merge(geo, stamps, aox, textured) {
   let w = base;
   stamps.forEach((s, si) => {
     const { pos: P, nor: N, uv: U, col: K, idx, groups } = s.P, M = s.x.m, Q = s.x.nm, fl = s.x.fl, o = s.x.o || {}, A = aox && aox[si];
-    const tint = o.tint || null, tr = tint ? tint[0] : 1, tg = tint ? tint[1] : 1, tb = tint ? tint[2] : 1, flat = !textured || o.flat;
+    const tint = o.tint || null, t0 = tint ? tint[0] : 1, t1 = tint ? tint[1] : 1, t2 = tint ? tint[2] : 1, flat = !textured || o.flat, pt = side && o.paint !== false ? paintOf(s, side) : null;
     let t = 0;
     for (const g of groups) {
       const tex = g[1] >= 32 && !flat, surf = tex ? g[1] : (g[1] >= 32 ? g[2] : g[1]), pre = !tex;
       for (let e = t + g[0]; t < e; t++) {
+        const pc = pt ? pt.k[pt.on[t]] : null, pl = pc && pc.plain, tr = pc ? pc.c[0] : t0, tg = pc ? pc.c[1] : t1, tb = pc ? pc.c[2] : t2;
         for (let k = 0; k < 3; k++) {
           const v = idx[t * 3 + (fl ? (k === 1 ? 2 : k === 2 ? 1 : 0) : k)], j = v * 3, X = P[j], Y = P[j + 1], Z = P[j + 2], nx = N[j], ny = N[j + 1], nz = N[j + 2];
           pos[w * 3] = M[0] * X + M[1] * Y + M[2] * Z + M[3]; pos[w * 3 + 1] = M[4] * X + M[5] * Y + M[6] * Z + M[7]; pos[w * 3 + 2] = M[8] * X + M[9] * Y + M[10] * Z + M[11];
           const NX = Q[0] * nx + Q[1] * ny + Q[2] * nz, NY = Q[3] * nx + Q[4] * ny + Q[5] * nz, NZ = Q[6] * nx + Q[7] * ny + Q[8] * nz, l = Math.hypot(NX, NY, NZ) || 1;
           nor[w * 3] = NX / l; nor[w * 3 + 1] = NY / l; nor[w * 3 + 2] = NZ / l;
           const a = A ? A[v] : 1;
-          if (pre) { col[w * 3] = K[j] * tr * a; col[w * 3 + 1] = K[j + 1] * tg * a; col[w * 3 + 2] = K[j + 2] * tb * a; }
+          if (pl) { col[w * 3] = tr * a; col[w * 3 + 1] = tg * a; col[w * 3 + 2] = tb * a; } else if (pre) { col[w * 3] = K[j] * tr * a; col[w * 3 + 1] = K[j + 1] * tg * a; col[w * 3 + 2] = K[j + 2] * tb * a; }
           else { col[w * 3] = tr * a; col[w * 3 + 1] = tg * a; col[w * 3 + 2] = tb * a; }
-          srf[w] = surf; uv[w * 2] = U[v * 2]; uv[w * 2 + 1] = U[v * 2 + 1];
+          srf[w] = pl ? 0 : surf; uv[w * 2] = U[v * 2]; uv[w * 2 + 1] = U[v * 2 + 1];
           w++;
         }
       }
@@ -147,9 +183,10 @@ function refreshLive() {
     e.st = st;
     e.out.nodes.forEach((n, i) => {
       const s = f.nodes[i]; if (!s) return;
-      n.geo.dispose();                                         // frees the buffers of the attributes it carried
-      for (const a of ATTRS) { const at = s.geo.getAttribute(a); if (at) n.geo.setAttribute(a, at); else n.geo.deleteAttribute(a); }
-      n.geo.boundingSphere = s.geo.boundingSphere; n.geo.boundingBox = s.geo.boundingBox;
+      for (const k of ['geo', 'far']) { const to = n[k], from = s[k]; if (!to || !from) continue;
+        to.dispose();                                          // frees the buffers of the attributes it carried
+        for (const a of ATTRS) { const at = from.getAttribute(a); if (at) to.setAttribute(a, at); else to.deleteAttribute(a); }
+        to.boundingSphere = from.boundingSphere; to.boundingBox = from.boundingBox; }
     });
   }
 }
@@ -181,6 +218,7 @@ export function buildProp(name, o = {}) {
 }
 // City building as ONE geometry for instanced drawing. far = false: the composed model; far = true: about 300 triangles, the body
 // (parts that carry a third level) on a plain foundation. null for unknown keys or when the library data is missing.
+const FLAT = new Set(['t_round', 't_slab', 't_hotel']);    // bodies light enough to serve as their own far shell
 const CIVIL = /^(house|vill|c[a-z])/;              // army and enemy models have moving parts and their own palette: never through here
 export function buildCity(key, far = false) {
   if (!CIVIL.test(key) || !bextReady() || !BX[key]) return null;
@@ -188,7 +226,8 @@ export function buildCity(key, far = false) {
   const make = () => {
     const m = BX[key](CITY_PAL), X = m.nodes[0][2].X || [], g = new G(), f = m.lot || [6, 6];
     g.box(0, -1.5, 0, f[0], 1.7, f[1], M(0x8f8a7e, 2), { nb: true });
-    const stamps = X.filter(x => D.index.parts[x.id + '_f']).map(x => ({ x: Object.assign({}, x, { id: x.id + '_f', o: Object.assign({}, x.o, { lod: 0 }) }), P: decode(x.id + '_f', 0) }));
+    const fid = x => (D.index.parts[x.id + '_f'] ? x.id + '_f' : FLAT.has(x.id) ? x.id : null);
+    const stamps = X.filter(fid).map(x => ({ x: Object.assign({}, x, { id: fid(x), o: Object.assign({}, x.o, { lod: 0 }) }), P: decode(fid(x), 0) }));
     if (!stamps.length) return null;
     const geo = bake([{ g, pos: [0, 0, 0] }], { key: null, ao: 0, refine: false })[0];
     return { nodes: [{ name: 'hull', pos: [0, 0, 0], geo: merge(geo, stamps, null, bextTextured()) }] };

@@ -74,7 +74,7 @@ ${streets ? `	// planned streets, from their map (src/world-streets.js): red asp
 
 // Background buildings of the towns (T.props['bg_*'], placed by world-features.js): library models from models.js buildProp(), one instanced
 // draw per model and 120 u region. A name the library does not have yet is stood in for by a plain generated house of the same size.
-const BG_SIZE = { bg_house_a: [6, 3.3, 6], bg_house_b: [7, 3.5, 6], bg_house_c: [6, 5.6, 7], bg_house_d: [7, 5.8, 7], bg_apt_a: [8, 8.5, 7], bg_apt_b: [10, 10.5, 7], bg_apt_c: [7, 12, 7], bg_shop_a: [8, 4, 6], bg_shop_b: [10, 6.5, 7], bg_shed_a: [8, 3.5, 6] };
+const BG_SIZE = { bg_house_a: [6, 3.3, 6], bg_house_b: [7, 3.5, 6], bg_house_c: [6, 5.6, 7], bg_house_d: [7, 5.8, 7], bg_apt_a: [8, 8.5, 7], bg_apt_b: [10, 10.5, 7], bg_apt_c: [7, 12, 7], bg_shop_a: [8, 4, 6], bg_shop_b: [10, 6.5, 7], bg_shed_a: [8, 3.5, 6], bg_kiosk: [8, 4.4, 6], bg_cafe: [8, 4.4, 6], bg_villa: [7, 4.4, 6] };
 function createTownBuildings(T, tier, decor, unitMat, propMat) {
   const own = [], P = 13, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), box = new THREE.Box3();
   for (const name in T.props || {}) {

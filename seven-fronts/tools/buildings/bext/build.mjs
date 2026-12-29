@@ -1,10 +1,14 @@
 // Asset build for the library building parts.   node tools/build.mjs [--only id,id] [--notex]
 // parts.mjs (specs) + raw/<uid>/ (downloads) -> dist/: parts.bin, index.json, b<i>{a,m,n}.webp, s<j>{a,m,n}.webp, models-bext-data.js, report.txt
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { loadPart, place, normaliseUv, simplify, simplifyKeep, doubleSide, groupAreas, sortByGroup, octEncode, bboxOf, triCount, guessSurf, componentStats, dropComponents } from './geo.mjs';
+// area of a mesh by facing: +x -x +y -y +z -z
+const axisAreas = m => { const A = [0, 0, 0, 0, 0, 0], P = m.pos, I = m.idx; for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; let j = 0; for (let i = 1; i < 3; i++) if (Math.abs(n[i]) > Math.abs(n[j])) j = i; A[j * 2 + (n[j] < 0 ? 1 : 0)] += Math.hypot(...n) / 2; } return A; };
+import { loadPart, place, normaliseUv, simplify, simplifyKeep, simplifyLoose, doubleSide, groupAreas, sortByGroup, octEncode, bboxOf, triCount, guessSurf, componentStats, dropComponents } from './geo.mjs';
 const usedPos = m => { const out = []; for (const i of m.idx) out.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); return out; };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = ROOT + '/dist', WORK = ROOT + '/work';
 const { PARTS } = await import(ROOT + '/parts.mjs?' + Date.now());
+PARTS.push(...(await import(ROOT + '/parts-mil.mjs?' + Date.now())).PARTS_MIL);
+PARTS.push(...(await import(ROOT + '/parts-tower.mjs?' + Date.now())).PARTS_TOWER);
 if (fs.existsSync(ROOT + '/parts-econ.mjs')) PARTS.push(...(await import(ROOT + '/parts-econ.mjs?' + Date.now())).PARTS_ECON);   // civil life set (separate author file)
 const args = process.argv.slice(2), onlyArg = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null, NOTEX = args.includes('--notex');
 // what ships: the parts named by a composition in the model sources (quoted ids), plus --extra id,id while a part is being evaluated; --all keeps everything
@@ -52,11 +56,21 @@ for (const spec of PARTS) {
   }
   normaliseUv(m);
   const target = spec.tris ?? 3000, l0 = simplifyKeep(m, target, spec.simp || {}), l1t = spec.tris1 ?? (triCount(l0) > 500 ? Math.round(triCount(l0) * 0.4) : 0);
-  const l1 = l1t ? simplifyKeep(l0, l1t, Object.assign({ err: 0.05 }, spec.simp1 || {})) : null;
+  let l1 = l1t ? simplifyKeep(l0, l1t, Object.assign({ err: 0.05 }, spec.simp1 || {})) : null;
+  // the light level must keep its walls: when a direction loses a quarter of its area the level is made again with more triangles
+  if (l1) { const A = axisAreas(l0), all = A.reduce((a, b) => a + b, 0), lost = q => { const B = axisAreas(q); return Math.max(...A.map((a, i) => (a > all * 0.08 ? 1 - B[i] / a : 0))); };
+    for (let t = l1t, w; (w = lost(l1)) > 0.22; ) { t = Math.round(t * 1.45); if (t >= triCount(l0) * 0.92) { log(`    ${spec.id}: light level dropped, it lost ${(w * 100).toFixed(0)}% of one side`); l1 = null; break; } l1 = simplifyKeep(l0, t, Object.assign({ err: 0.05 }, spec.simp1 || {})); } }
   const lods = [doubleSide(l0)]; if (l1 && triCount(l1) < triCount(l0) * 0.8) lods.push(doubleSide(l1));
-if (spec.tris2 && lods.length > 1) { const l2 = simplifyKeep(m, spec.tris2, spec.simp2 || { err: 0.25, flags: ['Prune'] }); if (l2) { lods.push(doubleSide(l2)); log(`${' '.repeat(15)}far level ${triCount(l2)} tris`); } }
+const FARSET = /^(m_|crates|hesco|genset|tyres|container|barrels|cabin|twall|rmast|tent_a|sandbags|forklift|flood|cbar|transformer|shed|pylon|hall|tank_r|e_(hq|shel|guard|kpp|kung|store|bunk|adit|stack|uav|boom|scud|t63|t63b|s75b|s75t)$)/;
+  // the far level of the army's and the enemy's parts: about a sixth of the triangles, but never without its walls. Kept last; f2 marks a part that has no middle level
+  let f2 = false; if (FARSET.test(spec.id) && triCount(l0) > 90) { const A = axisAreas(l0), all = A.reduce((a, b) => a + b, 0), floor = triCount(lods[lods.length - 1]);
+    let best = null; const loss = q => { const B = axisAreas(q); return Math.max(...A.map((a, i) => (a > all * 0.08 ? 1 - B[i] / a : 0))); };
+    for (const [lim, o] of [[0.3, { err: 0.12 }], [0.33, { err: 0.25, flags: ['Prune'] }], [0.5, { err: 0.25, flags: ['Prune'] }]]) { for (let t = Math.max(40, spec.tris2 ?? triCount(l0) * 0.15) | 0; !best && t < triCount(l0) * 0.42; t = Math.ceil(t * 1.35)) { const l2 = simplifyKeep(m, t, o); if (l2 && triCount(l2) < triCount(l0) * 0.45 && loss(l2) <= lim) best = l2; } if (best) break; }
+    if (!best) for (const f of [0.24, 0.32, 0.4]) { const l2 = simplifyLoose(m, triCount(l0) * f); if ((loss(l2) <= 0.5 && triCount(l2) > 60) || f === 0.4) { best = l2; break; } }
+    if (best) { const d = doubleSide(best); if (triCount(d) < floor * 0.75) { f2 = lods.length === 1; lods.push(d); log(`${' '.repeat(15)}far level ${triCount(d)} tris, loss ${loss(best).toFixed(2)}`); } } else log(`    ${spec.id}: no far level`);
+  } else if (spec.tris2 && lods.length > 1) { const l2 = simplifyKeep(m, spec.tris2, spec.simp2 || { err: 0.25, flags: ['Prune'] }); if (l2) { lods.push(doubleSide(l2)); log(`${' '.repeat(15)}far level ${triCount(l2)} tris`); } }
   const areas = groupAreas(lods[0]), bb = bboxOf(lods[0].pos);
-  built.push({ spec, m, lods, areas, bb, groups: m.groups, images: m.src.images });
+  built.push({ spec, m, lods, f2, areas, bb, groups: m.groups, images: m.src.images });
   log(`${spec.id.padEnd(14)} src ${String(srcTris).padStart(7)} tris${m.dropped ? ' (-' + m.dropped + ')' : ''} -> lod0 ${String(triCount(lods[0])).padStart(6)}${lods[1] ? ' lod1 ' + String(triCount(lods[1])).padStart(5) : '           '} (backs ${lods[0].backs || 0}, mixed ${l0.mixed || 0}, pass ${l0.simpPass ?? '-'}) size ${(bb[3] - bb[0]).toFixed(2)} x ${(bb[4] - bb[1]).toFixed(2)} x ${(bb[5] - bb[2]).toFixed(2)} scale ${m.scale.toPrecision(4)} ${Date.now() - t0} ms`);
   for (const [i, g] of m.groups.entries()) log(`    ${g.kind} ${String(g.name).slice(0, 24).padEnd(24)} area ${areas[i].toFixed(2).padStart(8)} ${g.kind === 'tex' ? (g.tile ? 'TILING ' : '') + 'uv[' + g.uvb.map(v => v.toFixed(2)).join(',') + '] ' + g.mat.alphaMode : 'surf ' + g.surf + ' rgb ' + g.color.map(v => v.toFixed(2)).join(',')}${g.mat.doubleSided ? ' 2S' : ''}`);
 }
@@ -109,8 +123,8 @@ for (const r of reqs) {
 }
 for (const cls of ['big', 'small']) layersOf[cls].forEach((L, i) => { L.key = (cls === 'big' ? 'b' : 's') + i; L.index = i; });
 const nBig = layersOf.big.length, nSmall = layersOf.small.length;
-log(`layers: big ${nBig} x ${LSIZE.big}, small ${nSmall} x ${LSIZE.small}  (limit 64 in total)`);
-if (nBig + nSmall > 64) throw new Error('too many texture layers');
+log(`layers: big ${nBig} x ${LSIZE.big}, small ${nSmall} x ${LSIZE.small}  (limit 96 in total)`);
+if (nBig + nSmall > 96) throw new Error('too many texture layers');
 
 // ---------- textures ----------
 let stats = {};
@@ -140,7 +154,7 @@ const chunks = []; let off = 0; const index = { v: 2, nBig, nSmall, size: LSIZE,
 const push = buf => { const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength); chunks.push(b); off += b.length; const padN = (4 - off % 4) % 4; if (padN) { chunks.push(Buffer.alloc(padN)); off += padN; } };
 for (const b of built) {
   const bb = b.bb.slice(); for (const m of b.lods) { const q = bboxOf(m.pos); for (let c = 0; c < 3; c++) { bb[c] = Math.min(bb[c], q[c]); bb[c + 3] = Math.max(bb[c + 3], q[c + 3]); } }
-  const entry = { bb: bb.map(r5), lods: [], src: b.spec.credit || null };
+  const entry = { bb: bb.map(r5), ...(b.f2 ? { f2: 1 } : {}), lods: [], src: b.spec.credit || null };
   // texture cell remap of uv (once per lod)
   const ub = [1e9, 1e9, -1e9, -1e9];
   for (const m of b.lods) {
@@ -186,7 +200,7 @@ if (!onlyArg) {
   const nb = names('big'), ns = names('small');
   js += "import * as AS from './assets-state.js';\n";
   js += `export const BLD = {\n  bin,\n  index: ${JSON.stringify(index)},\n  big: { files: [${nb.map(n => '[' + n.join(', ') + ']').join(', ')}], meta: ${JSON.stringify(meta('big'))} },\n  small: { files: [${ns.map(n => '[' + n.join(', ') + ']').join(', ')}], meta: ${JSON.stringify(meta('small'))} },\n  ready: false, quality: 'high',\n};\n`;
-  js += `// texture arrays are decoded by the shared loader (src/assets.js); the unit material reads them from getAssets().bld\nif (AS.registerAssetLoader) AS.registerAssetLoader('bld', async (renderer, quality, ctx) => {\n  const S = { low: [256, 128], med: [512, 256], high: [1024, 512], ultra: [1024, 512] }[quality] || [512, 256];\n  const big = await ctx.loadLayers(BLD.big.files, BLD.big.meta, S[0]), small = await ctx.loadLayers(BLD.small.files, BLD.small.meta, S[1]);\n  BLD.ready = true; BLD.quality = quality;\n  if (BLD.onChange) BLD.onChange();   // models built before the textures arrived (menu icons at start-up) are upgraded in place\n  return { big, small, dispose() { BLD.ready = false; big.dispose(); small.dispose(); } };\n});\n`;
+  js += `// texture arrays are decoded by the shared loader (src/assets.js); the unit material reads them from getAssets().bld\nif (AS.registerAssetLoader) AS.registerAssetLoader('bld', async (renderer, quality, ctx) => {\n  const S = { low: [512, 256], med: [512, 256], high: [1024, 512], ultra: [1024, 512] }[quality] || [512, 256];\n  const big = await ctx.loadLayers(BLD.big.files, BLD.big.meta, S[0]), small = await ctx.loadLayers(BLD.small.files, BLD.small.meta, S[1]);\n  BLD.ready = true; BLD.quality = quality;\n  if (BLD.onChange) BLD.onChange();   // models built before the textures arrived (menu icons at start-up) are upgraded in place\n  return { big, small, dispose() { BLD.ready = false; big.dispose(); small.dispose(); } };\n});\n`;
   fs.writeFileSync(OUT + '/models-bext-data.js', js);
   let tot = bin.length; const sizes = {}; for (const f of fs.readdirSync(OUT)) if (/\.webp$/.test(f)) { const s = fs.statSync(OUT + '/' + f).size; tot += s; sizes[f[0]] = (sizes[f[0]] || 0) + s; }
   log(`dist: parts.bin ${(bin.length / 1024).toFixed(0)} KB, big layers ${((sizes.b || 0) / 1048576).toFixed(2)} MB, small layers ${((sizes.s || 0) / 1048576).toFixed(2)} MB, total ${(tot / 1048576).toFixed(2)} MB`);

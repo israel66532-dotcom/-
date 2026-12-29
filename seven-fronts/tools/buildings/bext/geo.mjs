@@ -313,3 +313,11 @@ export function octEncode(x, y, z) {
   if (z < 0) { const tu = (1 - Math.abs(v)) * (u >= 0 ? 1 : -1), tv = (1 - Math.abs(u)) * (v >= 0 ? 1 : -1); u = tu; v = tv; }
   return [Math.max(-127, Math.min(127, Math.round(u * 127))), Math.max(-127, Math.min(127, Math.round(v * 127)))];
 }
+
+// light shell of a part made of many small pieces: vertices are merged in a grid, group by group, whatever they belong to
+export function simplifyLoose(m, target) {
+  const out = [], all = m.idx.length / 3, L = new Uint8Array(m.pos.length / 3);
+  for (let g = 0; g < m.groups.length; g++) { const I = []; for (let k = 0; k < m.idx.length; k += 3) if (m.grp[m.idx[k]] === g) I.push(m.idx[k], m.idx[k + 1], m.idx[k + 2]); if (!I.length) continue;
+    let [r] = MS.simplifySloppy(Uint32Array.from(I), m.pos, 3, L, Math.max(12, Math.round(target * I.length / 3 / all)) * 3, 1); for (const v of r) out.push(v); }
+  return compact(Object.assign({}, m, { idx: Uint32Array.from(out) }));
+}

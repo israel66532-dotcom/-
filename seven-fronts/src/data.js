@@ -114,7 +114,7 @@ export const BLDS = {
   capt2: { n: 'בניין דירות גבוה', s: [8, 8], hp: 1200, sight: 14, civ: 1 }, cshop: { n: 'חנויות ודירות', s: [8, 6], hp: 800, sight: 14, civ: 1 }, cschool: { n: 'בית ספר', s: [10, 8], hp: 1000, sight: 14, civ: 1 },
   capt3: { n: 'בניין דירות ארוך', s: [10, 8], hp: 1300, sight: 14, civ: 1 }, ctower: { n: 'מגדל', s: [10, 10], hp: 1600, sight: 14, civ: 1 },
   // the skyline: high-rises of different designs. Heights stand in TALL (src/cities.js)
-  ctowerr: { n: 'מגדל עגול', s: [10, 10], hp: 1900, sight: 14, civ: 1, model: 'ctower' }, ctowerg: { n: 'מגדל זכוכית', s: [10, 8], hp: 1900, sight: 14, civ: 1, model: 'ctower' }, ctowert: { n: 'מגדל משרדים', s: [10, 10], hp: 1900, sight: 14, civ: 1, model: 'ctower' }, ctowerb: { n: 'מגדל מגורים', s: [12, 8], hp: 1800, sight: 14, civ: 1, model: 'ctower' }, ctowerh: { n: 'מלון על החוף', s: [12, 8], hp: 1700, sight: 14, civ: 1, model: 'ctower' }, ctowerk: { n: 'מגדל זכוכית בהיר', s: [10, 10], hp: 1900, sight: 14, civ: 1, model: 'ctower' },
+  ctowerr: { n: 'מגדל עגול', s: [10, 10], hp: 1900, sight: 14, civ: 1 }, ctowerg: { n: 'מגדל זכוכית', s: [10, 8], hp: 1900, sight: 14, civ: 1 }, ctowert: { n: 'מגדל משרדים', s: [10, 10], hp: 1900, sight: 14, civ: 1 }, ctowerb: { n: 'מגדל מגורים', s: [12, 8], hp: 1800, sight: 14, civ: 1 }, ctowerh: { n: 'מלון על החוף', s: [12, 8], hp: 1700, sight: 14, civ: 1 }, ctowerk: { n: 'מגדל זכוכית בהיר', s: [10, 10], hp: 1900, sight: 14, civ: 1 },
   cmall: { n: 'מרכז מסחרי', s: [12, 10], hp: 1500, sight: 14, civ: 1 },
   coffice: { n: 'בניין משרדים', s: [8, 8], hp: 1200, sight: 14, civ: 1 }, cwork: { n: 'בית מלאכה', s: [8, 6], hp: 700, sight: 14, civ: 1 },
   // the economy (src/econ.js): sites of the civil economy, team 0. Never sold, never lost for good: they close when hit and are repaired
@@ -181,7 +181,7 @@ const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases
 // the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
 const TOWN = { 'קריית שמונה': [80, 28, 20, 'small'], 'חיפה': [-7, 42, 21, 'mixed'], 'תל אביב': [-28, 42, 20, 'metro'], 'ירושלים': [12, 33, 22, 'stone'], 'אשקלון': [-48, 30, 18, 'small'], 'באר שבע': [82, 34, 19, 'mixed'], 'אילת': [76, 33, 20, 'resort'], 'אריאל': [95, 28, 20, 'small'], 'קריית ארבע': [95, 29, 20, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
 const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
-    lv: { hard: { dmg: 1.23, inc: 1.31, wave: 0.86, money: 0.92 } },
+    lv: { hard: { dmg: 1.25, inc: 1.34, wave: 0.85, money: 0.908 } },
   pile: 5000, load: 180, cap: 70, period: 150, salvo: 1.6, tick: 1.1, inc: 43, wave: [240, 95, 10], bhp: 7, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
@@ -256,7 +256,7 @@ export const MISSIONS = [
     brief: 'מטחים מכל הכיוונים בו-זמנית: רקטות, כטב"מים וטילים בליסטיים. החזק מעמד עשר דקות. שלב בין השכבות: כיפת ברזל, קלע דוד, חץ ולייזר.',
     goals: [{ t: 'survive', n: 'החזק מעמד 10 דקות' }, { t: 'town', n: 'שמור על הערים' }] },
   { id: 'irn', n: 7, name: 'איראן', place: 'הקו השלישי', lat: 33.7, lon: 51.7, foe: 'משמרות המהפכה', pal: 'irn', biome: 'mount', seed: 73, hills: 15, time: 'night', money: 10000,
-    lv: { hard: { dmg: 1.1, inc: 1.15, wave: 0.93, money: 0.93 } },
+    lv: { hard: { dmg: 1.14, inc: 1.23, wave: 0.9, money: 0.9 } },
     player: [44, 198], towns: [], vill: [[122, 176, 4]], piles: [[80, 210], [40, 156], [94, 168], [150, 206]],
     foes: [E('ebunker', 200, 40), E('ebunker', 208, 130), E('ehq', 170, 70), E('eballistic', 128, 36), E('eballistic', 214, 84), E('eballistic', 160, 128), E('edrone', 98, 50), E('edrone', 206, 176), E('ecamp', 140, 74), E('ecamp', 180, 150), E('eworkshop', 172, 100), E('esam', 182, 52), E('esam', 190, 116), E('esam', 132, 100), E('etower', 118, 88), E('etower', 144, 146), E('etower', 182, 182)],
     mix: { t72: 4, bmp: 3, militant: 4, kornet: 3, grad: 2 }, inc: 21, wave: [170, 80, 8], ban: [],

@@ -9,8 +9,14 @@ import { MeshoptSimplifier as MS } from '/home/user/-/seven-fronts/node_modules/
 import { readGltf } from './gltf.mjs';
 await MS.ready;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WORK = ROOT + '/work', OUT = ROOT + '/baked';
-const FAR_TRIS = { c_blk: 640, c_off: 1200, c_long: 1100, c_tower: 460, c_stone: 340, h_lui: 460, h_mac: 460, h_cy: 340 };
+// which dark, not warm texels of upright faces are window panes, per building kind (brightness limit; y = height in game units they start at)
+const GL = re => ({ mat: re }), CI = { h_cy: { lum: 0.24, warm: 1.4 }, h_ar1: { lum: 0.2, y: 0.8 }, h_ar4: { lum: 0.24, y: 0.8 }, h_pt1: { lum: 0.22, y: 0.7 }, h_pt2: { lum: 0.22, y: 0.7 }, h_ar2: { lum: 0.2, y: 0.8 }, c_work: { lum: 0.24, y: 0.8 }, s_front: { lum: 0.75, warm: 0.93 }, s_front2: { lum: 0.75, warm: 0.93 }, h_lui: GL(/^Part7Mtl/), h_mac: { mat: /^(material_7|material_2)$/, lum: 0.2 }, h_vil: GL(/^(03_-_Default|Solid_Glass)/), h_des: { lum: 0.13 }, c_stone: GL(/^Glass/), c_blk: { mat: /^Material\.01[03]$/, lum: 0.2 }, c_bal: { mat: /^(glass_b|shop)/, lum: 0.42, warm: 0.93 }, c_bal2: { mat: /^(glass_b|shop)/, lum: 0.42, warm: 0.93, top: 0.885 }, c_gr: { lum: 0.5, warm: 1.0 },
+  c_off: { lum: 0.42, warm: 1.05 }, c_clin: { lum: 0.30, warm: 0.92 }, c_long: GL(/glass/), c_tower: GL(/^(glass|shop)/), c_mall: GL(/^(glass|door)/) }, TG = GL(/glass/i), WINS = { ...CI, e_hq: TG, e_barr: TG, e_guard: TG, e_kpp: TG, m_house: TG, m_dome2: TG };
+Object.assign(WINS, (await import(new URL('../bakes-tower.mjs', import.meta.url))).WINS_TOWER);
+const FAR_TRIS = { c_blk: 640, c_off: 1200, c_long: 1100, c_tower: 460, c_stone: 900, e_shop: 800, h_lui: 460, h_mac: 460, h_cy: 340 };
 const { BAKES } = await import(ROOT + '/bakes.mjs?' + Date.now());
+BAKES.push(...(await import(ROOT + '/bakes-mil.mjs?' + Date.now())).BAKES_MIL);
+BAKES.push(...(await import(ROOT + '/bakes-tower.mjs?' + Date.now())).BAKES_TOWER);
 if (fs.existsSync(ROOT + '/bakes-econ.mjs')) BAKES.push(...(await import(ROOT + '/bakes-econ.mjs?' + Date.now())).BAKES_ECON);
 fs.mkdirSync(WORK + '/img', { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 const md5 = b => crypto.createHash('md5').update(b).digest('hex');
@@ -58,9 +64,10 @@ function bake(spec) {
           let gone = false; for (let b = 0; b < spec.cut.length; b += 2) { const [a, e] = [spec.cut[b], spec.cut[b + 1]]; if (Math.min(SP[t * 9 + 1], SP[t * 9 + 4], SP[t * 9 + 7]) >= a && Math.max(SP[t * 9 + 1], SP[t * 9 + 4], SP[t * 9 + 7]) <= e) gone = true; }
           if (gone) continue;
           for (let c = 0; c < 3; c++) { const o = t * 9 + c * 3 + 1, y = SP[o]; let off = 0; for (let b = 0; b < spec.cut.length; b += 2) { const [a, e] = [spec.cut[b], spec.cut[b + 1]]; off += y >= e ? e - a : y > a ? y - a : 0; } SP[o] = y - off; } }
+        if (spec.keep && !spec.keep(cx, cy, cz, g.materials[d.material]?.name || '')) continue;
         if (q && (cx < q[0] || cy < q[1] || cz < q[2] || cx > q[3] || cy > q[4] || cz > q[5])) continue;
         const o = t * 9, ux = SP[o + 3] - SP[o], uy = SP[o + 4] - SP[o + 1], uz = SP[o + 5] - SP[o + 2], vx = SP[o + 6] - SP[o], vy = SP[o + 7] - SP[o + 1], vz = SP[o + 8] - SP[o + 2];
-        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz); if (l < 1e-20) continue; nx /= l; ny /= l; nz /= l;
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz); if (l < 1e-20) continue; nx /= l; ny /= l; nz /= l; if (spec.maxNy && Math.abs(ny) > spec.maxNy && cy < spec.maxNyBelow) continue;
         if (!d.nor) for (let c = 0; c < 3; c++) { SN[o + c * 3] = nx; SN[o + c * 3 + 1] = ny; SN[o + c * 3 + 2] = nz; }
         SM[t] = d.material; SH[t] = cfg.noShell ? 0 : 1; t++;
       } }
@@ -73,7 +80,7 @@ function bake(spec) {
   const mats = g.materials.map((m, i) => { const c = cfgOf(i), flat = c.color != null;
     return { name: m.name, base: flat ? [(c.color >> 16 & 255) / 255, (c.color >> 8 & 255) / 255, (c.color & 255) / 255, 1] : m.base, flat, tex: flat || c.notex ? null : loadImg(g, m.baseTex), mr: loadImg(g, m.mrTex), ao: loadImg(g, m.aoTex),
       nm: c.normal === false || spec.srcNormal === false ? null : loadImg(g, m.normalTex), nsc: m.normalTex?.scale ?? 1, rough: c.rough ?? m.rough ?? 1, metal: c.metal ?? m.metal ?? 0, alpha: m.alphaMode !== 'OPAQUE' && c.alpha !== false,
-      tint: c.tint || null, sat: c.sat ?? null, mix: c.mix ? [(c.mix[0] >> 16 & 255) / 255, (c.mix[0] >> 8 & 255) / 255, (c.mix[0] & 255) / 255, c.mix[1]] : null, lift: c.lift ?? null, wk: c.weather ?? 1 }; });
+      nored: c.nored || 0, tint: c.tint || null, sat: c.sat ?? null, mix: c.mix ? [(c.mix[0] >> 16 & 255) / 255, (c.mix[0] >> 8 & 255) / 255, (c.mix[0] & 255) / 255, c.mix[1]] : null, lift: c.lift ?? null, wk: c.weather ?? 1 }; });
   const MDEF = { name: '(none)', base: [0.7, 0.7, 0.7, 1], flat: false, tex: null, mr: null, ao: null, nm: null, nsc: 1, rough: 0.8, metal: 0, alpha: false, wk: 1 };
   // weathering in game units (spec.weather): tone drift, rain streaks on walls, damp at the foot, grime in the occluded corners, dust on flat tops
   const WX = spec.weather || null, GS = (spec.realHeight || 4) / (hi[1] - lo[1]), WT = WX && WX.tone != null ? [(WX.tone >> 16 & 255) / 255, (WX.tone >> 8 & 255) / 255, (WX.tone & 255) / 255] : [0.5, 0.43, 0.34];
@@ -92,6 +99,13 @@ function bake(spec) {
     const k = spec.shellBox, B = lo.map((v, c) => [v + (hi[c] - v) * k[c] , hi[c] - (hi[c] - v) * k[c]]); wp.length = 0; idx = [];
     for (let i = 0; i < 8; i++) wp.push(B[0][i & 1], B[1][i >> 1 & 1], B[2][i >> 2 & 1]);
     for (const [a, b, c, d] of [[1, 3, 7, 5], [4, 6, 2, 0], [2, 6, 7, 3], [0, 1, 5, 4], [5, 7, 6, 4], [0, 2, 3, 1]]) idx.push(a, b, c, a, c, d); }
+  if (spec.shells) {   // hand-given closed volumes in source coordinates (after the cut): boxes [x0,y0,z0,x1,y1,z1] or { twist: [half, y0, y1, a0, a1, sections] }
+    wp.length = 0; idx = [];
+    for (const b of spec.shells) { const n0 = wp.length / 3, put = (x, y, z) => wp.push((x - C0[0]) * WS, (y - C0[1]) * WS, (z - C0[2]) * WS);
+      if (b.twist) { const [h, y0, y1, a0, a1, n] = b.twist; for (let i = 0; i <= n; i++) for (let c = 0; c < 4; c++) { const a = a0 + (a1 - a0) * i / n + c * Math.PI / 2; put(Math.SQRT2 * h * Math.cos(a), y0 + (y1 - y0) * i / n, Math.SQRT2 * h * Math.sin(a)); }
+        for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { const p = n0 + i * 4 + c, q = n0 + i * 4 + (c + 1) % 4; idx.push(p, p + 4, q, q, p + 4, q + 4); }
+        const t = n0 + n * 4; idx.push(t, t + 2, t + 1, t, t + 3, t + 2); }
+      else { for (let i = 0; i < 8; i++) put(b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]); for (const [e, f, c, d] of [[1, 3, 7, 5], [4, 6, 2, 0], [2, 6, 7, 3], [5, 7, 6, 4], [0, 2, 3, 1]]) idx.push(n0 + e, n0 + f, n0 + c, n0 + e, n0 + c, n0 + d); } } }
   if (spec.minComp) {   // loose small pieces do not go into the shell (their colour is still projected onto what lies behind)
     const par = new Int32Array(wp.length / 3).map((_, i) => i), find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
     for (let k = 0; k < idx.length; k += 3) { const a = find(idx[k]); par[find(idx[k + 1])] = a; par[find(idx[k + 2])] = a; }
@@ -100,7 +114,7 @@ function bake(spec) {
     const o = []; for (let k = 0; k < idx.length; k += 3) if (keep.get(find(idx[k]))) o.push(idx[k], idx[k + 1], idx[k + 2]); idx = o;
   }
   const wpos = Float32Array.from(wp); let si = Uint32Array.from(idx), serr = 0; const tgt = Math.floor(spec.tris) * 3, srcShell = si.length / 3;
-  if (si.length > tgt) for (const e of [spec.err ?? 0.02, 0.06, 0.15, 0.4]) { [si, serr] = MS.simplify(Uint32Array.from(idx), wpos, 3, tgt, e, spec.flags || ['Prune']); if (si.length <= tgt * 1.1) break; }
+  if (!spec.shells && si.length > tgt) for (const e of [spec.err ?? 0.02, 0.06, 0.15, 0.4]) { [si, serr] = MS.simplify(Uint32Array.from(idx), wpos, 3, tgt, e, spec.flags || ['Prune']); if (si.length <= tgt * 1.1) break; }
   // triangles of the shell
   const ST = si.length / 3, fn = new Float64Array(ST * 3), far = new Float64Array(ST); let areaTot = 0;
   { let o = 0; for (let t = 0; t < ST; t++) { const a = si[t * 3] * 3, b = si[t * 3 + 1] * 3, c = si[t * 3 + 2] * 3, ux = wpos[b] - wpos[a], uy = wpos[b + 1] - wpos[a + 1], uz = wpos[b + 2] - wpos[a + 2], vx = wpos[c] - wpos[a], vy = wpos[c + 1] - wpos[a + 1], vz = wpos[c + 2] - wpos[a + 2];
@@ -216,7 +230,7 @@ function bake(spec) {
   }
 
   // ---------- bake ----------
-  const col = new Uint8Array(S * S * 4), orm = new Uint8Array(S * S * 3), nrm = new Uint8Array(S * S * 3), pri = new Uint8Array(S * S), aoF = new Float32Array(S * S);
+  const col = new Uint8Array(S * S * 4), orm = new Uint8Array(S * S * 3), nrm = new Uint8Array(S * S * 3), pri = new Uint8Array(S * S), aoF = new Float32Array(S * S), WN = WINS[spec.id.replace(/_f$/, '')] || null, win = WN ? new Uint8Array(S * S) : null; let winShare = 0;
   const AOK = spec.aoRays ?? 14, aoDist = (spec.aoDist ?? 0.07) * 10, aoStr = spec.ao ?? 1, ground = spec.ground === false ? null : lo[1];
   const aoDirs = []; for (let i = 0; i < AOK; i++) { const r = Math.sqrt((i + 0.5) / AOK), a = i * 2.39996323; aoDirs.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - r * r)]); }
   let anyAlpha = false, miss = 0, filled = 0, viaClosest = 0; const sn = [0, 0, 0];
@@ -243,6 +257,7 @@ function bake(spec) {
         let r, gC, b, a = 1;
         if (m.tex) { samp(m.tex, su, sv); r = S4[0] / 255; gC = S4[1] / 255; b = S4[2] / 255; a = S4[3] / 255 * m.base[3]; if (m.base[0] !== 1 || m.base[1] !== 1 || m.base[2] !== 1) { r = toS(toLin(r) * m.base[0]); gC = toS(toLin(gC) * m.base[1]); b = toS(toLin(b) * m.base[2]); } }
         else if (m.flat) { r = m.base[0]; gC = m.base[1]; b = m.base[2]; } else { r = toS(m.base[0]); gC = toS(m.base[1]); b = toS(m.base[2]); a = m.base[3]; }
+        if (m.nored && r > 0.16 && r > 1.75 * Math.max(gC, b)) { const l = 0.45 * r + 0.3 * gC; r = l * 1.05; gC = l; b = l * 0.88; }   // stars, flags and signs lose their red
         if (m.sat != null) { const l = 0.299 * r + 0.587 * gC + 0.114 * b; r = l + (r - l) * m.sat; gC = l + (gC - l) * m.sat; b = l + (b - l) * m.sat; }
         if (m.tint) { r *= m.tint[0]; gC *= m.tint[1]; b *= m.tint[2]; }
         if (m.lift != null) { const l = Math.max(1e-4, 0.299 * r + 0.587 * gC + 0.114 * b), k = Math.pow(l, m.lift) / l; r = Math.min(1, r * k); gC = Math.min(1, gC * k); b = Math.min(1, b * k); }   // lifts the dark end (lift < 1): less stain contrast
@@ -274,6 +289,11 @@ function bake(spec) {
             let tt = ray(ox, oy, oz, dx, dy, dz, aoDist); if (ground != null && dy < -1e-4) { const tg = (ground - oy) / dy; if (tg > 0 && tg < aoDist && (tt < 0 || tg < tt)) tt = tg; }
             if (tt >= 0) occ += 1 - tt / aoDist; }
           ao *= 1 - aoStr * Math.min(1, occ / AOK * 1.6); }
+        if (WN && Math.abs(fn[t * 3 + 1]) < 0.5 && WN.mat && WN.mat.test(m.name || '')) win[o] = 1; else if (WN && WN.lum && Math.abs(fn[t * 3 + 1]) < 0.5) { const l = 0.299 * r + 0.587 * gC + 0.114 * b, hh = (Py - lo[1]) * GS; if (hh > (WN.y ?? 0.25) && l < WN.lum && l > (WN.min ?? 0) && r < Math.max(gC, b) * (WN.warm ?? 1.25) + 0.02) win[o] = 1; }
+        if (WN && WN.top && (Py - lo[1]) / (hi[1] - lo[1]) > WN.top) win[o] = 0;      // plant boxes on the roof have no rooms
+        if (WN && WN.at && Math.abs(fn[t * 3 + 1]) < 0.5) { const q = WN.at(Px / WS + C0[0], Py / WS + C0[1], Pz / WS + C0[2]); if (q != null) win[o] = q; }
+        // sides the source left open or black: plain plaster with a regular grid of panes. back(x, y, z, nx, nz) -> 0 wall, 1 pane, null as sampled
+        if (spec.back && Math.abs(fn[t * 3 + 1]) < 0.5) { const q = spec.back(Px / WS + C0[0], Py / WS + C0[1], Pz / WS + C0[2], fn[t * 3], fn[t * 3 + 2]); if (q != null) { win[o] = q; [r, gC, b] = spec.wall.map(v => v / 255); rough = 0.85; metal = 0; ao = 1; n0 = n1 = 0; n2 = 1; } }
         if (WX && m.wk > 0) { const wx = Px * GS, wy = (Py - lo[1]) * GS, wz = Pz * GS, fy = fn[t * 3 + 1], wall = Math.max(0, 1 - Math.abs(fy) * 1.6), top = Math.max(0, fy - 0.5) * 2, K = m.wk;
           const drift = 1 + (fbm(wx * 0.55 + 3.1, wy * 0.55, wz * 0.55 + 9.7) - 0.5) * 2 * (WX.macro ?? 0.14) * K;
           const along = Px * T[0] * GS + Pz * T[2] * GS + Py * T[1] * GS, st = Math.max(0, fbm(along * 4.2 + ci * 7.3, wy * 0.32, ci * 1.7, 3) - 0.5) * 2.6 * Math.min(1, 0.35 + wy * 0.35);
@@ -289,6 +309,11 @@ function bake(spec) {
         orm[o * 3 + 1] = Math.round(Math.max(0, Math.min(1, rough)) * 255); orm[o * 3 + 2] = Math.round(Math.max(0, Math.min(1, metal)) * 255);
         nrm[o * 3] = Math.round((n0 * 0.5 + 0.5) * 255); nrm[o * 3 + 1] = Math.round((n1 * 0.5 + 0.5) * 255); nrm[o * 3 + 2] = Math.round((n2 * 0.5 + 0.5) * 255);
       } } }
+  if (WN) {   // window panes: smooth dark blue glass (the night material lights such texels); single dark specks and joints are left alone
+    let w = win; for (let pass = 0; pass < (WN.mat && !WN.lum ? 0 : 1); pass++) { const q = new Uint8Array(S * S); for (let Y = 2; Y < S - 2; Y++) for (let X = 2; X < S - 2; X++) { const o = Y * S + X; if (!pri[o]) continue; let c = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) c += w[o + j * S + i]; q[o] = c >= 11 ? 1 : 0; } w = q; }
+    let n = 0; for (let o = 0; o < S * S; o++) if (w[o]) { n++; const v = 0.9 + 0.25 * ((col[o * 4] + col[o * 4 + 1] + col[o * 4 + 2]) / 765); const pc = WN.rgb || [40, 52, 78]; col[o * 4] = pc[0] * v; col[o * 4 + 1] = pc[1] * v; col[o * 4 + 2] = pc[2] * v; orm[o * 3 + 1] = 0; orm[o * 3 + 2] = 0; nrm[o * 3] = 128; nrm[o * 3 + 1] = 128; nrm[o * 3 + 2] = 255; } else if (orm[o * 3 + 1] < 90) orm[o * 3 + 1] = 90;
+    winShare = n / Math.max(1, filled); if (process.env.WINPIC) { const q = new Uint8Array(S * S * 3); for (let o = 0; o < S * S; o++) for (let c = 0; c < 3; c++) q[o * 3 + c] = w[o] ? [255, 200, 40][c] : col[o * 4 + c]; fs.writeFileSync(`${OUT}/${spec.id}.win.png`, png(S, S, 3, q)); }
+  }
   // soften the occlusion noise (3x3 over valid texels), then grow every channel into the gutters
   for (let Y = 0; Y < S; Y++) for (let X = 0; X < S; X++) { const o = Y * S + X; if (!pri[o]) continue; let s = 0, n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = X + i, y = Y + j; if (x < 0 || y < 0 || x >= S || y >= S) continue; const q = y * S + x; if (pri[q]) { const w = (i || j) ? 1 : 2; s += aoF[q] * w; n += w; } } orm[o * 3] = Math.round(Math.max(0, Math.min(1, s / n)) * 255); }
   let have = Uint8Array.from(pri, v => (v ? 1 : 0));
@@ -300,6 +325,23 @@ function bake(spec) {
   { let r = 0, gg = 0, b = 0, n = 0; for (let o = 0; o < S * S; o++) if (pri[o]) { r += col[o * 4]; gg += col[o * 4 + 1]; b += col[o * 4 + 2]; n++; } n = n || 1;
     for (let o = 0; o < S * S; o++) if (!have[o]) { col[o * 4] = r / n; col[o * 4 + 1] = gg / n; col[o * 4 + 2] = b / n; col[o * 4 + 3] = 255; orm[o * 3] = 255; orm[o * 3 + 1] = 230; orm[o * 3 + 2] = 0; nrm[o * 3] = 128; nrm[o * 3 + 1] = 128; nrm[o * 3 + 2] = 255; } }
   let rgb = col, ch = 4; if (!anyAlpha) { rgb = new Uint8Array(S * S * 3); for (let o = 0; o < S * S; o++) { rgb[o * 3] = col[o * 4]; rgb[o * 3 + 1] = col[o * 4 + 1]; rgb[o * 3 + 2] = col[o * 4 + 2]; } ch = 3; }
+
+
+  // ---------- repeated storeys / taper (after the bake: every copy uses the same texels) ----------
+  if (spec.stack) for (const [y0, y1, n] of [spec.stack]) {
+    const clip = plane => { const I2 = []; const mid = (a, b) => { const t = (plane - outV[a * 3 + 1]) / (outV[b * 3 + 1] - outV[a * 3 + 1]), v = outV.length / 3; for (let c = 0; c < 3; c++) { outV.push(outV[a * 3 + c] + (outV[b * 3 + c] - outV[a * 3 + c]) * t); outN.push(outN[a * 3 + c] + (outN[b * 3 + c] - outN[a * 3 + c]) * t); } for (let c = 0; c < 2; c++) outUV.push(outUV[a * 2 + c] + (outUV[b * 2 + c] - outUV[a * 2 + c]) * t); return v; };
+      for (let k = 0; k < outI.length; k += 3) { const T3 = [outI[k], outI[k + 1], outI[k + 2]], e = (y1 - y0) * 1e-4, sd = T3.map(v => { const d = outV[v * 3 + 1] - plane; return Math.abs(d) < e ? 0 : Math.sign(d); });
+        if (sd.includes(1) && sd.includes(-1)) { const poly = []; for (let c = 0; c < 3; c++) { const a = T3[c], b = T3[(c + 1) % 3]; poly.push([a, sd[c]]); if (sd[c] * sd[(c + 1) % 3] < 0) poly.push([mid(a, b), 0]); }
+          for (const w of [1, -1]) { const q = poly.filter(e2 => e2[1] === w || e2[1] === 0).map(e2 => e2[0]); for (let c = 1; c + 1 < q.length; c++) I2.push(q[0], q[c], q[c + 1]); } }
+        else I2.push(...T3); }
+      outI.length = 0; for (const v of I2) outI.push(v); };
+    clip(y0); clip(y1); const h = y1 - y0, I0 = outI.slice(), out = [], map = new Map();
+    const at = (v, k) => { if (!k) return v; const q = v * 64 + k; let r = map.get(q); if (r === undefined) { r = outV.length / 3; map.set(q, r); outV.push(outV[v * 3], outV[v * 3 + 1] + k * h, outV[v * 3 + 2]); outN.push(outN[v * 3], outN[v * 3 + 1], outN[v * 3 + 2]); outUV.push(outUV[v * 2], outUV[v * 2 + 1]); } return r; };
+    for (let k = 0; k < I0.length; k += 3) { const T3 = [I0[k], I0[k + 1], I0[k + 2]], cy = (outV[T3[0] * 3 + 1] + outV[T3[1] * 3 + 1] + outV[T3[2] * 3 + 1]) / 3;
+      if (cy < y0) out.push(...T3); else if (cy > y1) out.push(...T3.map(v => at(v, n))); else for (let c = 0; c <= n; c++) out.push(...T3.map(v => at(v, c))); }
+    outI.length = 0; for (const v of out) outI.push(v); }
+  if (spec.taper) { let a = 1e30, b = -1e30; for (const v of outI) { a = Math.min(a, outV[v * 3 + 1]); b = Math.max(b, outV[v * 3 + 1]); } for (let v = 0; v < outV.length; v += 3) { const f = 1 + (spec.taper - 1) * (outV[v + 1] - a) / (b - a); outV[v] = C0[0] + (outV[v] - C0[0]) * f; outV[v + 2] = C0[2] + (outV[v + 2] - C0[2]) * f; } }
+  { const used = new Map(), V = [], N2 = [], U2 = []; for (let k = 0; k < outI.length; k++) { let r = used.get(outI[k]); if (r === undefined) { r = V.length / 3; used.set(outI[k], r); for (let c = 0; c < 3; c++) { V.push(outV[outI[k] * 3 + c]); N2.push(outN[outI[k] * 3 + c]); } U2.push(outUV[outI[k] * 2], outUV[outI[k] * 2 + 1]); } outI[k] = r; } outV.length = outN.length = outUV.length = 0; for (const v of V) outV.push(v); for (const v of N2) outN.push(v); for (const v of U2) outUV.push(v); }
 
   // ---------- glb ----------
   const imgs = [png(S, S, ch, rgb), png(S, S, 3, orm), png(S, S, 3, nrm)];
@@ -318,10 +360,10 @@ function bake(spec) {
   const binb = Buffer.concat(bin), head = Buffer.alloc(12), jh = Buffer.alloc(8), bh = Buffer.alloc(8);
   head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + jb.length + 8 + binb.length, 8); jh.writeUInt32LE(jb.length, 0); jh.writeUInt32LE(0x4e4f534a, 4); bh.writeUInt32LE(binb.length, 0); bh.writeUInt32LE(0x004e4942, 4);
   fs.writeFileSync(`${OUT}/${spec.id}.glb`, Buffer.concat([head, jh, jb, bh, binb]));
-  const st = { id: spec.id, src: spec.src, srcTris: nt, shellSrc: srcShell, tris: NT, verts: P.length / 3, charts: charts.length, res: S, texelsPerUnit: +(k * WS).toFixed(2), filled: +(filled / (S * S)).toFixed(3), miss, viaClosest, simplifyError: +serr.toFixed(4), alpha: anyAlpha, size: [0, 1, 2].map(c => +(pb[c + 3] - pb[c]).toFixed(3)), ms: Date.now() - t0 };
+  const st = { id: spec.id, windows: +winShare.toFixed(3), src: spec.src, srcTris: nt, shellSrc: srcShell, tris: outI.length / 3, shell: NT, verts: P.length / 3, charts: charts.length, res: S, texelsPerUnit: +(k * WS).toFixed(2), filled: +(filled / (S * S)).toFixed(3), miss, viaClosest, simplifyError: +serr.toFixed(4), alpha: anyAlpha, size: [0, 1, 2].map(c => +(pb[c + 3] - pb[c]).toFixed(3)), ms: Date.now() - t0 };
   fs.writeFileSync(`${OUT}/${spec.id}.json`, JSON.stringify(st)); console.log(JSON.stringify(st));
 }
 const want = process.argv.slice(2);
 // <id>_f = far level of a city body: the same source on a very light shell with its own small texture
-for (const w of want) if (w.endsWith('_f')) { const b = BAKES.find(x => x.id === w.slice(0, -2)); if (b) BAKES.push(Object.assign({}, b, { id: w, tris: FAR_TRIS[b.id] || 280, res: 512, err: 0.5 })); }
+for (const w of want) if (w.endsWith('_f')) { const b = BAKES.find(x => x.id === w.slice(0, -2)); if (b) BAKES.push(Object.assign({}, b, { id: w, tris: FAR_TRIS[b.id] || 280, res: 512, err: 0.5 }, b.far)); }
 for (const spec of BAKES) if (want.includes('--all') || want.includes(spec.id)) bake(spec);

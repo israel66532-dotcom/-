@@ -7,7 +7,7 @@ const tintR = (R, m, a = 0.05) => sh(m, 1 + (R() - 0.5) * 2 * a);
 
 // building materials derived from a faction palette
 export function bpal(p) {
-  const main = M(p.main, 0), dark = M(p.dark, 0), light = M(p.light, 0), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0);
+  const main = M(p.main, 0), dark = M(p.dark, 0), light = M(p.light, 0), acc = M(C(p.accent).map(v => v * (p.accent === 0x1e6bff ? 0.6 : p.accent === 0x7b3fe0 ? 0.55 : 1)), 0);   // full colour of the side
   return {
     main, dark, light, acc, mid: mix(main, dark, 0.35), deep: mix(main, dark, 0.7),
     conc: M(0xa7a393, 2), concD: M(0x86837a, 2), concL: M(0xc2bead, 2), plaster: M(mix(C(p.light), C(0xd8d2c0), 0.55), 12), plasterD: M(mix(C(p.light), C(0x9d9884), 0.6), 12),
@@ -27,7 +27,7 @@ export function bpal(p) {
 // ───────────────────────────── ground slab ─────────────────────────────
 // footprint W x D, top at T, foundation down to -1.5. o: { top, side, panel, gap, b, seed, joint }
 export function slab(g, W, D, o = {}) {
-  const top = o.top, side = o.side || M(0x8b887d, 2), b = o.b ?? 0.07, a = W / 2, c = D / 2, R = rng(o.seed ?? Math.round(W * 13 + D * 7));
+  g.slabW = W; g.slabD = D; const top = o.top, side = o.side || M(0x8b887d, 2), b = o.b ?? 0.07, a = W / 2, c = D / 2, R = rng(o.seed ?? Math.round(W * 13 + D * 7));
   const ring = (y, i) => [[-a + i, y, -c + i], [a - i, y, -c + i], [a - i, y, c - i], [-a + i, y, c - i]];
   g.loft([ring(-1.5, 0), ring(T - b, 0), ring(T, b)], side, { caps: false, crease: 50 });
   const gap = o.gap ?? 0.05, ps = o.panel ?? 3, nx = Math.max(1, Math.round((W - 2 * b) / ps)), nz = Math.max(1, Math.round((D - 2 * b) / ps));
@@ -362,12 +362,16 @@ export function rail(g, B, pts, h = 0.95, m) {
 }
 // flag on a pole, waving toward local +X
 export function flag(g, B, x, y, z, h, m, o = {}) {
-  const fw = o.w ?? 1.1, fh = o.h ?? 0.7, ry = o.ry ?? 0.5;
+  g.hasFlag = true; const fw = o.w ?? 1.7, fh = o.h ?? 1.05, ry = o.ry ?? 0.5;
   g.tube([x, y, z], [x, y + h, z], 0.035, B.alu, { n: 5, r2: 0.025 });
   g.sph(x, y + h + 0.03, z, 0.05, 0.05, 0.05, B.chrome, { n: 5, m: 3 });
   const rows = [];
   for (let i = 0; i <= 4; i++) { const u = i / 4; rows.push([[u * fw, h - 0.06 - u * 0.05, Math.sin(u * 5.5) * 0.09 * u + 0.03 * u], [u * fw, h - 0.06 - fh - u * 0.09, Math.sin(u * 5.5 + 0.6) * 0.1 * u]]); }
-  return g.at([x, y, z], [0, ry, 0], () => g.thin(() => g.keep(() => { g.surface(rows, m, { cf: o.cf, crease: 80 }); g.surface(rows, m, { cf: o.cf, flip: true, crease: 80 }); })));
+  return g.at([x, y, z], [0, ry, 0], () => g.thin(() => g.keep(() => { g.surface(rows, m, { cf: o.cf, crease: 80 }); g.surface(rows, m, { cf: o.cf, flip: true, crease: 80 });
+    if (o.crest) for (let i = 0; i < 7; i++) {      // our crest: seven darts pointing outwards
+      const a = i / 7 * Math.PI * 2 + Math.PI / 2, r = fh * 0.4, at = (d, w) => { const x = fw / 2 + Math.cos(a) * d - Math.sin(a) * w, u = x / fw, v = Math.sin(a) * d + Math.cos(a) * w; return [x, h - 0.06 - fh / 2 - u * 0.07 + v, Math.sin(u * 5.5 + 0.3) * 0.095 * u + 0.015 * u]; };
+      for (const s of [-1, 1]) { const z = p => [p[0], p[1], p[2] + s * 0.03], P = [z(at(r * 0.18, 0)), z(at(r * 0.72, 0.055 * fh)), z(at(r, 0)), z(at(r * 0.72, -0.055 * fh))]; g.quad(...(s > 0 ? P.reverse() : P), B.white || M(0xe8e6de, 0)); }
+    } })));
 }
 // tilted solar array: nx x nz panels facing local +Z slope
 export function solar(g, B, x, y, z, ry, nx, nz, o = {}) {

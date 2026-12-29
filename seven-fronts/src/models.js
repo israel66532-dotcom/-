@@ -26,7 +26,7 @@ const V2 = Object.assign({}, VEH, INF, BLD, AIR, EVEH, WVEH, SEA, EBLD, EBLD2, E
 const V2_DECOR = {};
 
 // city building kinds: without the library data an old house stands in
-const CITY_STANDIN = { cstone: 'house1', capt0: 'house2', capt1: 'house2', capt2: 'house2', cshop: 'house2', cschool: 'house1', coffice: 'house2', cwork: 'house1', capt3: 'house2', ctower: 'house2', cmall: 'house3' };
+const CITY_STANDIN = { cstone: 'house1', capt0: 'house2', capt1: 'house2', capt2: 'house2', cshop: 'house2', cschool: 'house1', coffice: 'house2', cwork: 'house1', capt3: 'house2', ctower: 'house2', cmall: 'house3', ctowerr: 'house2', ctowerg: 'house2', ctowert: 'house2', ctowerb: 'house2', ctowerk: 'house2', ctowerh: 'house2' };
 export const CITY_KEYS = ['house0', 'house1', 'house2', 'house3', ...Object.keys(CITY_STANDIN)];
 
 export const MODEL_KEYS = LEGACY_KEYS;
@@ -38,7 +38,7 @@ const C_INF = new Set(['rifle', 'spike', 'commando', 'militant', 'kornet']);
 const C_AIR = new Set(['f35', 'f15', 'apache', 'hermes', 'harop', 'shahed', 'c130', 'b2']);
 const C_SMALL = new Set(['quad', 'fpv', 'tomahawk', 'missile', 'rocket', 'interceptor', 'ballistic', 'bomb']);
 const C_VEH = new Set(['truck', 'merkava', 'abrams', 't72', 'bmp', 'namer', 'd9', 'roem', 'lahak', 'ew', 'technical', 'grad', 'saar', 'boat']);
-const BIG = { airbase: 19000, dronebase: 15500, ehq: 15500, ebunker: 16500 };       // the largest sites, one or two on a map
+const BIG = { hq: 17000, airbase: 20500, dronebase: 17000, ehq: 18000, edrone: 15500, ebunker: 18500 };       // the largest sites, one or two on a map
 export const budgetOf = k => BIG[k] || (C_INF.has(k) ? 1500 : C_AIR.has(k) ? 6000 : C_SMALL.has(k) ? 500 : C_VEH.has(k) ? 7000 : 14000);
 
 const FALLBACK_PAL = { main: 0x8a8a68, dark: 0x4c4f3c, light: 0xb9b48f, accent: 0x3f78c9 };
