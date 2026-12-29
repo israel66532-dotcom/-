@@ -220,30 +220,37 @@ export function makeLibraryFx(c) {
     addShake(x, y, z, 0.02 * scale);
   }
 
+  // The signature moment: a white blink, a ball of fire with two lobes, a ring of light running outwards, long bright streaks in all
+  // directions, burning pieces that fall with smoke behind them, and a grey cloud that stays in the sky for some seconds.
   function intercept(x, y, z) {
     const alt = y - Math.max(groundAt(x, z), waterY), ka = Math.min(1, Math.max(0, (alt - 2.5) / 6.5)), S = 0.5 + 0.5 * ka, k = thin();
-    const F = S * Math.min(1, Math.max(0.42, c.camDist(x, y, z) / 62)), fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2));
-    hang[0] += 22 * S;
-    glow(x, y, z, 5.5 * F, 0.86, 0.92, 1, 2.4 * fk, 0.09, 2.4, 0, 30);
-    glow(x, y, z, 2.6 * F, 1, 0.97, 0.92, 26 * fk, 0.07, 2.2, 0, 60);
+    const F = S * Math.min(1.25, Math.max(0.6, c.camDist(x, y, z) / 58)), fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2));
+    hang[0] += 40 * S;
+    glow(x, y, z, 9 * F, 0.86, 0.92, 1, 2.6 * fk, 0.12, 2.4, 0, 30);
+    glow(x, y, z, 3.6 * F, 1, 0.97, 0.92, 26 * fk, 0.09, 2.2, 0, 60);
+    glow(x, y, z, 6.5 * F, 1, 0.62, 0.26, 1.5 * fk, 0.55, 1.6, 0.06, 8);
     flash(x, y, z, 0.9, 0.92, 1, 4 * fk, 50 * S, 0.015, 0.12, 1300 * S * S * (0.3 + 0.7 * ka) * c.dayAdapt() * fk, 0);
-    flash(x, y, z, 1, 0.6, 0.3, 1.2 * fk, 26 * S, 0.05, 0.35, 200 * S * S * ka * c.dayAdapt() * fk, 0.04);
+    flash(x, y, z, 1, 0.6, 0.3, 1.6 * fk, 32 * S, 0.05, 0.6, 300 * S * S * ka * c.dayAdapt() * fk, 0.04);
     addShake(x, y, z, 0.12 * S);
-    // a hard little burst that is out in a fraction of a second and leaves a knot of pale smoke drifting off
-    const b = rnd() < 0.5 ? BOOK.ex1 : BOOK.ex0, H = 2.5 * S, t = 0.33 + 0.1 * rnd();
-    sheet(b, x, y, z, 0, 0, 0, 0, 1.5 + 0.4 * rnd(), H * 0.85, H * 1.15, 1, 0.05, t, t * 0.98, t * 0.96, 0.75 * (0.5 + 0.5 * k), 1.05, 2.0, 1);
-    const n = Math.max(1, cnt(2 * k));
-    for (let i = 0; i < n; i++) {
+    const first = (rnd() * 3) | 0, H = 4.4 * F, t = 0.24 + 0.08 * rnd();
+    sheet(EX[first], x, y, z, 0, 0, 0, 0, 1.15 + 0.2 * rnd(), H * 0.8, H * 1.2, 1.1, 0.1, t, t * 0.96, t * 0.92, 0.92 * (0.55 + 0.45 * k), 0.95, 0.5, 1);
+    const lobes = k > 0.6 ? 2 : 1;
+    for (let i = 0; i < lobes; i++) {
       dirSphere();
-      sheet(SM[i & 1], x + D[0] * S, y + D[1] * S, z + D[2] * S, D[0] * 3, D[1] * 2, D[2] * 3, 0.15 + 0.2 * rnd(), (2.6 + 1.4 * rnd()) * LIFE, 1.0 * S, (2.2 + 0.8 * rnd()) * S, 1.6, 0.1, 0.38, 0.375, 0.37, 0.34 * k, 0, 0, 0);
+      sheet(EX[(first + 1 + i) % 3], x + D[0] * H * 0.38, y + D[1] * H * 0.3, z + D[2] * H * 0.38, D[0] * 3, D[1] * 2, D[2] * 3, 0.05 + 0.07 * i, 0.95 + 0.3 * rnd(), H * 0.5, H * 0.8, 1.2, 0.1, t, t * 0.96, t * 0.92, 0.85 * (0.5 + 0.5 * k), 0.9, 0.7, 1);
     }
-    const nf = cnt(20 * S * fk);
+    const n = Math.max(2, cnt(4 * k));
+    for (let i = 0; i < n; i++) {
+      dirSphere(); const g = 0.42 + 0.14 * rnd();
+      sheet(SM[i & 1], x + D[0] * F * 1.4, y + D[1] * F, z + D[2] * F * 1.4, D[0] * 3, D[1] * 1.6, D[2] * 3, 0.3 + 0.25 * rnd(), (4.2 + 2 * rnd()) * LIFE, 1.8 * F, (3.6 + 1.2 * rnd()) * F, 1.4, 0.15, g, g * 0.99, g * 0.97, 0.5 * k, 0, 0, 0);
+    }
+    const nf = cnt(34 * S * fk);
     for (let i = 0; i < nf; i++) {
-      dirSphere(); const q = rnd(), sp = 10 + 40 * q * q;
-      streaks.spawn(S_FRAG, x, y, z, D[0] * sp, D[1] * sp, D[2] * sp, 0, 0.35 + 0.8 * rnd(), 1 + rnd(), -8.5, 0.03 + 0.025 * rnd(), 0.04 + 0.03 * rnd(), 1, 0.93, 0.84, 1.1, 1.15 + 0.3 * rnd(), 0);
+      dirSphere(); const q = rnd(), sp = 14 + 34 * q;
+      streaks.spawn(S_FRAG, x, y, z, D[0] * sp, D[1] * sp, D[2] * sp, 0, 0.5 + 0.9 * rnd(), 1.3 + rnd(), -8.5, 0.05 + 0.04 * rnd(), 0.05 + 0.04 * rnd(), 1, 0.86, 0.62, 1.5, 1.15 + 0.3 * rnd(), 0);
     }
-    const nh = Math.min(3, cnt(2 * S));
-    for (let i = 0; i < nh; i++) chunk(x, y, z, 6, 15, -0.5, 0.08, 0.16, 0.06, 0.055, 0.05, 4 + rnd() * 2, 1.2, trailKindIdx.frag + 1);
+    const nh = Math.min(5, cnt(4 * S));
+    for (let i = 0; i < nh; i++) chunk(x, y, z, 6, 13, -0.3, 0.1, 0.2, 0.06, 0.055, 0.05, 4.5 + rnd() * 2, 1.4, trailKindIdx.debris + 1);
   }
 
   function smokePuff(x, y, z, size, dark, life, rise) {

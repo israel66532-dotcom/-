@@ -45,6 +45,8 @@ export class Hud {
     this.econ = new EconPanel(this, root);
     const B = game.sim.m.geo?.bases; if (B?.length > 1) { const j = el(`<div class="jump" aria-label="מעבר בין הבסיסים">${B.map((b, i) => `<button type="button" data-i="${i}" title="${esc(b[0])} (V)">${esc(b[0].replace(/^בסיס ה|^ה/, ''))}</button>`).join('')}</div>`); j.onclick = e => { const b = e.target.closest('button'); if (b) G.base(+b.dataset.i); }; root.append(j); }
   }
+  /** A click beside an open window (powers, economy) only closes it. */
+  closeWindows() { const a = !this.pwin.hidden, b = this.econ.open; if (a) this.powers(false); if (b) this.econ.toggle(false); return a || b; }
   powers(on = this.pwin.hidden) { this.pwin.hidden = !on; this.q('.pwt').setAttribute('aria-expanded', on); this.tip(); }
   /** Height of the console at the right side of the screen, for the panels that stand above it. */
   rise() { return (this.low ? 244 : 262) + 48; }
@@ -127,12 +129,11 @@ export class Hud {
     c.imageSmoothingEnabled = true; c.drawImage(this.g.world.minimap, 0, 0, S, S); c.drawImage(this.fogC, 0, 0, S, S);
     // the home front: no army inside
     if (s.zones) { c.beginPath(); for (const q of s.zones) { q.poly.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); } c.fillStyle = '#fff3d024'; c.fill(); c.lineWidth = z; c.strokeStyle = '#fff3d090'; c.stroke(); }
-    // marks by shape and by the colour of the side: army buildings squares, homes small pale dots, economy sites sand rings, enemy buildings triangles, supplies yellow diamonds, units round
-    const L = {}, S2 = [], at = (k, e) => (L[k] ||= []).push(e); for (const e of s.ents) { if (e.team !== 0 && !this.g.view.visible(e)) continue; const k = kindOf(e), arm = k === 'idf' || k === 'foe', key = e.def.pile ? 'pile' : !e.isB ? arm ? 'u' : 'u2' : e.def.econ ? 'econ' : k; if (arm) { const n = key + '|' + (sideOf(e).c); if (!L[n]) S2.push([key, n, sideOf(e).c]); at(n, e); } else at(key, e); }
-    const dot = (k, col, r) => { if (!L[k]) return; c.fillStyle = col; c.beginPath(); for (const e of L[k]) { c.moveTo(e.x + r, e.z); c.arc(e.x, e.z, r, 0, 7); } c.fill(); }, poly = (k, col, r, P) => { if (!L[k]) return; c.beginPath(); for (const e of L[k]) { const q = Math.max(e.r * .9, r); P.forEach(([x, y], i) => i ? c.lineTo(e.x + x * q, e.z + y * q) : c.moveTo(e.x + x * q, e.z + y * q)); c.closePath(); } c.lineWidth = 1.6 * z; c.strokeStyle = '#0b0d09'; c.stroke(); c.fillStyle = col; c.fill(); };
-    dot('civ', '#d8d2bcb0', 1.15 * z); poly('pile', '#ffd54a', 2.2 * z, [[0, -1], [1, 0], [0, 1], [-1, 0]]); if (L.econ) { c.beginPath(); for (const e of L.econ) { c.moveTo(e.x + 3 * z, e.z); c.arc(e.x, e.z, 3 * z, 0, 7); } c.lineWidth = 3 * z; c.strokeStyle = '#0b0d09'; c.stroke(); c.lineWidth = 1.5 * z; c.strokeStyle = '#e9d3a0'; c.stroke(); }
-    dot('u2', '#e9d3a0', 1.7 * z); for (const [k, n, col] of S2) if (k !== 'u') poly(n, col, (k === 'foe' ? 3.2 : 2.5) * z, k === 'foe' ? [[0, -1.1], [1.1, .9], [-1.1, .9]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]); for (const [k, n, col] of S2) if (k === 'u') { dot(n, '#0b0d09', 2.5 * z); dot(n, col, 1.8 * z); }
-    for (const p of s.proj) if (p.cls && !p.dead) { c.fillStyle = (s.t * 4 | 0) % 2 ? '#fff' : '#ff7a2f'; c.fillRect(p.x - 1.6 * z, p.z - 1.6 * z, 3.2 * z, 3.2 * z); }
+    // round dots only, told apart by the colour of the side: buildings large, units small, missiles in the air blink. Homes are not shown
+    const L = new Map(), at = (col, r, e) => { const k = col + r; let l = L.get(k); if (!l) L.set(k, l = { col, r, P: [] }); l.P.push(e); }, dots = (l, r) => { c.beginPath(); for (const e of l.P) { c.moveTo(e.x + r, e.z); c.arc(e.x, e.z, r, 0, 7); } c.fill(); };
+    for (const e of s.ents) { if (e.team !== 0 && !this.g.view.visible(e)) continue; const k = kindOf(e); if (e.def.pile) at('#ffd54a', 1.5, e); else if (k === 'idf' || k === 'foe') at(sideOf(e).c, e.isB ? 2.9 : 1.7, e); else if (e.def.econ) at('#e9d3a0', 1.9, e); }
+    const A = [...L.values()].sort((a, b) => b.r - a.r); c.fillStyle = '#0b0d09'; for (const l of A) dots(l, (l.r + .7) * z); for (const l of A) { c.fillStyle = l.col; dots(l, l.r * z); }
+    c.fillStyle = (s.t * 4 | 0) % 2 ? '#fff' : '#ff7a2f'; dots({ P: s.proj.filter(p => p.cls && !p.dead) }, 1.7 * z);
     for (const a of this.g.pings) { const k = (performance.now() - a.at) / 2500; if (k < 1) { c.strokeStyle = '#ff5a45'; c.lineWidth = 2 * z; c.beginPath(); c.arc(a.x, a.z, (3 + (k * 3 % 1) * 14) * z, 0, 7); c.stroke(); } }
     if (corners) { c.strokeStyle = '#fff'; c.lineWidth = 1.5 * z; c.beginPath(); corners.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.stroke(); }
   }

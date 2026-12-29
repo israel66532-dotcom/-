@@ -255,7 +255,7 @@ const TERRAIN_COLOR = /* glsl */`
 
 	// --- wadis: pale gravel beds
 	float wadi = smoothstep( 0.12, 0.7, rd.b * wRoadFade ) * 0.85;
-	C[ 4 ] = mix( C[ 4 ], mix( wPal[ 3 ], cGrav, 0.35 + 0.4 * nC.g ) * ( 1.0 + 0.2 * nC.r ), wadi );
+	C[ 4 ] = mix( C[ 4 ], mix( mix( wPal[ 3 ], cSoil, 0.45 ), cGrav, 0.35 + 0.4 * nC.g ) * ( 0.68 + 0.16 * nC.r ), wadi );   // kept darker than sand, or it looks like snow by night
 	W_TO( 4, wadi )
 
 	// --- rock on slopes with strata, scree below it
@@ -392,7 +392,7 @@ const TERRAIN_COLOR = /* glsl */`
 	col *= mix( 1.0 + 0.16 * rutK, 1.0 - 0.2 * rutK, wet );                                                    // ruts: pale compacted dust, dark when damp
 	col *= 1.0 - mk.g * ( 0.45 + 0.25 * nC.r );                                                                // stains, scorch, spilt oil
 	float saltK = max( 0.5 - rg.a, 0.0 ) * 2.0 * wRegionP.x;
-	col = mix( col, vec3( 0.66, 0.65, 0.61 ) * ( 0.75 + 0.5 * nC.g ), smoothstep( 0.25, 0.75, saltK + ( nB.r - 0.5 ) * 0.5 ) * 0.85 );
+	col = mix( col, vec3( 0.47, 0.41, 0.32 ) * ( 0.75 + 0.5 * nC.g ), smoothstep( 0.25, 0.75, saltK + ( nB.r - 0.5 ) * 0.5 ) * 0.85 );
 	float snowK = smoothstep( wTerrP.x, wTerrP.x + 2.2, wHgt + ( nB.r - 0.5 ) * 2.5 ) * ( 1.0 - smoothstep( 0.1, 0.3, wSlope ) ) * 0.92;
 	snowK = max( snowK, smoothstep( 0.35, 0.8, max( rg.a - 0.5, 0.0 ) * 2.0 * wRegionP.x + ( nB.r - 0.5 ) * 0.7 ) * ( 1.0 - smoothstep( 0.22, 0.5, wSlope ) ) * ( 1.0 - 0.75 * smoothstep( 0.2, 0.8, rtype ) * ( 1.0 - smoothstep( 1.4, 2.6, rdist ) ) ) * 0.92 );      // the summit named by the region map
 	if ( snowK > 0.004 ) {

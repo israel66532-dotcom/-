@@ -259,6 +259,7 @@ Names in square brackets are the sounds of the game that use the recording. The 
 The Freesound clips were taken from the data set FSD50K by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra (https://zenodo.org/record/4060432), CC BY 4.0; each clip keeps the licence named here.
 "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (Still North Media), https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media, CC0 [rifle, mg, battle_far]
 "NASA Marshall Fires Up Motor to Prepare for Moon Landings" (hybrid rocket motor test firing) by NASA, https://images.nasa.gov/details/PSI_Test-ID_28, public domain; no endorsement by NASA is implied [missile, rocket, interceptor]
+"Airplane Seat belt Chime" by Sirkoto51, https://freesound.org/people/Sirkoto51/sounds/331680/, CC0 [alert]
 "M224 Mortar Firing Close 03" by Nanashi, https://freesound.org/people/Nanashi/sounds/426161/, CC BY 3.0 [artillery, interceptor]
 "M224 Mortar Firing Close 02" by Nanashi, https://freesound.org/people/Nanashi/sounds/426162/, CC BY 3.0 [missile]
 "fireworks_launch_denoised.wav" by csengeri, https://freesound.org/people/csengeri/sounds/81455/, CC BY 3.0 [interceptor]

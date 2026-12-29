@@ -2,7 +2,7 @@
 import sys,os,json,subprocess,numpy as np
 S='/tmp/claude-0/s/259554362446/scratchpad/sound'; sys.path.insert(0,S+'/tools')
 import loud
-SR=48000; OUT='/home/user/-/seven-fronts/assets/audio'; JS='/home/user/-/seven-fronts/src/audio-bank.js'
+SR=48000; OUT='/tmp/claude-0/s/259554362446/scratchpad/sample/seven-fronts/assets/audio'; JS='/tmp/claude-0/s/259554362446/scratchpad/sample/seven-fronts/src/audio-bank.js'
 G=S+'/dl/firearm/x/Prepared SFX Library/'
 def path(k):
     if k=='psi': return S+'/dl/nasa/psi.wav'
@@ -79,6 +79,7 @@ D={ # name: (target loudness, bitrate k, [variants of layers])
 'build':(-18,56,[[L('17908',2.67,1.0)],[L('386299',.01,.8,fo=.2)],[L('340632',.25,1.4)],[L('17908',1.395,.85,fo=.3)]]),
 'place':(-19,56,[[L('93959',2.64,.7),L('340632',.25,.8,.3)],[L('93959',6.235,.7),L('386114',.02,.4,.12)]]),
 'cash':(-20,64,[[L('393911',.05,.28,fo=.4)],[L('393910',.05,.3,fo=.4)]]),
+'alert':(-21,64,[[L('331680',0.,1.45,snap=False,fo=.25,hpf=60)]]),
 'click':(-29,56,[[L('414763',.128,.14)]]),
 'select':(-21,40,[[L('95662',.04,.25,snap=False,fo=.5,hpf=300)],[L('95675',.018,.25,snap=False,fo=.5,hpf=300)]]),
 'move':(-23,40,[[L('95662',2.36,.16,snap=False,fo=.4,hpf=300)],[L('95675',2.2,.16,snap=False,fo=.4,hpf=300)]]),

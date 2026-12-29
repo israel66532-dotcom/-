@@ -278,7 +278,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wCrops: { value: look.crops.map(C3) },
     wFarmA: { value: new THREE.Vector4(T.parcel.ox, T.parcel.oz, T.parcel.cos, T.parcel.sin) },
     wFarmB: { value: new THREE.Vector4(T.parcel.rowH, T.parcel.wMin, T.parcel.wMax, T.parcel.salt) },
-    wTerrP: { value: new THREE.Vector4(T.geo ? T.geo.snowY(T.hills) : look.snow < 50 ? T.hills * look.snow + 2.5 : 1e4, look.strata, T.hills, T.sea ? 1 : 0) },
+    wTerrP: { value: new THREE.Vector4(1e4, look.strata, T.hills, T.sea ? 1 : 0) },
     wTerrQ: { value: new THREE.Vector4(T.B.asphalt ? 1 : 0, tier.decorShadow ? 0.22 : 0.42, tier.bump, env.land || 0) },
     wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
     wSkyRef: { value: new THREE.Color() },
@@ -482,6 +482,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     post.render(scene, camera, lastTime, flash);
   }
   function resize() { post.resize(); }
+  const ease = (k, l) => post.ease(k, l);
 
   let dead = false;
   function dispose() {
@@ -495,7 +496,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   const api = {
     scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
-    unitMat, makeUnitMat, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
+    unitMat, makeUnitMat, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
     env, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },

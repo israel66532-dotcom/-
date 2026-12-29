@@ -7,9 +7,18 @@ import * as THREE from 'three';
 // painted fields, alpha of the occlusion picture = their edge line (255 none, 64 full). The light and dark of the original paint
 // (wear, stains, seams) stays in it, dust, rain and shading come on top as on the rest of the vehicle.
 const PAINT_V = 'attribute vec4 aSide;\nattribute vec3 aTrim;\nvarying vec4 vSide;\nvarying vec3 vTrim;\n', PAINT_VM = 'vSide = aSide; vTrim = aTrim;\n';
-const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\n', PAINT_FM = /* glsl */`
+const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\nuniform vec4 uLift;\nfloat sBand = 0.0;\n', PAINT_FM = /* glsl */`
 #ifdef USE_MAP
-	float sM = clamp( ( 1.0 - sampledDiffuseColor.a ) * 1.335, 0.0, 1.0 ) * vSide.a;
+	{
+		// dark paint of every side a little lighter; tyres, gun bores and what is light already stay
+		float sD = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+		float sG = uLift.x;
+	#ifdef W_KEY
+		sG /= wKeyP.x;
+	#endif
+		diffuseColor.rgb *= 1.0 + sG * smoothstep( 0.012, 0.045, sD ) * ( 1.0 - smoothstep( 0.16, 0.42, sD ) );
+	}
+	float sM = clamp( ( 1.0 - sampledDiffuseColor.a ) * 1.335, 0.0, 1.0 ) * vSide.a; sBand = sM;
 	if ( sM > 0.004 ) {
 		float sL = clamp( pow( max( dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uSideL.x, 0.0 ), uSideL.y ), 0.45, 1.2 );
 		vec3 sC = vSide.rgb;
@@ -20,15 +29,37 @@ const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\
 	}
 #endif
 `;
+// Light of the open sky on units: a soft fill that reaches into the shade, stronger on what faces up, and a rim on what turns from the
+// eye. Its strength follows the sky and the sun of the map, so it fits day and night, and the bands of the side keep their full colour; no light and no draw call more.
+const LIFT_FM = /* glsl */`
+#if NUM_HEMI_LIGHTS > 0
+	{
+		const vec3 sW = vec3( 0.2126, 0.7152, 0.0722 );
+		vec3 sK = hemisphereLights[ 0 ].skyColor; float sY = max( dot( sK, sW ), 0.001 ), sE = min( sY, 0.5 );      // rain and dusk have a bright sky and a long exposure: not more than by day
+	#if NUM_DIR_LIGHTS > 0
+		sE += dot( directionalLights[ 0 ].color, sW ) * 0.1;
+	#endif
+	#ifdef W_KEY
+		sE /= wKeyP.x;      // the map lifts its units already
+	#endif
+		vec3 sL = mix( vec3( 1.0 ), sK / sY, 0.12 ) * ( sE * ( 1.0 - 0.75 * sBand ) );
+		float sU = dot( normal, viewMatrix[ 1 ].xyz ), sR = 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ); sR *= sR * sqrt( sR );
+		reflectedLight.indirectDiffuse += material.diffuseColor * sL * ( uLift.z * ( 0.6 + 0.4 * sU ) );
+		reflectedLight.indirectDiffuse += ( material.diffuseColor * 0.8 + uLift.w ) * sL * ( uLift.y * sR * ( 0.55 + 0.45 * sU ) );
+	}
+#endif
+`;
+/** x: how much lighter dark paint gets, y: rim, z: sky fill, w: how much of the rim does not depend on the paint. One set for all units of all sides */
+export const LIFT = new THREE.Vector4(.75, 1.4, .3, .035);
 /** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays */
 export function sidePaint(mat, avg, wear = .5) {
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey, L = { value: new THREE.Vector2(Math.max(.01, avg), wear) };
   mat.onBeforeCompile = function (sh, r) {
-    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L;
+    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L; sh.uniforms.uLift = { value: LIFT };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_V).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VM);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_F).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_FM);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_F).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_FM).replace('#include <aomap_fragment>', LIFT_FM + '#include <aomap_fragment>');
   };
-  mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|side'; }; mat.userData.side = true; return mat;
+  mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|side'; }; mat.userData.side = true; mat.userData.lift = LIFT; return mat;
 }
 
 // A caster batch is drawn into the shadow map only. three.js asks every object once for the camera (perspective) and once for the sun

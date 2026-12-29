@@ -1366,8 +1366,6 @@ export function renderMinimap(T, sunDir) {
       if (!T.geo && T.farmAt(x + 0.5, z + 0.5) > 0.5) { parcelAt(x + 0.5, z + 0.5, parcel, pc); if (T.farmAt(pc.cx, pc.cz) > 0.5) { const cc = crops[pc.type], e = pc.edge < 0.7 ? 0.8 : 1, k = T.geo ? 0.5 : 1; r = lerp(r, cc[0] * e, k); g = lerp(g, cc[1] * e, k); b = lerp(b, cc[2] * e, k); } }
       const rk = smoothstep(0.42, 0.8, sl); r = lerp(r, Rk[0], rk); g = lerp(g, Rk[1], rk); b = lerp(b, Rk[2], rk);
       if (h < 0.5) { const w = 1 - h / 0.5; r = lerp(r, 214, w * 0.6); g = lerp(g, 196, w * 0.6); b = lerp(b, 150, w * 0.6); }
-      const snowL = biome === 'isr' ? T.geo.snowY(T.hills) : T.hills * 0.72 + 2;
-      if (T.B.cover > 0 && (biome === 'mount' || biome === 'isr') && h > snowL) { const w = smoothstep(snowL, snowL + T.hills * 0.18, h); r = lerp(r, 236, w); g = lerp(g, 240, w); b = lerp(b, 246, w); }
       const wi = Math.floor((z + 0.5 + FMARG) / HS) * WN + Math.floor((x + 0.5 + FMARG) / HS);
       if (T.cd && T.cd[wi] < (T.geo ? 1.1 : 2.2)) { r = 58; g = 128; b = 136; }
       const wd = T.wad[wi]; if (wd > 0.1) { r = lerp(r, S[0] + 10, wd * 0.6); g = lerp(g, S[1] + 8, wd * 0.6); b = lerp(b, S[2] + 6, wd * 0.6); }

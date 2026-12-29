@@ -125,15 +125,21 @@ uniform vec4 uA;                // bloom strength, exposure, vignette, AO intens
 uniform vec4 uB;                // saturation, contrast, flash, time
 uniform vec3 uLift;
 uniform vec3 uGain;
+uniform vec3 uSharp;            // texel, strength
 uniform vec4 uTint;             // weather tint rgb, amount
 ${TONE_GLSL}
 void main() {
 	vec3 c = texture2D( tScene, vUv ).rgb;
+	if ( uSharp.z > 0.0 ) {         // the 3D picture is smaller than the screen: bring back its edges while enlarging (limited to what the neighbours hold: no halos)
+		vec3 n1 = texture2D( tScene, vUv + vec2( uSharp.x, 0.0 ) ).rgb, n2 = texture2D( tScene, vUv - vec2( uSharp.x, 0.0 ) ).rgb, n3 = texture2D( tScene, vUv + vec2( 0.0, uSharp.y ) ).rgb, n4 = texture2D( tScene, vUv - vec2( 0.0, uSharp.y ) ).rgb;
+		vec3 lo = min( c, min( min( n1, n2 ), min( n3, n4 ) ) ), hi = max( c, max( max( n1, n2 ), max( n3, n4 ) ) );
+		c = clamp( c + ( c - 0.25 * ( n1 + n2 + n3 + n4 ) ) * uSharp.z, lo * 0.92, hi * 1.08 );
+	}
 	if ( ! ( dot( c, vec3( 1.0 ) ) >= 0.0 ) ) c = vec3( 0.0 );
 #ifdef W_AO
 	float ao = texture2D( tAO, vUv ).r;
 	float lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c *= pow( ao, 1.7 * uA.w * ( 1.0 - smoothstep( 0.9, 2.5, lum ) ) );         // a firmer contact shade; emitters are not occluded
+	c *= pow( max( ao, 0.001 ), 1.7 * uA.w * ( 1.0 - smoothstep( 0.9, 2.5, lum ) ) );         // a firmer contact shade; emitters are not occluded
 #endif
 #ifdef W_BLOOM
 	c += texture2D( tBloom, vUv ).rgb * uA.x;
@@ -195,7 +201,7 @@ export function createPost(renderer, tier, env) {
   const mk = (frag, uniforms, defines) => { const m = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, defines: defines || {}, depthTest: false, depthWrite: false }); m.toneMapped = false; return m; };
   const LEVELS = tier.bloom ? (tier.bloom > 1 ? 6 : 5) : 0;
   const useAO = !!tier.ao && hdrOK, useFXAA = !tier.msaa && tier.fxaa !== false;
-  const size = new THREE.Vector2();
+  const size = new THREE.Vector2(); let scale = 1, lean = 0, stale = false;       // share of the screen's pixels a side; lean 1: no contact shading, 2: also lighter edge smoothing
   let rtScene = null, rtLDR = null, rtAO = null, rtAO2 = null; const down = [], up = [];
   const mDownFirst = mk(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uP: { value: new THREE.Vector4(1.0, 0.55, 48, 0) } }, { FIRST: 1 });
   const mDown = mk(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uP: { value: new THREE.Vector4(0, 0, 1e4, 0) } });
@@ -206,7 +212,7 @@ export function createPost(renderer, tier, env) {
     uA: { value: new THREE.Vector4(env.bloom !== undefined ? env.bloom : 0.07, env.exposure, g.vig, 1.0) },
     uB: { value: new THREE.Vector4(g.sat, g.contrast, 0, 0) },
     uLift: { value: new THREE.Vector3().fromArray(g.lift) }, uGain: { value: new THREE.Vector3().fromArray(g.gain) },
-    uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, wTME: { value: 1 },
+    uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, wTME: { value: 1 }, uSharp: { value: new THREE.Vector3() },
   };
   const fdef = {}; if (LEVELS) fdef.W_BLOOM = 1; if (useAO) fdef.W_AO = 1; if (useFXAA) fdef.W_LUMA = 1;
   const mFinal = mk(FINAL_FRAG, fu, fdef);
@@ -216,10 +222,10 @@ export function createPost(renderer, tier, env) {
 
   function free() { for (const t of [rtScene, rtLDR, rtAO, rtAO2, ...down, ...up]) if (t) t.dispose(); if (rtScene && rtScene.depthTexture) rtScene.depthTexture.dispose(); rtScene = rtLDR = rtAO = rtAO2 = null; down.length = 0; up.length = 0; }
   function alloc() {
-    free(); renderer.getDrawingBufferSize(size);
-    const w = Math.max(4, size.x | 0), h = Math.max(4, size.y | 0);
+    free(); stale = false; renderer.getDrawingBufferSize(size);
+    const w = Math.max(4, Math.round(size.x * scale)), h = Math.max(4, Math.round(size.y * scale));
     if (!hdrOK) return;
-    const opt = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false, samples: tier.msaa | 0, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false };
+    const opt = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false, samples: lean > 1 ? Math.min(2, tier.msaa | 0) : tier.msaa | 0, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false };
     rtScene = new THREE.WebGLRenderTarget(w, h, opt);
     if (useAO) { const dt = new THREE.DepthTexture(w, h); dt.type = THREE.UnsignedIntType; dt.minFilter = dt.magFilter = THREE.NearestFilter; rtScene.depthTexture = dt; }
     const o2 = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false };
@@ -236,13 +242,14 @@ export function createPost(renderer, tier, env) {
   const pv = new THREE.Vector2();
 
   function render(scene, camera, time, flash) {
-    renderer.getDrawingBufferSize(pv); if (pv.x !== size.x || pv.y !== size.y) alloc();
+    renderer.getDrawingBufferSize(pv); if (stale || pv.x !== size.x || pv.y !== size.y) alloc();
     const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear;
     if (!hdrOK || !rtScene) { renderer.setRenderTarget(prevRT); renderer.render(scene, camera); return; }
     renderer.autoClear = true;
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     renderer.autoClear = false;
-    if (useAO) {
+    fu.uSharp.value.set(1 / rtScene.width, 1 / rtScene.height, useFXAA ? 0 : scale < 0.99 ? 0.5 : 0.22); fu.uA.value.w = lean ? 0 : 1;
+    if (useAO && !lean) {
       const t = Math.tan(camera.fov * Math.PI / 360);
       mAO.uniforms.tDepth.value = rtScene.depthTexture; mAO.uniforms.uProj.value.set(camera.near, camera.far, t * camera.aspect, t);
       mAO.uniforms.uAO.value.set(tier.aoRadius || 2.4, 1, 1 / rtAO.width, 1 / rtAO.height); mAO.uniforms.uFull.value.set(rtScene.width, rtScene.height);
@@ -274,7 +281,7 @@ export function createPost(renderer, tier, env) {
     renderer.setRenderTarget(prevRT); renderer.autoClear = prevAuto;
   }
   return {
-    render, resize: alloc, uniforms: fu, hdr: hdrOK, levels: LEVELS,
+    render, resize() { stale = true; }, /** k: pixels a side against the screen, l: how much to leave out */ ease(k, l = 0) { if (k === scale && l === lean) return; scale = k; lean = l; stale = true; }, uniforms: fu, hdr: hdrOK, levels: LEVELS,
     dispose() { free(); fs.dispose(); for (const m of [mDownFirst, mDown, mUp, mFinal, mFXAA, mAO, mAOB]) if (m) m.dispose(); },
   };
 }

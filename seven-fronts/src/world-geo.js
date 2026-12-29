@@ -184,13 +184,12 @@ export function makeGeo(mission, seed, size = 240) {
   const trees = (x, z, dc) => { const a = arid(x, z); return a > 0.6 ? TD : dc < 24 && z > 66 ? TC : z < 94 ? TN : TH; };
   const flavour = (x, z) => { if (plateau(x, z) > 0.5 && z > hermon[1] + 6) return 'basalt'; const a = arid(x, z); return a > 0.62 ? 'desert' : a > 0.43 ? 'steppe' : z < 96 ? 'green' : 'coast'; };
   const beachW = (id, z) => id === 0 ? lerp(5, 12, smoothstep(84, 130, z)) : id === 1 ? 5 : id === 2 ? 2.2 : 0;       // sand width by water body
-  // weights for the ground shader: [aridity, basalt, red sandstone, snow (+) / salt (-)]
+  // weights for the ground shader: [aridity, basalt, red sandstone, salt (-)]
   const biome4 = (x, z) => {
     const a = arid(x, z), bas = plateau(x, z) * smoothstep(hermon[1] + 5, hermon[1] + 14, z);
     let red = 0.85 * smoothstep(204, 226, z) * (0.7 + 0.3 * gnoise(x / 13, z / 13, seed + 608)) + 0.6 * bl(x, z, 172, 214, 30, 30, 0);
-    const snow = smoothstep(1350, 1800, metres(x * K, z * K) + 160 * gnoise(x / 4, z / 4, seed + 625)) * (z < 60 ? 1 : 0);
     const mx = x * K, mz = z * K; let salt = 0; if (Math.abs(mx - deadC[0]) < 30 * K && Math.abs(mz - deadC[1]) < 38 * K) { const q = distPoly(dead, mx, mz, true); salt = inPoly(dead, mx, mz) ? 1 - smoothstep(0, 2.5, q) : 1 - smoothstep(0.5, 5 + 1.5 * K, q); }
-    return [a, bas, clamp(red, 0, 1), snow - salt];
+    return [a, bas, clamp(red, 0, 1), -salt];
   };
 
   // ---- sites: bases, cities, fronts that the mission does not already list

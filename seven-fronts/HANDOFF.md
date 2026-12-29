@@ -41,3 +41,13 @@ npm start
 - Never checked: frame rate on a real graphics chip, the installer on real Windows, medium and high quality after the last changes, isr at night, sound by ear.
 - Known leftovers: the northern base falls after 7 to 10 minutes without reinforcement; irq on hard is slightly easy; ship lanes touch the shore in a few points; `View.side()` (side marker ring) is unused.
 - Installer: the root `package.json` says 1.0.0; the packed version number was set to 0.9.5 at packing time.
+
+## State after version 0.9.7 (29 December)
+- Release path: pack, then `node tools/updates/publish.mjs <app.asar> <version> <updates folder> "note" ...`; players update from the menu button.
+- The canvas always has full resolution. The governor first drops ambient occlusion and MSAA (`lean`), then the size of the 3D pass (floor 75%), and the frame is sharpened.
+- Camera is about 15 degrees flatter when far. Streets are empty in wartime (`KERB_CARS` in `src/world-features.js`, counts in `src/life.js`); cars stand only in car parks.
+- Barrages: all launchers fire together, every 5 minutes on small maps, `period: 640` s on isr. Air defence ranges were raised, and `reach: 1.5` multiplies them on isr. `slip` in `src/sim.js`: 8% of rockets and drones and 14% of ballistic missiles get through.
+- Enemy sites stand further apart (relaxed by script, kept in their country and outside the zones). Buildings have a fifth less health, `bhp: 5` on isr.
+- Destroyed homes cost the player: 250 for an own house, 1,000 and 90 s delay of US help for a neutral one.
+- Balance on hard with the scripted commander: 8 to 11 of 12 on most maps, 7 of 12 on home.
+- Still never checked: frame rate on a real graphics chip, real Windows, sound by ear.

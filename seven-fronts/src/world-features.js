@@ -6,6 +6,9 @@ import { fillBlocks, wide, halfRoad, halfStreet, inLot, local, yardPlan, yardHar
 import { hash2f, gnoise, smoothstep, clamp, lerp, mulberry32 } from './world-noise.js';
 import { distPoly } from './world-geo.js';
 
+// wartime: the streets are empty; cars stand only in the car parks
+const KERB_CARS = false;
+
 export const PSTRIDE = 13;   // x, y, z, yaw, sx, sy, sz, pitch (or rise for spans), r, g, b, rank, block radius
 const CELL = 2, FMARG = 40, WX0 = -FMARG, C0 = -104, TAU = 6.2831853;
 export let LN = 321;         // light-pool texture: 1 u texels over the detail window
@@ -272,7 +275,7 @@ export function placeFeatures(G, F) {
     roadWalk(rd, 9, (x, z, tx, tz, i) => {
       const civ = rd.plan ? true : nearCiv(x, z, 16);
       if (civ && (asphaltBiome || dark)) { lampSide = -lampSide; const lx = x - tz * lampSide * (rd.hw + (rd.street ? 0.45 : 0.9)), lz = z + tx * lampSide * (rd.hw + (rd.street ? 0.45 : 0.9)); if (ok(lx, lz, rd.street ? -0.2 : 0.3, 1)) { emit('lamp', lx, lz, Math.atan2(tx * lampSide, tz * lampSide), { rank: 0.1 }); lamp(lx + tz * lampSide * 0.6, lz - tx * lampSide * 0.6, 8.5, WARM, 0.95); } }
-      if (civ && asphaltBiome && !rd.street && rng() < 0.55) { const s2 = rng() < 0.5 ? 1 : -1, cx = x - tz * s2 * (rd.hw + 1.9), cz = z + tx * s2 * (rd.hw + 1.9); if (ok(cx, cz, 0.8, 0)) { emit('car', cx, cz, Math.atan2(tx, tz) + (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * 0.12, { tint: carTint(), resv: 1 }); stamp(1, cx, cz, 0.8, 0.35); } }
+      if (civ && asphaltBiome && !rd.street && KERB_CARS && rng() < 0.55) { const s2 = rng() < 0.5 ? 1 : -1, cx = x - tz * s2 * (rd.hw + 1.9), cz = z + tx * s2 * (rd.hw + 1.9); if (ok(cx, cz, 0.8, 0)) { emit('car', cx, cz, Math.atan2(tx, tz) + (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * 0.12, { tint: carTint(), resv: 1 }); stamp(1, cx, cz, 0.8, 0.35); } }
       else if (!civ && warAt(x, z) && rng() < (geo ? 0.07 : 0.035)) { const s2 = rng() < 0.5 ? 1 : -1, cx = x - tz * s2 * (rd.hw + 2.2), cz = z + tx * s2 * (rd.hw + 2.2); if (ok(cx, cz, 1.2, 0)) { emit('wreck', cx, cz, rng() * TAU, { pitch: (rng() - 0.5) * 0.3, resv: 1 }); stamp(1, cx, cz, 2.6, 0.75); stamp(3, cx, cz, 3.2, 0.4); } }
       else if (!civ && main && rng() < 0.05) { const s2 = -side, bx = x - tz * s2 * (rd.hw + 3.2), bz = z + tx * s2 * (rd.hw + 3.2); if (ok(bx, bz, 1.6, 0)) emit(rng() < 0.4 ? 'board' : 'sign', bx, bz, Math.atan2(tx, tz) + (rng() < 0.5 ? 0 : Math.PI) + 0.25, { resv: 1 }); }
     });
@@ -598,7 +601,7 @@ function placeGeo(G, F, A) {
           if (i < skip && sd !== 0 && wide(rd.w)) continue;
           if (ph === 2) { const q = at(hw + 0.42); emit('lamp', q[0], q[1], Math.atan2(tx * sd, tz * sd), { rank: 0.1 }); lamp(q[0] - nx * 0.6, q[1] - nz * 0.6, 8.5, WARM, 0.95); }
           else if (ph === 5 || ph === 8 || ph === 11) { const q = at(hw + 0.62); if (rng() < 0.9) tree(q[0], q[1], 0.5 + 0.2 * rng(), 0.02 + 0.6 * rng()); }
-          if (e > 4.6 && i % 3 === 1 && (wide(rd.w) || sd > 0) && rng() < (wide(rd.w) ? 0.75 : 0.55)) { const q = at(hw - 0.58); car(q[0], q[1], Math.atan2(tx, tz) + (sd > 0 ? Math.PI : 0)); }
+          if (KERB_CARS && e > 4.6 && i % 3 === 1 && (wide(rd.w) || sd > 0) && rng() < (wide(rd.w) ? 0.75 : 0.55)) { const q = at(hw - 0.58); car(q[0], q[1], Math.atan2(tx, tz) + (sd > 0 ? Math.PI : 0)); }
         }
       }
     }
@@ -631,7 +634,7 @@ function placeGeo(G, F, A) {
       for (let i = 0; i < n; i++) for (const sd of [-1, 1]) stamp(3, p[i * 2] - dz * sd * (rd.hw + 0.55), p[i * 2 + 1] + dx * sd * (rd.hw + 0.55), 0.95, 0.75);
       for (let i = 2; i < n - 2; i += 3) for (const sd of [-1, 1]) {
         const x = p[i * 2] - dz * sd * (rd.hw - 0.05), z = p[i * 2 + 1] + dx * sd * (rd.hw - 0.05), r = rng();
-        if (r < 0.34) emit('car', x, z, Math.atan2(dx, dz) + (sd > 0 ? Math.PI : 0), { tint: carTint(), s: 0.8, rank: 0.15 + 0.8 * rng() });
+        if (KERB_CARS && r < 0.34) emit('car', x, z, Math.atan2(dx, dz) + (sd > 0 ? Math.PI : 0), { tint: carTint(), s: 0.8, rank: 0.15 + 0.8 * rng() });
         else if (r < 0.62) { const tx = x - dz * sd * 0.75, tz = z + dx * sd * 0.75; if (roadGap(tx, tz) > 0.2 && !built.some((b) => Math.abs(tx - b[0]) < b[2] + 0.3 && Math.abs(tz - b[1]) < b[3] + 0.3)) put(palm && (sea || dry) ? 3 : 1, tx, tz, 0.5 + rng() * 0.25, rng() * TAU2, [0.92, 1, 0.9], 0.25 + 0.7 * rng(), 0); }
       }
     }

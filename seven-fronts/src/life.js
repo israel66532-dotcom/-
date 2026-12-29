@@ -71,11 +71,12 @@ function carLights(scene, max) {
 }
 
 export function createLife(scene, world, sim, quality = 'high') {
-  const Q = TIERS[quality] || TIERS.high, store = extStore(), S = world.size; if (!store) return null;
+  // the country is at war: nobody walks or drives between the fighting forces (the player's decision). Ships still sail: they bring money
+  const Q = { ...(TIERS[quality] || TIERS.high), cars: 0, folk: 0, farm: 0 }, store = extStore(), S = world.size; if (!store) return null;
   const lean = quality === 'low' || quality === 'med', bat = new Batches(scene, lean), mats = [], kinds = {};
   const load = (file, key, names, scale) => { const m = extModel(file), t = m && store.textures(file); if (!t) return; const mat = world.makeUnitMat({ map: t.map, normalMap: t.normalMap, ormMap: t.ormMap, side: m.ds ? THREE.DoubleSide : THREE.FrontSide }); if (!mat || !mat.map) return; t.bind(mat); mats.push([t, mat]);
     for (const n of m.nodes) if (!names || names.includes(n.name)) { const L = n.lods, bb = (L[0] || L[1] || L[2])?.boundingBox; if (bb) kinds[key(n.name)] = { L, mat, scale, half: bb.max.z * scale, wide: bb.max.x * scale, rad: (L[0] || L[1] || L[2]).boundingSphere.radius, b: [null, null, null], cb: null }; } };
-  load('lcars', n => n, CARS.slice(0, Q.kinds).map(c => c[0]), CAR_SCALE); load('lwork', n => n, null, LORRY_SCALE); load('lmisc', n => n, null, 1); if (Q.folk) load('lfolk', n => 'p' + n, null, 1);
+  if (Q.cars) load('lcars', n => n, CARS.slice(0, Q.kinds).map(c => c[0]), CAR_SCALE); load('lwork', n => n, null, LORRY_SCALE); load('lmisc', n => n, null, 1); if (Q.folk) load('lfolk', n => 'p' + n, null, 1);
   if (kinds.yacht) kinds.yacht.scale = YACHT; if (kinds.sail) kinds.sail.scale = SAIL;
   // detail from the size on screen (radius in pixels, eye.k: pixels per unit at distance 1); under two pixels nothing is drawn. On weak graphics
   // chips the shadow comes from the coarsest level, and only around the point the camera looks at
