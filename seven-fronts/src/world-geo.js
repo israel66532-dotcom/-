@@ -180,8 +180,9 @@ export function makeGeo(mission, seed, size = 240) {
     + bl(x, z, kir[1] + 6, kir[2] + 2, 6, 12, 0) + 0.9 * bl(x, z, golan[0] - 30, golan[1] + 40, 5, 10, 0) + 0.8 * bl(x, z, beer[1] - 12, beer[2] - 9, 15, 8, 0.4) + 0.6 * bl(x, z, golan[0] - 2, golan[1] + 2, 6, 9, 0), 0, 1.25);
   const forest = (x, z) => 0.5 * (bl(x, z, galil[0] - 5, galil[1], 24, 13, 0.1) + bl(x, z, carmel[0] - 2.8, carmel[1] + 16.5, 12, 6, 1.2) + 0.8 * bl(x, z, yehuda[0] + 6, yehuda[1] + 8, 9, 9, 0.2) + 0.5 * bl(x, z, shomron[0] + 9, shomron[1], 8, 18, 0)) - 0.9 * smoothstep(0.45, 0.75, arid(x, z));
   const terrace = (x, z) => smoothstep(46, 58, z) * (1 - smoothstep(166, 178, x)) * (1 - smoothstep(162, 176, z)) * (1 - smoothstep(0.5, 0.75, arid(x, z)));
-  const TN = [0.5, 0.16, 0.3, 0.04], TH = [0.26, 0.18, 0.5, 0.06], TC = [0.26, 0.3, 0.2, 0.24], TD = [0, 0, 0.3, 0.7];
-  const trees = (x, z, dc) => { const a = arid(x, z); return a > 0.6 ? TD : dc < 24 && z > 66 ? TC : z < 94 ? TN : TH; };
+  const oasis = (x, z) => z > 188 && Math.abs(x - 152 + (z - 190) * 1.05) < 8 || Math.abs(x * K - deadC[0]) < 26 * K && Math.abs(z * K - deadC[1]) < 34 * K && distPoly(dead, x * K, z * K, true) < 6 * K;
+  const TN = [0.55, 0.16, 0.29, 0], TH = [0.36, 0.2, 0.44, 0], TC = [0.36, 0.3, 0.24, 0.1], TD = [0.1, 0, 0.9, 0], TO = [0, 0, 0.1, 0.9];   // pine, cypress, olive, palm. Date palms only by the Dead Sea, in the Arava and round the gulf
+  const trees = (x, z, dc) => { const a = arid(x, z); return a > 0.6 ? oasis(x, z) ? TO : TD : dc < 24 && z > 66 ? TC : z < 94 ? TN : TH; };
   const flavour = (x, z) => { if (plateau(x, z) > 0.5 && z > hermon[1] + 6) return 'basalt'; const a = arid(x, z); return a > 0.62 ? 'desert' : a > 0.43 ? 'steppe' : z < 96 ? 'green' : 'coast'; };
   const beachW = (id, z) => id === 0 ? lerp(5, 12, smoothstep(84, 130, z)) : id === 1 ? 5 : id === 2 ? 2.2 : 0;       // sand width by water body
   // weights for the ground shader: [aridity, basalt, red sandstone, salt (-)]

@@ -53,7 +53,7 @@ export class Sim {
     this.zones = cityZones(m); for (const q of this.zones) { const X = q.poly.map(p => p[0]), Z = q.poly.map(p => p[1]); this.nav.forbid(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), (x, z) => !!inZone([q], x, z)); q.poly.forEach((p, i) => { const b = q.poly[(i + 1) % q.poly.length], n = Math.ceil(hyp(b[0] - p[0], b[1] - p[1]) / .4) || 1; for (let k = 0; k < n; k++) { const x = p[0] + (b[0] - p[0]) * k / n, z = p[1] + (b[1] - p[1]) * k / n; this.nav.forbid(x, z, x, z, () => true); } }); }
     this.townMax = this.ents.filter(e => e.def.civ).reduce((s, e) => s + e.mhp, 0); this.town = 1; this.homes = this.ents.filter(e => e.def.civ).length;
     for (const f of m.foes) {
-      this.side = f.f || null; const b = this.addB(f.k, f.x, f.z, 1), l = b.def.launch;   // side: the front that new enemies belong to
+      this.side = f.f || null; const b = this.addB(f.k, f.x, f.z, 1), l = b.def.launch; if (f.f === 'cells') b.name = b.id % 2 ? 'מחסן אמל"ח' : 'מעבדת מטענים';   // side: the front that new enemies belong to
       if (l) b.next = this.nextFire(b, l);
       if (b.def.e) b.hp = b.mhp = Math.round(b.def.hp * (m.grand ? m.bhp || 4 : 1.85 + this.lvl * .1) * (this.diff === 'easy' ? .85 : 1));
       const guard = { ehq: ['militant', 'kornet', 'militant', 'technical'], ebunker: ['kornet', 'militant', 'technical', 'militant'], erocket: ['militant'], eballistic: ['militant', 'technical'], eworkshop: ['militant'], esam: ['militant'], edrone: ['militant'] }[f.k] || [];

@@ -114,7 +114,7 @@ class AlertPanel {
     const room = this.room() - (low ? HEAD_S : HEAD) - FOOT, n = list.length; let mid = 0; for (const g of G.values()) mid += GROUP + Math.ceil(g.list.length / 2) * LINE;
     this.level = Math.max(this.level, !c.alertSmall && n <= 8 && n * ROW + G.size * GROUP <= room ? 0 : n <= 14 && mid <= room ? 1 : G.size * ROW <= room ? 2 : 3);
     let sig = this.level + ''; for (const g of G.values()) { sig += '|' + g.n; for (const a of g.list) sig += ',' + a.id; } if (sig !== this.sig) { this.sig = sig; this.build(G); }
-    const air = list.every(a => a.cls === 'drone'), s = min < 1e9 ? Math.ceil(min) : 0; this.text(this.h, air ? 'חדירת כלי טיס' : 'צבע אדום'); if (this._air !== air) this.el.classList.toggle('air', this._air = air);
+    const air = list.every(a => a.cls === 'drone'), s = min < 1e9 ? Math.ceil(min) : 0; this.text(this.h, air ? 'חדירת כלי טיס עוין' : 'צבע אדום'); if (this._air !== air) this.el.classList.toggle('air', this._air = air);
     if (this.out.hidden !== !s) this.out.hidden = !s; if (s) { this.text(this.num, String(s)); this.text(this.unit, s === 1 ? 'שנייה' : 'שניות'); } this.text(this.sub, s ? 'היכנסו למרחב המוגן' : 'הישארו במרחב המוגן');
     for (const q of this.cells) { const eta = q.g ? G.get(q.g)?.min : list.find(a => String(a.id) === q.id)?.eta, t = eta > 0 && eta < 1e9 ? String(Math.ceil(eta)) : ''; if (q.t !== t) { q.t = t; if (t && q.n) q.n.textContent = t; else { q.el.innerHTML = t ? `<b>${t}</b><small>שנ׳</small>` : ico('shelter'); q.n = q.el.querySelector('b'); q.el.title = t ? '' : 'במרחב המוגן'; } } }
   }
@@ -129,7 +129,7 @@ class AlertPanel {
     this.body.innerHTML = h; this.known = now; this.cells = [...this.body.querySelectorAll('i')].map(el => ({ el, g: el.dataset.g, id: el.dataset.id, t: null, n: null }));
   }
   show() { this.on = true; this.end = 0; this.level = 0; this.sig = ''; this.known = new Set(); clearTimeout(this.to); this.el.hidden = false; this.el.classList.remove('over'); this.icon.innerHTML = ico('urgent'); void this.el.offsetWidth; this.el.classList.add('in'); }
-  over() { this.on = false; this.end = 3.6; this.el.classList.add('over'); this.text(this.h, 'האירוע הסתיים'); this.text(this.sub, 'אפשר לצאת מהמרחב המוגן'); this.icon.innerHTML = ico('clear'); this.out.hidden = true; this.body.innerHTML = ''; this.cells = []; }
+  over() { this.on = false; this.end = 3.6; this.el.classList.add('over'); this.text(this.h, 'האירוע הסתיים'); this.text(this.sub, 'ניתן לצאת מהמרחב המוגן'); this.icon.innerHTML = ico('clear'); this.out.hidden = true; this.body.innerHTML = ''; this.cells = []; }
   hide() { this.end = 0; this.el.classList.remove('in'); this.to = setTimeout(() => { if (!this.on) this.el.hidden = true; }, 420); }
   dispose() { clearTimeout(this.to); this.ro?.disconnect(); this.el.remove(); }
 }
@@ -164,7 +164,7 @@ const D = {
   blocked: { prio: 3, gap: 60, lines: ['נתיב השיט {to} חסום', 'אוניות ממתינות בים: הדרך {to} חסומה', 'התנועה הימית {to} נעצרה'], sub: ['האוניות ממתינות במים פתוחים', 'חיל הים נערך לפתיחת הנתיב'] },
   siteclosed: { prio: 2, gap: 40, lines: [d => `${d.n} ${agree(d.n, d.k, ['נסגר', 'נסגרה', 'נסגרו'])} עד להודעה חדשה`, d => `הפעילות ${d.at} הופסקה`] },
   sea_attack: { prio: 3, gap: 60, lines: ['אוניית סחר הותקפה בים', 'דיווח על תקיפת אוניית סחר', 'תקיפה בנתיב השיט: אוניית סחר דיווחה על ירי'], sub: ['{text}', 'חיל הים בדרך למקום'] },
-  reserve: { prio: 3, gap: 0, lines: ['גיוס מילואים נרחב יצא לדרך', 'אלפי אנשי מילואים מתייצבים ביחידות', 'צו מילואים: היחידות מתמלאות'], sub: ['במקומות העבודה נערכים למחסור בידיים', 'מעסיקים מתבקשים לגלות התחשבות'] },
+  reserve: { prio: 3, gap: 0, lines: ['גיוס מילואים נרחב יצא לדרך', 'אלפי אנשי מילואים מתייצבים ביחידות', 'צו 8: היחידות מתמלאות'], sub: ['במקומות העבודה נערכים למחסור בידיים', 'מעסיקים מתבקשים לגלות התחשבות'] },
   aid: { prio: 3, gap: 0, lines: ['חבילת סיוע אמריקאית אושרה', 'סיוע כספי אמריקאי לישראל אושר'], sub: ['התקציב הועבר לקופת המלחמה'] },
   aidm: { prio: 3, gap: 0, lines: ['חבילת סיוע אמריקאית אושרה', 'רכבת אווירית בדרך: מיירטים אמריקאיים לישראל'], sub: ['המיירטים יחולקו לסוללות', 'המטוסים הראשונים כבר נחתו'] },
   raid: { prio: 2, gap: 60, lines: ['סירות תקיפה יצאו {w} לעבר נתיבי השיט', 'חיל הים בכוננות: סירות תקיפה {w}'] },
@@ -173,12 +173,16 @@ const D = {
   bond: { prio: 2, gap: 0, lines: ['המדינה הנפיקה מלווה מלחמה', 'מלווה המלחמה יצא לדרך, הציבור נענה', 'האוצר מגייס כסף מהציבור במלווה מיוחד'] },
   repair: { prio: 1, gap: 30, lines: ['צוותי תיקון יצאו {to}', 'עבודות דחופות {at}', 'צוותים עובדים {at} להחזרת הפעילות'] },
 };
-const COLOUR = ['עומס תנועה בכביש החוף לכיוון צפון', 'התחזית: מעונן חלקית, הים נוח לשיט', 'מפלס הכינרת עלה בסנטימטר אחד', 'עונת המסיק: בתי הבד בגליל פתוחים למבקרים', 'עלייה במספר הנרשמים לקורסי עזרה ראשונה', 'כדורגל: דרבי הדרום הסתיים בתיקו 1:1', 'כדורסל: ניצחון חוץ לקבוצת הצפון, 79:84', 'להקת דולפינים נצפתה מול חופי הרצליה', 'רצפת פסיפס עתיקה נחשפה בחפירה ליד אשקלון', 'מחיר העגבניות ירד השבוע בשווקים', 'מתנדבים ארזו חבילות לחיילים בכל רחבי הארץ', 'אלפי עגורים נחתו בעמק החולה', 'התיאטראות: ההצגות יתקיימו באולמות מוגנים', 'נפתחה ההרשמה למרוץ ההתנדבות השנתי', 'תלמידי תיכון בנו רובוט שמחלק ארוחות', 'חוקרים פיתחו זן חיטה שעמיד ליובש', 'קו האוטובוס החדש לבאר שבע יוצא כל עשר דקות', 'הספריות העירוניות יישארו פתוחות עד מאוחר', 'פריחה מוקדמת: הנרקיסים הקדימו השנה', 'הזמר המסתורי מהמקלט: הסרטון כבש את הרשת', 'טיפ לבית: בדקו שהפנס והמים במרחב המוגן במקום', 'מכירת הדובדבנים בגולן נפתחה מוקדם מהצפוי', 'שחייני מים פתוחים חצו את הכינרת', 'חידון התנ"ך: הגמר ישודר ביום חמישי', 'מוזיאון המדע מציע סיורים מקוונים לילדים', 'גן החיות: פילון חדש למשפחה', 'כבאים חילצו חתול מצמרת עץ בחיפה', 'מאפיית שכונה מחלקת חלות למשפחות המילואימניקים', 'רוח ערה בערבה: רוכבי האופניים מתבקשים להיזהר', 'שיא של צוללנים בשונית באילת', 'הרכבת: תדירות מוגברת בקו החוף', 'יום התרמת דם: התורים ארוכים ומצב הרוח טוב', 'בית קפה בירושלים פתח ספריית השאלה', 'הדבוראים מדווחים על יבול דבש גדול', 'ילדי הגן שתלו חורשה חדשה ליד מודיעין', 'שבוע הספר יתקיים השנה גם במקלטים'];
+const COLOUR = ['עומס תנועה בכביש החוף לכיוון צפון', 'התחזית: מעונן חלקית, הים נוח לשיט', 'עלייה במספר הנרשמים לקורסי עזרה ראשונה', 'כדורגל: דרבי הדרום הסתיים בתיקו 1:1', 'כדורסל: ניצחון חוץ לקבוצת הצפון, 84:79', 'להקת דולפינים נצפתה מול חופי הרצליה', 'רצפת פסיפס עתיקה נחשפה בחפירה ליד אשקלון', 'מחיר העגבניות ירד השבוע בשווקים', 'מתנדבים ארזו חבילות לחיילים בכל רחבי הארץ', 'התיאטראות: ההצגות יתקיימו באולמות מוגנים', 'נפתחה ההרשמה למרוץ ההתנדבות השנתי', 'תלמידי תיכון בנו רובוט שמחלק ארוחות', 'חוקרים פיתחו זן חיטה שעמיד ליובש', 'קו האוטובוס החדש לבאר שבע יוצא כל עשר דקות', 'הספריות העירוניות יישארו פתוחות עד מאוחר', 'הזמר המסתורי מהמקלט: הסרטון כבש את הרשת', 'טיפ לבית: בדקו שהפנס והמים במרחב המוגן במקום', 'מוזיאון המדע מציע סיורים מקוונים לילדים', 'כבאים חילצו חתול מצמרת עץ בחיפה', 'מאפיית שכונה מחלקת חלות למשפחות המילואימניקים', 'רוח ערה בערבה: רוכבי האופניים מתבקשים להיזהר', 'שיא של צוללנים בשונית באילת', 'הרכבת: תדירות מוגברת בקו החוף', 'יום התרמת דם: התורים ארוכים ומצב הרוח טוב', 'בית קפה בירושלים פתח ספריית השאלה'],
+  SEASONS = [   // one season per battle
+    ['עונת המסיק: בתי הבד בגליל פתוחים למבקרים', 'אלפי עגורים נחתו בעמק החולה', 'גן החיות: פילון חדש למשפחה'],
+    ['מפלס הכינרת עלה בסנטימטר אחד', 'פריחה מוקדמת: הנרקיסים הקדימו השנה', 'ילדי הגן שתלו חורשה חדשה ליד מודיעין'],
+    ['מכירת הדובדבנים בגולן נפתחה מוקדם מהצפוי', 'שחייני מים פתוחים חצו את הכינרת', 'חידון התנ"ך: הגמר ישודר ביום חמישי', 'הדבוראים מדווחים על יבול דבש גדול', 'שבוע הספר יתקיים השנה גם במקלטים']];
 
 const SPEED = 74, GAP = 46, KEEP = 14;   // ticker: pixels a second, space between items, headlines remembered against repeats
 class Newsroom {
   constructor(root, game) {
-    this.g = game; this.q = []; this.st = []; this.last = {}; this.recent = []; this.bags = {}; this.live = []; this.t = 0; this.next = 2; this.showT = 0; this.quietT = 0; this.calm = calm();
+    this.g = game; this.q = []; this.st = []; this.last = {}; this.recent = []; this.bags = {}; this.live = []; this.t = 0; this.next = 2; this.showT = 0; this.quietT = 0; this.calm = calm(); this.colour = [...COLOUR, ...SEASONS[Math.random() * SEASONS.length | 0]];
     this.el = node(`<section class="nw" aria-label="חדשות"><div class="nw-s" role="status"><span class="nw-t">${ico('warn')}<b>מבזק</b></span><button type="button"><strong></strong><span></span></button></div><div class="nw-b"><span class="nw-c">${ico('lighthouse')}<b>מגדלור</b><small>חדשות</small></span><div class="nw-r"></div><time hidden></time></div></section>`);
     const q = s => this.el.querySelector(s); this.strap = q('.nw-s'); this.line = q('.nw-s button'); this.head = q('.nw-s strong'); this.sub = q('.nw-s button span'); this.run = q('.nw-r'); this.time = q('time'); root.append(this.el);
     this.w = 0; this.ro = new ResizeObserver(e => { this.w = e[0].contentRect.width; }); this.ro.observe(this.run); this.at = new WeakMap();
@@ -204,7 +208,7 @@ class Newsroom {
     if (this.showT > 0) { if ((this.showT -= dt) <= 0) { this.strap.classList.remove('in'); this.rest = .5; } } else if (!(this.rest > 0 && (this.rest -= dt) > 0)) { let o; while ((o = this.st.shift()) && this.t - o.born > 25); if (o) { this.head.textContent = o.t; this.sub.textContent = o.sub || ''; o.at ? this.at.set(this.line, o.at) : this.at.delete(this.line); this.line.disabled = !o.at; this.strap.classList.add('in'); this.showT = this.st.length ? 5.5 : 7.5; this.g.audio?.sfx?.('hover'); } }
     // ticker: every headline is its own compositor animation; layout is read once per headline
     const L = this.live[this.live.length - 1]; if (L && L.currentTime * SPEED < (L.w + GAP) * 1000) this.next = Math.max(this.next, dt + .05);   // the last one is not clear yet
-    if ((this.next -= dt) <= 0) { let o; while ((o = this.q.shift()) && this.t - o.born > 80); if (!o && this.t > this.quietT) { const t = this.word('colour', COLOUR, {}); if (t) { this.recent.push(t); if (this.recent.length > KEEP) this.recent.shift(); o = { t, prio: 0 }; } } if (o && this.w) this.crawl(o); else this.next = 1; }
+    if ((this.next -= dt) <= 0) { let o; while ((o = this.q.shift()) && this.t - o.born > 80); if (!o && this.t > this.quietT) { const t = this.word('colour', this.colour, {}); if (t) { this.recent.push(t); if (this.recent.length > KEEP) this.recent.shift(); o = { t, prio: 0 }; } } if (o && this.w) this.crawl(o); else this.next = 1; }
     const E = this.g.sim.econ, h = E && isFinite(E.hour) ? Math.floor(E.hour * 6) * 10 : -1; if (this._h !== h) { this._h = h; this.time.hidden = h < 0; if (h >= 0) this.time.textContent = `${String(h / 60 % 24 | 0).padStart(2, '0')}:${String(h % 60).padStart(2, '0')}`; }
   }
   crawl(o) {
