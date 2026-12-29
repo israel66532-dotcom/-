@@ -35,6 +35,7 @@ BX.house1 = () => { const g = new G();
 BX.house2 = () => { const g = new G();
   yard(g, PAVE);
   g.part('h_mac', [0, T - 0.04, 0]);
+  heaters(g, T + 5.24, 0.1, -0.7, 0.8, 2); g.part('wt_a', [-0.6, T + 5.24, -1.3], [0, 0.4, 0], 0.7); g.part('ac', [0.8, T + 5.24, -1.3], null, 0.9);
   return out(g, 5.5); };
 // villa in a garden: flat roofs, terraces, low planting
 BX.house3 = () => { const g = new G();
@@ -103,6 +104,7 @@ BX.cwork = () => { const g = new G();
 BX.capt3 = () => { const g = new G(), y = T + 11.0;
   plot(g, 10, 8);
   g.part('c_long', [0, T, -0.9]);
+  heaters(g, T + 11.29, -0.1, -3.7, -1.3, 3); heaters(g, T + 11.29, -0.1, 1.3, 3.7, 3); g.part('wt_a', [-0.9, T + 11.29, -1.9], [0, 0.4, 0], 0.8); g.part('wt_a', [0.1, T + 11.29, -2.0], [0, 1.6, 0], 0.8); g.part('ac', [2.2, T + 11.29, -2.0]); g.part('ac', [-2.6, T + 11.29, -1.9], [0, HP, 0]); g.part('dish_r', [3.7, T + 11.29, -1.9], [0, 0.5, 0], 0.8);
   hedge(g, -4.7, 2.3, -1, 2.3); hedge(g, 1, 2.3, 4.7, 2.3);
   g.part('car_a', [-3.2, T, 3.25], [0, HP, 0], 0.9); g.part('car_b', [2.6, T, 3.25], [0, -HP, 0], 0.95);
   return city(g, 13, [10, 8]); };

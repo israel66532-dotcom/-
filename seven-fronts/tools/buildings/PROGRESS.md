@@ -96,3 +96,18 @@ Working dir: /tmp/claude-0/s/259554362446/scratchpad/models2/  (src/ = staging c
 - Civil life agent: bext/parts-econ.mjs, bakes-econ.mjs, models2/src/models-bext-econ.js; I stage and deploy for them.
 - Next: city kinds cstone capt0 capt1 capt2 cshop cschool coffice cwork (sizes: 6x6 7x7 8x7 8x8 8x6 10x8 8x8 8x6), then group 2 (hold/models-bext-il2.js -> library first), enemy, pile, street props.
 - Rejected sources: bext/work/rej.txt
+
+## 11:55 — city kinds, army launchers, enemy set, ruins, night windows
+- src/models-bext-civ.js: houses, villages, city kinds (live). src/models-bext-il2.js: irondome sling arrow tech (live 11:33), airbase tower beam dronebase (staged). src/models-bext-foe.js: all ten enemy sites (staged). src/models-bext-ruin.js: ruin_* kinds and ruinOf (staged); view.js hook = bext/work/viewpatch.py (applied to private builds by gs/stage.sh, not yet to the repo).
+- Bakes: bext/bakes-mil.mjs, parts: bext/parts-mil.mjs. Red stars/flags of the donors are neutralised at bake time (`nored`).
+- Night: tools/bake.mjs WINS marks window panes (material name or colour) as roughness 0, bluish: world-unit.js lights such texels. WINPIC=1 writes baked/<id>.win.png to check.
+- tools/build.mjs rejects a light level that loses > 22% of a side (coffice had lost its glass at quality med).
+- buildCity answers only for house*/vill*/city kinds (irondome had lost its turret, live 11:23-11:33).
+- deploy.sh swaps geometry, textures and index in one step. All browser runs through scratchpad/slot.sh; harness pictures: scratchpad/look.sh <seconds> <shoot args>.
+- Left: view/tune the staged sets, deploy + credits + smoke, base/home/enemy comparison incl. greyscale, night check (home, isr), pile, street props, final report.
+
+## 12:58 — second round live
+- Light level removed for all bodies with a far shell (it tore the texture seams at quality med: c_blk, c_gr, c_clin, h_cy, h_mac, h_vil). Side windows of c_bal/c_bal2 now marked as panes; heater tubes no longer count as glass.
+- Ruins: models-bext-ruin.js composes broken walls (r_garage, r_city, r_box, r_mag) with scanned heaps (rub_a); ruinOf returns sx, sy, sz; hook in view.js: ruin(), stepWrecks(), add() (bext/work/viewpatch.py + viewpatch2.py).
+- bg_* background houses: models-bext-town.js. Tall block capt3 and house2 have heaters, tanks, air units on the roof.
+- Light proposal, NOT applied: bext/work/nightpatch.py for src/world-unit.js.

@@ -169,6 +169,7 @@ const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases
 // the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
 const TOWN = { 'קריית שמונה': [80, 36, 24, 'small'], 'חיפה': [-8, 48, 18, 'mixed'], 'תל אביב': [-28, 46, 17, 'metro'], 'ירושלים': [12, 40, 24, 'stone'], 'אשקלון': [-48, 40, 18, 'small'], 'באר שבע': [82, 40, 24, 'mixed'], 'אילת': [78, 40, 18, 'resort'], 'אריאל': [95, 40, 17, 'small'], 'קריית ארבע': [100, 40, 18, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
 const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
+    lv: { hard: { dmg: 1.33, inc: 1.47, wave: 0.81, money: 0.86 } },
   pile: 5000, load: 180, cap: 70, period: 150, salvo: 1.6, tick: 1.1, inc: 43, wave: [240, 95, 10], bhp: 7, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
@@ -190,7 +191,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישר
     E('ehq', 78, 500, 'gaza'), E('tunnel', 128, 488, 'gaza'), E('eworkshop', 54, 498, 'gaza'), E('erocket', 78, 482, 'gaza'), E('etower', 134, 502, 'gaza'), E('erocket', 122, 468, 'gaza'), E('erocket', 106, 504, 'gaza'), E('tunnel', 150, 462, 'gaza'), E('tunnel', 146, 490, 'gaza'), E('ecamp', 98, 482, 'gaza'), E('etower', 162, 478, 'gaza'),
     ...G.yosh.cells.map(([x, z]) => E('tunnel', x, z, 'cells'))],
   // truce: the war ends then, won if this share of the enemy sites is gone; comeback: help when a base falls or the HQ is in danger
-  truce: { t: 2100, share: .5 }, comeback: { max: 3, cash: 4000, units: ['merkava', 'merkava', 'merkava', 'namer', 'spike', 'spike', 'rifle', 'rifle'] },
+  truce: { t: 2100, share: .55 }, comeback: { max: 3, cash: 4000, units: ['merkava', 'merkava', 'merkava', 'namer', 'spike', 'spike', 'rifle', 'rifle'] },
   fields: G.airfields,
   start: [['power', 334, 372], ['irondome', 340, 334], ['irondome', 390, 196], ['irondome', 274, 456], ['irondome', 390, 362], ['rifle', 440, 196], ['spike', 448, 196], ['rifle', 268, 466], ['rifle', 398, 366], ['rifle', 340, 434], ['patrol', 322, 150], ['patrol', 176, 372]],
   mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, ban: [],
@@ -201,42 +202,49 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישר
 // ---------- the seven theatres ---------- map is 240x240 unless the mission has a size, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
+    lv: { hard: { dmg: 1.72, inc: 2.15, wave: 0.68, money: 0.77 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
     foes: [E('ehq', 56, 122), E('erocket', 66, 60), E('erocket', 62, 186), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 122, 72), E('tunnel', 124, 178), E('tunnel', 112, 108), E('etower', 100, 92), E('etower', 98, 152), E('etower', 74, 112)],
     mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, wave: [130, 80, 5], ban: ['arrow', 'sling'],
     brief: 'רקטות נורות על יישובי העוטף, ופירי מנהרות נפתחים מול הגדר. בנה בסיס, פרוס כיפת ברזל ליד היישובים, ואז השמד את מערכי הרקטות ואת הפירים.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'tunnel', n: 'השמד את פירי המנהרות' }, { t: 'town', n: 'שמור על היישובים' }] },
   { id: 'leb', n: 2, name: 'דרום לבנון', place: 'מצפון לגבול', lat: 33.25, lon: 35.4, foe: 'חיזבאללה', pal: 'leb', biome: 'green', seed: 27, hills: 11, sea: { side: 'w', w: 26 }, time: 'dusk', money: 6000,
+    lv: { hard: { dmg: 1.28, inc: 1.38, wave: 0.81, money: 0.84 } },
     player: [126, 196], towns: [[66, 212, 5], [196, 208, 6]], vill: [[92, 92, 4], [176, 110, 5]], piles: [[92, 184], [162, 178], [126, 140]],
     foes: [E('ehq', 132, 40), E('erocket', 70, 62), E('erocket', 194, 58), E('erocket', 160, 86), E('edrone', 100, 40), E('ecamp', 104, 74), E('ecamp', 190, 92), E('eworkshop', 164, 36), E('esam', 122, 62), E('etower', 120, 100), E('etower', 88, 112), E('etower', 172, 130), E('tunnel', 144, 112)],
     mix: { militant: 4, kornet: 5, technical: 2, grad: 1 }, inc: 11, wave: [140, 80, 6], ban: ['arrow'],
     brief: 'כוחות מיומנים מתבצרים ברכסים, חמושים בטילי נ"ט, רקטות וכטב"מים. סוללת נ"מ מאיימת על המטוסים. נקה את המשגרים והפל את המפקדה.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הצפון' }] },
   { id: 'syr', n: 3, name: 'רמת הגולן', place: 'חזית סוריה', lat: 33.0, lon: 36.1, foe: 'מיליציות בסוריה', pal: 'syr', biome: 'basalt', seed: 35, hills: 7, time: 'day', weather: 'rain', money: 7000,
+    lv: { hard: { dmg: 1.48, inc: 1.95, wave: 0.69, money: 0.67 } },
     player: [42, 124], towns: [[30, 60, 5], [34, 196, 5]], vill: [[140, 168, 4]], piles: [[70, 92], [72, 156], [104, 122]],
     foes: [E('ehq', 202, 120), E('eworkshop', 186, 70), E('eworkshop', 188, 170), E('ecamp', 166, 98), E('ecamp', 168, 144), E('erocket', 210, 56), E('esam', 184, 118), E('etower', 146, 82), E('etower', 150, 124), E('etower', 144, 146)],
     mix: { t72: 5, bmp: 4, militant: 3, kornet: 2, grad: 1 }, inc: 17, wave: [160, 85, 6], ban: ['arrow'],
     brief: 'טורי שריון מתרכזים ממזרח. זו חזית של טנקים: בנה מרכבות וצוותי ספייק, עצור את הגלים, ואז השמד את סדנאות השריון.',
     goals: [{ t: 'kill', k: 'eworkshop', n: 'השמד את סדנאות השריון' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הגולן' }] },
   { id: 'irq', n: 4, name: 'מערב עיראק', place: 'המדבר המערבי', lat: 33.3, lon: 41.5, foe: 'מיליציות בעיראק', pal: 'irq', biome: 'desert', seed: 48, hills: 6, time: 'day', weather: 'sand', money: 7500,
+    lv: { hard: { dmg: 1.09, inc: 1.11, wave: 0.925, money: 0.955 } },
     player: [48, 196], towns: [], vill: [[134, 142, 4]], piles: [[84, 208], [44, 154], [104, 160], [150, 200]],
     foes: [E('ehq', 196, 44), E('edrone', 120, 40), E('edrone', 206, 112), E('edrone', 158, 72), E('ecamp', 142, 48), E('ecamp', 196, 82), E('eworkshop', 166, 36), E('esam', 172, 62), E('esam', 110, 60), E('etower', 126, 78), E('etower', 172, 112), E('eballistic', 214, 30)],
     mix: { technical: 5, militant: 4, kornet: 2, bmp: 2, grad: 1 }, inc: 16, wave: [150, 75, 7], ban: [],
     brief: 'כוח משימה קדמי במדבר. אתרי כטב"מים משגרים מכל עבר, וסופות חול מקשות על הראייה. מצא את האתרים והשמד אותם.',
     goals: [{ t: 'kill', k: 'edrone', n: 'השמד את אתרי הכטב"מים' }, { t: 'kill', k: 'eballistic', n: 'השמד את המשגר הבליסטי' }, { t: 'base', n: 'שמור על המפקדה' }] },
   { id: 'yem', n: 5, name: 'ים סוף', place: 'חוף תימן', lat: 14.8, lon: 42.9, foe: 'החות\'ים', pal: 'yem', biome: 'redsand', seed: 52, hills: 13, sea: { side: 'w', w: 58 }, time: 'dusk', money: 8000,
+    lv: { hard: { dmg: 1.25, inc: 1.38, wave: 0.86, money: 0.9 } },
     player: [92, 190], towns: [], vill: [[132, 120, 4]], piles: [[122, 206], [92, 150], [140, 172]], ships: [[34, 180], [30, 150]],
     foes: [E('ehq', 196, 50), E('eballistic', 206, 96), E('eballistic', 158, 40), E('eballistic', 210, 150), E('edrone', 122, 44), E('ecamp', 160, 74), E('ecamp', 190, 124), E('eworkshop', 184, 84), E('esam', 176, 56), E('esam', 186, 146), E('etower', 134, 78), E('etower', 164, 128), E('etower', 98, 84)],
     mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, wave: [150, 75, 7], ban: [], boats: [40, 20],
     brief: 'נתיב השיט מותקף. הקם ראש גשר על החוף, השתמש בספינות סער 6, ופגע במשגרים הבליסטיים שבהרים. הצי האמריקאי בסביבה.',
     goals: [{ t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'kill', k: 'edrone', n: 'השמד את אתר הכטב"מים' }, { t: 'base', n: 'שמור על המפקדה' }] },
   { id: 'home', n: 6, name: 'ליל הטילים', place: 'הגנת העורף', lat: 32.05, lon: 34.85, foe: 'מתקפה משולבת', pal: 'irn', biome: 'coast', seed: 66, hills: 3, sea: { side: 'w', w: 40 }, time: 'night', money: 11000,
+    lv: { hard: { dmg: 1.05, bar: 1.15, salvo: 1 } },
     player: [122, 122], towns: [[84, 66, 7], [82, 180, 7], [182, 88, 6], [180, 172, 6]], vill: [], piles: [[150, 128], [118, 158], [122, 86], [96, 118]],
     foes: [], mix: { militant: 3, technical: 2 }, inc: 5, wave: [200, 110, 3], edge: [[232, 126], [226, 30]], ban: [], survive: 600,
     barrage: [[25, 'rocket', 8], [75, 'drone', 4], [115, 'rocket', 14], [150, 'ballistic', 2], [200, 'drone', 7], [240, 'rocket', 18], [270, 'ballistic', 3], [320, 'drone', 9], [355, 'ballistic', 5], [390, 'rocket', 22], [430, 'drone', 12], [465, 'ballistic', 7], [510, 'rocket', 28], [535, 'drone', 14], [560, 'ballistic', 10]],
     brief: 'מטחים מכל הכיוונים בו-זמנית: רקטות, כטב"מים וטילים בליסטיים. החזק מעמד עשר דקות. שלב בין השכבות: כיפת ברזל, קלע דוד, חץ ולייזר.',
     goals: [{ t: 'survive', n: 'החזק מעמד 10 דקות' }, { t: 'town', n: 'שמור על הערים' }] },
   { id: 'irn', n: 7, name: 'איראן', place: 'הקו השלישי', lat: 33.7, lon: 51.7, foe: 'משמרות המהפכה', pal: 'irn', biome: 'mount', seed: 73, hills: 15, time: 'night', money: 10000,
+    lv: { hard: { dmg: 1.06, inc: 1.08, wave: 0.96, money: 0.95 } },
     player: [44, 198], towns: [], vill: [[122, 176, 4]], piles: [[80, 210], [40, 156], [94, 168], [150, 206]],
     foes: [E('ebunker', 200, 40), E('ebunker', 208, 130), E('ehq', 170, 70), E('eballistic', 128, 36), E('eballistic', 214, 84), E('eballistic', 160, 128), E('edrone', 98, 50), E('edrone', 206, 176), E('ecamp', 140, 74), E('ecamp', 180, 150), E('eworkshop', 172, 100), E('esam', 182, 52), E('esam', 190, 116), E('esam', 132, 100), E('etower', 118, 88), E('etower', 144, 146), E('etower', 182, 182)],
     mix: { t72: 4, bmp: 3, militant: 4, kornet: 3, grad: 2 }, inc: 21, wave: [170, 80, 8], ban: [],
@@ -248,6 +256,6 @@ export const MISSIONS = [
 export const DIFF = {
   easy: { n: 'קל', dmg: .7, inc: .65, wave: 1.35, money: 1.5, bar: .7 },
   normal: { n: 'רגיל', dmg: 1, inc: 1, wave: 1, money: 1 },
-  hard: { n: 'קשה', dmg: 1.1, inc: 1.12, wave: .92, money: .95, salvo: 2, bar: 1.35 },   // a theatre can set its own values: mission.lv.hard
+  hard: { n: 'קשה', dmg: 1.1, inc: 1.12, wave: .92, money: .95, salvo: 2, bar: 1.35, truce: 1200 },   // a theatre can set its own values: mission.lv.hard
 };
 export const FROM = { irq: 'שיגור מעיראק', yem: 'שיגור מתימן', irn: 'שיגור מאיראן' };

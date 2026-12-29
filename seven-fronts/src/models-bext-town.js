@@ -3,8 +3,9 @@
 import { PROPS } from './models-bext.js';
 
 const put = (id, sx, sy, sz, w, h, d, tint) => g => g.part(id, [0, 0, 0], null, [w / sx, h / sy, d / sz], { lod: 1, tint });
+const roof = (body, y, ...items) => g => { body(g); for (const [id, x, z, a, s] of items) g.part(id, [x, y, z], [0, a, 0], s, { lod: 1 }); };
 Object.assign(PROPS, {
-  bg_house_a: put('h_ar4', 4.76, 3.05, 4.34, 5.8, 3.4, 5.6), bg_house_b: put('h_ar1', 4.8, 3.95, 4.7, 6.4, 3.9, 5.7), bg_house_c: put('c_stone', 5.2, 4.5, 5.6, 5.8, 5.4, 6.6), bg_house_d: put('h_mac', 5.9, 5.3, 5.9, 6.7, 5.8, 6.7),
-  bg_apt_a: put('c_gr', 7.3, 5.6, 5.2, 7.8, 8.0, 6.6), bg_apt_b: put('c_bal2', 7.6, 10.6, 5.6, 9.6, 10.8, 6.7), bg_apt_c: put('c_bal', 6.6, 8.6, 4.8, 6.8, 11.2, 6.4),
-  bg_shop_a: put('c_work', 7, 3.4, 5.4, 7.8, 4.0, 5.8), bg_shop_b: put('c_blk', 7.6, 7.9, 4.9, 9.4, 7.4, 6.6), bg_shed_a: put('shed', 7.6, 3.1, 5.6, 7.6, 3.3, 5.8, [0.82, 0.8, 0.74]),
+  bg_house_a: roof(put('h_ar4', 4.76, 3.05, 4.34, 5.8, 3.4, 5.6), 2.85, ['wt_b', 1.5, -1.4, 0.3, 1.25], ['wt_b', 0.2, -1.6, 1.9, 1.1], ['dish_r', -1.7, 0.6, -0.5, 1.2]), bg_house_b: roof(put('h_ar1', 4.8, 3.95, 4.7, 6.4, 3.9, 5.7), 3.6, ['wt_b', -1.7, -1.3, 0.6, 1.25], ['heater', 1.2, 0.2, 0, 1.35], ['dish_r', 1.9, -1.8, 0.5, 1.1]), bg_house_c: put('h_des', 5.7, 4.05, 4.3, 5.8, 5.2, 6.4), bg_house_d: put('h_des', 5.7, 4.05, 4.3, 6.8, 5.6, 6.6, [1, 0.96, 0.9]),
+  bg_apt_a: put('c_blk_f', 7.6, 7.9, 4.9, 7.8, 8.0, 6.4), bg_apt_b: put('c_bal', 6.6, 8.6, 4.8, 9.4, 10.6, 6.5), bg_apt_c: put('c_blk', 7.6, 7.9, 4.9, 6.8, 11.2, 6.4),
+  bg_shop_a: put('c_work', 7, 3.4, 5.4, 7.8, 4.0, 5.8), bg_shop_b: put('c_clin_f', 9.2, 4.7, 6, 9.6, 6.0, 6.6), bg_shed_a: put('shed', 7.6, 3.1, 5.6, 7.6, 3.3, 5.8, [0.82, 0.8, 0.74]),
 });

@@ -34,7 +34,7 @@ function cityModel(key) {
   cities.set(key, m); return m;
 }
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
-const SOOT = new THREE.Color(.54, .51, .48);                                  // ruins: scorched
+const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
 const NEUTRAL = new THREE.Color(0xe4e2dc);
 const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]];
 // projected radius in pixels above which the fine / middle level of detail is used
@@ -240,7 +240,7 @@ export class View {
   ruin(e, h) {
     if (typeof MODELS.ruinOf !== 'function' || !MODELS.bextReady() || e.def.pile) return false; const w = e.fw || e.def.s[0], d = e.fd || e.def.s[1], side = isCivil(e.def) ? 'civ' : e.pal === 'il' ? 'il' : 'foe';
     const q = MODELS.ruinOf(w, d, side, h, e.id), rm = this.bmodel(q.key, side === 'civ' ? 'civ' : e.pal), b = this.spawn(rm), g = new THREE.Group(); if (!rm.nodes[0].lods[0].attributes.position.count) return false;
-    g.add(b.g); g.position.set(e.x, e.y, e.z); g.rotation.y = e.h + (q.turn ? Math.PI / 2 : 0) + (e.id & 2 ? Math.PI : 0); g.scale.setScalar(q.s); g.updateMatrixWorld(true);
+    g.add(b.g); g.position.set(e.x, e.y, e.z); g.rotation.y = e.h + (e.id & 2 ? Math.PI : 0); g.scale.set(q.sx, q.sy, q.sz); g.updateMatrixWorld(true);
     this.ruins.push({ g, rm, body: b, lod: 1, still: true, x: e.x, z: e.z, r: Math.max(w, d) / 2, t: this.sim.t + .9 }); if (this.ruins.length > 80) this.ruins.shift(); return true;
   }
   stepWrecks(dt) {

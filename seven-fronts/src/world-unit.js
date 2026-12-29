@@ -328,13 +328,21 @@ const FRAG_SUN = /* glsl */`
 const FRAG_AFTER = /* glsl */`
 #ifdef W_KEY
 	// what the game draws must read against dark ground: a little more of every light, and a sky-coloured rim on what turns from the eye
-	reflectedLight.directDiffuse *= wKeyP.x; reflectedLight.directSpecular *= wKeyP.x; reflectedLight.indirectDiffuse *= wKeyP.x;
+	float wKeyG = wKeyP.x;
+#ifdef W_LIT
+	wKeyG = mix( wKeyG, mix( 1.0, 0.62, clamp( ( wKeyP.x - 1.2 ) / 0.6, 0.0, 1.0 ) ), wLitP.w );                                  // homes need no readability gain: their windows show them
+#endif
+	reflectedLight.directDiffuse *= wKeyG; reflectedLight.directSpecular *= wKeyG; reflectedLight.indirectDiffuse *= wKeyG;
 	{
 		float wRim = 1.0 - max( dot( normal, geometryViewDir ), 0.0 ); wRim *= wRim;
 		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.06 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
 	}
 #endif
-	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
+	float wPool = 1.0;
+#ifdef W_LIT
+	{ float wUp = max( vOPos.y - 0.8, 0.0 ); wPool = mix( 1.0, 0.5, wLitP.w ) / ( 1.0 + wUp * wUp * mix( 0.05, 0.3, wLitP.w ) ); }   // the pools lie on the ground: walls lose them with height, roofs get none
+#endif
+	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz ) * wPool;
 	reflectedLight.indirectDiffuse *= wAOS; reflectedLight.indirectSpecular *= 0.5 + 0.5 * wAOS;
 #if NUM_DIR_LIGHTS > 0
 	{
@@ -441,7 +449,7 @@ export function createUnitMaterials(U, UU, envMap, envI) {
   const keyed = eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
   if (UU && UU.wUnitP && env.lights !== undefined) UU.wUnitP.value.w = lights;
   // lit windows by who is inside: makeUnitMat({ lit: 'base' (or true) | 'home' | 'foe' }); one shader, three sets of numbers
-  const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 0], foe: [0.68, 0, 0.75, 0] };
+  const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 1], foe: [0.68, 0, 0.75, 0] };
   // textured library building parts (surf >= 32), when the buildings agent's loader has delivered its arrays
   const A = getAssets(), bld = A && A.bld && A.bld.big && A.bld.big.texA && A.bld.small && A.bld.small.texA ? A.bld : null;
   let BU = UU;

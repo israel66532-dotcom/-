@@ -26,7 +26,7 @@ export class Sim {
     this.vis = new Uint8Array(N * N); this.seen = new Uint8Array(N * N);
     this.stats = { kills: 0, lost: 0, inter: 0, leaked: 0, civ: 0, earned: 0, built: 0 };
     this.lvl = mission.lvl ?? mission.n; this.ai = { pts: 300, wave: 0, next: mission.wave[0] * this.D.wave, bar: 0 }; this.ended = null; this.danger = 0;
-    this.setup();
+    this.truce = mission.truce || (this.D.truce && !mission.survive ? { t: this.D.truce, share: .55 } : null); this.setup();
   }
   rnd() { let t = this.rs += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   pick(a) { return a[this.rnd() * a.length | 0]; }
@@ -464,19 +464,19 @@ export class Sim {
   }
   goals() {
     const G = this.m.goals; let all = true, tot = 0, cur = 0; for (const e of this.ents) if (e.def.civ && !e.dead) cur += e.hp; this.town = this.townMax ? cur / this.townMax : 1;
-    this.gs = G.map(g => { let ok = false, s = ''; if (g.t === 'kill') { tot = this.m.foes.filter(f => f.k === g.k).length; const n = this.ents.filter(e => !e.dead && e.team === 1 && e.k === g.k).length; ok = n === 0; s = `${tot - n}/${tot}`; if (!ok) all = false; } else if (g.t === 'front') { tot = this.m.foes.filter(f => f.f === g.f && !f.k.startsWith('etower')).length; const n = this.ents.filter(e => !e.dead && e.isB && e.front === g.f && !e.k.startsWith('etower')).length; ok = n === 0; s = `${tot - n}/${tot}`; if (!ok) all = false; } else if (g.t === 'survive') { const l = Math.max(0, this.m.survive - this.t); ok = l <= 0; s = `${l / 60 | 0}:${String(l % 60 | 0).padStart(2, '0')}`; if (!ok) all = false; } else if (g.t === 'town') s = Math.round(this.town * 100) + '%'; else if (g.t === 'truce') { const l = Math.max(0, this.m.truce.t - this.t); s = `${l / 60 | 0}:${String(l % 60 | 0).padStart(2, '0')}`; } return { n: g.n, ok, s, keep: g.t === 'town' || g.t === 'base' || g.t === 'truce' }; });
-    if (this.ended) return; if (this.m.truce) this.course(); if (this.ended) return; const alive = this.ents.some(e => e.team === 0 && !e.dead && (e.k === 'hq' || e.k === 'd9' || e.isB && e.def.prod && !e.def.econ)); let why = null;
+    this.gs = (this.truce && !this.m.truce ? [...G, { t: 'truce', n: 'הכרע לפני הפסקת האש' }] : G).map(g => { let ok = false, s = ''; if (g.t === 'kill') { tot = this.m.foes.filter(f => f.k === g.k).length; const n = this.ents.filter(e => !e.dead && e.team === 1 && e.k === g.k).length; ok = n === 0; s = `${tot - n}/${tot}`; if (!ok) all = false; } else if (g.t === 'front') { tot = this.m.foes.filter(f => f.f === g.f && !f.k.startsWith('etower')).length; const n = this.ents.filter(e => !e.dead && e.isB && e.front === g.f && !e.k.startsWith('etower')).length; ok = n === 0; s = `${tot - n}/${tot}`; if (!ok) all = false; } else if (g.t === 'survive') { const l = Math.max(0, this.m.survive - this.t); ok = l <= 0; s = `${l / 60 | 0}:${String(l % 60 | 0).padStart(2, '0')}`; if (!ok) all = false; } else if (g.t === 'town') s = Math.round(this.town * 100) + '%'; else if (g.t === 'truce') { const l = Math.max(0, this.truce.t - this.t); s = `${l / 60 | 0}:${String(l % 60 | 0).padStart(2, '0')}`; } return { n: g.n, ok, s, keep: g.t === 'town' || g.t === 'base' || g.t === 'truce' }; });
+    if (this.ended) return; if (this.truce) this.course(); if (this.ended) return; const alive = this.ents.some(e => e.team === 0 && !e.dead && (e.k === 'hq' || e.k === 'd9' || e.isB && e.def.prod && !e.def.econ)); let why = null;
     if (this.townMax && this.town < .3) why = 'היישובים נפגעו קשה מדי'; else if (!alive) why = 'הבסיס אבד'; else if (G.some(g => g.t === 'base') && this.hq.dead) why = 'המפקדה נפלה';
     if (why) this.finishGame(false, why); else if (all) this.finishGame(true, 'כל היעדים הושגו');
   }
   // long war: help comes when a base falls or the HQ is in danger, and a cease-fire ends it at a set time
   course() {
-    const m = this.m, W = this.war ||= { up: {}, help: 0, said: 0 }, c = m.comeback, holds = ([, x, z]) => this.ents.some(e => e.team === 0 && e.isB && !e.dead && !e.def.civ && !e.def.econ && hyp(e.x - x, e.z - z) < 50), B = m.geo.bases, news = (key, title, text, at, prio) => this.on('news', { key, kind: 'home', title, text, x: at?.[1], z: at?.[2], prio });
+    const m = this.m, W = this.war ||= { up: {}, help: 0, said: 0 }, c = m.comeback, holds = ([, x, z]) => this.ents.some(e => e.team === 0 && e.isB && !e.dead && !e.def.civ && !e.def.econ && hyp(e.x - x, e.z - z) < 50), B = c ? m.geo.bases : [], news = (key, title, text, at, prio) => this.on('news', { key, kind: 'home', title, text, x: at?.[1], z: at?.[2], prio });
     const help = () => { if (W.help >= c.max) return; W.help++; this.money += c.cash; this.stats.earned += c.cash; const to = B.filter(holds).sort((a, b) => (W.up[b[0]] === 'hit') - (W.up[a[0]] === 'hit') || hyp(a[1] - m.player[0], a[2] - m.player[1]) - hyp(b[1] - m.player[0], b[2] - m.player[1]))[0]; if (!to) return; const p = this.nav.near(to[1], to[2] + 16) || [to[1], to[2]]; c.units.forEach((u, i) => this.addU(u, p[0] + (i % 4) * 4 - 6, p[1] + (i / 4 | 0) * 5, 0)); news('comeback', 'תגבורת חירום הגיעה ל' + (to[0] === 'המפקדה' ? 'מפקדה' : to[0]), 'כוחות רעננים ותקציב חירום הועברו לבלימה', to, 3); };
     for (const b of B) { const h = holds(b); if (h) { if (!W.up[b[0]]) W.up[b[0]] = 'up'; } else if (W.up[b[0]] && W.up[b[0]] !== 'down') { W.up[b[0]] = 'down'; this.on('basefall', { n: b[0], x: b[1], z: b[2] }); news('basefall', b[0] + (b[0] === 'המפקדה' ? ' נפלה' : ' נפל'), 'תגבורת חירום בדרך', b, 3); help(); } }
-    if (!this.hq.dead && this.hq.hp < this.hq.mhp * .5 && !W.hq) { W.hq = 1; help(); }
-    const left = m.truce.t - this.t; if (left < 300 && !W.said) { W.said = 1; news('truce_soon', 'הפסקת אש תיכנס לתוקף בעוד חמש דקות', 'ההישגים בשטח יקבעו את תוצאת המערכה', null, 3); }
-    if (left > 0) return; const F = m.foes.filter(f => !f.k.startsWith('etower')).length, n = this.ents.filter(e => !e.dead && e.isB && e.team === 1 && e.front && !e.k.startsWith('etower')).length, won = !this.hq.dead && 1 - n / F >= m.truce.share;
+    if (c && !this.hq.dead && this.hq.hp < this.hq.mhp * .5 && !W.hq) { W.hq = 1; help(); }
+    const left = this.truce.t - this.t; if (left < 300 && !W.said) { W.said = 1; news('truce_soon', 'הפסקת אש תיכנס לתוקף בעוד חמש דקות', 'ההישגים בשטח יקבעו את תוצאת המערכה', null, 3); }
+    if (left > 0) return; const F = m.foes.filter(f => !f.k.startsWith('etower')).length, n = this.ents.filter(e => !e.dead && e.isB && e.team === 1 && !e.k.startsWith('etower')).length, won = !this.hq.dead && 1 - n / F >= this.truce.share;
     this.finishGame(won, won ? 'הפסקת אש: רוב יעדי האויב הוכרעו' : this.hq.dead ? 'הפסקת אש: המפקדה לא שרדה' : 'הפסקת אש: רוב יעדי האויב עוד עומדים', 1);
   }
   econCmd(k, arg) { return this.econ ? this.econ.cmd(k, arg) : 'לא זמין בזירה הזו'; }
