@@ -17,7 +17,8 @@
     "appId": "com.sevenfronts.game",
     "files": [
       "dist/**",
-      "electron/**"
+      "electron/**",
+      "!node_modules/**"
     ],
     "directories": {
       "output": "release",
