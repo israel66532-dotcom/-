@@ -2,7 +2,20 @@
 // cities, bases, fronts; map units) into the fields the terrain generator needs. No three.js; seeded and deterministic.
 // Generic landscape only: no real landmarks, no real base layouts. (Part of the terrain generator: world agent's file.)
 import { gnoise, fbm, smoothstep, clamp, lerp } from './world-noise.js';
+import { ELEV, TINT } from './world-mapdata.js';
 
+// real elevation (metres) and ground colour of the region, on the same projection as the map
+const bytes = (b) => { const s = atob(b), o = new Uint8Array(s.length); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o; };
+let elevM = null, tintB = null;
+// both cover -52 .. 292 in the units of the 240 map (src/israel.js projection at size 240); a larger map (K = size / 240) stretches them
+const EN = 689, TN0 = 345, E0 = -52; let K = 1;
+export function metres(x, z) {
+  if (!elevM) { const b = bytes(ELEV); elevM = new Float32Array(EN * EN); for (let i = 0; i < elevM.length; i++) elevM[i] = (b[i * 2] + b[i * 2 + 1] * 256) * 3500 / 65535 - 500; }
+  const u = clamp((x / K - E0) * 2, 0, EN - 1.001), v = clamp((z / K - E0) * 2, 0, EN - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * EN + i;
+  return (elevM[k] * (1 - a) + elevM[k + 1] * a) * (1 - b) + (elevM[k + EN] * (1 - a) + elevM[k + EN + 1] * a) * b;
+}
+export const tintBytes = () => tintB || (tintB = bytes(TINT));      // 345 x 345 x 3, sRGB
+export function tintAt(x, z) { const t = tintBytes(), i = clamp(Math.round(x / K - E0), 0, TN0 - 1), j = clamp(Math.round(z / K - E0), 0, TN0 - 1), k = (j * TN0 + i) * 3; return [t[k], t[k + 1], t[k + 2]]; }
 const flat = (a) => { const o = []; for (const p of a) o.push(p[0], p[1]); return o; };
 function chaikin(p, it, closed) {
   for (let k = 0; k < it; k++) {
@@ -39,7 +52,7 @@ const bl = (x, z, cx, cz, rx, rz, rot) => { const dx = x - cx, dz = z - cz, c = 
 // earlier house is in the way (ground itself is taken as free: the generator levels it afterwards).
 // Returns [x, z, 1 for a village, centre x, centre z] in the game's order, snapped like its 6 x 6 houses.
 export function houseTargets(mission) {
-  const out = [], F = mission.fields || [], TAU = Math.PI * 2, N = 120, SIZE = 240, occ = new Uint8Array(N * N);
+  const out = [], F = mission.fields || [], TAU = Math.PI * 2, SIZE = mission.size || 240, N = SIZE / 2, occ = new Uint8Array(N * N);
   const onField = (x, z) => F.some((f) => Math.abs(x - f[0]) < 17 && Math.abs(z - f[1]) < 13);
   const snap = (v, w) => Math.min(SIZE - w / 2 - 2, Math.max(w / 2 + 2, Math.round((v - w / 2) / 2) * 2 + w / 2));
   const each = (x, z, w, d, cb) => { for (let b = z - d / 2 + 1; b < z + d / 2; b += 2) for (let a = x - w / 2 + 1; a < x + w / 2; a += 2) if (cb(a, b)) return true; return false; };
@@ -62,13 +75,14 @@ export function houseTargets(mission) {
   return out;
 }
 
-export function makeGeo(mission, seed) {
-  const g = mission.geo, B = g.borders;
+export function makeGeo(mission, seed, size = 240) {
+  const g = mission.geo, B = g.borders; K = size / 240;
+  const EDGE = size + 12, FAR = size + 22;               // just outside the map
   // ---- water bodies: 0 Mediterranean (west of the coast line), 1 Red Sea gulf, 2 Kinneret, 3 Dead Sea
   const c0 = g.coast[0], c1 = g.coast[1], cn = g.coast[g.coast.length - 1], cm = g.coast[g.coast.length - 2];
   const north = [c0[0] + (c0[0] - c1[0]) / (c1[1] - c0[1]) * (c0[1] + 104), -104], west = [-104, cn[1] + (cn[1] - cm[1]) / (cm[0] - cn[0]) * (cn[0] + 104)];
-  const med = flat(chaikin([north].concat(g.coast, [west]), 2, false)), medPoly = med.concat([-130, 250, -130, -130]);
-  const rs = g.redSea, red = flat(chaikin([rs[0], rs[1], rs[2], [rs[2][0] + 8, 252], [140, 350], [66, 350], [rs[0][0] - 7, 252]], 1, true));
+  const med = flat(chaikin([north].concat(g.coast, [west]), 2, false)), medPoly = med.concat([-130, size + 200, -130, -130]);
+  const rs = g.redSea, red = flat(chaikin([rs[0], rs[1], rs[2], [rs[2][0] + 8 * K, EDGE], [140 * K, size + 110], [66 * K, size + 110], [rs[0][0] - 7 * K, EDGE]], 1, true));
   const kin = flat(chaikin(g.kinneret.slice(), 2, true)), dead = flat(chaikin(g.deadSea.slice(), 2, true));
   const bodies = [[medPoly, med, false], [red, red, true], [kin, kin, true], [dead, dead, true]];
   const bbox = bodies.map(([poly]) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < poly.length; k += 2) { x0 = Math.min(x0, poly[k]); x1 = Math.max(x1, poly[k]); z0 = Math.min(z0, poly[k + 1]); z1 = Math.max(z1, poly[k + 1]); } return [x0, x1, z0, z1]; });
@@ -91,10 +105,10 @@ export function makeGeo(mission, seed) {
   const rift = flat(chaikin([[g.jordan[0][0], 8]].concat(g.jordan, [[deadC[0], deadC[1] - 8], [deadC[0] - 3, deadC[1] + 12]], ar.map((p) => [p[0] - 2.5, p[1] - 1.5])), 2, false));
 
   // ---- countries: 0 home, 1 lebanon, 2 syria, 3 jordan, 4 egypt, 5 gaza pocket
-  const jb = B.jordan, jordanPoly = flat(jb.concat([[jb[jb.length - 1][0] + 8, 252], [262, 252], [262, jb[0][1] + 5]]));
-  const eb = B.egypt, egyptPoly = flat(eb.concat([[cn[0] - 14, cn[1] + 4], [-14, 252], [eb[0][0], 252]]));
+  const jb = B.jordan, jordanPoly = flat(jb.concat([[jb[jb.length - 1][0] + 8, EDGE], [FAR, EDGE], [FAR, jb[0][1] + 5]]));
+  const eb = B.egypt, egyptPoly = flat(eb.concat([[cn[0] - 14, cn[1] + 4], [-14, EDGE], [eb[0][0], EDGE]]));
   const lb = B.lebanon, lebPoly = flat(lb.concat([[lb[lb.length - 1][0], -14], [lb[0][0] - 14, -14]]));
-  const sb = B.syria, syrPoly = flat(sb.concat([[262, sb[sb.length - 1][1] + 5], [262, -14], [sb[0][0], -14]]));
+  const sb = B.syria, syrPoly = flat(sb.concat([[FAR, sb[sb.length - 1][1] + 5], [FAR, -14], [sb[0][0], -14]]));
   const gb = B.gaza, cst = g.coast.filter((p) => p[1] > gb[0][1] - 6 && p[1] < gb[gb.length - 1][1]).reverse(), gazaPoly = flat(gb.concat(cst));
   const gazaC = cen(gazaPoly), gAx = (() => { const a = gb[1], b = gb[2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; })();
   const rawCountry = (x, z) => inPoly(jordanPoly, x, z) ? 3 : inPoly(egyptPoly, x, z) ? 4 : inPoly(gazaPoly, x, z) ? 5 : inPoly(lebPoly, x, z) ? 1 : inPoly(syrPoly, x, z) ? 2 : 0;
@@ -106,38 +120,24 @@ export function makeGeo(mission, seed) {
   const borderRawD = (x, z) => { let d = 1e9; for (const p of allBorders) d = Math.min(d, distPoly(p, x, z, false)); return d; };
 
   // ---- relief: mountain masses [x, z, rx, rz, rotation, amplitude]
-  const hl = g.hills, hill = (i) => [hl[i][1], hl[i][2]];
+  const hl = g.hills, hill = (i) => [hl[i][1] / K, hl[i][2] / K];      // (land cover below is written in the units of the 240 map)
   const galil = hill(0), hermon = hill(1), carmel = hill(2), golan = hill(3), shomron = hill(4), yehuda = hill(5), negev = hill(6);
   const eilat = g.cities[g.cities.length - 1];
-  const blobs = [                                         // (the pads carve into these; what is left in the gaps are the hills of the map)
-    [galil[0] - 15, galil[1] - 5.5, 26, 9, 0.05, 1.3],                                                         // Galilee: the high ground along the northern frontier
-    [carmel[0] - 7.3, carmel[1] + 11.5, 4, 5.5, 0.43, 1.35],                                                   // Carmel: a headland ridge that falls into the sea
-    [shomron[0] + 2, shomron[1] + 18, 22, 42, 0.1, 1.0],                                                       // Samaria and Judea: one long hill country
-    [yehuda[0] + 31.6, yehuda[1] - 2.8, 3.6, 18, 0.24, 1.0], [yehuda[0] + 15, yehuda[1] + 26, 10, 5.5, 0.2, 1.1],   // desert scarp above the Dead Sea, the ridge south of it
-    [negev[0] - 3.8, negev[1] + 4, 14, 8, 0.6, 0.9],                                                           // Negev highlands
-    [eilat[1] - 14.5, eilat[2] - 7, 6, 8, 0.6, 0.95],                                                          // the southern mountains
-    [golan[0] + 3, golan[1] - 13, 4.2, 4.2, 0, 0.5], [golan[0] + 6, golan[1] + 6, 4.5, 4.5, 0, 0.46], [golan[0] - 3, golan[1] - 2, 3.4, 3.4, 0, 0.42],   // volcanic cones
-    [hermon[0], hermon[1], 14, 12, 0.5, 1.3],
-    [150, 22, 40, 16, 0.1, 0.8], [120, -34, 60, 30, 0.2, 0.8], [236, 26, 18, 30, 0, 0.34],                     // neighbours: scenery and the fronts
-    [202, 108, 17, 30, 0, 0.9], [196, 168, 16, 34, -0.2, 0.88], [168, 226, 24, 20, -0.6, 0.85], [34, 218, 30, 22, 0.5, 0.5],
-  ];
-  const amp = (x0, z0) => {
-    // (the masses are ellipses; a slow warp of the plane gives them spurs and bays, so that no massif ends on a ruled outline)
-    const x = x0 + 8 * gnoise(x0 / 39, z0 / 39, seed + 611) + 3 * gnoise(x0 / 15, z0 / 15, seed + 613), z = z0 + 8 * gnoise(x0 / 39, z0 / 39, seed + 612) + 3 * gnoise(x0 / 15, z0 / 15, seed + 614);
-    let a = 0;
-    for (const b of blobs) { const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx) + Math.abs(dz) > 4 * Math.max(b[2], b[3])) continue; const c = Math.cos(b[4]), s = Math.sin(b[4]), u = (dx * c + dz * s) / b[2], v = (-dx * s + dz * c) / b[3]; a += b[5] * Math.exp(-(u * u + v * v)); }
-    return a * (0.8 + 0.4 * (0.5 + 0.5 * fbm(x / 34, z / 34, 2, seed + 601))) + 0.1 * fbm(x / 21, z / 21, 2, seed + 602);
+  // height of the real land in map units, exaggerated so that it reads from above: 1000 m stand 8.5 units high at hills = 10, 15 on the large map
+  const LIFT = K > 1 ? 15 : 8.5, lift = (m) => m <= 0 ? 0 : LIFT * Math.pow(m / 1000, 0.94);
+  const elev = (x, z, hills) => lift(metres(x, z)) * hills / 10;
+  // rocky, broken ground (the generator's mountain mask) is where the real relief is steep
+  const amp = (x, z) => {
+    let mn = 1e9, mx = -1e9; for (let k = 0; k < 9; k++) { const m = lift(metres(x + (k % 3 - 1) * 2.6, z + ((k / 3 | 0) - 1) * 2.6)); if (m < mn) mn = m; if (m > mx) mx = m; }
+    return clamp((mx - mn) / (LIFT * 0.61), 0, 1.1) + 0.06 * fbm(x / 21, z / 21, 2, seed + 602);
   };
-  const craters = [[negev[0] + 2.2, negev[1] + 12, 10, 4.2, 0.55], [negev[0] + 42, negev[1] + 7, 5, 3.4, 0.5]];
-  const plateau = (x, z) => smoothstep(golan[0] - 14, golan[0] - 8, x + 2.5 * gnoise(z / 14, 1.5, seed + 604)) * (1 - smoothstep(golan[1] + 16, golan[1] + 24, z + 0.25 * (x - golan[0])));
-  // post-composition shaping: rift valley floor, Golan / Hauran plateau, Hermon massif, erosion craters of the Negev
+  const plateau = (x, z) => smoothstep(golan[0] - 15, golan[0] - 5, x + 2.5 * gnoise(z / 14, 1.5, seed + 604)) * (1 - smoothstep(golan[1] + 16, golan[1] + 24, z + 0.25 * (x - golan[0])));
+  const hermonTop = hermon;
+  // real elevation on top of the plain; the floor of the rift stays low and open along the river and the lakes
   const shape = (x, z, h, hills) => {
-    const rd = distPoly(rift, x, z, false), tight = smoothstep(deadC[1] - 30, deadC[1] - 10, z);
-    h = lerp(h, 1.0 + 0.25 * gnoise(x / 9, z / 9, seed + 603) + 0.012 * rd, 0.94 * (1 - smoothstep(3.5 - tight, 15 - 4 * tight, rd)));
-    h += 0.4 * hills * plateau(x, z);
-    { const dx = (x - hermon[0]) / 13, dz = (z - hermon[1]) / 11; h += 0.95 * hills * Math.exp(-(dx * dx + dz * dz)); }
-    for (const c of craters) { const dx = x - c[0], dz = z - c[1], cs = Math.cos(c[4]), sn = Math.sin(c[4]), e = Math.hypot((dx * cs + dz * sn) / c[2], (-dx * sn + dz * cs) / c[3]) + 0.12 * gnoise(x / 5, z / 5, seed + 605); if (e < 1.5) { h = lerp(h, 1.5 + 0.2 * gnoise(x / 6, z / 6, seed + 606), 1 - smoothstep(0.72, 1.0, e)); h += 0.11 * hills * Math.exp(-((e - 1.08) * (e - 1.08)) / 0.02); } }
-    return h;
+    h += elev(x, z, hills);
+    const rd = distPoly(rift, x, z, false), tight = smoothstep(deadC[1] - 30 * K, deadC[1] - 10 * K, z);
+    return lerp(h, 1.0 + 0.25 * gnoise(x / 9, z / 9, seed + 603) + 0.012 * rd, 0.94 * (1 - smoothstep((3 - tight) * K, (10 - 3 * tight) * K, rd)));
   };
 
   // ---- land cover by region
@@ -147,15 +147,16 @@ export function makeGeo(mission, seed) {
     a = Math.max(a, 0.92 * smoothstep(yehuda[0] + 14, yehuda[0] + 30, x) * smoothstep(92, 122, z));        // rain shadow: Judean desert, lower valley
     a = Math.max(a, 0.55 * smoothstep(golan[0] - 28, golan[0] - 20, x) * smoothstep(70, 92, z));
     a = Math.max(a, 0.7 * smoothstep(206, 240, x) * smoothstep(20, 80, z));                                // steppe east of the plateau
-    return clamp(a + 0.07 * gnoise(x / 23, z / 23, seed + 607), 0, 1);
+    const t = tintAt(x * K, z * K), bright = smoothstep(105, 185, 0.3 * t[0] + 0.59 * t[1] + 0.11 * t[2]);           // pale ground in the satellite picture is bare ground
+    return clamp(0.5 * a + 0.5 * bright + 0.05 * gnoise(x / 23, z / 23, seed + 607), 0, 1);
   };
   const veg = (x, z) => clamp(0.86 - 0.84 * arid(x, z), 0, 1);
   const sand = (x, z) => clamp(0.85 * smoothstep(176, 204, z) * (1 - smoothstep(92, 112, x)) + 0.8 * bl(x, z, 56, 184, 22, 14, 0.7) + 0.5 * bl(x, z, 20, 200, 40, 26, 0.3), 0, 1);
-  const nb = g.bases[0], beer = g.cities[5] || [0, 87, 170], kir = g.cities[0];
+  const C1 = (c) => [c[0], c[1] / K, c[2] / K], nb = C1(g.bases[0]), beer = g.cities[5] ? C1(g.cities[5]) : [0, 87, 170], kir = C1(g.cities[0]);
   const farm = (x, z, dc) => clamp(1.25 * bl(x, z, nb[1], nb[2], 24, 10, -0.45) + 0.95 * smoothstep(6, 11, dc) * (1 - smoothstep(22, 32, dc)) * smoothstep(60, 72, z) * (1 - smoothstep(150, 162, z))
     + bl(x, z, kir[1] + 6, kir[2] + 2, 6, 12, 0) + 0.9 * bl(x, z, golan[0] - 30, golan[1] + 40, 5, 10, 0) + 0.8 * bl(x, z, beer[1] - 12, beer[2] - 9, 15, 8, 0.4) + 0.6 * bl(x, z, golan[0] - 2, golan[1] + 2, 6, 9, 0), 0, 1.25);
   const forest = (x, z) => 0.5 * (bl(x, z, galil[0] - 5, galil[1], 24, 13, 0.1) + bl(x, z, carmel[0] - 2.8, carmel[1] + 16.5, 12, 6, 1.2) + 0.8 * bl(x, z, yehuda[0] + 6, yehuda[1] + 8, 9, 9, 0.2) + 0.5 * bl(x, z, shomron[0] + 9, shomron[1], 8, 18, 0)) - 0.9 * smoothstep(0.45, 0.75, arid(x, z));
-  const terrace = (x, z) => smoothstep(46, 58, z) * (1 - smoothstep(162, 176, z)) * (1 - smoothstep(0.5, 0.75, arid(x, z)));
+  const terrace = (x, z) => smoothstep(46, 58, z) * (1 - smoothstep(166, 178, x)) * (1 - smoothstep(162, 176, z)) * (1 - smoothstep(0.5, 0.75, arid(x, z)));
   const TN = [0.5, 0.16, 0.3, 0.04], TH = [0.26, 0.18, 0.5, 0.06], TC = [0.26, 0.3, 0.2, 0.24], TD = [0, 0, 0.3, 0.7];
   const trees = (x, z, dc) => { const a = arid(x, z); return a > 0.6 ? TD : dc < 24 && z > 66 ? TC : z < 94 ? TN : TH; };
   const flavour = (x, z) => { if (plateau(x, z) > 0.5 && z > hermon[1] + 6) return 'basalt'; const a = arid(x, z); return a > 0.62 ? 'desert' : a > 0.43 ? 'steppe' : z < 96 ? 'green' : 'coast'; };
@@ -164,9 +165,8 @@ export function makeGeo(mission, seed) {
   const biome4 = (x, z) => {
     const a = arid(x, z), bas = plateau(x, z) * smoothstep(hermon[1] + 5, hermon[1] + 14, z);
     let red = 0.85 * smoothstep(204, 226, z) * (0.7 + 0.3 * gnoise(x / 13, z / 13, seed + 608)) + 0.6 * bl(x, z, 172, 214, 30, 30, 0);
-    for (const c of craters) red = Math.max(red, 0.6 * bl(x, z, c[0], c[1], c[2] * 0.8, c[3] * 0.8, c[4]));
-    const hx = (x - hermon[0]) / 11, hz = (z - hermon[1]) / 9.5, snow = Math.exp(-(hx * hx + hz * hz) * 1.3);
-    let salt = 0; if (Math.abs(x - deadC[0]) < 30 && Math.abs(z - deadC[1]) < 38) { const q = distPoly(dead, x, z, true); salt = inPoly(dead, x, z) ? 1 - smoothstep(0, 2.5, q) : 1 - smoothstep(0.5, 6.5, q); }
+    const snow = smoothstep(1650, 2250, metres(x * K, z * K) + 160 * gnoise(x / 4, z / 4, seed + 625)) * (z < 60 ? 1 : 0);
+    const mx = x * K, mz = z * K; let salt = 0; if (Math.abs(mx - deadC[0]) < 30 * K && Math.abs(mz - deadC[1]) < 38 * K) { const q = distPoly(dead, mx, mz, true); salt = inPoly(dead, mx, mz) ? 1 - smoothstep(0, 2.5, q) : 1 - smoothstep(0.5, 5 + 1.5 * K, q); }
     return [a, bas, clamp(red, 0, 1), snow - salt];
   };
 
@@ -188,7 +188,7 @@ export function makeGeo(mission, seed) {
       if (d > 14) { out.push({ kind: 'front', key: 'front', x: f[1], z: f[2], r0: 19, r1: 25, h: 0 }); continue; }
       // a front on the shore: a pocket of three discs along the strip, so that several buildings fit
       const cx = (f[1] + gazaC[0]) / 2, cz = (f[2] + gazaC[1]) / 2;
-      for (const k of [0, -10, 10]) out.push({ kind: 'front', key: 'front', x: +(cx + gAx[0] * k).toFixed(1), z: +(cz + gAx[1] * k).toFixed(1), r0: 12, r1: 18, h: 0, sub: k !== 0 });
+      for (const k of [0, -10 * K, 10 * K]) out.push({ kind: 'front', key: 'front', x: +(cx + gAx[0] * k).toFixed(1), z: +(cz + gAx[1] * k).toFixed(1), r0: 12, r1: 18, h: 0, sub: k !== 0 });
     }
     return out;
   };
@@ -207,10 +207,10 @@ export function makeGeo(mission, seed) {
   const bow = (pts, sites) => {
     const o = pts.slice();
     for (let it = 0; it < 3; it++) {
-      for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge') continue; const need = needOf(s, 0.5), v = away(s, o[k], o[k + 1]); if (v[2] < need) { o[k] += v[0] * (need - v[2]); o[k + 1] += v[1] * (need - v[2]); } }
+      for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge' || s.plan) continue; const need = needOf(s, 0.5), v = away(s, o[k], o[k + 1]); if (v[2] < need) { o[k] += v[0] * (need - v[2]); o[k + 1] += v[1] * (need - v[2]); } }
       const t = o.slice(); for (let k = 2; k < o.length - 2; k += 2) { o[k] = t[k] * 0.5 + (t[k - 2] + t[k + 2]) * 0.25; o[k + 1] = t[k + 1] * 0.5 + (t[k - 1] + t[k + 3]) * 0.25; }
     }
-    for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge') continue; const need = needOf(s, 0), v = away(s, o[k], o[k + 1]); if (v[2] < need) { o[k] += v[0] * (need - v[2]); o[k + 1] += v[1] * (need - v[2]); } }
+    for (let k = 0; k < o.length; k += 2) for (const s of sites) { if (s.kind === 'edge' || s.plan) continue; const need = needOf(s, 0), v = away(s, o[k], o[k + 1]); if (v[2] < need) { o[k] += v[0] * (need - v[2]); o[k + 1] += v[1] * (need - v[2]); } }
     return resample(o, 4);
   };
   // which side of a line is home: +1 = the normal (-dz, dx)
@@ -218,10 +218,14 @@ export function makeGeo(mission, seed) {
   const sides = { lebanon: homeSide(fences.lebanon), syria: homeSide(fences.syria), gaza: homeSide(fences.gaza), egypt: homeSide(quiet.egypt), arava: homeSide(quiet.arava) };
   const offset = (pts, off) => { const o = []; for (let k = 0; k < pts.length; k += 2) { const a = Math.max(0, k - 2), b = Math.min(pts.length - 2, k + 2); const nx = -(pts[b + 1] - pts[a + 1]), nz = pts[b] - pts[a], l = Math.hypot(nx, nz) || 1; o.push(pts[k] + nx / l * off, pts[k + 1] + nz / l * off); } return o; };
   // called once the site list is complete: final frontier lines and the ground each side holds
-  const setSites = (sites) => {
+  const setSites = (all) => {
+    // (the streets of a planned city keep the lines away like its houses do)
+    const sites = all.concat(all.filter((s) => s.plan).flatMap((s) => s.plan.streets.flatMap((q) => q.pts.map((p) => ({ kind: 'house', x: p[0], z: p[1], r0: 4.7 })))));
     home = []; pocket = []; open = [];
     for (const s of sites) {
-      if (s.kind === 'field') { for (const q of [-8, 0, 8]) home.push(s.x + q, s.z, 12.5); }            // (a rectangle: three discs cover it)
+      if (s.plan) continue;                                                      // (its lots count one by one)
+      if (s.kind === 'area') { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) home.push(s.x + i * s.hx * 0.66, s.z + j * s.hz * 0.66, 17); }
+      else if (s.kind === 'field') { for (const q of [-8, 0, 8]) home.push(s.x + q, s.z, 12.5); }            // (a rectangle: three discs cover it)
       else if (s.kind === 'house') home.push(s.x, s.z, 7.7);
       else if (s.kind === 'gate') continue;
       else if (isHome(s) && s.kind !== 'pile') home.push(s.x, s.z, s.r0 + 3);
@@ -230,14 +234,15 @@ export function makeGeo(mission, seed) {
     }
     // the river gives way to every pad (its bed and banks reach 3.3 either side); it keeps its course through the lakes
     for (let it = 0; it < 4; it++) {
-      for (let k = 0; k < river.length; k += 2) for (const s of sites) { if (s.kind === 'edge' || s.kind === 'gate') continue; const need = s.r0 + (it < 3 ? 4.6 : 4.2), v = away(s, river[k], river[k + 1]); if (v[2] < need) { river[k] += v[0] * (need - v[2]); river[k + 1] += v[1] * (need - v[2]); } }
+      for (let k = 0; k < river.length; k += 2) for (const s of sites) { if (s.kind === 'edge' || s.kind === 'gate' || s.plan) continue; const need = s.r0 + (it < 3 ? 4.6 : 4.2), v = away(s, river[k], river[k + 1]); if (v[2] < need) { river[k] += v[0] * (need - v[2]); river[k + 1] += v[1] * (need - v[2]); } }
       if (it < 3) { const t = river.slice(); for (let k = 2; k < river.length - 2; k += 2) { river[k] = t[k] * 0.5 + (t[k - 2] + t[k + 2]) * 0.25; river[k + 1] = t[k + 1] * 0.5 + (t[k - 1] + t[k + 3]) * 0.25; } }
     }
     for (const k in fences) geo.fences[k] = bow(fences[k], sites);
     for (const k in quiet) geo.quiet[k] = bow(quiet[k], sites);
     geo.lines = []; for (const k in geo.fences) geo.lines.push(geo.fences[k]); for (const k in geo.quiet) geo.lines.push(geo.quiet[k]); geo.lines.push(resample(flat(jb.filter((p) => p[1] <= deadC[1] + 4)), 4));
   };
+  const S = (f) => (x, z, dc) => f(x / K, z / K, dc === undefined ? dc : dc / K);
   const borderD = (x, z) => { let d = 1e9; for (const p of geo.lines) d = Math.min(d, distPoly(p, x, z, false)); return d; };
-  return Object.assign(geo, { coastRaw, river, riverD: (x, z) => distPoly(river, x, z, false), amp, shape, arid, veg, sand, farm, forest, terrace, trees, flavour, beachW, biome4,
-    country, foreign, extraSites, setSites, townR, clearOf, fences: {}, quiet: {}, lines: [], sides, offset, borderD, deadC, kinC, golan, hermon, craters, plateau });
+  return Object.assign(geo, { coastRaw, river, riverD: (x, z) => distPoly(river, x, z, false), amp, shape, arid: S(arid), veg: S(veg), sand: S(sand), farm: S(farm), forest: S(forest), terrace: S(terrace), trees: S(trees), flavour: S(flavour), beachW: (id, z) => beachW(id, z / K), biome4: S(biome4), snowY: (hills) => 1.55 + lift(1750) * hills / 10,
+    country, foreign, extraSites, setSites, townR, clearOf, fences: {}, quiet: {}, lines: [], sides, offset, elev, borderD, deadC, kinC, golan, hermon, plateau: S(plateau) });
 }

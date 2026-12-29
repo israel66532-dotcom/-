@@ -1,7 +1,7 @@
 // Instanced scenery: trees, bushes, rocks. One InstancedMesh per (geometry variant, map region) so regions cull,
 // swap-remove for clearDecor. Geometry comes from models.js DECOR when present, else from small built-in fallbacks.
 import * as THREE from 'three';
-import { DSTRIDE, DECOR_TYPES } from './world-terrain.js';
+import { DSTRIDE, DECOR_TYPES, MAP, HN, HS } from './world-terrain.js';
 import { PSTRIDE } from './world-features.js';
 import { PROPS, PROP_META } from './world-props.js';
 import { patchMaterial, lampField, createLampSprites } from './world-glsl.js';
@@ -230,7 +230,7 @@ export function createDecor(T, tier, mats, look, LIB) {
   });
   const tintOf = [look.treeTint, look.treeTint, look.treeTint, look.treeTint, look.bushTint, look.rockTint];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-  const regOf = (v) => Math.max(-1, Math.min(3, Math.floor(v / REGION)));
+  const regOf = (v) => Math.max(-1, Math.min(Math.ceil(MAP / REGION), Math.floor(v / REGION)));
   let total = 0, tris = 0;
   for (let t = 0; t < DECOR_TYPES.length; t++) {
     const a = T.decor[t], n = a.length / DSTRIDE; if (!n) continue;
@@ -240,11 +240,11 @@ export function createDecor(T, tier, mats, look, LIB) {
       const bk = new Map(), hash = (i, k) => { let h = Math.imul(i + 1, 2654435761) ^ Math.imul(k + 7, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
       for (let i = 0; i < n; i++) {
         const o = i * DSTRIDE; if (a[o + 8] > tier.decor) continue;
-        const L = lay[Math.min(lay.length - 1, (hash(i, t) * lay.length) | 0)], key = L * 100 + (regOf(a[o + 2]) + 1) * 5 + regOf(a[o]) + 1;
+        const L = lay[Math.min(lay.length - 1, (hash(i, t) * lay.length) | 0)], key = L * 256 + (regOf(a[o + 2]) + 1) * 16 + regOf(a[o]) + 1;
         let b = bk.get(key); if (!b) bk.set(key, b = []); b.push(i);
       }
       for (const [key, list] of bk) {
-        const L = (key / 100) | 0, ly = imp.layers[L], mesh = new THREE.InstancedMesh(imp.quad, imp.mat, list.length);
+        const L = (key / 256) | 0, ly = imp.layers[L], mesh = new THREE.InstancedMesh(imp.quad, imp.mat, list.length);
         mesh.name = 'plant-' + ly.key;
         const ix = new Float32Array(list.length), iz = new Float32Array(list.length), ifl = new Uint8Array(list.length);
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
@@ -272,11 +272,11 @@ export function createDecor(T, tier, mats, look, LIB) {
     for (let i = 0; i < n; i++) {
       const o = i * DSTRIDE; if (a[o + 8] > tier.decor) continue;
       const v = ((i * 7 + Math.abs(a[o] * 3.1 | 0)) >>> 0) % VARIANTS[t];
-      const key = v * 100 + (regOf(a[o + 2]) + 1) * 5 + regOf(a[o]) + 1;
+      const key = v * 256 + (regOf(a[o + 2]) + 1) * 16 + regOf(a[o]) + 1;
       let b = buckets.get(key); if (!b) buckets.set(key, b = []); b.push(i);
     }
     for (const [key, list] of buckets) {
-      const v = (key / 100) | 0, geo = geoOf[t][v], rock = t === 5;
+      const v = (key / 256) | 0, geo = geoOf[t][v], rock = t === 5;
       const mesh = new THREE.InstancedMesh(geo, rock ? mats.rock : mats.decor, list.length);
       mesh.name = 'decor-' + DECOR_TYPES[t];
       const ix = new Float32Array(list.length), iz = new Float32Array(list.length), ifl = new Uint8Array(list.length);
@@ -303,7 +303,7 @@ export function createDecor(T, tier, mats, look, LIB) {
 
   // ---- props (world-props.js models placed by world-features.js): one InstancedMesh per (model variant, 120 u region)
   let propCount = 0, propTris = 0;
-  const regP = (v) => Math.max(-1, Math.min(2, Math.floor(v / 120)));
+  const regP = (v) => Math.max(-1, Math.min(Math.ceil(MAP / 120), Math.floor(v / 120)));
   const lushRef = [0.37, 0.43, 0.15];
   for (const name in (T.props || {})) {
     const a = T.props[name], meta = PROP_META[name], n = a.length / PSTRIDE; if (!n || !meta || !PROPS[name]) continue;
@@ -311,10 +311,10 @@ export function createDecor(T, tier, mats, look, LIB) {
     const nv = meta.v || 1, list = [];
     for (let v = 0; v < nv; v++) { const g = PROPS[name](T.seed * 17 + v * 13 + 3); geos.push(g); list.push(g); }
     const buckets = new Map();
-    for (let i = 0; i < n; i++) { const o = i * PSTRIDE; if (a[o + 11] > tier.decor) continue; const v = ((i * 5 + Math.abs(a[o] * 2.3 | 0)) >>> 0) % nv, key = v * 100 + (regP(a[o + 2]) + 1) * 5 + regP(a[o]) + 1; let b = buckets.get(key); if (!b) buckets.set(key, b = []); b.push(i); }
+    for (let i = 0; i < n; i++) { const o = i * PSTRIDE; if (a[o + 11] > tier.decor) continue; const v = ((i * 5 + Math.abs(a[o] * 2.3 | 0)) >>> 0) % nv, key = v * 256 + (regP(a[o + 2]) + 1) * 16 + regP(a[o]) + 1; let b = buckets.get(key); if (!b) buckets.set(key, b = []); b.push(i); }
     const mat = meta.wind ? mats.decor : meta.hug ? mats.prophug : mats.prop;
     for (const [key, items] of buckets) {
-      const geo = list[(key / 100) | 0], gr = geo.boundingSphere.radius + geo.boundingSphere.center.length();
+      const geo = list[(key / 256) | 0], gr = geo.boundingSphere.radius + geo.boundingSphere.center.length();
       const mesh = new THREE.InstancedMesh(geo, mat, items.length); mesh.name = 'prop-' + name;
       const ix = new Float32Array(items.length), iz = new Float32Array(items.length), ifl = new Uint8Array(items.length), ibr = new Float32Array(items.length);
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
@@ -363,12 +363,12 @@ export function createDecor(T, tier, mats, look, LIB) {
   {
     const F = lampField(), LU = mats.decor && mats.decor.userData ? mats.decor.userData.wU : null;
     if (F && LU) {
-      const H = T.H, hAt = (x, z) => {
-        const fx = Math.min(895.999, Math.max(0, (x + 104) * 2)), fz = Math.min(895.999, Math.max(0, (z + 104) * 2)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, o = j * 897 + i;
-        return Math.max(T.waterY || 0, (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + 897] * (1 - u) + H[o + 898] * u) * v);
+      const H = T.H, hn = HN, hs = HS, hm = hn - 1.001, hAt = (x, z) => {
+        const fx = Math.min(hm, Math.max(0, (x + 104) / hs)), fz = Math.min(hm, Math.max(0, (z + 104) / hs)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, o = j * hn + i;
+        return Math.max(T.waterY || 0, (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + hn] * (1 - u) + H[o + hn + 1] * u) * v);
       };
       lamps = createLampSprites(LU); F.heightAt = hAt; F.sprites = lamps; group.add(lamps.mesh);
-      if (F.base.length) lamps.set(F.points, F.level);
+      if (F.points.length) lamps.set(F.points, F.level);
     }
   }
   return { group, meshes, total, tris, propCount, propTris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };

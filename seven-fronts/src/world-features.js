@@ -6,9 +6,10 @@ import { hash2f, gnoise, smoothstep, clamp, lerp, mulberry32 } from './world-noi
 import { distPoly } from './world-geo.js';
 
 export const PSTRIDE = 13;   // x, y, z, yaw, sx, sy, sz, pitch (or rise for spans), r, g, b, rank, block radius
-export const LN = 321;       // light-pool texture: 1 u texels over the detail window
-const MAP = 240, NAV = 120, NN = NAV * NAV, CELL = 2, HS = 0.5, HN = 897, FMARG = 40, WN = 641, W0 = 128, WX0 = -FMARG, WN2 = WN * WN;
-const C0 = -104, CS = 2, CN = 225, TAU = 6.2831853;
+const CELL = 2, FMARG = 40, WX0 = -FMARG, C0 = -104, TAU = 6.2831853;
+export let LN = 321;         // light-pool texture: 1 u texels over the detail window
+let MAP = 240, NAV = 120, NN = NAV * NAV, HN = 897, WN = 641, WN2 = WN * WN, CN = 225, CS = 2, HS = 0.5, W0 = 128;       // sizes of the current world (world-terrain.js setMapSize)
+export function setFeatureSize(size) { MAP = size; NAV = size / 2; NN = NAV * NAV; HS = size > 300 ? 1 : 0.5; W0 = 64 / HS; HN = (size + 208) / HS + 1; WN = (size + 80) / HS + 1; WN2 = WN * WN; CS = HS * 4; CN = (size + 208) / CS + 1; LN = size + 81; }
 const WH = [1, 1, 1];
 const wIdx = (x, z) => clamp(Math.round((z - WX0) / HS), 0, WN - 1) * WN + clamp(Math.round((x - WX0) / HS), 0, WN - 1);
 const cellOf = (x, z) => clamp(z / CELL | 0, 0, NAV - 1) * NAV + clamp(x / CELL | 0, 0, NAV - 1);
@@ -69,9 +70,9 @@ export function planFeatures(G) {
   const farFromSites = (x, z, m) => { for (const s of sites) if (Math.hypot(x - s.x, z - s.z) < s.r1 + m) return false; return true; };
 
   // shell craters, in loose clusters
-  const nCl = G.geo ? 12 : { steppe: 9, green: 5, basalt: 8, desert: 5, redsand: 4, mount: 5 }[biome] || 0;
+  const nCl = G.geo ? 12 * (MAP / 240) ** 2 : { steppe: 9, green: 5, basalt: 8, desert: 5, redsand: 4, mount: 5 }[biome] || 0;
   for (let k = 0; k < nCl * 5 && F.craters.length < nCl * 4; k++) {
-    const cx = 12 + rng() * 216, cz = 12 + rng() * 216, n = 2 + (rng() * 4 | 0);
+    const cx = 12 + rng() * (MAP - 24), cz = 12 + rng() * (MAP - 24), n = 2 + (rng() * 4 | 0);
     if (G.geo) { const ct = G.geo.country(cx, cz); if (ct !== 1 && ct !== 2 && ct !== 5) continue; }
     for (let q = 0; q < n; q++) {
       const a = rng() * TAU, d = rng() * 9, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, r = 1.2 + rng() * 1.9;
@@ -107,7 +108,7 @@ export function planFeatures(G) {
       const cd = new Float32Array(WN2).fill(99), cv = new Float32Array(WN2);
       rasterPoly(pts, 3, 12, cd, cv, 2);
       { const px = pts[0], pz = pts[1]; edit(px - 7, pz - 7, px + 7, pz + 7, (x, z, hh, c) => { const d = Math.max(0, Math.hypot(x - px, z - pz) - 3.2); if (d < cd[c]) { cd[c] = d; cv[c] = hs[0]; } return undefined; }); }
-      edit(-40, -40, 280, 280, (x, z, hh, c) => {
+      edit(-40, -40, MAP + 40, MAP + 40, (x, z, hh, c) => {
         const d = cd[c]; if (d > 7) return undefined;
         const keep = smoothstep(rHw[c] + 1.2, rHw[c] + 3.6, rDist[c]) * (1 - smoothstep(0.45, 0.75, padW[c]));
         const w = (1 - smoothstep(1.3, 3.7, d)) * keep; return lerp(hh, cv[c] - 0.95, w) + 0.1 * keep * Math.exp(-((d - 4.6) * (d - 4.6)) / 0.6);
@@ -194,7 +195,7 @@ export function placeFeatures(G, F) {
     if (!(o & 128) && fields.length && onField(x, z, r)) return false;
     const wi = wIdx(x, z); if (rDist[wi] < rHw[wi] + 0.5 + r) return false;
     for (let i = 0; i < KO.length; i += 3) { const d = KO[i + 2] + r, dx = x - KO[i], dz = z - KO[i + 1]; if (dx * dx + dz * dz < d * d) return false; }
-    if (o & 16) { if (Math.hypot(x - P.x, z - P.z) < baseKeep) return false; for (const s of sites) { if (s.kind === 'feat' || s.kind === 'gate' || ((o & 64) && (s.kind === 'town' || s.kind === 'vill'))) continue; if (sdist(s, x, z) < s.r0 + 1.5 + r) return false; } }
+    if (o & 16) { if (Math.hypot(x - P.x, z - P.z) < baseKeep) return false; for (const s of G.nearSites(x, z)) { if (s.kind === 'feat' || s.kind === 'gate' || ((o & 64) && (s.kind === 'town' || s.kind === 'vill'))) continue; if (sdist(s, x, z) < s.r0 + 1.5 + r) return false; } }
     if (ins) { const c = cellOf(x, z); if (!(o & 8) && resv[c]) return false; if (!(o & 1) && !land[c]) return false; if (!(o & 32) && (blockCnt[c] || blockedByDecor[c])) return false; if ((o & 16) && (protect[c] === 1 || (protect[c] === 2 && !(o & 64)))) return false; }
     return true;
   };
@@ -245,7 +246,7 @@ export function placeFeatures(G, F) {
   const lamp = (x, z, rad, col, k) => { if (!dark) return; const i0 = Math.max(0, Math.floor(x - rad - WX0)), i1 = Math.min(LN - 1, Math.ceil(x + rad - WX0)), j0 = Math.max(0, Math.floor(z - rad - WX0)), j1 = Math.min(LN - 1, Math.ceil(z + rad - WX0)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d2 = ((WX0 + i - x) * (WX0 + i - x) + (WX0 + j - z) * (WX0 + j - z)) / (rad * rad); if (d2 >= 1) continue; const f = (1 - d2) * (1 - d2) * k, o = (j * LN + i) * 3; lampAcc[o] += col[0] * f; lampAcc[o + 1] += col[1] * f; lampAcc[o + 2] += col[2] * f; } };
   const WARM = [1.0, 0.66, 0.34], COOL = [0.72, 0.84, 1.0];
   const roadWalk = (rd, step, cb) => { const p = rd.pts, n = p.length >> 1; for (let i = 2; i < n - 2; i += step) { const x = p[i * 2], z = p[i * 2 + 1]; if (!inMap(x, z, 3)) continue; const tx = p[i * 2 + 2] - p[i * 2 - 2], tz = p[i * 2 + 3] - p[i * 2 - 1], l = Math.hypot(tx, tz) || 1; cb(x, z, tx / l, tz / l, i); } };
-  const nearCiv = (x, z, m) => { for (const s of sites) if ((s.kind === 'town' || s.kind === 'vill') && Math.hypot(x - s.x, z - s.z) < s.r0 + m) return s; return null; };
+  const civTowns = sites.filter((s) => s.kind === 'town' || s.kind === 'vill'), nearCiv = (x, z, m) => { for (const s of civTowns) if (Math.hypot(x - s.x, z - s.z) < s.r0 + m) return s; return null; };
   const carTint = () => { const k = rng(); return k < 0.3 ? [0.92, 0.92, 0.9] : k < 0.45 ? [0.25, 0.27, 0.3] : k < 0.6 ? [0.62, 0.64, 0.67] : k < 0.72 ? [0.7, 0.16, 0.12] : k < 0.84 ? [0.16, 0.3, 0.55] : k < 0.92 ? [0.78, 0.7, 0.5] : [0.2, 0.42, 0.3]; };
 
   // ---- roads: power line, lamps, signs, boards, parked cars, wrecks
@@ -253,7 +254,7 @@ export function placeFeatures(G, F) {
   for (let ri = 0; ri < roads.length; ri++) {
     const rd = roads[ri], main = rd.type === 2, side = (ri & 1) ? 1 : -1; let prev = null, lampSide = 1;
     if (rd.strip) continue;                                       // (the airstrips stay bare)
-    if (main) roadWalk(rd, 15, (x, z, tx, tz) => {
+    if (main && !rd.street) roadWalk(rd, 15, (x, z, tx, tz) => {
       const px = x - tz * side * (rd.hw + 1.7), pz = z + tx * side * (rd.hw + 1.7);
       if (!ok(px, pz, 0.4, 1)) { prev = null; return; }
       const y = heightAt(px, pz); emit('pole', px, pz, Math.atan2(-tz, tx) + 1.5708, { rank: 0.2, pitch: (rng() - 0.5) * 0.05 });
@@ -261,9 +262,9 @@ export function placeFeatures(G, F) {
       prev = [px, y, pz];
     });
     roadWalk(rd, 9, (x, z, tx, tz, i) => {
-      const civ = nearCiv(x, z, 16);
-      if (civ && (asphaltBiome || dark)) { lampSide = -lampSide; const lx = x - tz * lampSide * (rd.hw + 0.9), lz = z + tx * lampSide * (rd.hw + 0.9); if (ok(lx, lz, 0.3, 1)) { emit('lamp', lx, lz, Math.atan2(tx * lampSide, tz * lampSide), { rank: 0.1 }); lamp(lx + tz * lampSide * 0.6, lz - tx * lampSide * 0.6, 8.5, WARM, 0.95); } }
-      if (civ && asphaltBiome && rng() < 0.55) { const s2 = rng() < 0.5 ? 1 : -1, cx = x - tz * s2 * (rd.hw + 1.9), cz = z + tx * s2 * (rd.hw + 1.9); if (ok(cx, cz, 0.8, 0)) { emit('car', cx, cz, Math.atan2(tx, tz) + (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * 0.12, { tint: carTint(), resv: 1 }); stamp(1, cx, cz, 0.8, 0.35); } }
+      const civ = rd.plan ? true : nearCiv(x, z, 16);
+      if (civ && (asphaltBiome || dark)) { lampSide = -lampSide; const lx = x - tz * lampSide * (rd.hw + (rd.street ? 0.45 : 0.9)), lz = z + tx * lampSide * (rd.hw + (rd.street ? 0.45 : 0.9)); if (ok(lx, lz, rd.street ? -0.2 : 0.3, 1)) { emit('lamp', lx, lz, Math.atan2(tx * lampSide, tz * lampSide), { rank: 0.1 }); lamp(lx + tz * lampSide * 0.6, lz - tx * lampSide * 0.6, 8.5, WARM, 0.95); } }
+      if (civ && asphaltBiome && !rd.street && rng() < 0.55) { const s2 = rng() < 0.5 ? 1 : -1, cx = x - tz * s2 * (rd.hw + 1.9), cz = z + tx * s2 * (rd.hw + 1.9); if (ok(cx, cz, 0.8, 0)) { emit('car', cx, cz, Math.atan2(tx, tz) + (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * 0.12, { tint: carTint(), resv: 1 }); stamp(1, cx, cz, 0.8, 0.35); } }
       else if (!civ && warAt(x, z) && rng() < (geo ? 0.07 : 0.035)) { const s2 = rng() < 0.5 ? 1 : -1, cx = x - tz * s2 * (rd.hw + 2.2), cz = z + tx * s2 * (rd.hw + 2.2); if (ok(cx, cz, 1.2, 0)) { emit('wreck', cx, cz, rng() * TAU, { pitch: (rng() - 0.5) * 0.3, resv: 1 }); stamp(1, cx, cz, 2.6, 0.75); stamp(3, cx, cz, 3.2, 0.4); } }
       else if (!civ && main && rng() < 0.05) { const s2 = -side, bx = x - tz * s2 * (rd.hw + 3.2), bz = z + tx * s2 * (rd.hw + 3.2); if (ok(bx, bz, 1.6, 0)) emit(rng() < 0.4 ? 'board' : 'sign', bx, bz, Math.atan2(tx, tz) + (rng() < 0.5 ? 0 : Math.PI) + 0.25, { resv: 1 }); }
     });
@@ -272,7 +273,7 @@ export function placeFeatures(G, F) {
   // ---- towns and villages: paths, tanks, clutter, lit windows
   let hi = 0;
   for (const s of sites) {
-    if (s.kind !== 'town' && s.kind !== 'vill') continue;
+    if ((s.kind !== 'town' && s.kind !== 'vill') || s.plan) continue;
     const town = s.kind === 'town', src = (town ? mission.towns : mission.vill).find((t) => t[0] === s.x && t[1] === s.z), n = src ? src[2] : 0, rr = town ? 12.5 : 10.5;
     path(ringPts(s.x, s.z, rr - 5.6, 0.5, s.x));
     for (let i = 0; i < n; i++, hi++) {
@@ -425,13 +426,13 @@ export function placeFeatures(G, F) {
     lamp(pitch.x, pitch.z, 14, COOL, 1.0); reserve(pitch.x, pitch.z, 11);
   }
   if ((biome === 'coast' || geo) && coastDist) {  // beach life
-    for (let k = 0; k < (geo ? 2600 : 900); k++) { const x = 4 + rng() * 232, z = 4 + rng() * 232, d = coastDist(x, z); if (d < 2.2 || d > 6.5 || !nearCiv(x, z, geo ? 22 : 60) || (geo && geo.country(x, z) !== 0)) continue; if (ok(x, z, 0.8, 1)) emit('umbrella', x, z, rng() * TAU, { resv: 1 }); }
+    for (let k = 0; k < (geo ? 2600 * (MAP / 240) ** 2 : 900); k++) { const x = 4 + rng() * (MAP - 8), z = 4 + rng() * (MAP - 8), d = coastDist(x, z); if (d < 2.2 || d > 6.5 || !nearCiv(x, z, geo ? 22 : 60) || (geo && geo.country(x, z) !== 0)) continue; if (ok(x, z, 0.8, 1)) emit('umbrella', x, z, rng() * TAU, { resv: 1 }); }
   }
   if (biome === 'coast' || biome === 'mount' || biome === 'green') {   // high-tension line across the map
-    const horiz = biome === 'green'; let bx = 120, bs = -1e9;
-    for (let x = 40; x <= 200; x += 5) { let m = 1e9; for (const s of sites) m = Math.min(m, Math.abs((horiz ? s.z : s.x) - x) - s.r0); const sc = Math.min(m, 30) + 4 * hash2f(x, 1, seed + 940); if (sc > bs) { bs = sc; bx = x; } }
+    const horiz = biome === 'green'; let bx = MAP / 2, bs = -1e9;
+    for (let x = 40; x <= MAP - 40; x += 5) { let m = 1e9; for (const s of sites) m = Math.min(m, Math.abs((horiz ? s.z : s.x) - x) - s.r0); const sc = Math.min(m, 30) + 4 * hash2f(x, 1, seed + 940); if (sc > bs) { bs = sc; bx = x; } }
     let prev = null;
-    for (let v = -52; v <= 292; v += 36) {
+    for (let v = -52; v <= MAP + 52; v += 36) {
       let done = false;
       for (const dv of [0, 5, -5, 10, -10]) { if (done) break; const u = bx + 6 * gnoise(v / 90, 2.2, seed + 941), x = horiz ? v + dv : u, z = horiz ? u : v + dv; if (heightAt(x, z) < 0.4 || !ok(x, z, 2.4, 1 | 4 | 16)) continue; const y = heightAt(x, z); emit('pylon', x, z, horiz ? 1.5708 : 0, { block: 1.1, rank: 0.05 }); if (prev) span('hwire', prev[0], prev[2], prev[1], x, z, y); prev = [x, y, z]; done = true; }
       if (!done) prev = null;
@@ -497,28 +498,85 @@ function placeGeo(G, F, A) {
   // ---- towns: apartment blocks between and behind the houses the game places (ring 11 / 14 around the centre), towers on the seafront.
   //      Nothing that blocks goes near the headquarters or the bases; the middle of every town stays open.
   const TAU2 = Math.PI * 2, towns = sites.filter((s) => s.kind === 'town' || s.kind === 'vill');
+  const built = [];                                   // [x, z, half x, half z] of everything that stands in a town
+  for (const h of G.houses) built.push([h[0], h[1], 3.1, 3.1]);
+  for (const q of sites) { if (q.kind === 'house' && (q.key === 'start' || q.key === 'econ')) built.push([q.x, q.z, q.r0 - 1.2, q.r0 - 1.2]); else if (q.kind === 'pile') built.push([q.x, q.z, 3.6, 3.6]); else if (q.kind === 'field') built.push([q.x, q.z, q.hx + 1.5, q.hz + 1.5]); else if (q.kind === 'player') built.push([q.x, q.z, 13, 13]); else if (q.kind === 'base') built.push([q.x, q.z, 18, 18]); else if (q.kind === 'foe') built.push([q.x, q.z, q.r0 + 2, q.r0 + 2]); }
+  const BG = { bg_house_a: [6, 6], bg_house_b: [7, 6], bg_house_c: [6, 7], bg_house_d: [7, 7], bg_apt_a: [8, 7], bg_apt_b: [10, 7], bg_apt_c: [7, 7], bg_shop_a: [8, 6], bg_shop_b: [10, 7], bg_shed_a: [8, 6] };
+  const roadGap = (x, z) => { const wi = wIdx(x, z); return rDist[wi] - (rHw[wi] < 1.5 || rHw[wi] > 2.4 ? rHw[wi] : Math.max(rHw[wi], 2.25)); };
+  const fitsBg = (x, z, hx, hz) => {
+    if (x - hx < 4 || z - hz < 4 || x + hx > MAP - 4 || z + hz > MAP - 4 || geo.country(x, z) !== 0 || coastDist(x, z) < hx + 1.6 || geo.riverD(x, z) < hx + 3.5 || geo.borderD(x, z) < hx + 5.5) return false;
+    for (const b of built) if (Math.abs(x - b[0]) < hx + b[2] + 0.25 && Math.abs(z - b[1]) < hz + b[3] + 0.25) return false;
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (roadGap(x + a * hx, z + c * hz) < 0.45) return false;
+    const y = heightAt(x, z), e = Math.max(Math.abs(heightAt(x + hx, z + hz) - y), Math.abs(heightAt(x - hx, z - hz) - y), Math.abs(heightAt(x + hx, z - hz) - y), Math.abs(heightAt(x - hx, z + hz) - y)); return y > 0.5 && e < 0.8;
+  };
+  // a city laid out by src/cities.js: its buildings belong to the game; here come the pavements, street trees, parked cars and gardens
+  const inLot = (pl, x, z, g) => { for (const l of pl.lots) { const dx = x - l.x, dz = z - l.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; const q = (BLDS[l.k] || { s: [6, 6] }).s, c = Math.cos(l.rot), n = Math.sin(l.rot); if (Math.abs(dx * c - dz * n) < q[0] / 2 + g && Math.abs(dx * n + dz * c) < q[1] / 2 + g) return true; } return false; };
+  function dressCity(s) {
+    const pl = s.plan, dry = geo.flavour(s.x, s.z) === 'desert', sea = coastDist(s.x, s.z) < 70, green = geo.flavour(s.x, s.z) === 'green', free = (x, z, g) => coastDist(x, z) > 3 && heightAt(x, z) > 0.5 && !inLot(pl, x, z, g) && geo.country(x, z) === 0;
+    const tree = (x, z, sc) => put(sea || dry ? (rng() < 0.6 ? 3 : 1) : green ? (rng() < 0.4 ? 0 : 1) : rng() < 0.5 ? 1 : 2, x, z, sc, rng() * TAU, [0.92, 1, 0.9], 0.15 + 0.8 * rng(), 0);
+    for (const rd of roads) {
+      if (rd.plan !== pl) continue; const p = rd.pts, n = p.length >> 1; let cool = 0;
+      for (let i = 1; i < n - 1; i++) {
+        let tx = p[i * 2 + 2] - p[i * 2 - 2], tz = p[i * 2 + 3] - p[i * 2 - 1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        for (const sd of [-1, 1]) {
+          const at = (d) => [p[i * 2] - tz * sd * d, p[i * 2 + 1] + tx * sd * d], w = at(rd.hw + 0.5); if (roadGap(w[0], w[1]) < 0.3) continue;
+          stamp(3, w[0], w[1], 1.0, 0.8);
+          if (cool-- > 0) continue; const r = rng();
+          if (r < 0.2) { const c = at(rd.hw - 0.75); if (roadGap(c[0], c[1]) > -1.1 && !inLot(pl, c[0], c[1], 0.4)) { emit('car', c[0], c[1], Math.atan2(tx, tz) + (sd > 0 ? Math.PI : 0), { tint: carTint(), s: 0.9, rank: 0.1 + 0.85 * rng() }); cool = 5; } }
+          else if (r < 0.42) { const t = at(rd.hw + 0.95); if (roadGap(t[0], t[1]) > 0.5 && free(t[0], t[1], 0.35)) { tree(t[0], t[1], 0.55 + rng() * 0.3); cool = 6; } }
+        }
+      }
+    }
+    for (const q of pl.open || []) { stamp(3, q.x, q.z, q.r, 0.7); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU, x = q.x + Math.cos(a) * (q.r - 1), z = q.z + Math.sin(a) * (q.r - 1); if (roadGap(x, z) > 0.4 && free(x, z, 0.3)) tree(x, z, 0.7 + rng() * 0.3); } }
+    for (let k = 0; k < 420; k++) {      // yards and gardens
+      const a = rng() * TAU, d = Math.sqrt(rng()) * (pl.r + 4), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (roadGap(x, z) < 1.4 || !free(x, z, 0.5)) continue; let near = false; for (const l of pl.lots) if (Math.hypot(l.x - x, l.z - z) < 11) { near = true; break; } if (!near) continue;
+      const r = rng(); if (r < 0.1) { if (free(x, z, 1.6) && roadGap(x, z) > 2) emit('wall', x, z, (pl.lots[k % pl.lots.length].rot || 0), { sx: 0.7, sy: 0.7, rank: 0.3 + 0.6 * rng() }); } else if (r < 0.5) put(4, x, z, 0.5 + rng() * 0.35, rng() * TAU, [0.9, 1, 0.88], 0.2 + 0.78 * rng(), 0); else tree(x, z, 0.55 + rng() * 0.4);
+    }
+    for (const l of pl.lots) stamp(3, l.x, l.z, 6.5, 0.3);
+  }
   for (const s of towns) {
     if (geo.country(s.x, s.z) !== 0) continue;
-    const vill = s.kind === 'vill', list = vill ? mission.vill : mission.towns, mt = (list || []).find((t) => Math.abs(t[0] - s.x) < 0.6 && Math.abs(t[1] - s.z) < 0.6), n = mt ? mt[2] : 4;
-    const ph = vill ? s.z : s.x, palm = geo.flavour(s.x, s.z) !== 'green', cand = [];
-    for (let i = 0; i < n; i++) cand.push([(i + 0.5) / n * TAU2 + ph, vill ? 10.5 : 12.5]);                   // between two houses
-    if (!vill) for (let i = 0; i < n; i++) cand.push([i / n * TAU2 + ph, i % 2 ? 21.5 : 18.5], [(i + 0.5) / n * TAU2 + ph, 22]);   // a second row behind them
-    let made = 0;
-    for (const [a, r] of cand) {
-      const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (!ok(x, z, 3.2, 16 | 64) || coastDist(x, z) < 4.5) continue;
-      const yaw = -a + 1.5708 + (rng() < 0.5 ? Math.PI : 0), kind = vill ? (made % 3 === 1 ? 'shed' : 'villa') : (r > 16 && made % 3 === 2 ? 'villa' : 'block');
-      emit(kind, x, z, yaw, { block: kind === 'block' ? 2.7 : 1.7, force: 1, rank: made < 3 ? 0 : 0.1 * made, s: kind === 'shed' ? 0.8 : 0.94 + 0.12 * rng() }); made++;
-      stamp(3, x, z, 4.2, 0.3); lamp(x, z, 6, WARM, 0.45);
-      const px = x - Math.sin(yaw) * 3.4, pz = z + Math.cos(yaw) * 3.4; if (!vill && rng() < 0.7 && ok(px, pz, 0.8, 0)) emit('car', px, pz, yaw + 1.5708, { tint: carTint(), resv: 1 });
-      const ta = rng() * TAU2, tx = x + Math.cos(ta) * 4.1, tz = z + Math.sin(ta) * 4.1; if (rng() < 0.7 && ok(tx, tz, 0.9, 0)) put(palm && rng() < 0.5 ? 3 : 1, tx, tz, 0.8 + rng() * 0.3, rng() * TAU2, [0.92, 1, 0.9], 0.2 + 0.6 * rng(), 0);
+    if (s.plan) { dressCity(s); continue; }
+    const vill = s.kind === 'vill', cd0 = coastDist(s.x, s.z), dry = geo.flavour(s.x, s.z) === 'desert', hillsTown = !vill && cd0 > 45 && s.z > 90 && !dry, sea = !vill && cd0 < 30, R = vill ? 16 : 23, palm = geo.flavour(s.x, s.z) !== 'green';
+    // the character of the place: what is built, and the colour of its walls
+    const kinds = vill ? ['bg_house_a', 'bg_house_b', 'bg_house_a', 'bg_shed_a', 'bg_house_c'] : sea ? ['bg_apt_b', 'bg_apt_a', 'bg_shop_b', 'bg_apt_c', 'bg_apt_a', 'bg_house_d', 'bg_shop_a'] : hillsTown ? ['bg_apt_a', 'bg_house_d', 'bg_house_c', 'bg_apt_a', 'bg_shop_b', 'bg_house_d'] : dry ? ['bg_apt_a', 'bg_house_b', 'bg_apt_b', 'bg_house_a', 'bg_shop_a', 'bg_house_d'] : ['bg_house_c', 'bg_house_d', 'bg_house_b', 'bg_apt_a', 'bg_shop_a', 'bg_house_a'];
+    const wall = hillsTown ? [1.0, 0.92, 0.76] : dry ? [1.0, 0.92, 0.8] : sea ? [1.02, 1.02, 1.0] : vill ? [0.98, 0.93, 0.84] : [1, 0.97, 0.92];
+    let made = 0; const cap = vill ? 14 : sea ? 44 : 34;
+    const stand = (x, z, yaw, k0, back) => {
+      for (let t = 0; t < 4; t++) {
+        const k = t === 3 ? 'bg_house_a' : kinds[(k0 + t) % kinds.length], sc = (t === 3 ? 0.5 : 0.58) + 0.06 * rng(), q = BG[k], turn = Math.abs(Math.sin(yaw)) > 0.7, hx = (turn ? q[1] : q[0]) * sc / 2, hz = (turn ? q[0] : q[1]) * sc / 2;
+        const ox = Math.sin(yaw), oz = Math.cos(yaw), px = x - ox * (back + q[1] * sc / 2), pz = z - oz * (back + q[1] * sc / 2); if (!fitsBg(px, pz, hx, hz)) continue;
+        const br = 0.92 + 0.14 * rng(); built.push([px, pz, hx, hz]);
+        const lo = Math.min(heightAt(px + hx, pz + hz), heightAt(px - hx, pz - hz), heightAt(px + hx, pz - hz), heightAt(px - hx, pz + hz), heightAt(px, pz));
+        emit(k, px, pz, yaw, { y: Math.max(lo + 0.05, heightAt(px, pz) - 0.25), s: sc, tint: wall.map((v) => v * br), rank: made < 10 ? 0.02 * made : Math.min(0.97, 0.22 + 0.75 * (made - 10) / (cap - 10)) });
+        reserve(px, pz, Math.max(hx, hz) * 0.8); lamp(px + ox * hz, pz + oz * hz, 5, WARM, 0.4); made++; return true;
+      }
+      return false;
+    };
+    // along both sides of every street, then the yards behind
+    for (const rd of roads) {
+      if (!rd.street || rd.town !== s) continue; const p = rd.pts, n = p.length >> 1, dx = Math.sign(Math.round(p[2 * n - 2] - p[0])), dz = Math.sign(Math.round(p[2 * n - 1] - p[1]));
+      for (const sd of [-1, 1]) for (let i = 1; i < n - 1 && made < cap; i += 1) { if (stand(p[i * 2] - dz * sd * (rd.hw + 0.75), p[i * 2 + 1] + dx * sd * (rd.hw + 0.75), Math.atan2(dz * sd, -dx * sd), made + (s.x | 0), 0)) i += 2; }
+      // pavements, parked cars, street trees
+      for (let i = 0; i < n; i++) for (const sd of [-1, 1]) stamp(3, p[i * 2] - dz * sd * (rd.hw + 0.55), p[i * 2 + 1] + dx * sd * (rd.hw + 0.55), 0.95, 0.75);
+      for (let i = 2; i < n - 2; i += 3) for (const sd of [-1, 1]) {
+        const x = p[i * 2] - dz * sd * (rd.hw - 0.05), z = p[i * 2 + 1] + dx * sd * (rd.hw - 0.05), r = rng();
+        if (r < 0.34) emit('car', x, z, Math.atan2(dx, dz) + (sd > 0 ? Math.PI : 0), { tint: carTint(), s: 0.8, rank: 0.15 + 0.8 * rng() });
+        else if (r < 0.62) { const tx = x - dz * sd * 0.75, tz = z + dx * sd * 0.75; if (roadGap(tx, tz) > 0.2 && !built.some((b) => Math.abs(tx - b[0]) < b[2] + 0.3 && Math.abs(tz - b[1]) < b[3] + 0.3)) put(palm && (sea || dry) ? 3 : 1, tx, tz, 0.5 + rng() * 0.25, rng() * TAU2, [0.92, 1, 0.9], 0.25 + 0.7 * rng(), 0); }
+      }
     }
-    // towers along the shore of the seaside towns
-    if (!vill && coastDist(s.x, s.z) < 26) { let k2 = 0; for (let k = 0; k < 80 && k2 < 3; k++) { const a = rng() * TAU2, d = 6 + rng() * (s.r0 + 6), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, cd = coastDist(x, z); if (cd < 5 || cd > 10 || !ok(x, z, 3, 16 | 64)) continue; let near = false; for (let i = 0; i < n; i++) { const ha = i / n * TAU2 + ph, hr = 11 + (i % 2) * 3; if (Math.hypot(x - s.x - Math.cos(ha) * hr, z - s.z - Math.sin(ha) * hr) < 8) near = true; } if (near) continue; emit('tower', x, z, rng() * TAU2, { block: 2.5, force: 1, rank: 0.1 * k2 }); lamp(x, z, 7, WARM, 0.5); k2++; } }
+    for (let k = 0; k < 260 && made < cap; k++) { const a = rng() * TAU2, d = 4 + Math.sqrt(rng()) * (R - 4), x = Math.round(s.x + Math.cos(a) * d), z = Math.round(s.z + Math.sin(a) * d); stand(x, z, (rng() * 4 | 0) * Math.PI / 2, k, -1.5); }
+    // gardens: low walls, trees and shrubs between the houses
+    for (let k = 0; k < (vill ? 50 : 110); k++) {
+      const a = rng() * TAU2, d = 3 + Math.sqrt(rng()) * R, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (coastDist(x, z) < 3 || heightAt(x, z) < 0.5 || geo.country(x, z) !== 0 || roadGap(x, z) < 0.7 || built.some((b) => Math.abs(x - b[0]) < b[2] + 0.35 && Math.abs(z - b[1]) < b[3] + 0.35)) continue;
+      const r = rng(); if (r < 0.16) { if (roadGap(x, z) > 2 && !built.some((b) => Math.abs(x - b[0]) < b[2] + 1.4 && Math.abs(z - b[1]) < b[3] + 1.4)) emit('wall', x, z, (rng() * 2 | 0) * Math.PI / 2, { sx: 0.6, sy: 0.7, rank: 0.3 + 0.6 * rng() }); } else put(r < 0.55 ? 4 : r < 0.8 ? 2 : palm ? 3 : 1, x, z, 0.45 + rng() * 0.35, rng() * TAU2, [0.9, 1, 0.88], 0.2 + 0.78 * rng(), 0);
+    }
+    stamp(3, s.x, s.z, vill ? 9 : 15, 0.16);
   }
   // ---- farm villages in the fields: a few tiled houses round a yard, sheds, a water tower, windbreak trees
   { const got = [];
-    for (let k = 0; k < 500 && got.length < 9; k++) {
-      const x = 14 + rng() * 212, z = 14 + rng() * 212; if (farmAt(x, z) < 0.6 || geo.country(x, z) !== 0 || !ok(x, z, 6, 16)) continue;
+    for (let k = 0; k < 500 * (MAP / 240) ** 2 && got.length < 9 * (MAP / 240) ** 2; k++) {
+      const x = 14 + rng() * (MAP - 28), z = 14 + rng() * (MAP - 28); if (farmAt(x, z) < 0.6 || geo.country(x, z) !== 0 || !ok(x, z, 6, 16)) continue;
       let far = true; for (const s of sites) if (Math.hypot(x - s.x, z - s.z) < s.r0 + 13) far = false; for (const g of got) if (Math.hypot(x - g[0], z - g[1]) < 30) far = false; if (!far) continue;
       got.push([x, z]); const a0 = Math.atan2(parcel.sin, parcel.cos), n = 4 + (rng() * 3 | 0);
       stamp(3, x, z, 7.5, 0.22); path(ringPts(x, z, 4.2, 0.5, x));
@@ -529,13 +587,32 @@ function placeGeo(G, F, A) {
   }
   // ---- a solar field in the desert, radar domes at the bases
   { let best = null, bs = -1e9;
-    for (let k = 0; k < 300; k++) { const x = 20 + rng() * 200, z = 150 + rng() * 76; if (geo.country(x, z) !== 0 || geo.flavour(x, z) !== 'desert' || !ok(x, z, 9, 16)) continue; let m = 1e9; for (const s of sites) m = Math.min(m, Math.hypot(x - s.x, z - s.z) - s.r1); if (m < 8) continue; const fl = Math.abs(heightAt(x + 8, z) - heightAt(x - 8, z)) + Math.abs(heightAt(x, z + 8) - heightAt(x, z - 8)), sc = -fl * 4 - Math.abs(m - 16) * 0.05 + rng(); if (sc > bs) { bs = sc; best = [x, z]; } }
+    for (let k = 0; k < 300; k++) { const x = 20 + rng() * (MAP - 40), z = MAP * 0.625 + rng() * (MAP * 0.32); if (geo.country(x, z) !== 0 || geo.flavour(x, z) !== 'desert' || !ok(x, z, 9, 16)) continue; let m = 1e9; for (const s of sites) m = Math.min(m, Math.hypot(x - s.x, z - s.z) - s.r1); if (m < 8) continue; const fl = Math.abs(heightAt(x + 8, z) - heightAt(x - 8, z)) + Math.abs(heightAt(x, z + 8) - heightAt(x, z - 8)), sc = -fl * 4 - Math.abs(m - 16) * 0.05 + rng(); if (sc > bs) { bs = sc; best = [x, z]; } }
     if (best) { stamp(3, best[0], best[1], 13, 0.2); for (let r = -3; r <= 3; r++) barrier('solar', [best[0] - 10, best[1] + r * 3.4, best[0] + 10, best[1] + r * 3.4], { block: 1, flags: 16, rank: 0.06 * Math.abs(r) }); track(ringPts(best[0], best[1], 14.5, 0.6, best[0])); const hx = best[0] + 12.5, hz = best[1] - 9; if (ok(hx, hz, 2, 16)) emit('shed', hx, hz, 0, { block: 2.2, rank: 0.1, s: 0.8 }); }
   }
   for (const s of sites) {
     if (s.kind !== 'base' && s.kind !== 'player') continue;
+    if (mission.areas) continue;                                  // (a base with its own building ground is dressed below)
     for (let k = 0; k < 24; k++) { const a = rng() * TAU, x = s.x + Math.cos(a) * (s.r0 + 6), z = s.z + Math.sin(a) * (s.r0 + 6); if (!ok(x, z, 2.6, 16) || geo.country(x, z) !== 0) continue; emit('radome', x, z, rng() * TAU, { block: 1.8, rank: 0 }); if (dark) lamp(x, z, 6, COOL, 0.5); break; }
     if (s.kind === 'base') { track(ringPts(s.x, s.z, s.r0 - 3, 1.4, s.x)); track(ringPts(s.x, s.z, s.r0 * 0.5, 1.2, s.z)); for (let k = 0; k < 6; k++) { const a = rng() * TAU, x = s.x + Math.cos(a) * (s.r0 - 1), z = s.z + Math.sin(a) * (s.r0 - 1); if (ok(x, z, 0.7, 0)) emit(k % 2 ? 'crate' : 'barrel', x, z, rng() * TAU, { resv: 1 }); } }
+  }
+  // ---- the building ground of a base: gravel and concrete, blast walls and a fence with a wide gate in every side, floodlights, a watch
+  //      tower at each corner. The perimeter is dressing: it never blocks units or buildings.
+  for (const s of sites) if (s.kind === 'area') {
+    const e = s.hx + 2.6, near = (a, b, w) => Math.abs(a - b) < w;
+    for (const [ux, uz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const tx = -uz, tz = ux, at = (t, d = 0) => [s.x + ux * (e + d) + tx * t, s.z + uz * (e + d) + tz * t], gate = ux ? 0 : s.x > MAP / 2 ? 8 : -8;
+      for (let t = -e + 3; t <= e - 3; t += 4) {
+        if (near(t, gate, 9)) continue; const [x, z] = at(t); if (coastDist(x, z) < 3 || rDist[wIdx(x, z)] < rHw[wIdx(x, z)] + 3.2 || geo.country(x, z) !== 0) continue;
+        emit(near(t, gate, 15) ? 'twall' : 'bfence', x, z, Math.atan2(-tz, tx), { rank: 0.02 + 0.2 * rng() }); stamp(3, x, z, 1.6, 0.4);
+      }
+      for (const q of [-10.5, 10.5]) { const [x, z] = at(gate + q, -1.6); if (offRoad(x, z, 1)) { emit('flood', x, z, Math.atan2(-ux, -uz), { rank: 0 }); lamp(x - ux * 5, z - uz * 5, 13, COOL, 0.8); } }
+      { const [x, z] = at(gate, 0); stamp(3, x, z, 7, 0.55); track(wobble(x, z, x + ux * 9, z + uz * 9, 0.6, x)); }
+      const [cx, cz] = at(e - 1.5, -1.5); if (offRoad(cx, cz, 1.5) && geo.country(cx, cz) === 0) { emit('guard', cx, cz, Math.atan2(ux, uz), { rank: 0 }); lamp(cx, cz, 9, COOL, 0.6); }
+    }
+    for (let k = 0; k < 90; k++) { const x = s.x + (rng() - 0.5) * 2 * s.hx, z = s.z + (rng() - 0.5) * 2 * s.hz; if (!(mission.fields || []).some((f) => Math.abs(x - f[0]) < 17 && Math.abs(z - f[1]) < 13)) stamp(3, x, z, 4 + rng() * 4, 0.16 + 0.2 * rng()); }
+    track([s.x - e + 6, s.z - e + 6, s.x + e - 6, s.z - e + 6, s.x + e - 6, s.z + e - 6, s.x - e + 6, s.z + e - 6, s.x - e + 6, s.z - e + 6]);
+    for (let k = 0; k < 14; k++) { const a = rng() < 0.5 ? -1 : 1, b = (rng() - 0.5) * 2 * (s.hx - 4), v = rng() < 0.5, x = s.x + (v ? a * (s.hx - 0.5) : b), z = s.z + (v ? b : a * (s.hz - 0.5)); if (ok(x, z, 0.8, 1)) emit(k % 4 === 0 ? 'cont' : k % 4 === 1 ? 'hesco' : k % 2 ? 'crate' : 'barrel', x, z, (v ? 1.5708 : 0), { rank: 0.2 + 0.6 * rng() }); }
   }
   // ---- the river: reeds on the banks, date palms in the valley, guardrails on the causeways, boats on the lake
   { const p = geo.river;

@@ -1,17 +1,24 @@
 // Headless balance / crash test: a simple scripted commander plays every mission.
 import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS } from '../src/data.js';
 const inP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [e, f] = P[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) c = !c; } return c; };
-export function flatWorld(m) { if (m.geo) { const N = 120, land = new Uint8Array(N * N), sea = new Uint8Array(N * N), g = m.geo, S = [[-9, -9], ...g.coast, [-9, 175]]; for (let i = 0; i < N * N; i++) { const x = (i % N) * 2 + 1, z = (i / N | 0) * 2 + 1; if (inP(S, x, z)) sea[i] = 1; else if (!inP(g.kinneret, x, z) && !inP(g.deadSea, x, z)) land[i] = 1; } return { land, sea, waterY: -.6, heightAt: () => 0 }; } const N = 120, land = new Uint8Array(N * N), sea = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const x = (i % N) * 2; if (m.sea && x < m.sea.w - 6) sea[i] = 1; else if (!m.sea || x > m.sea.w) land[i] = 1; } return { land, sea, waterY: -.6, heightAt: (x) => m.sea && x < m.sea.w - 2 ? -3 : 0 }; }
-export function bot(s) {
-  let next = 0; const plan = ['power', 'supply', 'irondome', 'barracks', 'tower', 'power', 'factory', 'supply', 'irondome', 'dronebase', 'tower', 'power', 'airbase', 'tech', 'power', 'sling', 'irondome', 'arrow', 'power', 'beam', 'tower']; let pi = 0;
+export function flatWorld(m) {
+  const size = m.size || 240, N = size / 2, land = new Uint8Array(N * N), sea = new Uint8Array(N * N), g = m.geo, c = g?.coast, gulf = g && [...g.redSea, [size * .44, size + 9], [size * .4, size + 9]], S = g && [[-9, -9], ...(c[0][0] > size / 2 ? [[c[0][0], -9]] : []), ...c, [-9, size * .73]];
+  for (let i = 0; i < N * N; i++) { const x = (i % N) * 2 + 1, z = (i / N | 0) * 2 + 1; if (g) { if (inP(S, x, z)) sea[i] = 1; else if (!inP(g.kinneret, x, z) && !inP(g.deadSea, x, z) && !(size > 240 && inP(gulf, x, z))) land[i] = 1; else if (size > 240 && inP(gulf, x, z)) sea[i] = 1; } else if (m.sea && x - 1 < m.sea.w - 6) sea[i] = 1; else if (!m.sea || x - 1 > m.sea.w) land[i] = 1; }
+  return { land, sea, waterY: -.6, heightAt: g ? () => 0 : x => m.sea && x < m.sea.w - 2 ? -3 : 0 };
+}
+// who 'novice': a beginner who acts slowly, builds little, never uses commander powers and only the plainest choices of the economy
+export function bot(s, who) {
+  const slow = who === 'novice'; let next = 0; const plan = ['power', 'supply', 'irondome', 'barracks', 'tower', 'power', 'factory', 'supply', 'irondome', 'dronebase', 'tower', 'power', 'airbase', 'tech', 'power', 'sling', 'irondome', 'arrow', 'power', 'beam', 'tower']; let pi = 0;
   return () => {
-    if (s.t < next) return; next = s.t + 1.5; const [px, pz] = s.m.player;
+    if (s.t < next) return; next = s.t + (slow ? 7 : 1.5); const [px, pz] = s.m.player;
     if (pi < plan.length) { let k = plan[pi]; if (s.m.ban.includes(k)) { pi++; return; } if (!s.locked(k) && s.money >= (s.pwUse > s.pwGen ? 0 : 0)) { for (let i = 0; i < 40; i++) { let ox = px, oz = pz; if (k === 'irondome' && s.m.towns.length) { const t = s.m.towns[pi % s.m.towns.length]; ox = (px + t[0] * 2) / 3; oz = (pz + t[1] * 2) / 3; } const a = i * 2.4 + pi, r = 14 + i * 1.1; const e = s.place(k, ox + Math.cos(a) * r, oz + Math.sin(a) * r); if (!e) { pi++; break; } if (e === 'אין מספיק תקציב') break; } } }
     const q = (b, k, max) => { for (const e of s.mine(b)) if (e.q.length < 1 && s.ents.filter(u => u.team === 0 && u.k === k).length < max) s.enqueue(e, k); };
     q('hq', 'd9', 2); q('supply', 'truck', 5); const rich = s.money > 1500 || pi > 8; if (rich) { q('factory', 'merkava', 10); q('barracks', 'spike', 6); q('barracks', 'rifle', 6); q('factory', 'roem', 3); q('dronebase', 'hermes', 2); q('airbase', 'f15', 4); q('factory', 'namer', 3); if (s.up.x === undefined) q('tech', 'ammo', 1); }
+    if (s.econ) { const c = k => s.econ.choices.find(q => q.k === k), free = k => c(k).cd <= 0 && !c(k).err; if (free('aid')) s.econCmd('aid'); if (free('bond') && s.money < 1500 && pi < plan.length) s.econCmd('bond'); if (free('repair') && s.econ.sites.some(q => q.state === 'closed')) s.econCmd('repair'); if (!slow && free('reserve')) s.econCmd('reserve');
+      if (s.t > 200) for (const p of s.mine('cport')) if (!p.q.length && s.ents.filter(u => u.team === 0 && u.k === 'patrol').length < (slow ? 2 : 4) && !s.econ.lanes.find(l => l.site.e === p)?.astern) s.enqueue(p, 'patrol'); }
     const army = s.ents.filter(u => u.team === 0 && !u.isB && u.def.w && u.kind !== 'jet' && u.kind !== 'ship');
     const goal = () => { let b = null, bd = 1e9; for (const g of s.m.goals) if (g.t === 'kill' || g.t === 'front') for (const e of s.ents) if (e.team === 1 && e.isB && (g.f ? e.front === g.f : e.k === g.k)) { const d = Math.hypot(e.x - px, e.z - pz); if (d < bd) { bd = d; b = e; } } return b; };
-    if (army.length >= 14 && !s.m.survive) { const g = goal(); if (g && !(s.botGo > s.t)) { s.botGo = s.t + 25; s.move(army, g.x, g.z, 'amove'); for (const j of s.ents) if (j.kind === 'jet' && j.st === 'park') s.attack([j], g); for (const p of ['sat', 'strike', 'cyber', 'tlam', 'b2', 'para']) if (s.powerState(p) === 0) s.power(p, g.x, g.z); if (s.powerState('abrams') === 0) s.power('abrams', 0, 0); } }
+    if (army.length >= (slow ? 18 : 14) && !s.m.survive) { const g = goal(); if (g && !(s.botGo > s.t)) { s.botGo = s.t + 25; s.move(army, g.x, g.z, 'amove'); for (const j of s.ents) if (j.kind === 'jet' && j.st === 'park') s.attack([j], g); if (!slow) for (const p of ['sat', 'strike', 'cyber', 'tlam', 'b2', 'para']) if (s.powerState(p) === 0) s.power(p, g.x, g.z); if (!slow && s.powerState('abrams') === 0) s.power('abrams', 0, 0); } }
   };
 }
 if (process.argv[1].endsWith('sim.mjs')) for (const diff of (process.argv[2] || 'easy,normal,hard').split(',')) for (const m of MISSIONS.filter(m => !process.argv[4] || process.argv[4].includes(m.id))) {

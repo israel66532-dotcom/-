@@ -32,6 +32,16 @@ export const TRAIL_KINDS = {
   debris2:     { w0: 0.07, w1: 0.8,  grow: 0.8,  life: 2.8, hot: 0.14, hotI: 1.0, hotC: [1.0, 0.6, 0.3],    op: 0.46, alb: [0.11, 0.105, 0.10], turb: 0.6, rise: 0.5,  wind: 0.9, space: 1.1 },
   frag:        { w0: 0.05, w1: 0.45, grow: 0.9,  life: 3.4, hot: 0.4,  hotI: 1.2, hotC: [1.0, 0.7, 0.4],    op: 0.3,  alb: [0.5, 0.48, 0.47],  turb: 0.6,  rise: 0.2,  wind: 1.0, space: 1.0 },
 };
+// with the library smoke strip: thin, bright only right behind the motor, then grey smoke that spreads, drifts and tears
+const LIB_KINDS = {
+  interceptor: { w0: 0.05, w1: 0.62, grow: 0.42, life: 5.5, hot: 0.2, hotI: 1.3, op: 0.56, turb: 1.1 },
+  missile:     { w0: 0.04, w1: 0.36, grow: 0.8,  life: 2.3, hot: 0.1, hotI: 1.0, op: 0.44, turb: 0.5 },
+  rocket:      { w0: 0.05, w1: 0.5,  grow: 0.6,  life: 3.2, hot: 0.14, hotI: 1.1, op: 0.52, turb: 0.7 },
+  ballistic:   { w0: 0.09, w1: 0.85, grow: 0.4,  life: 5.0, hot: 0.2, hotI: 1.2, op: 0.55, turb: 1.2 },
+  drone:       { w1: 0.22, op: 0.08 }, cruise: { w1: 0.36, hot: 0.06, life: 2.0, op: 0.2 }, jet: { w1: 0.5, hot: 0.05, life: 3.2, op: 0.16 },
+  debris:      { w0: 0.05, w1: 0.32, hot: 0.05, life: 1.2, op: 0.5 }, debris2: { w0: 0.08, w1: 0.6, hot: 0.06, life: 1.9, op: 0.5 },
+  frag:        { w0: 0.03, w1: 0.26, hot: 0.1, life: 1.8, op: 0.26 },
+};
 export const TRAIL_KIND_LIST = Object.keys(TRAIL_KINDS);
 const NK = TRAIL_KIND_LIST.length;
 
@@ -55,6 +65,7 @@ varying float vPxw;   // half width in pixels (before the minimum-width clamp)
 flat varying vec4 vK;     // life, hot life, hot intensity, opacity
 flat varying vec4 vHotC;  // exhaust tint, flame core half width
 flat varying vec4 vAlb;   // albedo, seed
+flat varying float vPer;  // length of one turn of the smoke strip
 
 vec3 drift(vec3 p, float age, float turb, float rise, float wind, float seed) {
   float a = 1.0 - exp(-age * 0.4);
@@ -109,7 +120,7 @@ void main() {
   vFog = fogFactor(-mv.z);
   vK = vec4(life, k1.x, k1.y, k1.z);
   vHotC = vec4(k2.rgb, k0.x * 1.5 + 0.02);
-  vPxw = pxw;
+  vPxw = pxw; vPer = 30.0 * k0.y;
   vAlb = vec4(k3.rgb, seed);
   flashLight(Cd, vFl, vFlDir);
 }
@@ -117,6 +128,9 @@ void main() {
 
 const FRAG = /* glsl */`
 uniform highp sampler3D uNoise;
+#ifdef FX_STRIP
+uniform sampler2D uStrip;
+#endif
 varying vec4 vU;
 varying vec3 vS;
 varying vec3 vT;
@@ -129,6 +143,7 @@ varying float vPxw;
 flat varying vec4 vK;
 flat varying vec4 vHotC;
 flat varying vec4 vAlb;
+flat varying float vPer;
 
 void main() {
   float v = vU.x, age = vU.z, w = vU.w, life = vK.x;
@@ -136,6 +151,22 @@ void main() {
   if (av >= 1.0) discard;
   float t = clamp(age / life, 0.0, 1.0);
   float seed = vAlb.w;
+#ifdef FX_STRIP
+  // library smoke laid along the trail: a dense rope at first, torn wisps later
+  vec2 st = vec2(vU.y / vPer + seed * 7.0, 0.5 + 0.5 * v * (seed > 0.5 ? 1.0 : -1.0));
+  vec4 sm = texture(uStrip, st);
+  float old = smoothstep(0.12, 0.7, t);
+  float ds = mix(sm.r, sm.b, old);
+  float b = mix(sm.g, sm.a, old) * 1.05;
+  float young = 1.0 - smoothstep(0.0, 0.55, age);
+  float e = av;
+  ds = max(ds, young * (1.0 - av * av) * 0.8);
+  float thick = sqrt(1.0 - e * e);
+  float d = smoothstep(0.35 * t, 0.35 * t + 0.75, ds);
+  vec2 g = vec2(0.0);
+  vec4 n1 = vec4(0.5, 0.5, 0.5, sm.r);
+  float fade = pow(1.0 - t, 1.5);
+#else
   // noise that sticks to the smoke: arc length along the trail, physical width across it
   float f = 0.15 / sqrt(max(w, 0.12));
   vec3 nc = vec3(vU.y * f * 0.62, v * w * f, seed * 9.0 + age * 0.05);
@@ -157,6 +188,7 @@ void main() {
   float er = 0.86 * t * sqrt(t);
   float d = smoothstep(er, er + 0.4, body);
   float fade = 1.0 - smoothstep(0.5, 1.0, t);
+#endif
   float fadeIn = smoothstep(0.0, 0.05, age);
 
   vec3 S = normalize(vS), T = normalize(vT);
@@ -212,7 +244,7 @@ class TrailHandle {
 const NULL_HANDLE = { add() {}, end() {} };
 
 export class Ribbons {
-  constructor(tier, common, renderOrder) {
+  constructor(tier, common, renderOrder, strip) {
     const T = this.maxTrails = tier.trails, S = tier.seg, live = this.live = T * 2, n = live + S;
     this.array = new Float32Array(n * STRIDE);
     const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
@@ -236,7 +268,7 @@ export class Ribbons {
     const k0 = [], k1 = [], k2 = [], k3 = [];
     this.spacing = new Float32Array(NK); this.kindLife = new Float32Array(NK);
     TRAIL_KIND_LIST.forEach((name, i) => {
-      const k = TRAIL_KINDS[name], life = k.life * tier.life;
+      const k = strip && LIB_KINDS[name] ? { ...TRAIL_KINDS[name], ...LIB_KINDS[name] } : TRAIL_KINDS[name], life = k.life * tier.life;
       k0.push(new THREE.Vector4(k.w0, k.w1, k.grow, life));
       k1.push(new THREE.Vector4(k.hot, k.hotI, k.op, k.turb));
       k2.push(new THREE.Vector4(k.hotC[0], k.hotC[1], k.hotC[2], k.rise));
@@ -246,7 +278,7 @@ export class Ribbons {
     this.uRingC = { value: 0 };
     this.mat = new THREE.ShaderMaterial({
       uniforms: { ...common, uK0: { value: k0 }, uK1: { value: k1 }, uK2: { value: k2 }, uK3: { value: k3 }, uRingS: { value: live }, uRingN: { value: S }, uRingC: this.uRingC },
-      defines: { NFL: tier.nfl, NK, ...(tier.detail ? { FX_DETAIL: 1 } : {}) },
+      defines: { NFL: tier.nfl, NK, ...(tier.detail ? { FX_DETAIL: 1 } : {}), ...(strip ? { FX_STRIP: 1 } : {}) },
       vertexShader: GLSL_COMMON + GLSL_VERT + VERT,
       fragmentShader: GLSL_COMMON + FRAG,
       transparent: true, premultipliedAlpha: true, blending: THREE.NormalBlending, depthWrite: false, depthTest: true, side: THREE.DoubleSide,

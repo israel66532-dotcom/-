@@ -13,6 +13,7 @@ export class Batches {
     if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0, b.n * 16)); m.instanceColor.array.set(old.instanceColor.array.subarray(0, b.n * 3)); this.root.remove(old); old.dispose(); }
     b.mesh = m; b.cap = cap; b.M = m.instanceMatrix.array; b.C = m.instanceColor.array; this.root.add(m);
   }
+  drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); this.root.remove(b.mesh); b.mesh.dispose(); }
   begin() { for (const b of this.list) b.n = 0; }
   /** add one instance: world matrix (Matrix4) and colour multiplier (r, g, b in linear space) */
   push(b, matrix, r, g, bl) {

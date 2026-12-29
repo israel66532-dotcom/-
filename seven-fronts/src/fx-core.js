@@ -224,6 +224,7 @@ export function makeCommonUniforms(nfl) {
     uFlC: { value: flC },
     uPx: { value: 900 },
     uGain: { value: 1 },        // global emissive gain (fx.config.emissive)
+    uBookA: { value: null }, uBookB: { value: null }, uStrip: { value: null },   // library sequences (fx-books.js), when loaded
     uRamp: { value: null },     // incandescence table for the view transform in use (fx-view.js)
     uView: { value: new THREE.Vector4(1, 1, 1, 0) },   // x: chroma expansion of coloured emitters, y: emitter gain (1 / exposure), z: albedo of dust (wet ground is dark)
   };

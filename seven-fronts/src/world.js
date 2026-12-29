@@ -2,17 +2,19 @@
 // createWorld(renderer, mission, quality) -> the object described in CONTRACT.md. Everything is procedural and seeded.
 import * as THREE from 'three';
 import * as MODELS from './models.js';
-import { generateTerrain, MAP, NAV, CELL, EXT, HN } from './world-terrain.js';
+import { generateTerrain, CELL, EXT } from './world-terrain.js';
 import { envFor } from './world-env.js';
+import { tintBytes } from './world-geo.js';
+import SAT from '../assets/map/sat.webp';
 import { makeNoiseTexture, patchMaterial } from './world-glsl.js';
 import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
+import { PROPS } from './world-props.js';
 import { createSky } from './world-sky.js';
 import { createPost } from './world-post.js';
 import { createDetailTextures } from './world-detail.js';
 
-const NN = NAV * NAV;
 // What each tier pays for. Estimates only (see the hand-over notes): low targets integrated GPUs, med/high a mid-range card at 1440p.
 const TIERS = {
   low: { grid: 2, outer: [[104, 8]], shadow: 1024, msaa: 0, bloom: 0, ao: 0, decor: 0.3, decorShadow: false, rockShadow: false, aniso: 2, bump: 0.7, detail: 0.6, detailTex: 0 },
@@ -23,12 +25,70 @@ const TIERS = {
 const now = () => performance.now();
 const C3 = (a) => new THREE.Color(a[0], a[1], a[2]);
 
+// Country map: the colours of the real land (satellite picture, see public/CREDITS.txt) under the scanned ground layers. The scans keep
+// their grain; roads, trodden ground and snow keep their own colour. A small copy is there at once, the full picture follows.
+function tintGround(mat, keep, aniso) {
+  const src = tintBytes(), n = Math.round(Math.sqrt(src.length / 3)), px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { px[i * 4] = src[i * 3]; px[i * 4 + 1] = src[i * 3 + 1]; px[i * 4 + 2] = src[i * 3 + 2]; px[i * 4 + 3] = 255; }
+  const setup = (t) => { t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, aniso); t.flipY = false; t.needsUpdate = true; return keep(t); };
+  const uni = { value: setup(new THREE.DataTexture(px, n, n, THREE.RGBAFormat, THREE.UnsignedByteType)) }, base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    base(sh, r); const A = 'col += C[ i ] * d * b; wSum += b;', B = '// --- overlays that sit on top of the blended ground', D = 'vec3 col = vec3( 0.0 ); float wSum = 0.0,'; let f = sh.fragmentShader;
+    if (!f.includes(A) || !f.includes(B) || !f.includes(D)) { console.warn('world: ground shader changed, satellite tint left out'); return; }
+    sh.uniforms.wSatTex = uni;
+    f = f.replace(D, 'vec3 wFlat = vec3( 0.0 ); float wOwn = 0.0; ' + D).replace(A, A + ' wFlat += C[ i ] * b; if ( i == 6 || i == 7 ) wOwn += b; else if ( i == 9 ) wOwn += b * 0.45; else if ( i == 0 ) wOwn += b * 0.25;');
+    f = f.replace(B, `{ vec3 sat = texture2D( wSatTex, ( wxz * ( 240.0 / wGrid.w ) + 52.0 ) / 344.0 ).rgb; vec3 fl = max( wFlat / wSum, vec3( 0.004 ) );
+	vec3 grain = clamp( col / fl, 0.0, 2.5 ); float lf = dot( fl, vec3( 0.2126, 0.7152, 0.0722 ) ), ls = dot( sat, vec3( 0.2126, 0.7152, 0.0722 ) );
+	col = mix( col, sat * mix( 1.0, lf / max( ls, 0.01 ), 0.3 ) * grain, 0.82 * ( 1.0 - wOwn / wSum ) ); }
+	` + B);
+    sh.fragmentShader = 'uniform sampler2D wSatTex;\n' + f;
+  };
+  mat.customProgramCacheKey = () => key + ':sat';
+  if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { const old = uni.value; uni.value = setup(new THREE.Texture(im)); old.dispose(); }; im.src = SAT; }
+}
+
+// Background buildings of the towns (T.props['bg_*'], placed by world-features.js): library models from models.js buildProp(), one instanced
+// draw per model and 120 u region. A name the library does not have yet is stood in for by a plain generated house of the same size.
+const BG_SIZE = { bg_house_a: [6, 3.3, 6], bg_house_b: [7, 3.5, 6], bg_house_c: [6, 5.6, 7], bg_house_d: [7, 5.8, 7], bg_apt_a: [8, 8.5, 7], bg_apt_b: [10, 10.5, 7], bg_apt_c: [7, 12, 7], bg_shop_a: [8, 4, 6], bg_shop_b: [10, 6.5, 7], bg_shed_a: [8, 3.5, 6] };
+function createTownBuildings(T, tier, decor, unitMat, propMat) {
+  const own = [], P = 13, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), box = new THREE.Box3();
+  for (const name in T.props || {}) {
+    const size = BG_SIZE[name], a = T.props[name]; if (!size || !a.length) continue;
+    let geo = null, mat = unitMat; const k = [1, 1, 1];
+    try { geo = MODELS.buildProp ? MODELS.buildProp(name) : null; } catch (e) { geo = null; }
+    if (!geo) { geo = PROPS[size[1] > 6 ? 'block' : 'villa'](T.seed + size[0] * 7 + size[2]); own.push(geo); mat = propMat; box.setFromBufferAttribute(geo.attributes.position); k[0] = size[0] / (box.max.x - box.min.x); k[1] = size[1] / box.max.y; k[2] = size[2] / (box.max.z - box.min.z); }
+    const reg = new Map(); for (let i = 0; i < a.length; i += P) { if (a[i + 11] > tier.decor) continue; const r = Math.floor(a[i + 2] / 120) * 16 + Math.floor(a[i] / 120); if (!reg.has(r)) reg.set(r, []); reg.get(r).push(i); }
+    for (const list of reg.values()) {
+      const n = list.length, mesh = new THREE.InstancedMesh(geo, mat, n), ix = new Float32Array(n), iz = new Float32Array(n), ifl = new Uint8Array(n), ibr = new Float32Array(n), bb = new THREE.Box3();
+      list.forEach((i, j) => { p.set(a[i], a[i + 1], a[i + 2]); q.setFromAxisAngle(up, a[i + 3]); sc.set(a[i + 4] * k[0], a[i + 5] * k[1], a[i + 6] * k[2]); m4.compose(p, q, sc); mesh.setMatrixAt(j, m4); mesh.setColorAt(j, col.setRGB(a[i + 8], a[i + 9], a[i + 10])); ix[j] = p.x; iz[j] = p.z; bb.expandByPoint(p); });
+      mesh.name = 'town-' + name; mesh.castShadow = tier.decorShadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, ibr, big: true };
+      bb.min.addScalar(-6); bb.max.addScalar(6); bb.max.y += 8; mesh.boundingBox = bb; mesh.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+      decor.group.add(mesh); decor.meshes.push(mesh);
+    }
+  }
+  return { dispose() { for (const g of own) g.dispose(); } };
+}
+
+// The road network for traffic: centre lines as drawn, points about two units apart, all on the ground (heightAt). A road that ends at another
+// one ends exactly on a point of that road, which can be an inner point. Airstrips are left out; kind 'patrol' is the army track along a border.
+function roadNet(roads) {
+  const keep = new Map(); roads.forEach((r) => { for (const e of [r.a, r.b]) if (e && e.junction) { const [q, i] = e.junction; if (!keep.has(q)) keep.set(q, new Set()); keep.get(q).add(i); } });
+  const out = [];
+  roads.forEach((r, q) => {
+    if (r.strip) return; const n = r.pts.length >> 1, pts = [];
+    for (let i = 0; i < n; i++) if (i === 0 || i === n - 1 || (i & 1) === 0 || (keep.has(q) && keep.get(q).has(i))) pts.push([r.pts[i * 2], r.pts[i * 2 + 1]]);
+    out.push({ pts, w: r.type === 2 && !r.street ? 4.5 : r.hw * 2, kind: r.patrol ? 'patrol' : r.street ? 'street' : r.type === 2 ? 'highway' : 'road' });
+  });
+  return out;
+}
+
 export function createWorld(renderer, mission, quality = 'high', debugOpts = null) {
   const t0 = now();
   const tier = Object.assign({}, TIERS[quality] || TIERS.high, debugOpts || {});
+  if (mission.size > 300) { tier.grid = Math.max(1, tier.grid); tier.outer = tier.grid > 1 ? [[104, 8]] : [[40, 2], [64, 4]]; }      // (heights are one unit apart there)
   const env = envFor(mission);
   const T = generateTerrain(mission, env.sunDir);
   const tGen = now() - t0;
+  const MAP = T.size, NAV = T.nav, HN = T.hn, CN = T.cn, WN = T.wn, HS = T.hs, NN = NAV * NAV, MID = MAP / 2;
   const look = env.look;
   const maxAniso = Math.min(tier.aniso, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
   const disposables = [];
@@ -53,14 +113,14 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     t.needsUpdate = true; return keep(t);
   };
   const nrmTex = dataTex(T.nrm, HN, HN, THREE.RGBAFormat, { mip: true, aniso: true });
-  const zoneTex = dataTex(T.zone, 225, 225, THREE.RGBAFormat);
-  const zone2Tex = dataTex(T.zone2, 225, 225, THREE.RGBAFormat);
-  const roadTex = dataTex(T.roadTex, 641, 641, THREE.RGBAFormat);
-  const roadDirTex = dataTex(T.roadDir, 641, 641, THREE.RGFormat);
+  const zoneTex = dataTex(T.zone, CN, CN, THREE.RGBAFormat);
+  const zone2Tex = dataTex(T.zone2, CN, CN, THREE.RGBAFormat);
+  const roadTex = dataTex(T.roadTex, WN, WN, THREE.RGBAFormat);
+  const roadDirTex = dataTex(T.roadDir, WN, WN, THREE.RGFormat);
   const hashTex = dataTex(T.hashTab, 256, 1, THREE.RedFormat, { nearest: true });
-  const markTex = T.markTex ? dataTex(T.markTex, 641, 641, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
-  const regionTex = T.regionTex ? dataTex(T.regionTex, 225, 225, THREE.RGBAFormat) : null, region2Tex = T.region2Tex ? dataTex(T.region2Tex, 225, 225, THREE.RGBAFormat) : null;   // country map only
-  const lampTex = T.lampTex ? dataTex(T.lampTex, 321, 321, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const markTex = T.markTex ? dataTex(T.markTex, WN, WN, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const regionTex = T.regionTex ? dataTex(T.regionTex, CN, CN, THREE.RGBAFormat) : null, region2Tex = T.region2Tex ? dataTex(T.region2Tex, CN, CN, THREE.RGBAFormat) : null;   // country map only
+  const lampTex = T.lampTex ? dataTex(T.lampTex, T.ln, T.ln, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   const nightK = env.time === 'night' ? 1 : env.time === 'dusk' ? 0.5 : 0;
   const noiseTex = keep(makeNoiseTexture(T.seed)); noiseTex.anisotropy = maxAniso;
   const fogData = new Uint8Array(NN * 2);
@@ -72,6 +132,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const windDir = new THREE.Vector2(Math.cos(T.windAng), Math.sin(T.windAng));
   const sand = env.weather === 'sand', rain = env.weather === 'rain';
   const U = {
+    wGrid: { value: new THREE.Vector4(1 / HN, 1 / CN, 1 / WN, MAP) },      // texel sizes of the height, zone and road textures, map size
     wHeightTex: { value: heightTex }, wFogTex: { value: fogTex }, wNoiseTex: { value: noiseTex },
     wTimeV: { value: new THREE.Vector4(0, env.wet, 0, 1) },
     wSunDir: { value: sunDir },
@@ -93,7 +154,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   scene.fog.color.setRGB(env.haze[0], env.haze[1], env.haze[2]);
   const sun = new THREE.DirectionalLight(0xffffff, env.sunI); sun.color.setRGB(env.sun[0], env.sun[1], env.sun[2]); sun.name = 'sun';
   sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.radius = quality === 'low' ? 1.6 : 2.2; sun.shadow.intensity = env.shadowI;
-  sun.position.copy(sunDir).multiplyScalar(260).add(new THREE.Vector3(120, 0, 120)); sun.target.position.set(120, 0, 120);
+  sun.position.copy(sunDir).multiplyScalar(260).add(new THREE.Vector3(MID, 0, MID)); sun.target.position.set(MID, 0, MID);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, env.hemiI); hemi.color.setRGB(env.hemiSky[0], env.hemiSky[1], env.hemiSky[2]); hemi.groundColor.setRGB(env.hemiGround[0], env.hemiGround[1], env.hemiGround[2]); hemi.name = 'sky-light';
   scene.add(sun, sun.target, hemi);
   const baseSunI = env.sunI, baseHemiI = env.hemiI;
@@ -111,7 +172,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wCrops: { value: look.crops.map(C3) },
     wFarmA: { value: new THREE.Vector4(T.parcel.ox, T.parcel.oz, T.parcel.cos, T.parcel.sin) },
     wFarmB: { value: new THREE.Vector4(T.parcel.rowH, T.parcel.wMin, T.parcel.wMax, T.parcel.salt) },
-    wTerrP: { value: new THREE.Vector4(look.snow < 50 ? T.hills * look.snow + 2.5 : 1e4, look.strata, T.hills, T.sea ? 1 : 0) },
+    wTerrP: { value: new THREE.Vector4(T.geo ? T.geo.snowY(T.hills) : look.snow < 50 ? T.hills * look.snow + 2.5 : 1e4, look.strata, T.hills, T.sea ? 1 : 0) },
     wTerrQ: { value: new THREE.Vector4(T.B.asphalt ? 1 : 0, tier.decorShadow ? 0.22 : 0.42, tier.bump, 0) },
     wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
     wSkyRef: { value: new THREE.Color() },
@@ -124,6 +185,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   if (tier.detailTex > 0) { try { detail = keep(createDetailTextures(renderer, tier.detailTex, maxAniso)); } catch (e) { console.warn('world: detail textures unavailable', e); detail = null; } }
   if (detail) { TU.wDetA = { value: detail.texA }; TU.wDetN = { value: detail.texN }; }
   const terrainMat = keep(createTerrainMaterial(U, TU, !!detail));
+  if (T.geo) tintGround(terrainMat, keep, maxAniso);
   const terrain = keep(buildTerrainMeshes(T, tier, terrainMat)); scene.add(terrain.group);
 
   // ---------------------------------------------------------------- water
@@ -146,6 +208,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const makeUnitMat = (opts) => umats.make(opts || {});
   const decorMats = { decor: umats.make({}, 'decor'), rock: umats.make({}, 'rock'), depthWind: umats.makeDepth(), prop: umats.make({}, 'prop'), prophug: umats.make({}, 'prophug'), depthHug: umats.makeDepth(true) };
   const decor = keep(createDecor(T, tier, decorMats, look, MODELS.DECOR)); scene.add(decor.group);
+  if (T.geo) keep(createTownBuildings(T, tier, decor, unitMat, decorMats.prop));
 
   // ---------------------------------------------------------------- canal water (irrigation canal ribbon + pool)
   let canal = null;
@@ -205,14 +268,14 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   // ---------------------------------------------------------------- minimap
   let minimap = null;
   if (typeof document !== 'undefined') {
-    minimap = document.createElement('canvas'); minimap.width = minimap.height = MAP;
-    const ctx = minimap.getContext('2d'); const img = ctx.createImageData(MAP, MAP); img.data.set(T.minimap); ctx.putImageData(img, 0, 0);
+    minimap = document.createElement('canvas'); minimap.width = minimap.height = T.mm;
+    const ctx = minimap.getContext('2d'); const img = ctx.createImageData(T.mm, T.mm); img.data.set(T.minimap); ctx.putImageData(img, 0, 0);
   }
 
   // ---------------------------------------------------------------- height queries
   const H = T.H;
   function heightAt(x, z) {
-    let fx = (x + EXT) * 2, fz = (z + EXT) * 2;
+    let fx = (x + EXT) / HS, fz = (z + EXT) / HS;
     if (fx < 0) fx = 0; else if (fx > HN - 1.001) fx = HN - 1.001;
     if (fz < 0) fz = 0; else if (fz > HN - 1.001) fz = HN - 1.001;
     const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, i = iz * HN + ix;
@@ -246,16 +309,16 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   function fitShadow(camera, focus) {
     const gy = focus ? focus.y : 0;
     camera.updateMatrixWorld();
-    let n = 0; ctr.set(0, 0, 0);
+    let n = 0; ctr.set(0, 0, 0); const ctr0 = focus || v2.set(camera.position.x, gy, camera.position.z);
     for (let i = 0; i < 4; i++) {
       v0.set(NDC[i][0], NDC[i][1], 0.5).unproject(camera).sub(camera.position).normalize();
       let t = v0.y < -1e-3 ? (gy - camera.position.y) / v0.y : 1e9;
-      const cap = 190; if (t > cap || t < 0) t = cap;
+      const cap = Math.max(190, 1.9 * camera.position.distanceTo(ctr0)); if (t > cap || t < 0) t = cap;
       hits[i].copy(camera.position).addScaledVector(v0, t); ctr.add(hits[i]); n++;
     }
     ctr.multiplyScalar(1 / n);
     let R = 8; for (let i = 0; i < 4; i++) { v1.copy(hits[i]).sub(ctr); v1.y = 0; R = Math.max(R, v1.length()); }
-    R = Math.min(170, R + 5);
+    R = Math.min(Math.max(170, 1.1 * camera.position.y), R + 5); const far = Math.max(300, R + 130);
     R = Math.pow(2, Math.ceil(Math.log2(R) * 4) / 4);                  // quantised: resolution only changes in steps while zooming
     // height range of the ground in view
     let lo = 1e9, hi = -1e9;
@@ -266,12 +329,12 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     const S = tier.shadow, tx = 2 * halfW / S, ty = 2 * halfH / S;
     const cx = Math.round(ctr.dot(lightX) / tx) * tx, cy = Math.round(ctr.dot(lightY) / ty) * ty, cz = ctr.dot(sunDir);
     v2.set(0, 0, 0).addScaledVector(lightX, cx).addScaledVector(lightY, cy).addScaledVector(sunDir, cz);
-    sun.target.position.copy(v2); sun.position.copy(v2).addScaledVector(sunDir, 300);
+    sun.target.position.copy(v2); sun.position.copy(v2).addScaledVector(sunDir, far);
     sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
     const cam = sun.shadow.camera;
-    if (cam.right !== halfW || cam.top !== halfH) { cam.left = -halfW; cam.right = halfW; cam.top = halfH; cam.bottom = -halfH; cam.near = 1; cam.far = 620; cam.updateProjectionMatrix(); }
+    if (cam.right !== halfW || cam.top !== halfH || cam.far !== far * 2 + 20) { cam.left = -halfW; cam.right = halfW; cam.top = halfH; cam.bottom = -halfH; cam.near = 1; cam.far = far * 2 + 20; cam.updateProjectionMatrix(); }
     const texel = Math.max(tx, ty);
-    sun.shadow.normalBias = texel * 1.4; sun.shadow.bias = -texel * 0.9 / 619;
+    sun.shadow.normalBias = texel * 1.4; sun.shadow.bias = -texel * 0.9 / (far * 2 + 19);
     shadowR = R;
   }
 
@@ -302,7 +365,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     stepFog(dt); stepWeather(dt, t);
     WU.wSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); WU.wSkyCol.value.copy(hemi.color).multiplyScalar(hemi.intensity);
     TU.wSkyRef.value.copy(WU.wSkyCol.value);
-    if (camera) fitShadow(camera, focus);
+    if (camera) { fitShadow(camera, focus); if (decor.update) decor.update(camera); }
   }
   function render(camera) {
     sky.uniforms.wSkyP.value.w = lastTime;
@@ -322,7 +385,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   const api = {
     scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
-    unitMat, makeUnitMat, setFog, minimap, update, render, resize, clearDecor, dispose,
+    unitMat, makeUnitMat, setFog, minimap, update, render, resize, clearDecor, dispose, size: MAP, roads: roadNet(T.roads),
     onLightning: null, get flash() { return flash; },
     env, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },

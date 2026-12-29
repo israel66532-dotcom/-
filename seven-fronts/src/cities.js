@@ -1,0 +1,53 @@
+// City layout of the country map: one deterministic function. The sim puts the buildings on the lots, the world paves the same streets
+// and the traffic uses them. cityPlan(mission, i) -> { n, x, z, r, streets: [{ pts: [[x, z], ...], w }], lots: [{ k, x, z, rot }], open: [{ x, z, r }] },
+// or null when the mission has no planned cities. rot = heading in radians, any angle: the front (+Z) of a building looks at its street.
+// A city grows along a bent avenue: two streets follow it at a distance, skewed cross streets tie them together, buildings line the
+// streets from the middle outwards. No lot touches a street or another lot, and nothing stands in the sea. `open` are squares kept free.
+import { BLDS } from './data.js';
+const rng = s => () => { let t = s = s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const CORE = ['capt2', 'coffice', 'capt0', 'cshop', 'capt1', 'coffice', 'capt0'], MID = ['capt0', 'house2', 'cshop', 'capt1', 'house1', 'house2'], EDGE = ['house0', 'cstone', 'house3', 'house1', 'house0', 'house3', 'cstone'];
+const cache = new WeakMap(), hyp = Math.hypot, r1 = v => Math.round(v * 100) / 100;
+export function cityPlan(mission, i) {
+  const c = mission.cities && mission.cities[i]; if (!c) return null;
+  let l = cache.get(mission); if (!l) cache.set(mission, l = []); return l[i] ||= plan(mission, c, i);
+}
+export const cityPlans = m => (m.cities || []).map((_, i) => cityPlan(m, i));
+const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)); return hyp(x - a[0] - dx * t, z - a[1] - dz * t); };
+const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+// corners of a rotated rectangle, and the separating-axis test of two of them
+const box = (x, z, w, d, rot, g = 0) => { const c = Math.cos(rot), s = Math.sin(rot), W = w / 2 + g, D = d / 2 + g; return [[-W, -D], [W, -D], [W, D], [-W, D]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]); };
+const apart = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 2; i++) { const nx = P[i + 1][1] - P[i][1], nz = P[i][0] - P[i + 1][0]; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const q of A) { const v = q[0] * nx + q[1] * nz; a0 = Math.min(a0, v); a1 = Math.max(a1, v); } for (const q of B) { const v = q[0] * nx + q[1] * nz; b0 = Math.min(b0, v); b1 = Math.max(b1, v); } if (a1 < b0 || b1 < a0) return true; } return false; };
+function plan(m, city, i) {
+  const { n, x, z, lots: want = 25, axis = 0, len: L = 40, deep: V = 24 } = city, R = rng(m.seed * 131 + i * 977 + 5), j = a => (R() - .5) * 2 * a, a = axis * Math.PI / 180, ux = Math.sin(a), uz = Math.cos(a);
+  // len: half length of the avenue; deep: distance of the two side streets (17: one row of buildings between them, 24: two)
+  // local frame: s along the avenue (axis: degrees from south towards east), t across it; the whole town bends with the avenue
+  const bend = (R() < .5 ? -1 : 1) * (3 + R() * 4), wave = j(2.5), curve = s => bend * (1 - (s / L) ** 2 * 1.6) + wave * Math.sin(s / 17), P = (s, t) => [r1(x + ux * s + uz * (t + curve(s))), r1(z + uz * s - ux * (t + curve(s)))];
+  const g = m.geo, far = -m.size, sea = g ? [[g.coast[0][0], far], ...g.coast, [far, g.coast[g.coast.length - 1][1]], [far, far]] : null;
+  const dry = (X, Z, d) => { if (sea && (inside(sea, X, Z) || g.coast.some((p, k) => k && segD(X, Z, g.coast[k - 1], p) < d))) return false; return !g || ![g.deadSea, g.kinneret, g.redSea].some(w => inside(w, X, Z)); };
+  const streets = [], add = (w, q) => { let run = []; const cut = () => { if (run.length > 1) streets.push({ w, pts: run }); run = []; }; for (const p of q) dry(p[0], p[1], 5) ? run.push(p) : cut(); cut(); };
+  const along = (t0, s0, s1, w, k) => { const q = []; for (let s = s0; s < s1 + 4; s += 8) q.push(P(Math.min(s, s1), t0 + Math.sin(s / 21 + k) * 1.6)); add(w, q); };
+  const e = L + 5; along(0, -e, e, 8, 0); along(-V + j(1.5), -e + 6 + R() * 8, e - 6 - R() * 8, 6, 1); along(V + j(1.5), -e + 6 + R() * 8, e - 6 - R() * 8, 6, 2);
+  const nc = L > 37 ? 4 : 3, step = 2 * (L - 9) / (nc - 1); for (let c = 0; c < nc; c++) { const s = -L + 9 + c * step + j(3), sk = j(4), q = []; for (let t = -V - 10; t <= V + 10.1; t += (V + 10) / 4) q.push(P(s + sk * t / V, t)); add(c === 1 ? 8 : 6, q); }
+  const S = (m.econ || []).filter(q => hyp(q.x - x, q.z - z) < 90).map(q => { const [w, d] = BLDS[q.k].s; return box(q.x, q.z, w, d, q.h || 0, 2.5); });
+  // the square: a free place beside the avenue near the middle
+  const sq = P((nc === 3 ? step / 2 : 0) - 2, 11.5), open = [{ x: sq[0], z: sq[1], r: 6 }];
+  // walk along both sides (a second time with small houses for the gaps) of every street, avenue first, and set building beside building; the outermost go until the count fits
+  const lots = [], done = [], cross = (A, w) => streets.some(q => q.pts.some((b, k) => { if (!k) return false; const p = q.pts[k - 1], l = hyp(b[0] - p[0], b[1] - p[1]) || 1; return !apart(A, box((p[0] + b[0]) / 2, (p[1] + b[1]) / 2, q.w, l + .5, Math.atan2(b[0] - p[0], b[1] - p[1]))); }));
+  let school = 0, work = 0;
+  for (const fill of [0, 1]) for (const st of streets) for (const sd of [-1, 1]) {
+    if (fill && lots.length >= want) break;
+    let left = R() * 3, k = null; for (let q = 1; q < st.pts.length; q++) {
+      const p = st.pts[q - 1], b = st.pts[q], l = hyp(b[0] - p[0], b[1] - p[1]), dx = (b[0] - p[0]) / l, dz = (b[1] - p[1]) / l, nx = -dz * sd, nz = dx * sd;
+      for (; left < l; left += 1) {
+        const X0 = p[0] + dx * left, Z0 = p[1] + dz * left, o = hyp(((X0 - x) * ux + (Z0 - z) * uz) * .75, (X0 - x) * uz - (Z0 - z) * ux) / L; if (!k) { const K = o < .42 ? CORE : o < .72 ? MID : EDGE; k = fill ? EDGE[R() * EDGE.length | 0] : !school && o > .3 && R() < .3 ? 'cschool' : work < 2 && o > .6 && R() < .2 ? 'cwork' : K[R() * K.length | 0]; }
+        const [w, d] = BLDS[k].s, off = st.w / 2 + d / 2 + .7 + R() * (fill ? 2.4 : .6), X = r1(X0 + nx * off), Z = r1(Z0 + nz * off), rot = r1(Math.atan2(-nx, -nz)), B = box(X, Z, w, d, rot, .45);
+        if (!dry(X, Z, 6.5) || open.some(c => hyp(c.x - X, c.z - Z) < c.r + hyp(w, d) / 2 - 1) || S.some(c => !apart(B, c)) || done.some(c => !apart(B, c)) || cross(box(X, Z, w, d, rot, .25))) continue;
+        if (k === 'cschool') school = 1; if (k === 'cwork') work++; done.push(B); lots.push({ k, x: X, z: Z, rot, o }); k = null; left += w - 1 + (R() < .25 ? 3 : 0);
+      }
+      left -= l;
+    }
+  }
+  while (lots.length > want) { let b = 0; for (let q = 1; q < lots.length; q++) if (lots[q].k !== 'cschool' && lots[q].o > lots[b].o) b = q; lots.splice(b, 1); }
+  for (const l of lots) delete l.o;
+  return { n, x, z, r: L + 8, streets, lots, open };
+}

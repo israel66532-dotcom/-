@@ -136,11 +136,15 @@ function merge(geo, stamps, aox, textured) {
 }
 
 const ATTRS = ['position', 'normal', 'color', 'glow', 'surf', 'uv'];
+const stateNow = () => (bextTextured() ? 't' : 'p') + lodNow();
 function refreshLive() {
+  const st = stateNow();
   for (const e of LIVE) {
+    if (e.st === st) continue;                                 // already built for this state
     let f = null;
     try { f = e.make(); } catch (err) { f = null; }
     if (!f) continue;
+    e.st = st;
     e.out.nodes.forEach((n, i) => {
       const s = f.nodes[i]; if (!s) return;
       n.geo.dispose();                                         // frees the buffers of the attributes it carried
@@ -155,7 +159,7 @@ export function buildExt(key, pal, budget) {
   if (!bextReady() || !BX[key]) return null;
   let out = null;
   try { out = assemble(key, pal, budget); } catch (e) { if (typeof console !== 'undefined') console.warn('models-bext: ' + key + ' falls back to the procedural model (' + e.message + ')'); return null; }
-  LIVE.push({ out, make: () => assemble(key, pal, budget) });
+  LIVE.push({ out, st: stateNow(), make: () => assemble(key, pal, budget) });
   return out;
 }
 
@@ -172,7 +176,7 @@ export function buildProp(name, o = {}) {
     return { nodes: [{ name: 'hull', pos: [0, 0, 0], geo: merge(geo, stamps, null, bextTextured()) }] };
   };
   let out = null; try { out = make(); } catch (e) { return null; }
-  LIVE.push({ out, make });
+  LIVE.push({ out, st: stateNow(), make });
   return out.nodes[0].geo;
 }
 export const PROP_KEYS = () => Object.keys(PROPS);

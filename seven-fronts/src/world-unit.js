@@ -41,7 +41,8 @@ const VERT_BEGIN = /* glsl */`
 // props that follow the ground (walls, fences, pipes): every vertex is lifted by the terrain height difference to the instance origin
 const HUG_PARS = /* glsl */`
 uniform sampler2D wHeightTex;
-#define W_UVH(xz) ( ( (xz) + 104.0 ) * ( 2.0 / 897.0 ) + 0.5 / 897.0 )
+uniform vec4 wGrid;
+#define W_UVH(xz) ( ( (xz) + 104.0 ) * ( ( 1.0 - wGrid.x ) / ( wGrid.w + 208.0 ) ) + 0.5 * wGrid.x )
 `;
 const HUG_HOOK = /* glsl */`
 #ifdef USE_INSTANCING
@@ -84,13 +85,15 @@ uniform vec4 wRockInv;              // 1 / mean colour, 1 / mean luminance
 #endif
 float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 #ifdef W_LIT
+uniform vec4 wLitP;             // share of dark rooms, tube light instead of bulbs, brightness, windows painted on the walls
 // rooms are cells of world space: dark, or lit at their own strength, most by a warm bulb, some by a white tube, a few by a screen
 vec3 wRoomLight( vec3 p ) {
 	float r = wH3( floor( p * vec3( 0.55, 0.42, 0.55 ) + vec3( 0.37, 0.11, 0.59 ) ) );
-	float t = max( r - 0.44, 0.0 ) * ( 1.0 / 0.56 );
+	float t = max( r - wLitP.x, 0.0 ) / ( 1.0 - wLitP.x );
 	vec3 c = mix( vec3( 1.0, 0.55, 0.20 ), vec3( 1.0, 0.80, 0.52 ), fract( t * 13.0 ) );
-	c = mix( c, vec3( 0.50, 0.66, 1.0 ) * 0.6, step( 0.9, t ) );
-	return c * ( step( 0.0001, t ) * ( 0.5 + 0.6 * fract( t * 7.0 ) ) );
+	c = mix( c, mix( vec3( 0.60, 0.82, 1.0 ), vec3( 0.88, 0.97, 1.0 ), fract( t * 13.0 ) ), wLitP.y );
+	c = mix( c, vec3( 0.50, 0.66, 1.0 ) * 0.6, step( 0.93, t ) );
+	return c * ( wLitP.z * step( 0.0001, t ) * ( 0.5 + 0.6 * fract( t * 7.0 ) ) );
 }
 #endif
 float wN3( vec3 x ) {
@@ -173,6 +176,9 @@ const FRAG_COLOR = /* glsl */`
 		{
 			// window glass in a library texture: mirror-smooth and bluish. Rooms (cells of world space) have the light on or off.
 			float wGl = ( 1.0 - smoothstep( 0.03, 0.1, bN.r ) ) * smoothstep( 0.0, 0.04, bA.b - bA.r ) * step( oan.y, 0.6 );
+			// scanned houses have their panes in the picture only: dark and bluish, where stains and soot are brown
+			float wGp = wLitP.w * step( oan.y, 0.5 ) * ( 1.0 - smoothstep( 0.09, 0.15, bA.g ) ) * smoothstep( 1.0, 1.16, bA.b / max( bA.r, 0.004 ) );
+			wGl = max( wGl, wGp );
 			wLitC = wRoomLight( vWPos ) * ( wGl * clamp( 0.45 + 1.6 * dot( bA.rgb, vec3( 0.3333 ) ), 0.6, 1.15 ) );
 		}
 #endif
@@ -317,7 +323,7 @@ const FRAG_AFTER = /* glsl */`
 	reflectedLight.directDiffuse *= wKeyP.x; reflectedLight.directSpecular *= wKeyP.x; reflectedLight.indirectDiffuse *= wKeyP.x;
 	{
 		float wRim = 1.0 - max( dot( normal, geometryViewDir ), 0.0 ); wRim *= wRim;
-		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.03 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
+		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.06 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
 	}
 #endif
 	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
@@ -408,7 +414,7 @@ const TEX_FRAG_AFTER = /* glsl */`
 	reflectedLight.directDiffuse *= wKeyP.x; reflectedLight.directSpecular *= wKeyP.x; reflectedLight.indirectDiffuse *= wKeyP.x;
 	{
 		float wRim = 1.0 - max( dot( normal, geometryViewDir ), 0.0 ); wRim *= wRim;
-		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.03 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
+		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.06 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
 	}
 #endif
 	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
@@ -426,6 +432,8 @@ export function createUnitMaterials(U, UU, envMap, envI) {
   const KU = { wKeyP: { value: new THREE.Vector4(eu.gain, eu.rim[0], eu.rim[1], eu.rim[2]) } };
   const keyed = eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
   if (UU && UU.wUnitP && env.lights !== undefined) UU.wUnitP.value.w = lights;
+  // lit windows by who is inside: makeUnitMat({ lit: 'base' (or true) | 'home' | 'foe' }); one shader, three sets of numbers
+  const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 1], foe: [0.68, 0, 0.75, 0] };
   // textured library building parts (surf >= 32), when the buildings agent's loader has delivered its arrays
   const A = getAssets(), bld = A && A.bld && A.bld.big && A.bld.big.texA && A.bld.small && A.bld.small.texA ? A.bld : null;
   let BU = UU;
@@ -499,17 +507,17 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (rtex) m.defines = Object.assign(m.defines || {}, { W_ROCKTEX: 1 });
     const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');
     if (stex) m.defines = Object.assign(m.defines || {}, { W_SURF: 1 });
-    // what the game itself draws (units, buildings) gets the key light; buildings drawn with { lit: true } light their windows when it is dark
+    // what the game itself draws (units, buildings) gets the key light; buildings drawn with { lit } light their windows when it is dark
     const key = keyed && variant === '', lit = variant === '' && !!opts.lit && lights > 0;
     if (key) m.defines = Object.assign(m.defines || {}, { W_KEY: 1 });
     if (lit) m.defines = Object.assign(m.defines || {}, { W_LIT: 1 });
     patchMaterial(m, U, {
-      key: 'unit' + variant + (tex ? 'B' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : ''), uniforms: Object.assign({}, tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null),
+      key: 'unit' + variant + (tex ? 'B' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : ''), uniforms: Object.assign({}, tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null, lit ? { wLitP: { value: new THREE.Vector4(...(LIT[opts.lit] || LIT.base)) } } : null),
       vertPars: VERT_PARS + (hug ? HUG_PARS : ''), vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : hug ? HUG_HOOK : '',
       fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragSurface: FRAG_SURFACE, fragEmissive: FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: FRAG_AFTER, noIBLDiffuse: true,
     });
-    all.add(m); m.userData.wU = U; m.userData.wUU = UU;     // world-decor.js builds its impostor materials from these
+    all.add(m); m.userData.wU = U; m.userData.wUU = UU; m.userData.wK = KU;     // world-decor.js builds its impostor materials from these
     const d = m.dispose.bind(m); m.dispose = () => { all.delete(m); d(); };
     return m;
   }

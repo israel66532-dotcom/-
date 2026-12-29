@@ -54,6 +54,9 @@ void main() {
 
 const FRAG = /* glsl */`
 uniform highp sampler3D uNoise;
+#ifdef FX_SCORCH
+uniform highp sampler2DArray uBookA;
+#endif
 varying vec2 vL;
 varying vec3 vLight;
 varying float vFog;
@@ -77,6 +80,10 @@ void main() {
     float edge = r + (n.a - 0.5) * 0.36 + ((rays - 0.5) * 0.62 + (rays2 - 0.5) * 0.3) * smoothstep(0.1, 0.7, r);
     float soot = 1.0 - smoothstep(0.3, 0.98, edge);
     soot *= 0.62 + 0.38 * n2.r;
+#ifdef FX_SCORCH
+    float mark = texture(uBookA, vec3(l * 0.55 + 0.5, FX_SCORCH + floor(seed * 2.999))).b;       // library burn mark, broken up by the noise
+    soot = soot * 0.62 + clamp(mark * (0.6 + 0.8 * n.a), 0.0, 1.0) * 0.55;
+#endif
     soot *= 1.0 - smoothstep(0.82, 1.0, r);
     float fin = smoothstep(0.0, 0.35, age), fout = 1.0 - smoothstep(0.82, 1.0, t);
     alpha = soot * vCol.a * fin * fout * env;
@@ -150,7 +157,7 @@ void main() {
 `;
 
 export class Decals {
-  constructor(tier, common, renderOrder) {
+  constructor(tier, common, renderOrder, scorchLayer) {
     const L = tier.decalLong, S = tier.decalShort, n = this.count = L + S;
     this.array = new Float32Array(n * STRIDE);
     for (let i = 0; i < n; i++) { this.array[i * STRIDE + 4] = -1e6; this.array[i * STRIDE + 5] = 1; }
@@ -174,7 +181,7 @@ export class Decals {
     this.uRingC = new THREE.Vector2();
     this.mat = new THREE.ShaderMaterial({
       uniforms: { ...common, uRingN: { value: new THREE.Vector2(L, S) }, uRingC: { value: this.uRingC } },
-      defines: { NFL: tier.nfl },
+      defines: { NFL: tier.nfl, ...(scorchLayer >= 0 ? { FX_SCORCH: scorchLayer.toFixed(1) } : {}) },
       vertexShader: GLSL_COMMON + GLSL_VERT + VERT,
       fragmentShader: GLSL_COMMON + FRAG,
       transparent: true, premultipliedAlpha: true, blending: THREE.NormalBlending, depthWrite: false, depthTest: true,

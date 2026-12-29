@@ -61,9 +61,9 @@ void main() {
     float flick = 0.9 + 0.1 * sin(uTime * 211.0 + seed * 40.0) * sin(uTime * 77.0 + seed * 11.0);
     float sc = max(0.035, px * 0.75);                        // needle core, never thinner than ~1.5 px
     float core = exp(-x * x / (sc * sc)) * (0.035 / sc);
-    float si = max(0.2, px * 2.8);
+    float si = max(0.06, px * 1.3);
     float inner = exp(-x * x / (si * si)) * (0.75 + 0.5 * n2);
-    float halo = exp(-abs(x) * 5.5) * (0.35 + 1.3 * n1);
+    float halo = exp(-abs(x) * 9.0) * (0.2 + 0.7 * n1);
     float edge = 1.0 - smoothstep(0.75, 1.0, abs(x) / max(0.55, px * 3.0));
     float ends = smoothstep(0.0, 0.5, y) * smoothstep(0.0, 0.35, len - y);
     // white needle, saturated sheath, faint breathing halo.  The sheath stays near 1.0 and uses a deepened tint:

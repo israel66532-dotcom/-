@@ -15,8 +15,10 @@ import { EBLD } from './models-ebld.js';
 import { EBLD2 } from './models-ebld2.js';
 import { buildExt, buildProp, PROP_KEYS, bextReady, bextTextured } from './models-bext.js';
 import './models-bext-il.js';
+import { ECON } from './models-bext-econ.js';
+import './models-bext-civ.js';
 
-const V2 = Object.assign({}, VEH, INF, BLD, AIR, EVEH, WVEH, SEA, EBLD, EBLD2);
+const V2 = Object.assign({}, VEH, INF, BLD, AIR, EVEH, WVEH, SEA, EBLD, EBLD2, ECON);
 const V2_DECOR = {};
 
 export const MODEL_KEYS = LEGACY_KEYS;

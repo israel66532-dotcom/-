@@ -1,4 +1,4 @@
-import { ISRAEL } from './israel.js';
+import { ISRAEL, BIG } from './israel.js';
 // All balance numbers and Hebrew texts. No rendering code here.
 
 // damage multiplier per warhead against each armour class
@@ -28,6 +28,7 @@ const W = {
   gbu:     { type: 'bomb', vs: 'bomb', dmg: 330, splash: 5, n: 2 },
   gbuBig:  { type: 'bomb', vs: 'bomb', dmg: 240, splash: 6.5, n: 5 },
   navgun:  { type: 'shell', vs: 'he', dmg: 90, cd: 1.6, range: 44, gnd: 1, speed: 70, splash: 3, snd: 'cannon' },
+  nav25:   { type: 'bullet', vs: 'auto', dmg: 22, cd: .45, burst: 3, range: 30, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
   // enemy
   ak:      { type: 'bullet', vs: 'mg', dmg: 9, cd: .6, burst: 3, range: 15, gnd: 1, air: 1, snd: 'rifle' },
   kornet:  { type: 'missile', vs: 'atgm', dmg: 150, cd: 6.5, range: 29, gnd: 1, speed: 24, model: 'missile', snd: 'missile' },
@@ -61,6 +62,15 @@ export const UNITS = {
   saar:    { n: 'סער 6', d: 'ספינת מגן: תותח 76 מ"מ, ו"כיפת ברזל ימית" שמיירטת רקטות וכטב"מים.', kind: 'ship', cost: 3000, t: 35, hp: 2000, ar: 'heavy', sp: 7, sight: 46, r: 4.5, w: W.navgun, ad: { cls: ['rocket', 'drone', 'cruise'], range: 48, cap: 10, reload: 2, gap: .3, speed: 60 }, from: 'hq', sea: 1 },
   abrams:  { n: 'טנק אברמס (ארה"ב)', d: 'טנק אמריקאי שמגיע כתגבורת.', kind: 'veh', cost: 1200, t: 16, hp: 980, ar: 'heavy', sp: 7.8, sight: 27, r: 2.2, w: W.c120us, pal: 'us' },
 
+  patrol:  { n: 'סירת סיור', d: 'סירה מהירה וזולה עם תותח 25 מ"מ. טובה מול סירות תקיפה, ומלווה אוניות סוחר.', kind: 'ship', cost: 900, t: 14, hp: 620, ar: 'light', sp: 11, sight: 36, r: 2.2, w: W.nav25, from: 'cport', sea: 1, model: 'boat', icon: 'boat' },
+
+  // merchant shipping (src/econ.js): sails its lane by itself, cannot be given orders, is never lost with its crew
+  tcontainer: { n: 'אוניית מכולות', kind: 'ship', trade: 1, cost: 0, hp: 1800, ar: 'light', sp: 5.6, sight: 16, r: 5, len: 24, pay: 1000, model: 'saar' },
+  ttanker: { n: 'מכלית', kind: 'ship', trade: 1, cost: 0, hp: 1600, ar: 'light', sp: 5.2, sight: 16, r: 5, len: 22, pay: 900, model: 'saar' },
+  tcargo: { n: 'אוניית מטען', kind: 'ship', trade: 1, cost: 0, hp: 1400, ar: 'light', sp: 6, sight: 16, r: 4, len: 17, pay: 650, model: 'saar' },
+  tferry: { n: 'מעבורת נוסעים', kind: 'ship', trade: 1, cost: 0, hp: 1200, ar: 'light', sp: 7.5, sight: 16, r: 4, len: 16, pay: 220, model: 'saar' },
+  tfishing: { n: 'סירת דיג', kind: 'ship', trade: 1, cost: 0, hp: 300, ar: 'light', sp: 6, sight: 14, r: 1.6, len: 5, pay: 70, model: 'boat' },
+
   militant:{ n: 'חוליית חמושים', kind: 'inf', cost: 160, hp: 140, ar: 'inf', sp: 5.4, sight: 24, r: 1.1, w: W.ak, e: 1, from: 'ecamp' },
   kornet:  { n: 'חוליית קורנט', kind: 'inf', cost: 320, hp: 120, ar: 'inf', sp: 4.8, sight: 30, r: 1.1, w: W.kornet, e: 1, from: 'ecamp' },
   technical:{ n: 'טנדר חמוש', kind: 'veh', cost: 300, hp: 230, ar: 'light', sp: 11, sight: 26, r: 1.6, w: W.hmg, e: 1, from: 'eworkshop' },
@@ -69,7 +79,7 @@ export const UNITS = {
   grad:    { n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2, w: W.grad, e: 1, from: 'eworkshop' },
   boat:    { n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 1.9, w: W.boatrkt, e: 1, sea: 1 },
 };
-for (const k in UNITS) { UNITS[k].k = k; UNITS[k].model = k; }
+for (const k in UNITS) { UNITS[k].k = k; UNITS[k].model ||= k; }
 
 // ---------- buildings ---------- s: footprint [x,z]
 export const BLDS = {
@@ -99,10 +109,25 @@ export const BLDS = {
   ebunker:  { n: 'מתקן תת-קרקעי', s: [14, 14], hp: 7000, sight: 30, e: 1, val: 2500, hard: .45 },
   house0: { n: 'בית ביישוב', s: [6, 6], hp: 700, sight: 14, civ: 1 }, house1: { n: 'בית ביישוב', s: [6, 6], hp: 700, sight: 14, civ: 1 },
   house2: { n: 'בית ביישוב', s: [6, 6], hp: 700, sight: 14, civ: 1 }, house3: { n: 'בית ביישוב', s: [6, 6], hp: 700, sight: 14, civ: 1 },
+  // city buildings (src/cities.js); `model` is a stand-in until the model of that name exists
+  cstone: { n: 'בית אבן', s: [6, 6], hp: 700, sight: 14, civ: 1, model: 'house1' }, capt0: { n: 'בניין דירות', s: [7, 7], hp: 1000, sight: 14, civ: 1, model: 'house2' }, capt1: { n: 'בניין דירות', s: [8, 7], hp: 1000, sight: 14, civ: 1, model: 'house2' },
+  capt2: { n: 'בניין דירות גבוה', s: [8, 8], hp: 1200, sight: 14, civ: 1, model: 'house2' }, cshop: { n: 'חנויות ודירות', s: [8, 6], hp: 800, sight: 14, civ: 1, model: 'house2' }, cschool: { n: 'בית ספר', s: [10, 8], hp: 1000, sight: 14, civ: 1, model: 'house3' },
+  coffice: { n: 'בניין משרדים', s: [8, 8], hp: 1200, sight: 14, civ: 1, model: 'house2' }, cwork: { n: 'בית מלאכה', s: [8, 6], hp: 700, sight: 14, civ: 1, model: 'house3' },
+  // the economy (src/econ.js): sites of the civil economy, team 0. Never sold, never lost for good: they close when hit and are repaired
+  cport: { n: 'נמל ימי', d: 'אוניות סוחר פורקות כאן ומכניסות תקציב. המספנה שבנמל בונה ספינות מגן.', s: [16, 12], hp: 2600, sight: 26, econ: 1, prod: 1, cost: 2400, model: 'supply', icon: 'supply' },
+  crig: { n: 'אסדת גז', d: 'מפיקה גז מהים, יום ולילה.', s: [8, 8], hp: 1600, sight: 24, econ: 1, cost: 2000, sea: 1, model: 'power' },
+  cpower: { n: 'תחנת כוח חופית', d: 'מספקת חשמל לערים, וגם 10 יחידות חשמל לצבא.', s: [14, 10], hp: 1800, sight: 16, econ: 1, cost: 1800, pw: 10, model: 'power' },
+  cdesal: { n: 'מתקן התפלה', d: 'הופך מי ים למי שתייה.', s: [12, 8], hp: 1300, sight: 16, econ: 1, cost: 1400, model: 'supply' },
+  chitech: { n: 'קריית היי-טק', d: 'הענף שמכניס הכי הרבה, כל עוד העובדים מגיעים לעבודה.', s: [10, 10], hp: 1400, sight: 16, econ: 1, cost: 1800, model: 'tech' },
+  cindustry: { n: 'אזור תעשייה', d: 'מפעלים שעובדים בשתי משמרות.', s: [14, 10], hp: 1600, sight: 16, econ: 1, cost: 1600, model: 'factory' },
+  cfarm: { n: 'משק חקלאי', d: 'שדות וחממות. עובדים מהזריחה.', s: [14, 12], hp: 1000, sight: 16, econ: 1, cost: 800, model: 'pile' },
+  cmarket: { n: 'שוק', d: 'מסחר של יום, שמתרוקן בכל אזעקה.', s: [8, 8], hp: 900, sight: 14, econ: 1, cost: 700, model: 'house3' },
+  cminerals: { n: 'מפעלי מחצבים', d: 'מחצבים מים המלח, ליצוא.', s: [16, 10], hp: 1500, sight: 16, econ: 1, cost: 1600, model: 'factory' },
+  cairport: { n: 'שדה תעופה אזרחי', d: 'מטענים ותיירות. השמיים נסגרים בזמן אזעקה.', s: [24, 16], hp: 2000, sight: 22, econ: 1, cost: 2200, model: 'airbase' },
   vill0: { n: 'בית אזרחי', s: [6, 6], hp: 500, neutral: 1 }, vill1: { n: 'בית אזרחי', s: [6, 6], hp: 500, neutral: 1 }, vill2: { n: 'בית אזרחי', s: [6, 6], hp: 500, neutral: 1 },
   pile: { n: 'מחסן אספקה', s: [6, 6], hp: 1e9, neutral: 1, pile: 1 },
 };
-for (const k in BLDS) { const b = BLDS[k]; b.k = k; b.model = k; b.isB = 1; b.ar = 'bld'; b.r = Math.max(...b.s) / 2; b.cost ||= b.val || 0; }
+for (const k in BLDS) { const b = BLDS[k]; b.k = k; b.model ||= k; b.isB = 1; b.ar = 'bld'; b.r = Math.max(...b.s) / 2; b.cost ||= b.val || 0; }
 
 export const BUILD_MENU = ['power', 'supply', 'barracks', 'factory', 'tower', 'irondome', 'dronebase', 'airbase', 'sling', 'tech', 'beam', 'arrow'];
 
@@ -140,6 +165,46 @@ export const PALS = {
 
 const E = (k, x, z, f) => ({ k, x, z, f });
 const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases.find(b => b[0] === n)[i];
+const ISR240 = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 12000,
+    player: [hub('המפקדה', 1), hub('המפקדה', 2)], towns: [...at(G.cities).map(p => [...p, 4]), ...at(G.yosh.towns).map(p => [...p, 3])], vill: G.yosh.villages.map(p => [...p, 3]), labels: [...G.cities, ...G.yosh.towns],
+    piles: [[128, 112], [92, 142], [120, 94], [134, 72], [150, 66], [96, 200], [118, 176]],
+    foes: [E('ehq', 150, 16, 'leb'), E('erocket', 172, 20, 'leb'), E('erocket', 132, 34, 'leb'), E('edrone', 194, 12, 'leb'), E('ecamp', 160, 30, 'leb'), E('esam', 176, 8, 'leb'), E('etower', 146, 36, 'leb'), E('etower', 178, 34, 'leb'),
+      E('eworkshop', 224, 44, 'syr'), E('ecamp', 222, 70, 'syr'), E('esam', 226, 22, 'syr'), E('ehq', 226, 58, 'syr'), E('eworkshop', 208, 30, 'syr'), E('etower', 208, 56, 'syr'), E('etower', 212, 74, 'syr'),
+      E('erocket', 38, 158, 'gaza'), E('tunnel', 50, 152, 'gaza'), E('ecamp', 28, 164, 'gaza'),
+      ...G.yosh.cells.map(([x, z]) => E('tunnel', x, z, 'cells'))],
+    fields: G.airfields, start: [['power', 92, 132], ['irondome', 112, 104], ['irondome', 126, 60], ['irondome', 88, 150], ['rifle', 154, 64], ['spike', 158, 66], ['rifle', 90, 150], ['rifle', 124, 122], ['rifle', 118, 146]],
+    mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, inc: 15, wave: [270, 105, 6], ban: [],
+    outposts: [{ t: 150, x: hub('בסיס הצפון', 1), z: hub('בסיס הצפון', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'rifle', 'rifle'], n: 'בסיס הצפון הצטרף ללחימה' }, { t: 330, x: hub('בסיס הדרום', 1), z: hub('בסיס הדרום', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'spike', 'rifle'], n: 'בסיס הדרום הצטרף ללחימה' }],
+    barrage: [[240, 'drone', 3, 'irq'], [360, 'ballistic', 1, 'yem'], [480, 'drone', 5, 'irq'], [600, 'ballistic', 3, 'irn'], [720, 'ballistic', 2, 'yem'], [840, 'drone', 8, 'irn'], [960, 'ballistic', 5, 'irn'], [1140, 'drone', 8, 'irq'], [1260, 'ballistic', 4, 'yem'], [1440, 'ballistic', 8, 'irn']], repeat: 300,
+    brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',
+    goals: [{ t: 'front', f: 'leb', n: 'הכרע את חזית לבנון' }, { t: 'front', f: 'syr', n: 'הכרע את חזית סוריה' }, { t: 'front', f: 'gaza', n: 'הכרע את חזית עזה' }, { t: 'front', f: 'cells', n: 'נטרל את התאים ביהודה ושומרון' }, { t: 'town', n: 'שמור על הערים' }] };
+// the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
+const TOWN = { 'קריית שמונה': [80, 36, 24], 'חיפה': [-8, 48, 18], 'תל אביב': [-28, 46, 17], 'ירושלים': [12, 40, 24], 'אשקלון': [-48, 40, 18], 'באר שבע': [82, 40, 24], 'אילת': [78, 40, 18], 'אריאל': [95, 40, 17], 'קריית ארבע': [100, 40, 18] };   // main avenue: degrees from south towards east, half length, distance of the side streets
+const ISR720 = !BIG ? null : { ...ISR240, size: 720, pile: 6000, cap: 60, pause: 2.6, salvo: 1.6, tick: 1.1, inc: 40, wave: [240, 95, 8], bhp: 6, xp: .4, guard: 7,   // pile: money in each depot; cap: enemy field army at a time; pause, salvo: launchers fire less often, in bigger salvos
+  player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
+  cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
+  towns: [...G.cities, ...G.yosh.towns].map(c => [c[1], c[2], 0]), vill: G.yosh.villages.map(p => [...p, 3]), areas: G.areas,
+  piles: [[314, 412], [384, 350], [350, 446], [292, 456], [388, 214], [484, 212], [362, 280], [308, 594], [398, 540]],
+  econ: [
+    { k: 'cport', n: 'נמל חיפה', x: 363.4, z: 155.4, h: -.2 }, { k: 'cport', n: 'נמל אשדוד', x: 222, z: 396.4, h: -.67 }, { k: 'cport', n: 'נמל אילת', x: 310, z: 690, h: Math.PI / 2 },
+    { k: 'crig', n: 'אסדת הגז', x: 190, z: 250 }, { k: 'cpower', n: 'תחנת הכוח בשרון', x: 299, z: 278 }, { k: 'cdesal', n: 'מתקן ההתפלה', x: 252, z: 312 },
+    { k: 'chitech', n: 'קריית ההיי-טק', x: 356, z: 300 }, { k: 'cindustry', n: 'אזור התעשייה במפרץ', x: 401, z: 164 }, { k: 'cindustry', n: 'אזור התעשייה בדרום', x: 298, z: 482 },
+    { k: 'cfarm', n: 'משקי העמק', x: 486, z: 244 }, { k: 'cfarm', n: 'משקי הנגב המערבי', x: 186, z: 522 }, { k: 'cmarket', n: 'השוק בירושלים', x: 477, z: 371 },
+    { k: 'cminerals', n: 'מפעלי ים המלח', x: 450, z: 534 }, { k: 'cairport', n: 'שדה התעופה בנגב', x: 262, z: 602 },
+  ],
+  // pts: from the edge of the map to the quay, water all the way; out: the way back. `astern`: too narrow to turn, ships back out along pts
+  lanes: [{ to: 0, pts: [[-14, 90], [180, 100], [290, 106], [336, 116], [351, 134], [348.2, 152.3]], out: [[343, 166], [330, 176], [312, 170], [290, 146], [180, 122], [-14, 112]] }, { to: 1, pts: [[-14, 296], [90, 304], [180, 322], [216, 340], [224, 360], [209.9, 386.7]], out: [[200, 399], [184, 402], [166, 392], [140, 360], [80, 330], [-14, 322]] }, { to: 2, pts: [[322, 790], [314, 746], [310, 712]], astern: 1 }],
+  fishing: [[270, 160], [140, 380]],
+  raids: [{ f: 'leb', x: 360, z: 20 }, { f: 'gaza', x: 60, z: 440 }],
+  foes: [E('ehq', 470, 44, 'leb'), E('eworkshop', 438, 42, 'leb'), E('erocket', 512, 62, 'leb'), E('erocket', 412, 92, 'leb'), E('edrone', 560, 40, 'leb'), E('ecamp', 482, 78, 'leb'), E('esam', 526, 30, 'leb'), E('etower', 440, 94, 'leb'), E('etower', 510, 94, 'leb'),
+    E('eworkshop', 672, 132, 'syr'), E('ecamp', 664, 210, 'syr'), E('esam', 678, 66, 'syr'), E('ehq', 676, 172, 'syr'), E('eworkshop', 624, 92, 'syr'), E('etower', 622, 168, 'syr'), E('etower', 634, 222, 'syr'),
+    E('ehq', 78, 500, 'gaza'), E('erocket', 122, 468, 'gaza'), E('erocket', 106, 504, 'gaza'), E('tunnel', 150, 462, 'gaza'), E('tunnel', 146, 490, 'gaza'), E('ecamp', 98, 482, 'gaza'), E('etower', 162, 478, 'gaza'),
+    ...G.yosh.cells.map(([x, z]) => E('tunnel', x, z, 'cells'))],
+  fields: G.airfields,
+  start: [['power', 334, 372], ['irondome', 340, 334], ['irondome', 390, 196], ['irondome', 274, 456], ['irondome', 390, 362], ['rifle', 440, 196], ['spike', 448, 196], ['rifle', 268, 466], ['rifle', 398, 366], ['rifle', 340, 434], ['patrol', 322, 150], ['patrol', 176, 372]],
+  outposts: ISR240.outposts.map((o, i) => ({ ...o, x: hub(i ? 'בסיס הדרום' : 'בסיס הצפון', 1), z: hub(i ? 'בסיס הדרום' : 'בסיס הצפון', 2) })),
+};
+const ISR = ISR720 || ISR240;
 // ---------- the seven theatres ---------- map is 240x240, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
@@ -184,19 +249,7 @@ export const MISSIONS = [
     mix: { t72: 4, bmp: 3, militant: 4, kornet: 3, grad: 2 }, inc: 21, wave: [170, 80, 8], ban: [],
     brief: 'המערכה האחרונה. שני מתקנים תת-קרקעיים בלב ההרים, מוגנים בנ"מ ובמשגרים בליסטיים. דכא את ההגנה האווירית, והשתמש בפצצות כבדות או במפציץ B-2.',
     goals: [{ t: 'kill', k: 'ebunker', n: 'השמד את המתקנים התת-קרקעיים' }, { t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'base', n: 'שמור על המפקדה' }] },
-  { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 12000,
-    player: [hub('המפקדה', 1), hub('המפקדה', 2)], towns: [...at(G.cities).map(p => [...p, 4]), ...at(G.yosh.towns).map(p => [...p, 3])], vill: G.yosh.villages.map(p => [...p, 3]), labels: [...G.cities, ...G.yosh.towns],
-    piles: [[128, 112], [92, 142], [120, 94], [134, 72], [150, 66], [96, 200], [118, 176]],
-    foes: [E('ehq', 150, 16, 'leb'), E('erocket', 172, 20, 'leb'), E('erocket', 132, 34, 'leb'), E('edrone', 194, 12, 'leb'), E('ecamp', 160, 30, 'leb'), E('esam', 176, 8, 'leb'), E('etower', 146, 36, 'leb'), E('etower', 178, 34, 'leb'),
-      E('eworkshop', 224, 44, 'syr'), E('ecamp', 222, 70, 'syr'), E('esam', 226, 22, 'syr'), E('ehq', 226, 58, 'syr'), E('eworkshop', 208, 30, 'syr'), E('etower', 208, 56, 'syr'), E('etower', 212, 74, 'syr'),
-      E('erocket', 38, 158, 'gaza'), E('tunnel', 50, 152, 'gaza'), E('ecamp', 28, 164, 'gaza'),
-      ...G.yosh.cells.map(([x, z]) => E('tunnel', x, z, 'cells'))],
-    fields: G.airfields, start: [['power', 92, 132], ['irondome', 112, 104], ['irondome', 126, 60], ['irondome', 88, 150], ['rifle', 154, 64], ['spike', 158, 66], ['rifle', 90, 150], ['rifle', 124, 122], ['rifle', 118, 146]],
-    mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, inc: 15, wave: [270, 105, 6], ban: [],
-    outposts: [{ t: 150, x: hub('בסיס הצפון', 1), z: hub('בסיס הצפון', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'rifle', 'rifle'], n: 'בסיס הצפון הצטרף ללחימה' }, { t: 330, x: hub('בסיס הדרום', 1), z: hub('בסיס הדרום', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'spike', 'rifle'], n: 'בסיס הדרום הצטרף ללחימה' }],
-    barrage: [[240, 'drone', 3, 'irq'], [360, 'ballistic', 1, 'yem'], [480, 'drone', 5, 'irq'], [600, 'ballistic', 3, 'irn'], [720, 'ballistic', 2, 'yem'], [840, 'drone', 8, 'irn'], [960, 'ballistic', 5, 'irn'], [1140, 'drone', 8, 'irq'], [1260, 'ballistic', 4, 'yem'], [1440, 'ballistic', 8, 'irn']], repeat: 300,
-    brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',
-    goals: [{ t: 'front', f: 'leb', n: 'הכרע את חזית לבנון' }, { t: 'front', f: 'syr', n: 'הכרע את חזית סוריה' }, { t: 'front', f: 'gaza', n: 'הכרע את חזית עזה' }, { t: 'front', f: 'cells', n: 'נטרל את התאים ביהודה ושומרון' }, { t: 'town', n: 'שמור על הערים' }] },
+  ISR,
 ];
 
 export const DIFF = {

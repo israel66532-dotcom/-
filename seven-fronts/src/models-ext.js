@@ -17,6 +17,8 @@ function fileOf(key) {
   catch (e) { console.warn('models-ext: ' + key + ' unreadable, using the built-in model', e); f = null; }
   files.set(key, f); return f;
 }
+/** Adds model files from another list ({ key: Uint8Array }); keys that already exist are kept. Call before the first extModel(key). */
+export function addExtFiles(map) { for (const k of Object.keys(map)) if (!EXT_FILES[k]) { EXT_FILES[k] = map[k]; files.delete(k); models.delete(k); } }
 export function extKeys() { return Object.keys(EXT_FILES).filter(k => fileOf(k)); }
 export function extHas(key) { return !!fileOf(key); }
 

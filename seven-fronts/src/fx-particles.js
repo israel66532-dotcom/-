@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RingUpload, GLSL_COMMON, GLSL_VERT, GLSL_TONE } from './fx-core.js';
 
 export const P_FIRE = 0, P_SMOKE = 1, P_DUST = 2, P_FLAME = 3, P_CLOD = 4, P_MIST = 5, P_GLOW = 6, P_FLARE = 7, P_RING = 8, P_TWINKLE = 9;
+export const P_BOOK = 10;         // + index of the book: a sprite playing a simulated sequence (fx-books.js)
 
 const STRIDE = 24;
 
@@ -17,6 +18,9 @@ attribute vec4 aS;   // radius at birth, radius at death, rotation, spin
 attribute vec4 aQ;   // drag, vertical acceleration (buoyancy + / gravity -), seed, type
 attribute vec4 aC;   // colour (smoke albedo or emissive tint), opacity
 attribute vec4 aX;   // temperature at birth, cooling rate, stretch, emissive gain
+#ifdef FX_BOOKS
+uniform vec4 uBk[FX_BOOKS];   // first layer, frames, motion scale, kind of playback
+#endif
 uniform vec4 uRingS; uniform vec4 uRingN; uniform vec4 uRingC;
 varying vec2 vUv;
 varying float vGnd;
@@ -69,6 +73,9 @@ void main() {
   float t = age / aV.w;
   if (age < 0.0 || t >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   int type = int(aQ.w + 0.5);
+  bool book = type >= 10;
+  int bk = type - 10;
+  if (book) type = 1;
   vec4 K = PT[type], E = PE[type], F = PF[type];
 
   // how soon will this slot be recycled? fade out gracefully ahead of the write cursor
@@ -110,10 +117,26 @@ void main() {
       sy = size * (1.0 + aX.z * (type == 3 ? 1.0 : min(sp * 0.11, 3.0)));
     }
   }
+#ifdef FX_BOOKS
+  float play = book ? uBk[bk].w : 0.0;
+  if (book) {
+    if (aX.z > 0.0) {
+      // jets and flames: the picture's up axis follows the motion, its foot sits on the spawn point
+      vec3 d = aV.xyz; float dl = length(d); d = dl > 1e-4 ? d / dl : vec3(0.0, 1.0, 0.0);
+      vec3 dp = d - cb * dot(d, cb); float sp = length(dp);
+      ay = sp > 1e-3 ? dp / sp : cu; ax = cross(ay, cb);
+      sy = size * aX.z * (0.4 + 0.6 * sp);
+      c += ay * (sy * 0.86);
+    } else {
+      float a = aS.z + aS.w * age; ax = cr * cos(a) + cu * sin(a); ay = cross(cb, ax); sy = size;
+    }
+    axis = vec2(dot(ax, cr), dot(ax, cu));
+  }
+#endif
   vec2 q = position.xy;
   vec3 P = c + ax * (q.x * size) + ay * (q.y * sy);
   // lift the flame so that its base stays where it was spawned
-  if (type == 3) P += ay * (sy - size) * 0.8;
+  if (type == 3 && !book) P += ay * (sy - size) * 0.8;
 
   float soft = max(size, 0.25) * F.w;
   vGnd = F.w > 0.0 ? (P.y - max(groundH(P.xz), uWaterY)) / soft : 1.0;
@@ -140,6 +163,28 @@ void main() {
   vD = vec4(K.w * (0.72 + 0.28 * sqrt(size)), aQ.z * 5.0 + age * E.w, F.z, env);
   vR = vec4(cos(rot), sin(rot), axis);
   vH = PH[type];
+#ifdef FX_BOOKS
+  if (book) {
+    float n = uBk[bk].y, r1 = fract(aQ.z * 13.71), fr;
+    if (play < 0.5) fr = (n - 1.0) * pow(t, 0.6667);                                   // one burst: the frames are packed denser at the start
+    else if (play < 1.5) { float o = r1 * 0.3; fr = (n - 1.0) * (o + (1.0 - o) * t); }  // smoke: unfolds over its life
+    else if (play < 2.5) { float len = min(age * 26.0 * n / 32.0, n - 1.0), all = min(aV.w * 26.0 * n / 32.0, n - 1.0); fr = r1 * (n - 1.0 - all) + len; }   // flames
+    else fr = floor(r1 * n * 0.9999);                                                   // stills
+    float f0 = min(floor(fr), n - 1.0), f1 = min(f0 + 1.0, n - 1.0);
+    bool dusty = aX.x < 0.0;
+    if (dusty) vCol.rgb *= uView.z;
+    float T = dusty ? 0.0 : aX.x * exp(-aX.y * age);
+    if (play > 1.5 && play < 2.5) env = press * smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.62, 1.0, t));
+    else if (play < 0.5) env = press * (1.0 - smoothstep(0.55, 1.0, t));
+    else if (play < 1.5) env = press * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));
+    else env = press * (1.0 - t * t);
+    env *= smoothstep(0.5, 3.0 + 1.0 * size, depth);
+    vA = vec4(fract(aQ.z * 5.13) > 0.5 ? 1.0 : -1.0, uBk[bk].z, play, 10.0);
+    vB = vec4(T, aX.w, 0.0, 0.0);
+    vD = vec4(uBk[bk].x + f0, uBk[bk].x + f1, fr - f0, env);
+    vR = vec4(1.0, 0.0, axis);
+  }
+#endif
   flashLight(c, vFl, vFlDir);
   vFog = fogFactor(depth);
 }
@@ -147,6 +192,10 @@ void main() {
 
 const FRAG = /* glsl */`
 uniform highp sampler3D uNoise;
+#ifdef FX_BOOKS
+uniform highp sampler2DArray uBookA;
+uniform highp sampler2DArray uBookB;
+#endif
 varying vec2 vUv;
 varying float vGnd;
 varying vec3 vW;
@@ -163,10 +212,42 @@ flat varying vec2 vH;
 void main() {
   vec2 uv = vUv;
   float r2 = dot(uv, uv);
-  if (r2 >= 1.0) discard;
   float type = vA.w, t = vA.x, env = vD.w;
+  if (r2 >= 1.0 && type < 9.5) discard;
   vec3 rgb; float alpha = 0.0;
 
+#ifdef FX_BOOKS
+  if (type > 9.5) {
+    // ---------------- library sequence: two frames, each moved along the motion between them, cross-faded ----------------
+    vec2 st = vec2(0.5 + 0.5 * vA.x * uv.x, 0.5 - 0.5 * uv.y);
+    vec4 m = texture(uBookB, vec3(st, vD.x));
+    vec2 mv = (m.zw * 2.0 - 1.0) * vA.y;
+    vec4 a = mix(texture(uBookA, vec3(st - mv * vD.z, vD.x)), texture(uBookA, vec3(st + mv * (1.0 - vD.z), vD.y)), vD.z);
+    float heat = a.r * 1.6 * vB.x, shade = a.g * 1.1, d = a.b;
+    float g = clamp(vGnd, 0.0, 1.0); g *= g * (3.0 - 2.0 * g);
+    float cover = d * env * g;
+    if (cover < 0.004) discard;
+    vec2 nn = (m.xy * 2.0 - 1.0) * vec2(vA.x, -1.0);
+    vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vec3 cb = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+    vec3 ax = cr * vR.z + cu * vR.w, ay = cross(cb, ax);
+    vec3 Nw = normalize(nn.x * ax + nn.y * ay + sqrt(max(1.0 - dot(nn, nn), 0.04)) * cb);
+    float wrap = clamp((dot(Nw, uSunDir) + 0.35) / 1.35, 0.0, 1.0);
+    float fwd = pow(max(dot(normalize(vW - cameraPosition), uSunDir), 0.0), 4.0) * (1.0 - d * 0.75);
+    vec3 light = mix(uAmbGnd, uAmbSky, Nw.y * 0.5 + 0.5) * (0.4 + 0.75 * shade) + uSunCol * (wrap * (0.2 + 0.95 * shade * shade) + fwd * 0.4);
+    light += vFl * (0.3 + 0.7 * max(dot(Nw, normalize(vFlDir)), 0.0)) * (0.4 + 0.6 * shade);
+    vec3 lit = mix(vCol.rgb * light, uFogCol, vFog);
+    vec3 em = vec3(0.0); float hotA = 0.0;
+    if (heat > 0.03) {
+      em = fireRamp(heat) * (vB.y * uGain * (1.0 - vFog));
+      hotA = smoothstep(0.08, 0.5, heat);
+    }
+    float aS = vCol.a;
+    alpha = cover * (aS + hotA * 0.9 * (1.0 - aS));
+    rgb = (lit * (aS * (1.0 - hotA)) + em) * cover;
+  } else
+#endif
   if (type < 5.5) {
     // ---------------- volumetric puff: smoke, dust, fire, flame, ejecta, spray ----------------
     float hs = sqrt(1.0 - r2);
@@ -272,14 +353,14 @@ void main() {
     rgb = vCol.rgb * (f * f * exp(-r2 * 5.0) * tw * (1.0 - t) * vB.y * env * uGain * (1.0 - vFog));
   }
   if (alpha + rgb.r + rgb.g + rgb.b < 0.0012) discard;
-  if (type > 5.5) rgb = fxEmit(rgb);                               // glows, flares, halos, twinkles
+  if (type > 5.5 && type < 9.5) rgb = fxEmit(rgb);                               // glows, flares, halos, twinkles
   gl_FragColor = vec4(rgb, alpha);
   ${GLSL_TONE}
 }
 `;
 
 export class Particles {
-  constructor(tier, common, renderOrder) {
+  constructor(tier, common, renderOrder, books) {
     // Four rings, drawn in this order (painter's layers for a camera that looks down): dust hugging the
     // ground, then short-lived things (flashes, flames, spray), then the smoke and fire that rise above them.
     const sizes = tier.part, n = sizes[0] + sizes[1] + sizes[2] + sizes[3];
@@ -306,8 +387,9 @@ export class Particles {
         uRingS: { value: new THREE.Vector4(st[0], st[1], st[2], st[3]) },
         uRingN: { value: new THREE.Vector4(sizes[0], sizes[1], sizes[2], sizes[3]) },
         uRingC: { value: this.uRingC },
+        ...(books ? { uBk: { value: books.table.map((b, i) => new THREE.Vector4(b.first, b.n, b.flow, books.play[i])) } } : {}),
       },
-      defines: { NFL: tier.nfl, ...(tier.detail ? { FX_DETAIL: 1 } : {}) },
+      defines: { NFL: tier.nfl, ...(tier.detail ? { FX_DETAIL: 1 } : {}), ...(books ? { FX_BOOKS: books.table.length } : {}) },
       vertexShader: GLSL_COMMON + GLSL_VERT + VERT,
       fragmentShader: GLSL_COMMON + FRAG,
       transparent: true, premultipliedAlpha: true, blending: THREE.NormalBlending,
@@ -325,7 +407,7 @@ export class Particles {
   spawn(type, x, y, z, vx, vy, vz, delay, life, s0, s1, drag, grav, r, g, b, a, temp, cool, stretch, glow, rot, spin) {
     const span = life + delay;
     // flames are drawn with the last layer: a fire stays visible through its own smoke
-    const ring = this.rings[type === P_FLAME ? 3 : type === P_DUST && grav > -5 ? 0 : span < 1.25 ? 1 : span < 4.2 ? 2 : 3];
+    const ring = this.rings[type === P_FLAME || stretch > 0 && type >= P_BOOK && span > 0.3 ? 3 : type === P_DUST && grav > -5 || type >= P_BOOK && temp < 0 ? 0 : span < 1.25 ? 1 : span < 4.2 ? 2 : 3];
     const o = ring.alloc() * STRIDE, A = this.array;
     let s = this.seedState + 0.6180339887; if (s >= 1) s -= 1; this.seedState = s;
     A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = this.time + delay;

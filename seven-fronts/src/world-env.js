@@ -39,7 +39,7 @@ const TIMES = {
     grade: { lift: [0.002, 0.0, 0.006], gain: [1.02, 0.998, 0.965], sat: 1.14, contrast: 1.22, vig: 0.16 },
     water: { deep: [0.012, 0.034, 0.07], shallow: [0.07, 0.16, 0.16], foam: [0.84, 0.74, 0.68] },
     envI: 0.9,
-    unit: { gain: 1.1, rim: [0.30, 0.40, 0.62] }, lights: 0.5,
+    unit: { gain: 1.2, rim: [0.46, 0.60, 0.92] }, lights: 0.5,
   },
   night: {
     az: 312, el: 44,                       // the moon stands behind the scene: lit tops, shadows thrown towards the eye
@@ -49,11 +49,11 @@ const TIMES = {
     haze: [0.024, 0.04, 0.08], hazeSun: [0.07, 0.10, 0.17],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
-    shadowI: 0.88, exposure: 1.15, bounce: 0.6,
-    grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.88, contrast: 1.18, vig: 0.22 },
+    shadowI: 0.88, exposure: 1.35, bounce: 0.6,
+    grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.94, contrast: 1.1, vig: 0.2 },
     water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.035, 0.05], foam: [0.42, 0.5, 0.62] },
     envI: 0.8,
-    unit: { gain: 1.35, rim: [0.20, 0.27, 0.44] }, lights: 1,
+    unit: { gain: 1.8, rim: [0.40, 0.52, 0.80] }, lights: 1,
   },
 };
 
@@ -64,7 +64,7 @@ const WEATHER = {
     haze: [0.47, 0.53, 0.60], hazeSun: [0.60, 0.64, 0.68], fogDensityMul: 2.0, fogHeightMul: 1.5,
     skyTop: [0.28, 0.32, 0.38], skyHorizon: [0.50, 0.55, 0.60],
     cloud: 0.25, cloudCover: 0.8, shadowI: 0.7, wet: 1.0, exposureMul: 1.45,
-    unitGain: 1.22, unitRim: [0.26, 0.28, 0.31], lights: 0.3,
+    unitGain: 1.34, unitRim: [0.52, 0.57, 0.64], lights: 0.3,
     grade: { lift: [0.0, 0.002, 0.006], gain: [0.97, 1.0, 1.03], sat: 0.92, contrast: 1.08, vig: 0.18 },
   },
   sand: {

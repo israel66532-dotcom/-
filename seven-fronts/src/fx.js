@@ -12,6 +12,8 @@ import { Ribbons, TRAIL_KIND_LIST } from './fx-ribbons.js';
 import { Decals, D_SCORCH, D_SHOCK, D_GLOW, D_PULSE, D_FOAM, D_DUST } from './fx-decals.js';
 import { Debris } from './fx-debris.js';
 import { Beams } from './fx-beams.js';
+import { BOOK, getBooks } from './fx-books.js';
+import { makeLibraryFx } from './fx-library.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
@@ -43,11 +45,21 @@ export function createFx(scene, world, quality) {
   common.uRamp.value = rampTex;
   const view = new Float64Array(VIEW_LEN), viewNow = new Float64Array(VIEW_LEN);
 
+  // library sequences (loaded with the other assets); without them the procedural puffs below do the whole job
+  const books = getBooks();
+  let bookSet = null;
+  if (books) {
+    common.uBookA.value = books.texA; common.uBookB.value = books.texB; common.uStrip.value = books.strip;
+    const play = books.table.map(() => 1);                    // 0 burst, 1 smoke, 2 flame, 3 still
+    play[BOOK.ex0] = play[BOOK.ex1] = play[BOOK.ex2] = 0; play[BOOK.fl0] = play[BOOK.fl1] = 2; play[BOOK.mz0] = play[BOOK.dt0] = play[BOOK.sc0] = 3;
+    bookSet = { table: books.table, play };
+  }
+
   const root = new THREE.Group(); root.name = 'fx'; root.matrixAutoUpdate = false;
-  const decals = new Decals(tier, common, 900);
+  const decals = new Decals(tier, common, 900, books ? books.table[BOOK.sc0].first : -1);
   const debris = new Debris(tier, common, rnd, groundAt, waterY);
-  const parts = new Particles(tier, common, 910);
-  const ribbons = new Ribbons(tier, common, 911);
+  const parts = new Particles(tier, common, 910, bookSet);
+  const ribbons = new Ribbons(tier, common, 911, !!books);
   const streaks = new Streaks(tier, common, 920, IMM_DOTS);
   const beams = new Beams(tier, common, 921, MAX_BEAMS);
   root.add(decals.mesh, debris.mesh, parts.mesh, ribbons.mesh, streaks.mesh, beams.mesh);
@@ -357,6 +369,7 @@ export function createFx(scene, world, quality) {
     explode(x, y, z, size, code);
   }
   function explode(x, y, z, size, code) {
+    if (lib) { lib.explode(x, y, z, size, code); return; }
     const air = code === 1;
     const big = !air && (code === 2 || size >= 11);
     const g = groundAt(x, z), wet = g < waterY, surf = wet ? waterY : g;
@@ -525,6 +538,7 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   function intercept(x, y, z) {
     if (disposed || !ok(x, y, z)) return;
+    if (lib) { lib.intercept(x, y, z); return; }
     const LIFE = tier.life;
     // close to the ground (active protection knocking down a missile) the burst is a smaller cousin
     const alt = y - Math.max(groundAt(x, z), waterY), ka = Math.min(1, Math.max(0, (alt - 2.5) / 6.5));
@@ -594,6 +608,7 @@ export function createFx(scene, world, quality) {
     scale = pos(scale, 8, 1); yaw = fin(yaw, 1e6, 0); pitch = fin(pitch, 1e6, 0);
     const cp = Math.cos(pitch), fx_ = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw), ss = Math.sqrt(scale);
+    if (lib) { lib.muzzle(x, y, z, fx_, fy, fz, scale); return; }
     if (scale < 0.85) {
       glow(x + fx_ * 0.15, y + fy * 0.15, z + fz * 0.15, 0.32 + scale * 0.5, 1, 0.8, 0.5, 11, 0.055, 2, 0);
       streaks.spawn(S_TRACER, x, y, z, fx_ * 55, fy * 55, fz * 55, 0, 0.045, 0, 0, 0.07 + 0.05 * scale, 0.02, 1, 0.72, 0.36, 5, 0, 0.5 + scale);
@@ -651,10 +666,11 @@ export function createFx(scene, world, quality) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dist < 0.05) return;
     _c.setHex(colorHex === undefined || colorHex === null ? 0xffc070 : colorHex);
+    if (lib && rnd() > (heavy ? 0.5 : 0.34)) return;          // only some of the rounds in a belt are tracers
     const speed = heavy ? 185 : 250, len = Math.min(heavy ? 7.5 : 4.6, dist * 0.9), inv = speed / dist;
     // push the hue towards a saturated version of itself; the shader adds the white-hot core
     const m = Math.max(_c.r, _c.g, _c.b, 1e-3), r = Math.pow(_c.r / m, 1.6), g = Math.pow(_c.g / m, 1.6), b = Math.pow(_c.b / m, 1.6);
-    streaks.spawn(S_TRACER, ax, ay, az, dx * inv, dy * inv, dz * inv, 0, (dist + len) / speed, 0, 0, heavy ? 0.105 : 0.06, len / speed, r, g, b, heavy ? 7.5 : 5.2, 0, dist);
+    streaks.spawn(S_TRACER, ax, ay, az, dx * inv, dy * inv, dz * inv, 0, (dist + len) / speed, 0, 0, (heavy ? 0.105 : 0.06) * (lib ? 0.45 : 1), len / speed, r, g, b, (heavy ? 7.5 : 5.2) * (lib ? 1.25 : 1), 0, dist);
   }
 
   function impact(x, y, z, type) {
@@ -662,10 +678,11 @@ export function createFx(scene, world, quality) {
     if (type === 'water') {
       // only shells and rockets end up here: a tall plume, a thump of light under the surface
       const wy = Math.max(y, waterY);
-      splash(x, wy, z, 2.3);
+      splash(x, wy, z, 2.3); if (lib) lib.splashSmoke(x, wy, z, 2.3);
       glow(x, wy + 0.3, z, 2.2, 0.8, 0.9, 1.0, 1.6, 0.12, 2, 0);
       return;
     }
+    if (lib) { lib.impact(x, y, z, type); return; }
     if (type === 'metal') {
       glow(x, y, z, 0.42, 1, 0.86, 0.6, 12, 0.06, 2, 0);
       const n = cnt(6);
@@ -719,9 +736,9 @@ export function createFx(scene, world, quality) {
       bm.fresh[i] = 0;
       const o = i * 6, p = bm.p, pw = bm.power[i], r = bm.col[i * 3], g = bm.col[i * 3 + 1], b = bm.col[i * 3 + 2];
       const ax = p[o], ay = p[o + 1], az = p[o + 2], bx = p[o + 3], by = p[o + 4], bz = p[o + 5];
-      beams.put(0, ax, ay, az, bx, by, bz, pw, bm.seed[i], r, g, b, 0.6, bm.ton[i]);
-      beams.put(1, bx, by, bz, bx, by, bz, pw, bm.seed[i], r, g, b, 1.9, bm.ton[i]);
-      beams.put(1, ax, ay, az, ax, ay, az, pw * 0.45, bm.seed[i] + 0.37, r, g, b, 0.8, 0);
+      beams.put(0, ax, ay, az, bx, by, bz, pw, bm.seed[i], r, g, b, lib ? 0.24 : 0.6, bm.ton[i]);
+      beams.put(1, bx, by, bz, bx, by, bz, pw, bm.seed[i], r, g, b, lib ? 1.0 : 1.9, bm.ton[i]);
+      beams.put(1, ax, ay, az, ax, ay, az, pw * 0.45, bm.seed[i] + 0.37, r, g, b, lib ? 0.4 : 0.8, 0);
       if (dt > 0) {
         // the target cooks: molten spatter, a wisp of smoke, light on everything nearby
         let acc = bm.acc[i] + dt * 55 * pw * dens();
@@ -747,6 +764,7 @@ export function createFx(scene, world, quality) {
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
     size = pos(size, 30, 1); darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
     life = pos(life, 30, 2) * (1.15 + 0.45 * rnd()); rise = rise === undefined ? 1 : fin(rise, 50, 0);
+    if (lib) { lib.smokePuff(x, y, z, size, darkness, life, rise); return; }
     // size is the radius the puff visibly reaches (the billows eat about a third of the sprite)
     const a = 0.62 - 0.57 * darkness, k = 1.1, tint = 0.85 + 0.3 * rnd(), R = size * 1.5;
     parts.spawn(P_SMOKE, x + (rnd() - 0.5) * size * 0.3, y + size * 0.1, z + (rnd() - 0.5) * size * 0.3, (rnd() - 0.5) * 0.5 * size, rise * 0.7, (rnd() - 0.5) * 0.5 * size, 0, life,
@@ -757,6 +775,7 @@ export function createFx(scene, world, quality) {
   function fire(x, y, z, size) {
     if (disposed || !ok(x, y, z)) return;
     size = pos(size, 12, 1);
+    if (lib) { lib.fire(x, y, z, size); return; }
     const ss = Math.sqrt(size), n = cnt(2.6);
     for (let i = 0; i < n; i++) {
       // tongues of flame: born wide at the base, stretched upwards, torn off as they cool
@@ -776,6 +795,7 @@ export function createFx(scene, world, quality) {
     let r = dustCol.r, g = dustCol.g, b = dustCol.b;
     if (colorHex !== undefined && colorHex !== null) { _c.setHex(colorHex); r = _c.r; g = _c.g; b = _c.b; }
     const gh = groundAt(x, z); if (gh < waterY - 0.05) return; if (y < gh) y = gh;
+    if (lib) { lib.dust(x, y, z, size, r, g, b); return; }
     // small sizes are the steady trickle behind moving vehicles (two soft overlapping puffs make a continuous
     // trail at one call every fifth of a second); big ones are a burst
     const burst = size > 2.4, n = burst ? cnt(2 + size) : 2, R = size * (burst ? 1 : 1.5);
@@ -822,6 +842,8 @@ export function createFx(scene, world, quality) {
     return ribbons.handle(trailKindIdx[kind] === undefined ? 'missile' : kind);
   }
 
+  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+
   // ----------------------------------------------------------------------------------------
   // per frame
   // ----------------------------------------------------------------------------------------
@@ -837,6 +859,7 @@ export function createFx(scene, world, quality) {
     if ((st[PROBE_T] -= dt) <= 0 || lightsScanned < 0) { st[PROBE_T] = 0.25; probeScene(); }
     st[SHAKE] *= Math.exp(-dt * 4.2); if (st[SHAKE] < 0.002) st[SHAKE] = 0;
     st[FLASH_E] *= Math.exp(-dt * 7);
+    if (lib) lib.tick(dt);
 
     // pool pressure -> emission density
     if ((st[LOAD_T] += dt) >= 0.5) {
@@ -867,7 +890,7 @@ export function createFx(scene, world, quality) {
         const hg = headGlowByIdx[ribbons.kind[i]];
         if (hg && ribbons.headInto(i, head)) {
           const f = 0.86 + 0.28 * rnd();
-          streaks.dot(head.x, head.y, head.z, hg[0] * f, hg[1], hg[2], hg[3], hg[4] * f);
+          streaks.dot(head.x, head.y, head.z, hg[0] * f * (lib ? 0.4 : 1), hg[1], hg[2], hg[3], hg[4] * f);
         }
       }
     }
@@ -889,6 +912,7 @@ export function createFx(scene, world, quality) {
     noiseTex.dispose(); hf.tex.dispose(); rampTex.dispose();
     parts.mesh.onBeforeRender = () => {};
     common.uNoise.value = null; common.uHTex.value = null; common.uRamp.value = null;
+    common.uBookA.value = null; common.uBookB.value = null; common.uStrip.value = null;       // owned by the asset registry
   }
 
   return {
@@ -902,7 +926,7 @@ export function createFx(scene, world, quality) {
     setWind: (wx, wz) => { common.uWind.value.set(fin(wx, 100, 0), 0, fin(wz, 100, 0)); },
     config,
     stats: () => ({
-      quality: TIERS[quality] ? quality : 'high', time: st[TIME], load: st[LOAD], sceneLum: st[SCENE_L], lightAdapt: st[ADAPT], drawCalls: 6, lights: lights.length,
+      quality: TIERS[quality] ? quality : 'high', time: st[TIME], load: st[LOAD], sceneLum: st[SCENE_L], lightAdapt: st[ADAPT], drawCalls: 6, library: !!books, lights: lights.length,
       particles: parts.count, streaks: streaks.count, ribbonSpans: ribbons.array.length / 20, decals: decals.count,
       debris: debris.count, trails: ribbons.activeCount, heightStep: hf.step, heightBakeMs: hf.bakeMs,
       view: Array.from(viewNow), viewSource: ['scene', 'world.env', 'config.view'][st[VIEW_SRC]], chroma: common.uView.value.x,

@@ -1,6 +1,6 @@
 // Terrain mesh (frustum-culled chunks of one tensor grid) + ground material + sea surface.
 import * as THREE from 'three';
-import { MAP, EXT, HN } from './world-terrain.js';
+import { MAP, EXT, HN, HS } from './world-terrain.js';
 import { patchMaterial, GLSL_COMMON, attachLampField } from './world-glsl.js';
 import { lastEnv } from './world-env.js';
 import { getAssets } from './assets-state.js';
@@ -19,36 +19,36 @@ function axis(step, outer) {
 
 export function buildTerrainMeshes(T, tier, material) {
   const xs = axis(tier.grid, tier.outer), n = xs.length, H = T.H;
-  const pos = new Float32Array(n * n * 3);
-  for (let j = 0; j < n; j++) {
-    const z = xs[j], hj = Math.round((z + EXT) * 2) * HN;
-    for (let i = 0; i < n; i++) { const x = xs[i], o = (j * n + i) * 3; pos[o] = x; pos[o + 1] = H[hj + Math.round((x + EXT) * 2)]; pos[o + 2] = z; }
-  }
-  const posAttr = new THREE.BufferAttribute(pos, 3);
   // chunk boundaries in world units -> node index ranges
-  const cuts = [-EXT, -40, 0, 60, 120, 180, 240, 280, MAP + EXT];
+  const cuts = [-EXT, -40]; for (let v = 0; v <= MAP; v += 60) cuts.push(v); cuts.push(MAP + 40, MAP + EXT);
   const idxOf = (v) => { let b = 0, bd = 1e9; for (let i = 0; i < n; i++) { const d = Math.abs(xs[i] - v); if (d < bd) { bd = d; b = i; } } return b; };
   const ci = cuts.map(idxOf);
   const meshes = [], group = new THREE.Group(); group.name = 'world-terrain';
-  let tris = 0;
+  let tris = 0, verts = 0; const shapes = new Map();
+  const lattice = (w, h, odd) => {
+    const key = w + 'x' + h + '.' + odd; let at = shapes.get(key); if (at) return at;
+    const W = w + 1, idx = new (W * (h + 1) > 65535 ? Uint32Array : Uint16Array)(w * h * 6); let k = 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
+      if ((i + j + odd) & 1) { idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; }
+      else { idx[k++] = a; idx[k++] = c; idx[k++] = d; idx[k++] = a; idx[k++] = d; idx[k++] = b; }
+    }
+    shapes.set(key, at = new THREE.BufferAttribute(idx, 1)); return at;
+  };
   for (let cj = 0; cj < ci.length - 1; cj++) for (let cx = 0; cx < ci.length - 1; cx++) {
     const i0 = ci[cx], i1 = ci[cx + 1], j0 = ci[cj], j1 = ci[cj + 1], cells = (i1 - i0) * (j1 - j0);
     if (cells <= 0) continue;
-    const idx = new Uint32Array(cells * 6); let k = 0, lo = 1e9, hi = -1e9;
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-      if ((i + j) & 1) { idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; }
-      else { idx[k++] = a; idx[k++] = c; idx[k++] = d; idx[k++] = a; idx[k++] = d; idx[k++] = b; }
-    }
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const y = pos[(j * n + i) * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', posAttr); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    // own vertices for every chunk, one index list for all chunks of the same shape: on a large map the lists would outweigh all else
+    const w = i1 - i0, h = j1 - j0, W = w + 1, pos = new Float32Array(W * (h + 1) * 3); let lo = 1e9, hi = -1e9, o = 0;
+    for (let j = j0; j <= j1; j++) { const z = xs[j], hj = Math.round((z + EXT) / HS) * HN; for (let i = i0; i <= i1; i++) { const y = H[hj + Math.round((xs[i] + EXT) / HS)]; pos[o++] = xs[i]; pos[o++] = y; pos[o++] = z; if (y < lo) lo = y; if (y > hi) hi = y; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(lattice(w, h, (i0 + j0) & 1)); verts += W * (h + 1);
     const x0 = xs[i0], x1 = xs[i1], z0 = xs[j0], z1 = xs[j1];
     g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, lo, z0), new THREE.Vector3(x1, hi, z1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (lo + hi) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, hi - lo, z1 - z0) / 2);
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; m.name = 'terrain';
     group.add(m); meshes.push(m); tris += cells * 2;
   }
-  return { group, meshes, posAttr, tris, verts: n * n, dispose() { for (const m of meshes) m.geometry.dispose(); } };
+  return { group, meshes, tris, verts, dispose() { for (const m of meshes) m.geometry.dispose(); } };
 }
 
 // ------------------------------------------------------------------ ground material
@@ -547,7 +547,7 @@ void main() {
 	// the salt lake: heavy still brine, milky turquoise, a white crust instead of surf
 	float lake = wLakeP.w * ( 1.0 - smoothstep( wLakeP.z - 5.0, wLakeP.z, distance( xz, wLakeP.xy ) ) );
 	// rivers and streams: slow, silty, green-brown water; no surf, only a thin wet line at the banks
-	float river = ( 1.0 - smoothstep( 0.26, 0.46, texture2D( wOpenTex, ( xz + 104.0 ) * ( 1.0 / 448.0 ) ).r ) ) * ( 1.0 - lake );
+	float river = ( 1.0 - smoothstep( 0.26, 0.46, texture2D( wOpenTex, ( xz + 104.0 ) / ( wGrid.w + 208.0 ) ).r ) ) * ( 1.0 - lake );
 	// surface slope from a drifting height field (central differences), calmer in the shallows
 	float e = 0.35;
 	float h0 = wWaveH( xz, t ), hx = wWaveH( xz + vec2( e, 0.0 ), t ), hz = wWaveH( xz + vec2( 0.0, e ), t );
@@ -598,9 +598,9 @@ void main() {
 export function createWater(T, U, WU) {
   // bounds of everything below sea level (+ margin), one quad
   const H = T.H; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-  for (let j = 0; j < HN; j += 4) for (let i = 0; i < HN; i += 4) if (H[j * HN + i] < 0.25) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < z0) z0 = j; if (j > z1) z1 = j; }
+  const hj2 = Math.round(2 / HS); for (let j = 0; j < HN; j += hj2) for (let i = 0; i < HN; i += hj2) if (H[j * HN + i] < 0.25) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < z0) z0 = j; if (j > z1) z1 = j; }
   if (x1 < x0) return null;
-  const wx0 = Math.max(-EXT, x0 * 0.5 - EXT - 3), wx1 = Math.min(MAP + EXT, x1 * 0.5 - EXT + 3), wz0 = Math.max(-EXT, z0 * 0.5 - EXT - 3), wz1 = Math.min(MAP + EXT, z1 * 0.5 - EXT + 3);
+  const wx0 = Math.max(-EXT, x0 * HS - EXT - 3), wx1 = Math.min(MAP + EXT, x1 * HS - EXT + 3), wz0 = Math.max(-EXT, z0 * HS - EXT - 3), wz1 = Math.min(MAP + EXT, z1 * HS - EXT + 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([wx0, 0, wz0, wx0, 0, wz1, wx1, 0, wz0, wx1, 0, wz1]), 3));
   geo.setIndex([0, 1, 2, 2, 1, 3]);
@@ -608,10 +608,10 @@ export function createWater(T, U, WU) {
   const uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);        // filled by the renderer (lights: true)
   for (const k in U) uniforms[k] = U[k]; for (const k in WU) uniforms[k] = WU[k];
   // how open the water is around each point: share of water cells in a 4 u grid, blurred over about a dozen units
-  const ON = 112, OC = (MAP + 2 * EXT) / ON, fr = new Float32Array(ON * ON), tmp = new Float32Array(ON * ON);
+  const ON = (MAP + 2 * EXT) / 4, OC = 4, fr = new Float32Array(ON * ON), tmp = new Float32Array(ON * ON);
   for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) {
     let c = 0, n = 0;
-    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const hi = Math.min(HN - 1, Math.round((i + (a + 0.5) / 4) * OC * 2)), hj = Math.min(HN - 1, Math.round((j + (b + 0.5) / 4) * OC * 2)); if (H[hj * HN + hi] < 0) c++; n++; }
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const hi = Math.min(HN - 1, Math.round((i + (a + 0.5) / 4) * OC / HS)), hj = Math.min(HN - 1, Math.round((j + (b + 0.5) / 4) * OC / HS)); if (H[hj * HN + hi] < 0) c++; n++; }
     fr[j * ON + i] = c / n;
   }
   for (let pass = 0; pass < 2; pass++) {

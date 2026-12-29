@@ -2,13 +2,15 @@
 // and the onBeforeCompile patcher that injects them into three.js built-in materials.
 import * as THREE from 'three';
 
-// World-space layout constants (must match world-terrain.js): heights 897^2 over [-104,344], zones 225^2, roads 641^2 over [-40,280].
+// World-space layout constants (must match world-terrain.js): heights (0.5 u apart, 1 u on large maps) and zones (2 u) over
+// [-104, size + 104], roads (as the heights) over [-40, size + 40]; the first and last sample lie on the border. wGrid = 1 / samples a side of each (heights, zones, roads), map size: 1/897, 1/225, 1/641, 240 at 240.
 export const GLSL_COMMON = /* glsl */`
-#define W_UVH(xz) ( ( (xz) + 104.0 ) * ( 2.0 / 897.0 ) + 0.5 / 897.0 )
-#define W_UVC(xz) ( ( (xz) + 104.0 ) * ( 0.5 / 225.0 ) + 0.5 / 225.0 )
-#define W_UVR(xz) ( ( (xz) + 40.0 ) * ( 2.0 / 641.0 ) + 0.5 / 641.0 )
+uniform vec4 wGrid;
+#define W_UVH(xz) ( ( (xz) + 104.0 ) * ( ( 1.0 - wGrid.x ) / ( wGrid.w + 208.0 ) ) + 0.5 * wGrid.x )
+#define W_UVC(xz) ( ( (xz) + 104.0 ) * ( ( 1.0 - wGrid.y ) / ( wGrid.w + 208.0 ) ) + 0.5 * wGrid.y )
+#define W_UVR(xz) ( ( (xz) + 40.0 ) * ( ( 1.0 - wGrid.z ) / ( wGrid.w + 80.0 ) ) + 0.5 * wGrid.z )
 uniform sampler2D wHeightTex;   // R terrain height, G height of the baked sun-shadow volume above the ground
-uniform sampler2D wFogTex;      // R visible now, G explored (both temporally smoothed, 120^2)
+uniform sampler2D wFogTex;      // R visible now, G explored (both temporally smoothed, one texel a cell)
 uniform sampler2D wNoiseTex;    // 256^2 tiling noise, 4 independent channels
 uniform vec4 wTimeV;            // time, wetness, lightning flash, wind strength
 uniform vec3 wSunDir;
@@ -22,7 +24,7 @@ uniform vec3 wFowTint;
 uniform vec4 wVeilP;            // sandstorm veils: strength, scale, speed, unused
 uniform sampler2D wLampTex;     // baked pools of lamp light (rgb, 1 u texels over the detail window)
 uniform vec4 wLampP;            // irradiance scale, unused
-vec3 wLamps( vec2 xz ) { return texture2D( wLampTex, ( xz + 40.0 ) * ( 1.0 / 321.0 ) + 0.5 / 321.0 ).rgb * wLampP.x; }
+vec3 wLamps( vec2 xz ) { return texture2D( wLampTex, ( xz + 40.5 ) / ( wGrid.w + 81.0 ) ).rgb * wLampP.x; }
 
 float wCloud( vec3 p ) {
 	vec2 q = ( p.xz + wSunDir.xz * ( ( 46.0 - p.y ) / max( wSunDir.y, 0.2 ) ) ) * wCloudP.z + wCloudP.xy;
@@ -40,13 +42,13 @@ float wSunAt( vec3 p ) {
 	return 1.0 - smoothstep( 0.1, 0.8, max( hd.r, 0.0 ) + hd.g - p.y ) * wCloudQ.z;
 }
 float wOutside( vec2 xz ) {
-	vec2 o = max( max( - xz, xz - 240.0 ), 0.0 );
+	vec2 o = max( max( - xz, xz - wGrid.w ), 0.0 );
 	return length( o );
 }
 vec3 wFow( vec3 col, vec3 p ) {
 	// ragged, cloud-like edge instead of a drawn circle
 	vec2 q = p.xz + ( texture2D( wNoiseTex, p.xz * 0.043 ).rg - 0.5 ) * 2.8;
-	vec2 f = texture2D( wFogTex, q * ( 1.0 / 240.0 ) ).rg;
+	vec2 f = texture2D( wFogTex, q / wGrid.w ).rg;
 	float k = smoothstep( 0.0, 9.0, wOutside( p.xz ) );
 	float vis = mix( f.r, 0.7, k ), expl = mix( f.g, 1.0, k );
 	vis = vis * vis * ( 3.0 - 2.0 * vis );
@@ -136,7 +138,9 @@ const FRAG_END = /* glsl */`
  *  o.fragSun  (must define float wSunK) / o.fragAfterLights / o.fragEnd (before fog of war + haze)
  *  o.noIBLDiffuse  keep only the specular part of the environment map
  */
+const gridOf = (U) => { if (!U.wGrid) U.wGrid = { value: new THREE.Vector4(1 / 897, 1 / 225, 1 / 641, 240) }; return U.wGrid.value; };
 export function patchMaterial(mat, U, o = {}) {
+  gridOf(U);
   mat.onBeforeCompile = (sh) => {
     for (const k in U) sh.uniforms[k] = U[k];
     if (o.uniforms) for (const k in o.uniforms) sh.uniforms[k] = o.uniforms[k];
@@ -220,103 +224,124 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.
 `;
 
 // ------------------------------------------------------------------ practical lights
-// One light-pool texture (321^2, 1 u texels over [-40, 280]) is read once per pixel by ground, units and plants (wLamps), so any
-// number of lights costs nothing more on the graphics card. world.js hands over the pools baked with the terrain (street lamps,
-// floodlit sites); on top of them come the pools of buildings (setBaseLights) and of vehicle headlights (setMovingLights).
-// A value v is stored as v * 127.5; wLampP.x scales it to irradiance (7.5 at full night).
-const LN = 321, LX0 = -40;
-const LAMP_WARM = [1.0, 0.70, 0.38], LAMP_FOE = [1.0, 0.52, 0.24], LAMP_CIV = [1.0, 0.62, 0.30], LAMP_HEAD = [1.0, 0.92, 0.74];
+// One light-pool texture (1 u texels over [-40, size + 40], 321^2 on a map of 240) is read once per pixel by ground, units and
+// plants (wLamps), so any number of lights costs nothing more on the graphics card. world.js hands over the pools baked with the
+// terrain (street lamps, floodlit sites); on top of them come the pools of buildings (setBaseLights: only what changed is stamped
+// or taken out again) and of vehicle headlights (setMovingLights).
+// A value v is stored as v * 127.5; wLampP.x scales it to irradiance (6.6 at full night).
+const LX0 = -40, LAMP_MAX = 640;           // LAMP_MAX: glowing lamp heads drawn at most, those of the bases first
+// who lives there is told by the light: army bases under cool white floodlights, homes under warm lamps, the enemy under dim amber ones
+const LAMP_BASE = [0.80, 0.93, 1.0], LAMP_FOE = [1.0, 0.44, 0.17], LAMP_CIV = [1.0, 0.60, 0.26], LAMP_HEAD = [1.0, 0.92, 0.74];
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 let FIELD = null;
 const hash01 = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663) ^ 0x9e3779b9, 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
-function stampPool(acc, x, z, rx, rz, cs, sn, col, k) {
-  // elliptic pool, falloff (1 - d^2)^2, long axis rx along (cs, sn); evaluated at the texel centres so that moving pools glide
-  const R = Math.max(rx, rz), i0 = Math.max(0, Math.floor(x - R - LX0)), i1 = Math.min(LN - 1, Math.ceil(x + R - LX0)), j0 = Math.max(0, Math.floor(z - R - LX0)), j1 = Math.min(LN - 1, Math.ceil(z + R - LX0));
+function stampPool(F, x, z, r, col, k) {
+  // round pool, falloff (1 - d^2)^2, evaluated at the texel centres; k < 0 takes the same pool out again
+  const N = F.n, acc = F.acc, i0 = Math.max(0, Math.floor(x - r - LX0)), i1 = Math.min(N - 1, Math.ceil(x + r - LX0)), j0 = Math.max(0, Math.floor(z - r - LX0)), j1 = Math.min(N - 1, Math.ceil(z + r - LX0));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const dx = LX0 + i - x, dz = LX0 + j - z, u = (dx * cs + dz * sn) / rx, v = (-dx * sn + dz * cs) / rz, d2 = u * u + v * v;
+    const dx = (LX0 + i - x) / r, dz = (LX0 + j - z) / r, d2 = dx * dx + dz * dz;
     if (d2 >= 1) continue;
-    const f = (1 - d2) * (1 - d2) * k, o = (j * LN + i) * 3;
+    const f = (1 - d2) * (1 - d2) * k, o = (j * N + i) * 3;
     acc[o] += col[0] * f; acc[o + 1] += col[1] * f; acc[o + 2] += col[2] * f;
   }
 }
-function stampBeam(acc, x, z, dx, dz, col, k) {
-  // headlights: a pool that starts at the nose of the vehicle, widens and fades ahead of it
-  const A0 = 1.2, L = 9.5, R = L + A0 + 1, i0 = Math.max(0, Math.floor(x - R - LX0)), i1 = Math.min(LN - 1, Math.ceil(x + R - LX0)), j0 = Math.max(0, Math.floor(z - R - LX0)), j1 = Math.min(LN - 1, Math.ceil(z + R - LX0));
+function stampBeam(F, x, z, dx, dz, col, k) {
+  // headlights: a pool that starts at the nose of the vehicle, widens and fades ahead of it; goes straight into the texture bytes
+  const N = F.n, D = F.data, A0 = 1.2, L = 9.5, R = L + A0 + 1, i0 = Math.max(0, Math.floor(x - R - LX0)), i1 = Math.min(N - 1, Math.ceil(x + R - LX0)), j0 = Math.max(0, Math.floor(z - R - LX0)), j1 = Math.min(N - 1, Math.ceil(z + R - LX0));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const ex = LX0 + i - x, ez = LX0 + j - z, t = (ex * dx + ez * dz - A0) / L;
     if (t <= 0 || t >= 1) continue;
     const w = 1.1 + 2.3 * t, b = (-ex * dz + ez * dx) / w, b2 = b * b;
     if (b2 >= 1) continue;
-    const f = (1 - b2) * (1 - b2) * Math.min(1, t * 7) * (1 - t) * (1 - t) * k / (0.55 + 1.2 * t), o = (j * LN + i) * 3;
-    acc[o] += col[0] * f; acc[o + 1] += col[1] * f; acc[o + 2] += col[2] * f;
+    const f = (1 - b2) * (1 - b2) * Math.min(1, t * 7) * (1 - t) * (1 - t) * k * 127.5 / (0.55 + 1.2 * t), o = (j * N + i) * 4;
+    D[o] = Math.min(255, D[o] + col[0] * f); D[o + 1] = Math.min(255, D[o + 1] + col[1] * f); D[o + 2] = Math.min(255, D[o + 2] + col[2] * f);
   }
 }
 /** Called by the terrain material factory: takes over U.wLampTex / U.wLampP for this world. level = env.lights (0 day .. 1 night). */
 export function attachLampField(U, level, owner, low) {
   if (!U || !U.wLampTex || !U.wLampP) return null;
-  const src = U.wLampTex.value && U.wLampTex.value.image, acc0 = new Float32Array(LN * LN * 3);
-  if (src && src.width === LN && src.height === LN && src.data) for (let i = 0; i < LN * LN; i++) { acc0[i * 3] = src.data[i * 4] / 127.5; acc0[i * 3 + 1] = src.data[i * 4 + 1] / 127.5; acc0[i * 3 + 2] = src.data[i * 4 + 2] / 127.5; }
-  const data = new Uint8Array(LN * LN * 4); for (let i = 3; i < data.length; i += 4) data[i] = 255;
-  const tex = new THREE.DataTexture(data, LN, LN, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const N = Math.round(gridOf(U).w) + 81, src = U.wLampTex.value && U.wLampTex.value.image, lit = level > 0;
+  // by day nothing is lit: a single black texel instead of the field
+  const n = lit ? N : 1, acc = new Float32Array(n * n * 3);
+  if (lit && src && src.width === N && src.height === N && src.data) for (let i = 0; i < N * N; i++) { acc[i * 3] = src.data[i * 4] / 127.5; acc[i * 3 + 1] = src.data[i * 4 + 1] / 127.5; acc[i * 3 + 2] = src.data[i * 4 + 2] / 127.5; }
+  const data = new Uint8Array(n * n * 4), still = new Uint8Array(n * n * 4); for (let i = 3; i < data.length; i += 4) still[i] = 255;
+  const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false;
   const F = {
-    U, tex, level: Math.max(0, +level || 0), acc0, acc1: new Float32Array(acc0), acc2: new Float32Array(LN * LN * 3), moving: 0, stamp: 0,
-    base: [], points: [], sprites: null, heightAt: null, on: true, low: !!low,
-    write(acc) { for (let i = 0, o = 0; i < LN * LN; i++, o += 4) { const p = i * 3; data[o] = Math.min(255, acc[p] * 127.5 + 0.5); data[o + 1] = Math.min(255, acc[p + 1] * 127.5 + 0.5); data[o + 2] = Math.min(255, acc[p + 2] * 127.5 + 0.5); } tex.needsUpdate = true; },
+    U, tex, n, level: Math.max(0, +level || 0), acc, data, still, moving: 0, stamp: 0, lastMoving: null,
+    known: new Map(), points: [], sprites: null, heightAt: null, on: true, low: !!low,
+    bake(q = [0, 0, n - 1, n - 1]) { for (let j = q[1]; j <= q[3]; j++) for (let i = j * n + q[0], e = j * n + q[2], o = i * 4; i <= e; i++, o += 4) { const p = i * 3; still[o] = Math.max(0, Math.min(255, acc[p] * 127.5 + 0.5)); still[o + 1] = Math.max(0, Math.min(255, acc[p + 1] * 127.5 + 0.5)); still[o + 2] = Math.max(0, Math.min(255, acc[p + 2] * 127.5 + 0.5)); } },
     dispose() { tex.dispose(); F.on = false; if (FIELD === F) FIELD = null; },
   };
-  F.write(F.acc1);
-  U.wLampTex.value = tex; U.wLampP.value.x = 7.5 * F.level;
+  F.bake(); composeMoving(F, null);
+  U.wLampTex.value = tex; U.wLampP.value.x = 6.6 * F.level;
   if (owner && owner.addEventListener) owner.addEventListener('dispose', () => F.dispose());
   FIELD = F;
   if (typeof window !== 'undefined' && window.__dev) window.__lights = { setBaseLights, setMovingLights, modelLamps, field: () => FIELD };
   return F;
 }
 export const lampField = () => FIELD;
+// what one entry of setBaseLights lights: pools [x, z, radius, strength] and lamp heads (7 numbers each)
+function lampsFor(F, b) {
+  const civ = (b.team !== 0 && b.team !== 1) || !!(b.def && (b.def.civ || b.def.neutral)), r = Math.min(14, Math.max(1.5, fin(b.r, 3))), k = Math.max(0, fin(b.light, 1)) * (civ ? 0.75 : b.team ? 0.8 : 1.1);
+  const lc = b.lightColor, col = Array.isArray(lc) && lc.length >= 3 && Number.isFinite(lc[0] + lc[1] + lc[2]) ? lc : civ ? LAMP_CIV : b.team ? LAMP_FOE : LAMP_BASE;
+  const pools = [], pts = []; if (!(k > 0)) return { civ, col, pools, pts };
+  // a wide soft pool around the building (floodlights fill the whole yard of a base), and a brighter one under each lamp
+  pools.push(civ ? [b.x, b.z, r + 5, 0.42 * k] : b.team ? [b.x, b.z, r + 6.5, 0.15 * k] : [b.x, b.z, r + 5, 0.34 * k]);
+  const own = Array.isArray(b.lamps) ? b.lamps.filter((q) => q && Number.isFinite(q[0] + q[1] + q[2])).slice(0, civ ? 1 : 6) : [];
+  if (own.length) {
+    // the lamps the model has: pools under them, halos on them
+    const rot = fin(b.rot, fin(b.h, 0)), cs = Math.cos(rot), sn = Math.sin(rot), kk = k * Math.min(1, 2.2 / own.length + 0.25), gy = fin(b.y, F.heightAt ? fin(F.heightAt(b.x, b.z), 0) : 0);
+    for (const q of own) {
+      const lx = b.x + q[0] * cs + q[2] * sn, lz = b.z - q[0] * sn + q[2] * cs;
+      pools.push([lx, lz, Math.min(7.5, 2.4 + 1.05 * Math.max(0, q[1])), 0.62 * kk]);
+      pts.push(lx, gy + q[1], lz, col[0], col[1], col[2], kk);
+    }
+    return { civ, col, pools, pts };
+  }
+  const n = civ || r < 3.2 ? 1 : r < 6.5 ? 2 : 3, a0 = hash01(Math.round(b.x * 4), Math.round(b.z * 4)) * 6.2832;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i * 6.2832 / n + (hash01(Math.round(b.x * 4) + i, 7) - 0.5) * 0.7, d = r * 0.92, lx = b.x + Math.cos(a) * d, lz = b.z + Math.sin(a) * d;
+    pools.push([lx, lz, 5.2, 0.62 * k]);
+    pts.push(lx, fin(b.y, F.heightAt ? fin(F.heightAt(lx, lz), 0) : 0) + 2.5 + Math.min(1.6, r * 0.16), lz, col[0], col[1], col[2], k);
+  }
+  return { civ, col, pools, pts };
+}
+const keyOf = (b) => b.x + ',' + b.z + ',' + b.team + ',' + b.r + ',' + (b.light === undefined ? 1 : b.light) + ',' + (b.lightColor || '') + ',' + (b.lamps ? b.lamps.length : 0);
 /**
  * Lights of the bases. list: one entry per standing building that should be lit. Simulation entities can be passed as they are;
  * only these fields are read:
  *   x, z        centre;  y  ground height there (the terrain's when absent);  r  footprint radius in world units
- *   team        0 own: warm white, 1 enemy: amber, anything else (or def.civ / def.neutral): a dim civil light
+ *   team        0 own: cool white floodlights, 1 enemy: dim amber, anything else (or def.civ / def.neutral): one warm lamp
  *   lamps       optional [[x, y, z], ...] lamp heads in the model space of the building (at most 6 are used); with
  *   rot         its rotation about the vertical in radians (h of a simulation entity is read when rot is absent).
  *               Without lamps, one to three lamps are put on the rim of the footprint.
  *   light       optional brightness (1);  lightColor  optional [r, g, b]
  * Replaces the previous list; call it when a building is finished, destroyed, switched off, or becomes known / unknown to
- * the player. Returns the number of lamps. Does nothing by day (env.lights 0).
+ * the player. Only the difference to the previous list costs time. Returns the number of lamps. Does nothing by day.
  */
 export function setBaseLights(list) {
-  const F = FIELD; if (!F || !F.on) return 0;
-  F.base = Array.isArray(list) ? list : [];
-  F.acc1.set(F.acc0); F.points.length = 0;
-  if (F.level > 0) for (const b of F.base) {
+  const F = FIELD; if (!F || !F.on || !(F.level > 0)) return 0;
+  // only the texels under pools that came or went are written again
+  const now = new Set(), q = [F.n, F.n, -1, -1]; let dirty = false;
+  const stamp = (e, sign) => {
+    dirty = true;
+    for (const p of e.pools) {
+      stampPool(F, p[0], p[1], p[2], e.col, sign * p[3]);
+      q[0] = Math.min(q[0], Math.max(0, Math.floor(p[0] - p[2] - LX0))); q[1] = Math.min(q[1], Math.max(0, Math.floor(p[1] - p[2] - LX0)));
+      q[2] = Math.max(q[2], Math.min(F.n - 1, Math.ceil(p[0] + p[2] - LX0))); q[3] = Math.max(q[3], Math.min(F.n - 1, Math.ceil(p[1] + p[2] - LX0)));
+    }
+  };
+  for (const b of Array.isArray(list) ? list : []) {
     if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
-    const civ = (b.team !== 0 && b.team !== 1) || !!(b.def && (b.def.civ || b.def.neutral)), r = Math.min(14, Math.max(1.5, fin(b.r, 3))), k = Math.max(0, fin(b.light, 1)) * (civ ? 0.55 : 1);
-    const lc = b.lightColor, col = Array.isArray(lc) && lc.length >= 3 && Number.isFinite(lc[0] + lc[1] + lc[2]) ? lc : civ ? LAMP_CIV : b.team ? LAMP_FOE : LAMP_WARM;
-    if (!(k > 0)) continue;
-    // a wide soft pool around the building, and a brighter one under each lamp
-    stampPool(F.acc1, b.x, b.z, r + 6.5, r + 6.5, 1, 0, col, 0.15 * k);
-    const own = Array.isArray(b.lamps) ? b.lamps.filter((q) => q && Number.isFinite(q[0] + q[1] + q[2])).slice(0, 6) : [];
-    if (own.length) {
-      // the lamps the model has: pools under them, halos on them
-      const rot = fin(b.rot, fin(b.h, 0)), cs = Math.cos(rot), sn = Math.sin(rot), kk = k * Math.min(1, 2.2 / own.length + 0.25);
-      for (const q of own) {
-        const lx = b.x + q[0] * cs + q[2] * sn, lz = b.z - q[0] * sn + q[2] * cs, pr = Math.min(7.5, 2.4 + 1.05 * Math.max(0, q[1]));
-        stampPool(F.acc1, lx, lz, pr, pr, 1, 0, col, 0.62 * kk);
-        F.points.push(lx, fin(b.y, F.heightAt ? fin(F.heightAt(b.x, b.z), 0) : 0) + q[1], lz, col[0], col[1], col[2], kk);
-      }
-      continue;
-    }
-    const n = civ || r < 3.2 ? 1 : r < 6.5 ? 2 : 3, a0 = hash01(Math.round(b.x * 4), Math.round(b.z * 4)) * 6.2832;
-    for (let i = 0; i < n; i++) {
-      const a = a0 + i * 6.2832 / n + (hash01(Math.round(b.x * 4) + i, 7) - 0.5) * 0.7, d = r * 0.92, lx = b.x + Math.cos(a) * d, lz = b.z + Math.sin(a) * d;
-      stampPool(F.acc1, lx, lz, 5.2, 5.2, 1, 0, col, 0.62 * k);
-      const gy = fin(b.y, F.heightAt ? fin(F.heightAt(lx, lz), 0) : 0);
-      F.points.push(lx, gy + 2.5 + Math.min(1.6, r * 0.16), lz, col[0], col[1], col[2], k);
-    }
+    const key = keyOf(b); now.add(key); if (F.known.has(key)) continue;
+    const e = lampsFor(F, b); F.known.set(key, e); stamp(e, 1);
   }
+  for (const [key, e] of F.known) if (!now.has(key)) { stamp(e, -1); F.known.delete(key); }
+  if (!dirty) return F.points.length / 7;
+  F.points.length = 0; for (const civ of [false, true]) for (const e of F.known.values()) if (e.civ === civ) for (const v of e.pts) F.points.push(v);
   if (F.sprites) F.sprites.set(F.points, F.level);
-  if (F.moving) composeMoving(F, F.lastMoving); else F.write(F.acc1);
+  F.bake(q); composeMoving(F, F.lastMoving);
   return F.points.length / 7;
 }
 /**
@@ -340,18 +365,18 @@ export function modelLamps(nodes, max = 6) {
   return cl.map((q) => [q[0] / q[3], q[1] / q[3], q[2] / q[3]]).filter((q) => q[1] > 0.9 && Number.isFinite(q[0] + q[1] + q[2])).sort((a, b) => b[1] - a[1]).slice(0, max);
 }
 function composeMoving(F, arr) {
-  F.acc2.set(F.acc1);
+  F.data.set(F.still);
   const n = arr ? Math.floor(arr.length / 4) : 0;
   for (let i = 0; i < n; i++) {
-    const x = arr[i * 4], z = arr[i * 4 + 1]; let dx = arr[i * 4 + 2], dz = arr[i * 4 + 3]; const l = Math.hypot(dx, dz);
+    const x = arr[i * 4], z = arr[i * 4 + 1], dx = arr[i * 4 + 2], dz = arr[i * 4 + 3], l = Math.hypot(dx, dz);
     if (!Number.isFinite(x + z) || !(l > 1e-6)) continue;
-    stampBeam(F.acc2, x, z, dx / l, dz / l, LAMP_HEAD, 0.6);
+    stampBeam(F, x, z, dx / l, dz / l, LAMP_HEAD, 0.6);
   }
-  F.write(n ? F.acc2 : F.acc1); F.moving = n; F.lastMoving = n ? arr : null;
+  F.tex.needsUpdate = true; F.moving = n; F.lastMoving = n ? arr : null;
 }
 /**
  * Headlights. arr: flat [x, z, dirX, dirZ, ...] (array or Float32Array), one group per vehicle with its lights on; replaces the
- * previous set. Meant to be called from the frame loop while it is dark: it rewrites the 321^2 texture on the processor (a
+ * previous set. Meant to be called from the frame loop while it is dark: it rewrites the pool texture on the processor (a
  * fraction of a millisecond) at most 20 times a second and costs nothing per pixel. Pass an empty array to switch all of them
  * off. Does nothing by day, and nothing on the low tier.
  */
@@ -383,13 +408,13 @@ uniform float wLampLevel;
 void main() {
 	float r = length( vQ ); if ( r >= 1.0 ) discard;
 	float core = 1.0 - smoothstep( 0.0, 0.13, r ), halo = ( 1.0 - r ) * ( 1.0 - r ); halo *= halo;
-	vec2 fw = texture2D( wFogTex, vWPos.xz * ( 1.0 / 240.0 ) ).rg;                  // full where we see now, a glimmer where we have been
+	vec2 fw = texture2D( wFogTex, vWPos.xz / wGrid.w ).rg;                  // full where we see now, a glimmer where we have been
 	float see = mix( 1.0, max( smoothstep( 0.25, 0.75, fw.r ), fw.g * 0.22 ), wFowP.w );
 	vec3 col = vC.rgb * ( ( core * 7.0 + halo * 0.7 ) * vC.a * wLampLevel * see );
 	gl_FragColor = vec4( col, 0.0 );
 }
 `;
-export function createLampSprites(U, max = 384) {
+export function createLampSprites(U, max = LAMP_MAX) {
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); geo.setIndex([0, 1, 2, 2, 1, 3]);
   const aL = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), aC = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);

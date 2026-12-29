@@ -27,14 +27,14 @@ BX.barracks = p => {
 
 const HP = Math.PI / 2;
 // open steel stair: treads between two stringers, top tread level with (x, y1, z0), running down toward +Z
-function steelStair(g, B, x, y0, y1, z0, w, n) {
+export function steelStair(g, B, x, y0, y1, z0, w, n) {
   const rise = (y1 - y0) / n, run = 0.3;
   for (let i = 0; i < n; i++) g.box(x, y1 - rise * i - 0.04, z0 + run * (i + 0.5), w, 0.04, run * 0.86, B.steelD, { b: 0, nb: true });
   g.thin(() => { for (const s of [-1, 1]) g.tube([x + s * w / 2, y1 - 0.06, z0], [x + s * w / 2, y0 + 0.02, z0 + run * n], 0.035, B.steelD, { n: 4, caps: false }); });
   return z0 + run * n;
 }
 // boom gate: post at (x, z), boom toward -X
-function boomGate(g, B, x, z, n = 6) {
+export function boomGate(g, B, x, z, n = 6) {
   g.box(x, T, z, 0.18, 1.0, 0.18, B.steelD);
   g.at([x, T + 0.95, z], [0, 0, 0.1], () => { for (let i = 0; i < n; i++) g.box(-0.3 - i * 0.5, 0, 0, 0.5, 0.09, 0.07, i % 2 ? B.white : B.red, { b: 0 }); g.box(0.3, -0.03, 0, 0.36, 0.16, 0.16, B.steelD); });
 }
@@ -77,15 +77,15 @@ BX.hq = p => {
   return { nodes: [['hull', [0, 0, 0], g], ['radar', [4.3, 3.54, -4.2], rdr]], muzzle: [0, 3, 0], height: 8.2, bake: BAKE };
 };
 
-const tw = R => [1 - R() * 0.07, 1 - R() * 0.07, 1 - R() * 0.07];
+export const tw = R => [1 - R() * 0.07, 1 - R() * 0.07, 1 - R() * 0.07];
 // exhaust stack with a rain cap
-function stack(g, B, x, y0, z, h, r = 0.09) {
+export function stack(g, B, x, y0, z, h, r = 0.09) {
   g.tube([x, y0, z], [x, y0 + h, z], r, B.steelD, { n: 7 });
   g.lathe([[r * 1.9, 0], [r * 0.5, r * 1.3], [0, r * 1.4]], B.steelD, { at: [x, y0 + h + r * 0.9, z], n: 7 });
   g.tube([x, y0 + h * 0.55, z], [x, y0 + h * 0.62, z], r * 1.25, B.iron, { n: 7 });
 }
 // pile of pallets (n high), optionally with a part on top
-function pallets(g, R, x, z, n, ry = 0, top) {
+export function pallets(g, R, x, z, n, ry = 0, top) {
   for (let i = 0; i < n; i++) g.part('pallet', [x + (R() - 0.5) * 0.08, T + i * 0.18, z + (R() - 0.5) * 0.08], [0, ry + (R() - 0.5) * 0.16, 0], 1, { tint: [1 - R() * 0.12, 1 - R() * 0.12, 1 - R() * 0.14] });
   return T + n * 0.18;
 }

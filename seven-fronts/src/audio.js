@@ -1,8 +1,12 @@
-// Seven Fronts — audio engine. Pure WebAudio synthesis: no assets, no dependencies.
-// Every sound and every note of the score is generated here; the music is an original composition.
+// Seven Fronts — audio engine (WebAudio, no dependencies).
+// Effects and ambiences are real recordings (audio-bank.js, credits in public/CREDITS.txt [Sounds]); each one has a
+// synthesised version here that is used when its recording is missing. The siren, the interface tones and every note
+// of the score are generated here; the music is an original composition.
 //
 // Public API: initAudio, setVolumes, setListener, setListenerYaw, sfx, siren, ambient, music,
 // setIntensity, pauseAudio, audioReady, SFX_NAMES, _test (offline render hooks for the harness).
+
+import { BANK, BANK_DATA } from './audio-bank.js';
 
 const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
 const OAC = typeof window !== 'undefined' ? (window.OfflineAudioContext || window.webkitOfflineAudioContext) : null;
@@ -523,7 +527,7 @@ const R = {
 
 // name: [variants, minGap s, maxVoices, pitchVar, range, level]
 const SFX = {
-  rifle: [3, 0.045, 5, 0.05, 1, 0.5], mg: [3, 0.09, 4, 0.04, 1.1, 0.55], autocannon: [3, 0.1, 4, 0.04, 1.3, 0.65],
+  rifle: [3, 0.045, 7, 0.05, 1, 0.5], mg: [3, 0.09, 5, 0.04, 1.1, 0.55], autocannon: [3, 0.1, 5, 0.04, 1.3, 0.65],
   cannon: [3, 0.07, 5, 0.05, 1.8, 0.85], artillery: [2, 0.1, 4, 0.05, 2.4, 0.9], missile: [3, 0.08, 4, 0.06, 1.4, 0.45],
   rocket: [3, 0.07, 5, 0.07, 1.5, 0.5], interceptor: [3, 0.1, 4, 0.05, 2.0, 0.6], intercept: [3, 0.1, 4, 0.06, 3.0, 0.7],
   laser: [2, 0.08, 3, 0.03, 1.2, 0.4], bomb: [2, 0.12, 3, 0.04, 2.4, 0.9], explosion_s: [3, 0.06, 5, 0.08, 1.3, 0.6],
@@ -533,13 +537,16 @@ const SFX = {
   error: [1, 0.15, 1, 0, 1, 0.6], select: [1, 0.05, 2, 0.02, 1, 0.5], move: [1, 0.06, 2, 0.02, 1, 0.5], attack: [1, 0.06, 2, 0.02, 1, 0.5],
   cash: [1, 0.08, 2, 0.03, 1, 0.5], alert: [1, 0.5, 1, 0, 1, 0.7], rank: [1, 0.4, 1, 0, 1, 0.7], victory: [1, 2, 1, 0, 1, 0.9],
   defeat: [1, 2, 1, 0, 1, 0.9], thunder: [2, 0.6, 2, 0.08, 4, 0.8],
+  // recordings only (no synthesised version). Engines last about 5 s with soft ends: call again every 2.5–4 s while the unit moves.
+  metal: [0, 0.07, 3, 0.1, 1, 0.45], tank: [0, 2.2, 3, 0.07, 0.9, 0.35], truck: [0, 2.2, 3, 0.08, 0.7, 0.3], dozer: [0, 2.2, 2, 0.05, 0.8, 0.3],
+  heli: [0, 2.2, 3, 0.04, 1.6, 0.4], uav: [0, 2.0, 3, 0.08, 0.9, 0.25],
 };
 export const SFX_NAMES = Object.keys(SFX);
 const UI_FIRST = ['click', 'hover', 'select', 'move', 'attack', 'error', 'place', 'ready', 'cash', 'alert', 'build'];
 const OUD_LO = 36, OUD_HI = 88, STAB_LO = 36, STAB_HI = 66;
 const sfxState = Object.create(null);
 let voices = [];
-const MAX_VOICES = 40;
+const MAX_VOICES = 32;
 
 // ───────────────────────────── sample generation queue (time-sliced) ─────────────────────────────
 function startGeneration(sr) {
@@ -550,8 +557,8 @@ function startGeneration(sr) {
   for (const k of ['taiko', 'riq', 'snare', 'riser', 'impact']) add(k, R[k], k === 'taiko' ? 2 : 1);
   for (let m = OUD_LO; m <= OUD_HI; m += 2) add('oud' + m, (s, r) => oudNote(s, r, m));
   for (let m = STAB_LO; m <= STAB_HI; m += 3) add('stab' + m, (s, r) => stabNote(s, r, m));
-  jobs.push({ mark: 'music' });
-  for (const k of SFX_NAMES) if (!UI_FIRST.includes(k)) add(k, R[k], SFX[k][0]);
+  jobs.push({ mark: 'music' }, { mark: 'bank' });
+  for (const k of SFX_NAMES) if (R[k] && !UI_FIRST.includes(k)) add(k, R[k], SFX[k][0]);
   for (const k of ['_bird']) add(k, R[k], 3);
   for (const k of ['amb_wind', 'amb_night', 'amb_sea', 'amb_rain']) add(k, R[k]);
   let idx = 0; const pending = Object.create(null);
@@ -562,12 +569,14 @@ function startGeneration(sr) {
     const t0 = now();
     while (idx < jobs.length) {
       const j = jobs[idx++];
-      if (j.mark) { musicReady = true; continue; }
+      if (j.mark === 'music') { musicReady = true; continue; }
+      if (j.mark) { bankDone.then(next); return; }          // from here on only what has no recording is synthesised
+      if (recorded[j.name]) continue;
       let h = 2166136261; for (let c = 0; c < j.name.length; c++) h = Math.imul(h ^ j.name.charCodeAt(c), 16777619);
       const data = j.fn(sr, mkRng(h + j.i * 7919), j.i);
       const ab = ctx.createBuffer(1, data.length, sr); ab.getChannelData(0).set(data);
       (pending[j.name] || (pending[j.name] = [])).push(ab);
-      if (pending[j.name].length === j.n) SMP[j.name] = pending[j.name];
+      if (pending[j.name].length === j.n && !recorded[j.name]) SMP[j.name] = pending[j.name];
       genStats.jobs++;
       if (now() - t0 > 7) break;
     }
@@ -576,6 +585,29 @@ function startGeneration(sr) {
   }
   if (typeof MessageChannel !== 'undefined') { chan = new MessageChannel(); chan.port1.onmessage = run; }
   next();
+}
+
+// ───────────────────────────── recordings ─────────────────────────────
+const recorded = Object.create(null);   // name -> true once its recording plays
+let bankDone = Promise.resolve();
+const BANK_ORDER = ['click', 'select', 'move', 'attack', 'place', 'cash', 'rifle', 'mg', 'explosion_s', 'explosion_m', 'cannon', 'autocannon', 'missile', 'rocket', 'amb_wind', 'amb_desert'];
+function loadBank() {
+  const names = Object.keys(BANK || {}), rank = (n) => { const i = BANK_ORDER.indexOf(n); return i < 0 ? 99 : i; };
+  names.sort((a, b) => rank(a) - rank(b));
+  const decode = ([off, len]) => new Promise((ok) => {
+    const done = (b) => ok(b && b.length ? b : null);
+    try { const p = ctx.decodeAudioData(BANK_DATA.slice(off, off + len).buffer, done, () => ok(null)); if (p && p.catch) p.catch(() => {}); } catch (e) { ok(null); }
+  });
+  const one = async (name) => {
+    let list = (await Promise.all(BANK[name].map(decode))).filter(Boolean);
+    if (!list.length) return;
+    if (name.startsWith('amb_')) list = list.map((b) => {   // cross-fade the ends here, after decoding, so that the loop point is exact
+      const d = loopify(b.getChannelData(0), b.sampleRate, 1.2), o = ctx.createBuffer(1, d.length, b.sampleRate); o.getChannelData(0).set(d); return o;
+    });
+    SMP[name] = list; recorded[name] = true;
+  };
+  const worker = async () => { while (names.length) { try { await one(names.shift()); } catch (e) { /* the synthesised version stays */ } } };
+  bankDone = Promise.race([Promise.all([worker(), worker(), worker()]), new Promise((r) => setTimeout(r, 15000))]);
 }
 
 // ───────────────────────────── graph ─────────────────────────────
@@ -654,6 +686,7 @@ export function initAudio() {
       calibrate(ctx.sampleRate, setupLimiter, (k) => { limiterComp = k; if (G) G.limPost.gain.value = 0.5 * k; });
       calibrate(ctx.sampleRate, setupSfxComp, (k) => { sfxCompComp = k; if (G) G.sfxPost.gain.value = k; });
       if (paused) ctx.suspend();
+      loadBank();
       startGeneration(ctx.sampleRate);
       timer = setInterval(tick, 60);
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', tick);
@@ -685,11 +718,11 @@ export function pauseAudio(p) {
 // ───────────────────────────── sfx ─────────────────────────────
 export function sfx(name, x, z, gain = 1) {
   if (!G || paused) return;
-  const def = SFX[name], bufs = SMP[name];
+  const def = SFX[name]; let bufs = SMP[name];
   if (!def || !bufs || ctx.state !== 'running') return;
   const now = ctx.currentTime, st = sfxState[name] || (sfxState[name] = { last: -1, v: 0 });
   if (now - st.last < def[1]) return;
-  let g = def[5] * clamp(gain, 0, 2), pan = 0, fc = 0;
+  let g = def[5] * clamp(gain, 0, 2) * (def[3] ? 0.85 + 0.3 * Math.random() : 1), pan = 0, fc = 0;
   const positional = typeof x === 'number' && typeof z === 'number' && isFinite(x) && isFinite(z);
   if (positional) {
     const dx = x - listener.x, dz = z - listener.z, d = Math.hypot(dx, dz), Rr = (30 + 0.9 * listener.h) * def[4], q = d / Rr;
@@ -697,7 +730,8 @@ export function sfx(name, x, z, gain = 1) {
     if (g < 0.012) return;
     const cs = Math.cos(listener.yaw), sn = Math.sin(listener.yaw);
     pan = clamp((dx * cs - dz * sn) / ((30 + 0.9 * listener.h) * 0.9), -1, 1) * 0.85;
-    if (q > 0.7) fc = Math.max(900, 17000 / (1 + 2 * q * q));
+    if (q > 0.45) fc = Math.max(700, 18000 / (1 + 3 * q * q));                    // air absorption
+    if (q > 0.8 + 0.3 * Math.random() && SMP[name + '~']) bufs = SMP[name + '~'];   // recorded from far away
   }
   // voice bookkeeping
   let same = 0, oldestSame = null;
@@ -705,11 +739,12 @@ export function sfx(name, x, z, gain = 1) {
     const v = voices[i];
     if (v.end <= now) { voices.splice(i, 1); continue; }
     if (v.name === name) { same++; if (!oldestSame || v.start < oldestSame.start) oldestSame = v; }
+    v.eg = v.g * clamp((v.end - now) / (v.end - v.start), 0.05, 1);      // a dying tail gives way first
   }
-  if (same >= def[2]) { if (oldestSame && oldestSame.g <= g * 1.5) killVoice(oldestSame, now); else return; same--; }
+  if (same >= def[2]) { if (oldestSame && oldestSame.eg <= g * 1.5) killVoice(oldestSame, now); else return; same--; }
   if (voices.length >= MAX_VOICES) {
-    let q = null; for (const v of voices) if (!q || v.g < q.g) q = v;
-    if (q && q.g < g) killVoice(q, now); else return;
+    let q = null; for (const v of voices) if (!q || v.eg < q.eg) q = v;
+    if (q && q.eg < g) killVoice(q, now); else return;
   }
   g /= Math.sqrt(1 + 0.5 * same);
   st.last = now; st.v = (st.v + 1 + ((Math.random() * (bufs.length - 1)) | 0)) % bufs.length;
@@ -722,13 +757,13 @@ export function sfx(name, x, z, gain = 1) {
   if (pan && G.pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; node.connect(p); node = p; }
   node.connect(positional ? G.sfxIn : G.uiIn);
   if (!positional && (name === 'victory' || name === 'defeat' || name === 'rank' || name === 'thunder')) { const s = ctx.createGain(); s.gain.value = 0.25; gn.connect(s); s.connect(G.revIn); }
-  const v = { name, g, start: now, end: now + b.duration / src.playbackRate.value, src, gn, out: node };
+  const v = { name, g, eg: g, start: now, end: now + b.duration / src.playbackRate.value, src, gn, out: node };
   src.onended = () => { try { v.out.disconnect(); } catch (e) { /* */ } v.end = 0; };
   src.start(now);
   voices.push(v);
 }
 function killVoice(v, now) {
-  try { v.gn.gain.cancelScheduledValues(now); v.gn.gain.setTargetAtTime(0, now, 0.012); v.src.stop(now + 0.06); } catch (e) { /* */ }
+  try { v.gn.gain.cancelScheduledValues(now); v.gn.gain.setTargetAtTime(0, now, 0.035); v.src.stop(now + 0.2); } catch (e) { /* */ }
   v.end = 0; const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1);
 }
 
@@ -772,16 +807,16 @@ export function siren(on) {
 const AMB = {
   day: { buf: 'amb_wind', g: 0.15, lfo: [0.07, 0.3], birds: true },
   night: { buf: 'amb_night', g: 0.13, lfo: [0.05, 0.15] },
-  desert: { buf: 'amb_wind', g: 0.26, lfo: [0.09, 0.45], bp: [650, 1.6, 0.045, 320] },
-  sea: { buf: 'amb_sea', g: 0.17, lfo: [0.06, 0.2] },
+  desert: { buf: 'amb_wind', g: 0.26, lfo: [0.09, 0.45], bp: [650, 1.6, 0.045, 320], rec: 'amb_desert', recG: 0.17 },
+  sea: { buf: 'amb_sea', g: 0.28, lfo: [0.06, 0.2] },
   rain: { buf: 'amb_rain', g: 0.12, lfo: [0.11, 0.15] },
 };
-let ambWant = null, ambCur = null, ambKind = null, nextBird = 0;
+let ambWant = null, ambCur = null, ambKind = null, nextBird = 0, nextFar = 0;
 export function ambient(kind) { ambWant = AMB[kind] ? kind : null; if (G) updateAmbient(); }
 function updateAmbient() {
   if (ambWant === ambKind) return;
   const t = ctx.currentTime;
-  if (ambWant && !SMP[AMB[ambWant].buf]) return;      // buffer not rendered yet: retried from tick()
+  if (ambWant && !SMP[AMB[ambWant].rec] && !SMP[AMB[ambWant].buf]) return;      // buffer not rendered yet: retried from tick()
   if (ambCur) {
     const old = ambCur; old.out.gain.cancelScheduledValues(t); old.out.gain.setTargetAtTime(0, t, 0.8);
     setTimeout(() => { for (const n of old.all) { try { n.stop(); } catch (e) { /* */ } } try { old.out.disconnect(); } catch (e) { /* */ } }, 5000);
@@ -789,10 +824,10 @@ function updateAmbient() {
   }
   ambKind = ambWant;
   if (!ambKind) return;
-  const d = AMB[ambKind], b = SMP[d.buf][0], out = ctx.createGain(), all = [];
-  out.gain.value = 0; out.gain.setTargetAtTime(d.g, t, 0.9);
+  const d = AMB[ambKind], rec = !!SMP[d.rec], b = SMP[rec ? d.rec : d.buf][0], out = ctx.createGain(), all = [];
+  out.gain.value = 0; out.gain.setTargetAtTime(rec ? d.recG : d.g, t, 0.9);
   let dest = out;
-  if (d.bp) {
+  if (d.bp && !rec) {
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = d.bp[0]; f.Q.value = d.bp[1];
     const l = ctx.createOscillator(); l.frequency.value = d.bp[2]; const lg = ctx.createGain(); lg.gain.value = d.bp[3]; l.connect(lg); lg.connect(f.frequency); l.start(t); all.push(l);
     const dry = ctx.createGain(); dry.gain.value = 0.35; const mixIn = ctx.createGain(); mixIn.connect(f); mixIn.connect(dry); f.connect(out); dry.connect(out); dest = mixIn;
@@ -812,12 +847,20 @@ function ambientTick(t) {
   if (ambKind && AMB[ambKind].birds && t >= nextBird && SMP._bird) {
     nextBird = t + 1.5 + Math.random() * 8;
     const bs = SMP._bird, s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = bs[(Math.random() * bs.length) | 0]; s.playbackRate.value = 0.85 + Math.random() * 0.4; g.gain.value = 0.03 + Math.random() * 0.05;
+    s.buffer = bs[(Math.random() * bs.length) | 0]; s.playbackRate.value = recorded._bird ? 0.94 + Math.random() * 0.14 : 0.85 + Math.random() * 0.4; g.gain.value = (0.03 + Math.random() * 0.05) * (recorded._bird ? 1.4 : 1);
     s.connect(g); let n = g;
     if (G.pan) { const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8; g.connect(p); n = p; }
     n.connect(G.ambIn); const sd = ctx.createGain(); sd.gain.value = 0.5; g.connect(sd); sd.connect(G.revIn);
     s.onended = () => { try { n.disconnect(); sd.disconnect(); } catch (e) { /* */ } };
-    s.start(t + 0.02); if (Math.random() < 0.4) nextBird = t + 0.35 + Math.random() * 0.3;
+    s.start(t + 0.02); if (Math.random() < 0.4 && !recorded._bird) nextBird = t + 0.35 + Math.random() * 0.3;
+  }
+  if (ambKind && intensity > 0.12 && t >= nextFar && SMP.battle_far) {      // fighting beyond the horizon
+    nextFar = t + 2.5 + Math.random() * (9 - 5 * intensity);
+    const bs = SMP.battle_far, s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = bs[(Math.random() * bs.length) | 0]; s.playbackRate.value = 0.88 + Math.random() * 0.2; g.gain.value = (0.08 + 0.14 * intensity) * (0.6 + Math.random() * 0.4);
+    s.connect(g); let n = g;
+    if (G.pan) { const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8; g.connect(p); n = p; }
+    n.connect(G.ambIn); s.onended = () => { try { n.disconnect(); } catch (e) { /* */ } }; s.start(t + 0.02);
   }
 }
 
@@ -1217,7 +1260,7 @@ function tick() {
 
 // ───────────────────────────── test hooks (used by the offline harness, harmless in production) ─────────────────────────────
 export const _test = {
-  stats: () => ({ gen: genStats, voices: voices.length, musicReady, allReady, limiterComp, sfxCompComp, state: ctx ? ctx.state : 'none', sr: ctx ? ctx.sampleRate : 0 }),
+  stats: () => ({ gen: genStats, voices: voices.length, musicReady, allReady, limiterComp, sfxCompComp, recorded: Object.keys(recorded), state: ctx ? ctx.state : 'none', sr: ctx ? ctx.sampleRate : 0 }),
   buffers: () => SMP,
   context: () => ctx,
   graph: () => G,
