@@ -102,14 +102,18 @@ class Game {
     audio.music('game'); audio.ambient(m.weather === 'rain' ? 'rain' : m.time === 'night' ? 'night' : m.sea && m.id === 'yem' ? 'sea' : m.biome.includes('desert') || m.biome === 'redsand' ? 'desert' : 'day'); this.hud.msg('ברוך הבא, מפקד', 'good'); this.steps = this.tutorial(); if (window.__dev) window.__g = this;
   }
   tutorial() { const s = this.sim, L = [['בנה תחנת כוח', () => s.has('power')], ['בנה מרכז לוגיסטי, כדי שיגיע תקציב', () => s.has('supply')], ...(s.m.towns.length ? [['הצב כיפת ברזל בין הבסיס ליישובים', () => s.has('irondome')]] : []), ['בנה מחנה חי"ר ומפעל רק"מ', () => s.has('barracks') && s.has('factory')], ...(s.m.survive ? [['בנה קלע דוד וחץ נגד טילים בליסטיים', () => s.has('sling') && s.has('arrow')]] : [['אסוף כוח של עשרה כלים וצא לתקוף', () => s.stats.kills > 14]])]; return L; }
-  event(n, a, b, c) {
-    this.news?.event(n, a, b, c);
+  event(n, a, b, c, d) {
+    this.news?.event(n, a, b, c, d);
     const h = this.hud; if (n === 'die') { this.view?.die(a); this.sel = this.sel.filter(e => e !== a); return; } if (n === 'gone' || n === 'sold') { this.sel = this.sel.filter(e => e !== a); return; } if (n === 'fog') { this.world.setFog(this.sim.vis); return; } if (!h) return;
     if (n === 'msg') { h.msg(a, b); if (c) this.ping(c.x, c.z); if (b === 'bad') audio.sfx('alert'); } if (n === 'hit' && !a.def.civ) { this.ping(a.x, a.z); if (!(this.hitAt > this.sim.t)) { this.hitAt = this.sim.t + 14; h.msg(a.isB ? 'הבסיס מותקף' : 'הכוחות מותקפים', 'bad'); audio.sfx('alert'); say(a.isB ? 'הבסיס מותקף' : 'הכוחות מותקפים'); } }
-    if (n === 'built') { h.msg(a.def.n + ': הבנייה הושלמה', 'good'); say('הבנייה הושלמה'); } if (n === 'ready') h.msg(a.def.n + ' מוכן', 'good'); if (n === 'outpost') { h.msg(a.n, 'good'); say(a.n); this.alert = [a.x, a.z]; } if (n === 'from') h.msg(FROM[a], 'bad'); if (n === 'wave') { h.msg('גל תקיפה מתקרב', 'bad'); say('גל תקיפה מתקרב'); }
+    if (n === 'built') { h.msg(a.def.n + ': הבנייה הושלמה', 'good'); say('הבנייה הושלמה'); } if (n === 'ready') h.msg(a.def.n + ' מוכן', 'good'); if (n === 'outpost') { h.msg(a.n, 'good'); say(a.n); this.alert = [a.x, a.z]; } if (n === 'from') h.msg(FROM[a], 'bad'); if (n === 'wave') { const t = (d.big ? 'מתקפה גדולה' : 'גל תקיפה') + ' ' + this.from(c, d); h.msg(t, 'bad'); say(d.big ? 'מתקפה גדולה מתקרבת' : 'גל תקיפה מתקרב'); this.ping(d.x, d.z); this.ping(d.to.x, d.to.z); }
+    if (n === 'raid') { h.msg('סירות תקיפה ' + this.from(a.f, a), 'bad'); this.ping(a.x, a.z); audio.sfx('alert'); } if (n === 'assault') { h.msg('מתקפה גדולה בעוד דקה. היערכו להגנה', 'bad'); say('מתקפה גדולה בעוד דקה'); audio.sfx('alert'); }
+    if (n === 'act') { h.msg(a.title + '. ' + a.text, 'bad'); say(a.title); audio.sfx('alert'); for (const f of b) this.ping(f.x, f.z); }
     if (n === 'launch') { h.msg({ rocket: 'שיגור רקטות', drone: 'כטב"מים עוינים בדרך', ballistic: 'שיגור טיל בליסטי' }[a], 'bad'); say({ rocket: 'צבע אדום', drone: 'חדירת כלי טיס עוין', ballistic: 'טיל בליסטי בדרך' }[a]); }
     if (n === 'rank') { h.msg('עלית לדרגת ' + RANK_NAMES[a] + '. נפתחו כוחות חדשים', 'good'); audio.sfx('rank'); } if (n === 'vet') this.fx.ring(a.x, a.y + .3, a.z, 3, 0xffd36a, .8); if (n === 'end') setTimeout(() => this.end(a), 2600);
   }
+  /** Where an attack comes from, in words: the front on the big map, else the direction as seen from the headquarters. */
+  from(f, p) { const h = this.sim.m.player, x = p.x - h[0], z = p.z - h[1]; return { leb: 'מגזרת לבנון', syr: 'מגזרת סוריה', gaza: 'מגזרת עזה', cells: 'מיהודה ושומרון' }[f] || (Math.abs(x) > Math.abs(z) ? x > 0 ? 'ממזרח' : 'ממערב' : z > 0 ? 'מדרום' : 'מצפון'); }
   ping(x, z) { this.last = [x, z]; this.pings.push({ x, z, at: performance.now() }); if (this.pings.length > 6) this.pings.shift(); }
   look(x, z) { this.goal.x = x; this.goal.z = z; }
   /** Jump to a base. Without an index: headquarters first, the next base on every quick repeat. */

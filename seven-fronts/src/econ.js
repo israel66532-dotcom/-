@@ -28,7 +28,9 @@ const CALLS = [{ ks: ['tcontainer', 'ttanker', 'tcargo'], every: 140 }, { ks: ['
 const LEVEL = { easy: 1.18, normal: .905, hard: .77 };   // (the day has more working hours than the night)
 const CMD = {
   reserve: { n: 'גיוס מילואים', d: 'כוח מילואים מתייצב מיד במפקדה: טנקים, נגמ"ש וחי"ר. בארבע הדקות הבאות חסרים עובדים וההכנסה יורדת ברבע.', cost: 0, cd: 480, first: 60 },
-  aid: { n: 'חבילת סיוע מארה"ב', d: '5,000 לתקציב, וכל סוללות ההגנה האווירית מתמלאות במיירטים.', cost: 0, cd: 720, first: 300 },
+  // one American package at a time: the two choices share their waiting time
+  aid: { n: 'סיוע מארה"ב: תקציב', d: '5,000 לתקציב. או תקציב או מיירטים: הבקשה הבאה בעוד 12 דקות.', cost: 0, cd: 720, first: 300 },
+  aidm: { n: 'סיוע מארה"ב: מיירטים', d: 'כל סוללות ההגנה האווירית מתמלאות, וטוענות פי שניים מהר יותר במשך שתי דקות. או מיירטים או תקציב: הבקשה הבאה בעוד 12 דקות.', cost: 0, cd: 720, first: 300 },
   bond: { n: 'מלווה מלחמה', d: '5,000 לתקציב מיד. מוחזרים 6,000 בתשלומים במשך חמש דקות.', cost: 0, cd: 420, first: 0 },
   repair: { n: 'תיקון דחוף', d: 'צוותים נשלחים לאתר הפגוע ביותר, או לאתר שבחרת, ומתקנים אותו במהירות.', cost: 600, cd: 25, first: 0 },
 };
@@ -157,7 +159,7 @@ export class Econ {
     if (S.fishing) for (const q of this.ships) if (q.fish) { const f = q.amt * 60 / 75; S.fishing.f += f; if (q.state === 'sail') S.fishing.v += f; else if (q.state === 'wait') { L.sea += f; if (S.fishing.rank < 3) { S.fishing.rank = 3; S.fishing.st = 'blocked'; } } }
     let sum = 0; for (const c of this.sectors) { const q = S[c.k]; c.perMin = Math.round(q.v); c.full = Math.round(q.f); c.state = q.st; sum += q.v; } this.perMin = Math.round(sum); this.work = wn ? work / wn : 0; this.sheltered = wn ? shut / wn : 0; for (const k in L) this.loss[k] = Math.round(L[k]);
     if (this.debt > 0) { const v = Math.min(this.debt, 20 * d, Math.max(0, s.money)); this.debt -= v; s.money -= v; }
-    for (const c of this.choices) { c.cd = Math.max(0, this.ready[c.k] - s.t); c.on = c.k === 'reserve' ? this.reserveT > s.t : c.k === 'bond' ? this.debt > 0 : c.k === 'repair' ? this.sites.some(q => q.fix) : false; c.err = this.why(c.k); }
+    for (const c of this.choices) { c.cd = Math.max(0, this.ready[c.k] - s.t); c.on = c.k === 'reserve' ? this.reserveT > s.t : c.k === 'bond' ? this.debt > 0 : c.k === 'repair' ? this.sites.some(q => q.fix) : c.k === 'aidm' ? s.fastAd > s.t : false; c.err = this.why(c.k); }
   }
 
   // ---------- the player's choices ----------
@@ -169,7 +171,7 @@ export class Econ {
   cmd(k, arg) {
     const s = this.s, q = k === 'repair' && arg !== undefined && arg !== null ? this.sites.find(q => q.e === arg || q.e.id === arg) : null, err = this.why(k, q); if (err) return err; const c = CMD[k]; this.ready[k] = s.t + c.cd; if (c.cost) { s.money -= c.cost; this.note(c.n, -c.cost); }
     if (k === 'reserve') { this.reserveT = s.t + 240; const e = s.exitOf(s.hq); ['merkava', 'merkava', 'namer', 'rifle', 'rifle', 'rifle', 'spike', 'spike'].forEach((u, i) => s.addU(u, e[0] + (i % 4) * 4 - 6, e[1] + 4 + (i / 4 | 0) * 5, 0)); this.news('reserve', 'home', 'גיוס מילואים נרחב', 'אנשי המילואים מתייצבים במפקדה, ובמקומות העבודה מרגישים בחסרונם', s.hq, 2); }
-    if (k === 'aid') { this.earn('aid', 5000); this.note(c.n, 5000); for (const e of s.ents) if (e.team === 0 && !e.dead && e.def.ad) e.ammo = e.def.ad.cap; this.news('aid', 'econ', 'חבילת סיוע אמריקאית אושרה', 'מיירטים ותקציב מגיעים ברכבת אווירית', s.hq, 2); }
+    if (k === 'aid' || k === 'aidm') { this.ready.aid = this.ready.aidm = s.t + c.cd; if (k === 'aid') { this.earn('aid', 5000); this.note(c.n, 5000); } else { s.fastAd = s.t + 120; for (const e of s.ents) if (e.team === 0 && !e.dead && e.def.ad) e.ammo = e.def.ad.cap; } this.news(k, 'econ', 'חבילת סיוע אמריקאית אושרה', k === 'aid' ? 'התקציב הועבר לקופת המלחמה' : 'המיירטים מגיעים ברכבת אווירית', s.hq, 2); }
     if (k === 'bond') { s.money += 5000; this.debt = 6000; this.note(c.n, 5000); this.news('bond', 'econ', 'הונפק מלווה מלחמה', 'הציבור מלווה למדינה, וההחזר מתחיל מיד', null, 1); }
     if (k === 'repair') { const w = q || this.worst(); w.fix = 1; w.e.hitT = Math.min(w.e.hitT, s.t - 5); this.news('repair', 'home', 'צוותי תיקון בדרך', 'עבודות דחופות: ' + w.n, w.e, 1, w); }
     return null;
