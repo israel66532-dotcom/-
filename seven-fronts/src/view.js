@@ -7,9 +7,9 @@
 // calls as it has kinds of houses. Only the placement ghost is a plain mesh.
 import * as THREE from 'three';
 import * as MODELS from './models.js';
-import { PALS, BLDS, UNITS } from './data.js';
+import { PALS, SIDES, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
-import { Batches } from './models-ext-draw.js';
+import { Batches, sidePaint } from './models-ext-draw.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
@@ -35,11 +35,17 @@ function cityModel(key) {
 }
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
 const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
-const NEUTRAL = new THREE.Color(0xe4e2dc);
+const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
 const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]];
 // projected radius in pixels above which the fine / middle level of detail is used
 const LOD_BLD = { low: [230, 74], med: [150, 52], high: [112, 40], ultra: [88, 30] };        // the same for buildings
-const LOD_PX = { low: [1e9, 46], med: [150, 26], high: [92, 21], ultra: [78, 18] };
+const LOD_PX = { low: [1e9, 170, 60], med: [150, 40, 22], high: [92, 21, 11], ultra: [78, 18, 9] };   // third: the lightest level of downloaded models
+// colours of a side (SIDES in data.js) for paint, ground markers, bars and names: { c, t: full and second colour (linear), css, css2 }.
+// Civil things and unknown palettes give the neutral grey of the markers and no paint (k = 0)
+// Sunlight pales the paint, so some are mixed deeper (blue, purple) or brighter (yellow) than the table; m is the table's own colour, for markers
+const sides = new Map(), DEPTH = { il: .55, irn: .42, leb: 1.3 };
+export function sideOf(pal) { let s = sides.get(pal); if (!s) { const d = SIDES[pal] || SIDES.civ, civ = !SIDES[pal] || pal === 'civ'; sides.set(pal, s = { c: new THREE.Color(d.hex).multiplyScalar(DEPTH[pal] || 1), m: new THREE.Color(d.hex), t: new THREE.Color(d.hex2), k: civ ? 0 : 1, css: d.c, css2: d.c2, civ, pal }); } return s; }
+const BURNT_SIDE = { c: new THREE.Color(0x14110e), t: new THREE.Color(0x14110e), k: .8 };   // a wreck: the painted fields are burnt black
 // paint of a downloaded model on another side: its home colour is moved towards that side's main colour
 function tintOf(home, pal) {
   if (!home || home === pal || !PALS[home] || !PALS[pal]) return WHITE;
@@ -75,12 +81,12 @@ export class View {
       if (xm && tex) {
         try {
           const mat = this.world.makeUnitMat({ map: tex.map, normalMap: tex.normalMap, ormMap: tex.ormMap, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide });
-          if (mat && mat.map) { tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, nodes: xm.nodes, mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: poseOf(xm.nodes), lodK: xm.header.lodScale || 1 }; }
+          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, side: !!xm.side, nodes: xm.nodes, mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: poseOf(xm.nodes), lodK: xm.header.lodScale || 1 }; }
         } catch (e) { console.warn('view: downloaded model ' + key + ' not usable, built-in model instead', e); x = null; }
       }
       this.xms.set(key, x);
     }
-    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal), accent: new THREE.Color((palOf(pal) || PALS.il).accent) });   // accent: colour of the small recognition panel (node 'mark')
+    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal), paint: x.side ? sideOf(pal) : null });
     else {
       const md = model(key, pal), nodes = md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, p.geo, p.geo] })); let rad = .5;
       for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
@@ -134,7 +140,8 @@ export class View {
   // level of detail from the size on screen (with a little hysteresis so that nothing flickers at the border)
   lodOf(rm, p, prev) {
     if (!this.K) return 1; const px = rm.radius * (rm.lodK || 1) * this.K / Math.max(1, this.cp.distanceTo(p)), t = rm.bld ? this.lodBld : this.lodPx;
-    if (prev === 0) return px > t[0] * .88 ? 0 : px > t[1] ? 1 : 2; if (prev === 2) return px > t[0] ? 0 : px > t[1] * 1.12 ? 1 : 2; return px > t[0] ? 0 : px > t[1] * .88 ? 1 : 2;
+    let n = 0; for (const n1 = rm.ext ? 3 : 2; n < n1 && !(px > t[n] * (n >= prev ? .88 : 1.06)); n++);   // to the finer side of a border only when well past it
+    return n;
   }
   // buildings are culled by region first (squares of 48 units, tested once a frame): of a large map only a few are on screen
   regionIn(e) {
@@ -142,7 +149,7 @@ export class View {
     if (r.f !== this.frame) { r.f = this.frame; SPH.center.set(a * 48 + 24, e.y, b * 48 + 24); SPH.radius = 72; r.on = this.fr.intersectsSphere(SPH); } return r.on;
   }
   inView(p, r) { if (!this.K) return true; SPH.center.copy(p); SPH.radius = r * 1.4 + 7; return this.fr.intersectsSphere(SPH); }
-  drawHolder(h, c) { const rm = h.rm, L = h.lod; for (let i = 0; i < h.parts.length; i++) { const nd = rm.nodes[i], geo = nd.lods[L]; if (!geo) continue; const k = nd.mark && c === rm.tint && rm.accent ? rm.accent : c; this.bat.push(this.batch(geo, rm.mat), h.parts[i].matrixWorld, k.r, k.g, k.b); } }
+  drawHolder(h, c, side = h.rm.paint) { const rm = h.rm, L = h.lod; for (let i = 0; i < h.parts.length; i++) { const nd = rm.nodes[i], geo = nd.lods[L]; if (!geo || nd.mark && rm.side) continue; this.bat.push(this.batch(geo, rm.mat), h.parts[i].matrixWorld, c.r, c.g, c.b, side); } }
   // plain meshes (ghosts)
   mesh(geo, mat = this.mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m; }
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
@@ -169,11 +176,11 @@ export class View {
     } else { g.position.set(e.x, e.y, e.z); let p = 0, r = 0; if (e.kind === 'heli' && !e.def.swarm) p = Math.min(.28, e.sp * .02); if (e.kind === 'jet') { r = (e.bank || 0) * 1.1; } if (e.kind === 'uav') r = e.path ? 0 : -.3; if (e.kind === 'ship') { r = Math.sin(this.time * .9 + e.id) * .02; p = Math.sin(this.time * .7 + e.id) * .012; } g.rotation.set(p, e.h, r); }
   }
   // write one instanced entity (or its wreck) into the batches
-  draw(o, c) {
+  draw(o, c, side = o.rm.paint) {
     const g = o.g, rm = o.rm; if (!this.inView(g.position, rm.bld ? rm.radius + 6 : rm.radius)) return; if (rm.bld) this.freshLods(rm); if (!o.still) g.updateMatrixWorld(true); const L = o.lod = this.lodOf(rm, g.position, o.lod);
-    if (o.men) { for (const m of o.men) { if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[1] || m.userData.P[0]; if (geo) this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r, c.g, c.b); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
-    else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c); } }
-    else { o.body.lod = L; this.drawHolder(o.body, c); }
+    if (o.men) { for (const m of o.men) { if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[2] || m.userData.P[1] || m.userData.P[0]; if (geo) this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r, c.g, c.b, side); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
+    else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c, side); } }
+    else { o.body.lod = L; this.drawHolder(o.body, c, side); }
   }
   // a damaged building darkens with soot, more the closer it is to collapse
   worn(e) { const f = e.hp / e.mhp; if (!(f < .7)) return WHITE; const k = Math.min(1, (.7 - f) / .6); return this.tone.setRGB(1 - .62 * k, 1 - .66 * k, 1 - .69 * k); }
@@ -210,7 +217,7 @@ export class View {
     for (const [id, o] of this.obs) if (!s.byId.has(id)) this.obs.delete(id);
     this.projectiles(s.proj); this.projectiles(s.flys); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
-    for (const w of this.wrecks) this.draw(w.o, BURNT); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
+    for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
     this.bat.end(); if (this.dark) this.lights();
     function g(e) { return e.y + .1; }
   }
@@ -256,6 +263,16 @@ export class View {
   begin() { this.gn = 0; }
   quad(ax, az, bx, bz, cx, cz, dx, dz, c, a) { if (this.gn + 6 > this.gmax) return; const P = this.gpos, C = this.gcol, h = (x, z) => Math.max(this.world.heightAt(x, z), this.world.waterY) + .16; const y = [h(ax, az), h(bx, bz), h(cx, cz), h(dx, dz)], q = [ax, y[0], az, bx, y[1], bz, cx, y[2], cz, ax, y[0], az, cx, y[2], cz, dx, y[3], dz]; P.set(q, this.gn * 3); for (let i = 0; i < 6; i++) { const j = (this.gn + i) * 4; C[j] = c.r; C[j + 1] = c.g; C[j + 2] = c.b; C[j + 3] = a; } this.gn += 6; }
   ring(x, z, r, w, c, a = .9, dash = 0) { const n = Math.max(18, Math.min(110, r * 5 | 0)); for (let i = 0; i < n; i++) { if (dash && i % dash === 0) continue; const p = i / n * 6.2832, q = (i + 1) / n * 6.2832, s0 = Math.sin(p), c0 = Math.cos(p), s1 = Math.sin(q), c1 = Math.cos(q); this.quad(x + s0 * r, z + c0 * r, x + s1 * r, z + c1 * r, x + s1 * (r + w), z + c1 * (r + w), x + s0 * (r + w), z + c0 * (r + w), c, a); } }
+  /** Ground marker of one entity in the colours of its side, for selection and hover. Ours: closed ring with a light rim. An enemy:
+   *  ring open at four corners with a dark rim, so that the two differ by shape and by brightness as well. Buildings: a frame. */
+  side(e, a = .9) {
+    const s = sideOf(isCivil(e.def) ? 'civ' : e.pal || (e.team === 1 ? this.sim.m.pal : 'il')); if (e.isB) return this.mark(e, s.m, a);
+    const r = e.r + .3, foe = e.team === 1, n = Math.max(20, Math.min(64, r * 9 | 0));
+    for (const [r0, w, c, k] of [[r, .24, s.m, a], [r + .24, .09, foe ? DARK : s.pal === 'us' ? s.t : WHITE, a * .8]]) for (let i = 0; i < n; i++) {
+      if (foe && (i / n * 4 + .5) % 1 < .3) continue; const p = i / n * 6.2832, q = (i + 1) / n * 6.2832, s0 = Math.sin(p), c0 = Math.cos(p), s1 = Math.sin(q), c1 = Math.cos(q);
+      this.quad(e.x + s0 * r0, e.z + c0 * r0, e.x + s1 * r0, e.z + c1 * r0, e.x + s1 * (r0 + w), e.z + c1 * (r0 + w), e.x + s0 * (r0 + w), e.z + c0 * (r0 + w), c, k);
+    }
+  }
   line(x0, z0, x1, z1, w, c, a, dash) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 1.4), px = (z1 - z0) / (L || 1) * w / 2, pz = -(x1 - x0) / (L || 1) * w / 2; for (let i = 0; i < n; i++) { if (dash && i % 2) continue; const a0 = i / n, b0 = (i + 1) / n, ax = x0 + (x1 - x0) * a0, az = z0 + (z1 - z0) * a0, bx = x0 + (x1 - x0) * b0, bz = z0 + (z1 - z0) * b0; this.quad(ax - px, az - pz, bx - px, bz - pz, bx + px, bz + pz, ax + px, az + pz, c, a); } }
   rect(x, z, w, d, c, a = .9) { const X = w / 2 + .5, Z = d / 2 + .5; this.line(x - X, z - Z, x + X, z - Z, .22, c, a); this.line(x + X, z - Z, x + X, z + Z, .22, c, a); this.line(x + X, z + Z, x - X, z + Z, .22, c, a); this.line(x - X, z + Z, x - X, z - Z, .22, c, a); }
   /** Marker around a building, turned with it. Bases and enemy buildings: a closed frame in colour c. Civil ones: neutral light
@@ -274,30 +291,35 @@ function poseOf(nodes) {
   const walk = []; for (let i = 0; by['walk' + i]; i++) walk.push(by['walk' + i]); return { stand: by.stand, walk, fire: by.fire || null };
 }
 
+// a plain mesh has no per-instance colours: the attributes become constants
+function iconPaint(m, s) { const f = m.onBeforeCompile, v = q => q.toArray().map(x => x.toFixed(4)).join(', '); m.onBeforeCompile = function (sh, r) { f.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSide;', '').replace('attribute vec3 aTrim;', '').replace('vSide = aSide; vTrim = aTrim;', `vSide = vec4( ${v(s.c)}, ${s.k.toFixed(1)} ); vTrim = vec3( ${v(s.t)} );`); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return k.call(this) + s.css; }; return m; }
+
 // Render every model once into small images for the command cards. The procedural ones are ready when this returns; the
 // downloaded ones replace their entries in the same object a moment later (their pictures decode asynchronously).
-export function renderIcons(keys) {
+// set (optional): a photo set for the pictures, { w, h, stage(renderer, scene, camera), shoot({ r, sc, cam, g, k, box }), done?(scene) }: it brings its
+// own light, ground and backdrop, places the camera and renders
+export function renderIcons(keys, set) {
   keys = keys.filter(([k]) => !UNITS[k]?.trade);                                    // merchant ships are never built
-  const S = 144, out = {}, cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'), box = new THREE.Box3();
-  const stage = () => { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setSize(S, S, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 400), sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.position.set(-3, 5, 4); sc.add(sun, new THREE.HemisphereLight(0xdfe8ff, 0x7a6848, 1.7)); return { r, sc, cam }; };
-  const shoot = (st, k, g) => { const { r, sc, cam } = st; g.rotation.y = BLDS[k] ? .55 : .85; sc.add(g); g.updateMatrixWorld(true); box.setFromObject(g); if (BLDS[k]) box.min.y = Math.max(box.min.y, -.3); const c = box.getCenter(V), sz = box.getSize(V2), R = Math.max(sz.x * .62, sz.y * .75, sz.z * .5), D = R / Math.tan(12 * Math.PI / 180) * 1.02; cam.position.set(c.x, c.y + D * .42, c.z + D * .91); cam.lookAt(c); r.render(sc, cam); cx.clearRect(0, 0, S, S); cx.drawImage(r.domElement, 0, 0); out[k] = cv.toDataURL('image/png'); sc.remove(g); };
+  const S = set ? set.w : 144, SH = set ? set.h : 144, out = {}, cv = document.createElement('canvas'); cv.width = S; cv.height = SH; const cx = cv.getContext('2d'), box = new THREE.Box3();
+  const stage = () => { const r = new THREE.WebGLRenderer({ antialias: true, alpha: !set }); r.setSize(S, SH, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, S / SH, .1, 400); if (set) { set.stage(r, sc, cam); return { r, sc, cam }; } const sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.position.set(-3, 5, 4); sc.add(sun, new THREE.HemisphereLight(0xdfe8ff, 0x7a6848, 1.7)); return { r, sc, cam }; };
+  const shoot = (st, k, g) => { const { r, sc, cam } = st; g.rotation.y = BLDS[k] ? .55 : .85; sc.add(g); g.updateMatrixWorld(true); box.setFromObject(g); if (BLDS[k]) box.min.y = Math.max(box.min.y, -.3); if (set) set.shoot({ r, sc, cam, g, k, box }); else { const c = box.getCenter(V), sz = box.getSize(V2), R = Math.max(sz.x * .62, sz.y * .75, sz.z * .5), D = R / Math.tan(12 * Math.PI / 180) * 1.02; cam.position.set(c.x, c.y + D * .42, c.z + D * .91); cam.lookAt(c); r.render(sc, cam); } cx.clearRect(0, 0, S, SH); cx.drawImage(r.domElement, 0, 0); out[k] = set ? cv.toDataURL('image/webp', .85) : cv.toDataURL('image/png'); sc.remove(g); };
   const st = stage(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
   for (const [k, pal] of keys) { const md = model(nameOf(k), isCivil(BLDS[k]) ? 'civ' : pal), g = new THREE.Group(); const put = (geo, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); g.add(m); }; if (md.walk) SQUAD.forEach(([x, z]) => put(md.nodes[0].geo, [x * .8, 0, z * .8])); else for (const n of md.nodes) put(n.geo, n.pos); shoot(st, k, g); }
-  mat.dispose(); st.r.dispose(); st.r.forceContextLoss();
+  mat.dispose(); set?.done?.(st.sc); st.r.dispose(); st.r.forceContextLoss();
   // downloaded models
   const todo = keys.filter(([k]) => !BLDS[k] && extModel(nameOf(k)));
   if (todo.length) (async () => {
     const got = []; for (const [k, pal] of todo) { try { const t = await decodeTextures(nameOf(k), 256, 4); if (t) got.push([k, pal, t]); } catch (e) { /* the procedural icon stays */ } }
     if (!got.length) return; const st2 = stage();
     for (const [k, pal, t] of got) {
-      const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal));
+      const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal)); if (xm.side) iconPaint(sidePaint(m, xm.side), sideOf(pal));
       const g = new THREE.Group(), pose = poseOf(xm.nodes);
       if (pose) SQUAD.forEach(([x, z]) => { const q = new THREE.Mesh(pose.stand[0] || pose.stand[1], m); q.position.set(x * .8, 0, z * .8); g.add(q); });
-      else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo) continue; let mm = m; if (n.mark) { mm = m.clone(); mm.color.set((PALS[pal] || PALS.il).accent); } const q = new THREE.Mesh(geo, mm); q.position.set(...n.pos); g.add(q); }
+      else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo || n.mark && xm.side) continue; const q = new THREE.Mesh(geo, m); q.position.set(...n.pos); g.add(q); }
       try { shoot(st2, k, g); } catch (e) { /* keep the procedural icon */ }
       m.dispose(); t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose();
     }
-    st2.r.dispose(); st2.r.forceContextLoss();
+    set?.done?.(st2.sc); st2.r.dispose(); st2.r.forceContextLoss();
   })();
   return out;
 }

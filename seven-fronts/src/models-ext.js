@@ -1,7 +1,7 @@
 // Downloaded (CC BY / CC0) vehicle, aircraft, drone and soldier models: assets/models/<key>.bin, written by the offline asset
 // pipeline (normalised to +Z front, game scale, split into the nodes the view animates, three levels of detail, one picture set).
 // Nothing here is required: a key without a file, or a file that fails to parse, simply keeps its procedural model.
-//   extModel(key)                 -> { key, header, nodes:[{ name, pos, parent, lods:[BufferGeometry x3] }], poses, radius, height } | null
+//   extModel(key)                 -> { key, header, nodes:[{ name, pos, parent, lods:[BufferGeometry x4] }], poses, radius, height } | null
 //   loadExtModels(renderer, q)    -> picture store for one quality tier (registered as asset loader 'models', see assets-state.js)
 //   store.textures(key)           -> { map, normalMap, ormMap, bind(material), unbind(material) }   pictures decode on first use
 import * as THREE from 'three';
@@ -40,13 +40,14 @@ export function extModel(key) {
     try {
       const h = f.header, names = h.nodes.map(n => n.name);
       const nodes = h.nodes.map(n => {
-        const lods = [null, null, null]; let last = null;
+        const lods = [null, null, null, null]; let last = null;
         for (let i = 0; i < 3; i++) { const r = n.lods && n.lods[i]; if (r) last = lods[i] = geometry(f, r); }
+        { const r = n.lods && n.lods[3], q = n.lods && n.lods[2]; lods[3] = r ? (q && r.i === q.i ? lods[2] : geometry(f, r)) : lods[2]; }   // the lightest one, for units that are small on screen
         // a level that was dropped offline (too small to matter) stays empty; a missing fine level falls back to the next coarser one
         for (let i = 1; i >= 0; i--) if (!lods[i] && n.lods && n.lods[i] === undefined) lods[i] = lods[i + 1];
         return { name: n.name, pos: n.pos || [0, 0, 0], parent: n.parent ? names.indexOf(n.parent) : -1, lods, spin: n.spin || null, any: !!last, mark: n.name === 'mark' };
       });
-      m = { key, header: h, nodes, poses: h.poses || null, radius: h.radius || 3, height: h.height || 2, muzzle: h.muzzle || [0, 1, 2], home: h.home || null, ds: !!h.ds, texSize: h.tex && h.tex.size || 1024 };
+      m = { key, header: h, nodes, poses: h.poses || null, radius: h.radius || 3, height: h.height || 2, muzzle: h.muzzle || [0, 1, 2], home: h.home || null, side: h.side || 0, ds: !!h.ds, texSize: h.tex && h.tex.size || 1024 };
     } catch (e) { console.warn('models-ext: ' + key + ' failed to build, using the built-in model', e); m = null; }
   }
   models.set(key, m); return m;

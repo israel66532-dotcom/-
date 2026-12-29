@@ -1,26 +1,62 @@
 // Instanced drawing for units: one InstancedMesh per (geometry, material). The view refills the instance lists every frame
-// (only what is inside the camera frustum), so 150 units cost a few dozen draw calls whatever their number.
+// (only what is inside the camera frustum), so 150 units cost a few dozen draw calls whatever their number. A material made by
+// sidePaint() reads two more values per instance, the colours of the side: units of all sides stay in the same batch.
 import * as THREE from 'three';
+
+// Paint in the colour of a side on the model's own surfaces. Where it goes was drawn offline: alpha of the colour picture = the
+// painted fields, alpha of the occlusion picture = their edge line (255 none, 64 full). The light and dark of the original paint
+// (wear, stains, seams) stays in it, dust, rain and shading come on top as on the rest of the vehicle.
+const PAINT_V = 'attribute vec4 aSide;\nattribute vec3 aTrim;\nvarying vec4 vSide;\nvarying vec3 vTrim;\n', PAINT_VM = 'vSide = aSide; vTrim = aTrim;\n';
+const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\n', PAINT_FM = /* glsl */`
+#ifdef USE_MAP
+	float sM = clamp( ( 1.0 - sampledDiffuseColor.a ) * 1.335, 0.0, 1.0 ) * vSide.a;
+	if ( sM > 0.004 ) {
+		float sL = clamp( pow( max( dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uSideL.x, 0.0 ), uSideL.y ), 0.45, 1.2 );
+		vec3 sC = vSide.rgb;
+	#ifdef USE_AOMAP
+		sC = mix( sC, vTrim, clamp( ( 1.0 - texture2D( aoMap, vAoMapUv ).a ) * 1.335, 0.0, 1.0 ) );
+	#endif
+		diffuseColor.rgb = mix( diffuseColor.rgb, max( mix( vec3( dot( sC, vec3( 0.3333 ) ) ), sC, 1.15 ), 0.0 ) * sL, sM * 0.98 );
+	}
+#endif
+`;
+/** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays */
+export function sidePaint(mat, avg, wear = .5) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey, L = { value: new THREE.Vector2(Math.max(.01, avg), wear) };
+  mat.onBeforeCompile = function (sh, r) {
+    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_V).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VM);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_F).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_FM);
+  };
+  mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|side'; }; mat.userData.side = true; return mat;
+}
 
 export class Batches {
   constructor(scene) { this.scene = scene; this.list = []; this.root = new THREE.Group(); this.root.name = 'unit-batches'; scene.add(this.root); }
   /** a batch for this geometry + material (the caller keeps the returned object) */
-  make(geo, mat, cap = 8) { const b = { geo, mat, n: 0, cap: 0, mesh: null, idle: 0 }; this.alloc(b, cap); this.list.push(b); return b; }
+  make(geo, mat, cap = 8) { const b = { geo, src: geo, mat, n: 0, cap: 0, mesh: null, idle: 0, S: null, T: null }; this.alloc(b, cap); this.list.push(b); return b; }
   alloc(b, cap) {
-    const old = b.mesh, m = new THREE.InstancedMesh(b.geo, b.mat, cap);
+    const old = b.mesh, og = b.geo; if (b.mat.userData.side) b.geo = shallow(b.src);
+    const m = new THREE.InstancedMesh(b.geo, b.mat, cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.matrixAutoUpdate = false;
-    if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0, b.n * 16)); m.instanceColor.array.set(old.instanceColor.array.subarray(0, b.n * 3)); this.root.remove(old); old.dispose(); }
+    if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0, b.n * 16)); m.instanceColor.array.set(old.instanceColor.array.subarray(0, b.n * 3)); this.root.remove(old); old.dispose(); if (og !== b.src) free(og); }
+    if (b.mat.userData.side) {
+      const S = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), T = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); S.setUsage(THREE.DynamicDrawUsage); T.setUsage(THREE.DynamicDrawUsage);
+      if (b.S) { S.array.set(b.S.subarray(0, b.n * 4)); T.array.set(b.T.subarray(0, b.n * 3)); } b.geo.setAttribute('aSide', S); b.geo.setAttribute('aTrim', T); b.S = S.array; b.T = T.array;
+    }
     b.mesh = m; b.cap = cap; b.M = m.instanceMatrix.array; b.C = m.instanceColor.array; this.root.add(m);
   }
-  drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); this.root.remove(b.mesh); b.mesh.dispose(); }
+  drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); this.release(b); }
+  release(b) { this.root.remove(b.mesh); b.mesh.dispose(); if (b.geo !== b.src) free(b.geo); }
   begin() { for (const b of this.list) b.n = 0; }
-  /** add one instance: world matrix (Matrix4) and colour multiplier (r, g, b in linear space) */
-  push(b, matrix, r, g, bl) {
+  /** add one instance: world matrix (Matrix4), colour multiplier (r, g, b in linear space), side { c, t: Color, k: how much of it is left } */
+  push(b, matrix, r, g, bl, side) {
     if (b.n === b.cap) this.alloc(b, b.cap * 2);
     const e = matrix.elements, M = b.M, o = b.n * 16, c = b.n * 3;
     M[o] = e[0]; M[o + 1] = e[1]; M[o + 2] = e[2]; M[o + 3] = e[3]; M[o + 4] = e[4]; M[o + 5] = e[5]; M[o + 6] = e[6]; M[o + 7] = e[7];
     M[o + 8] = e[8]; M[o + 9] = e[9]; M[o + 10] = e[10]; M[o + 11] = e[11]; M[o + 12] = e[12]; M[o + 13] = e[13]; M[o + 14] = e[14]; M[o + 15] = e[15];
+    if (b.S) { const q = b.n * 4; if (side) { b.S[q] = side.c.r; b.S[q + 1] = side.c.g; b.S[q + 2] = side.c.b; b.S[q + 3] = side.k; b.T[c] = side.t.r; b.T[c + 1] = side.t.g; b.T[c + 2] = side.t.b; } else b.S[q + 3] = 0; }
     b.C[c] = r; b.C[c + 1] = g; b.C[c + 2] = bl; b.n++;
   }
   end() {
@@ -28,9 +64,14 @@ export class Batches {
     for (const b of this.list) {
       const m = b.mesh; m.count = b.n; m.visible = b.n > 0; if (!b.n) continue;
       const a = m.instanceMatrix, c = m.instanceColor; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 16); a.needsUpdate = true; c.clearUpdateRanges(); c.addUpdateRange(0, b.n * 3); c.needsUpdate = true;
+      if (b.S) for (const n of ['aSide', 'aTrim']) { const q = b.geo.attributes[n]; q.clearUpdateRanges(); q.addUpdateRange(0, b.n * q.itemSize); q.needsUpdate = true; }
       calls++; tris += b.n * (b.geo.index ? b.geo.index.count : b.geo.attributes.position.count) / 3;
     }
     this.calls = calls; this.tris = tris;
   }
-  dispose() { for (const b of this.list) { this.root.remove(b.mesh); b.mesh.dispose(); } this.list.length = 0; this.scene.remove(this.root); }
+  dispose() { for (const b of this.list) { this.release(b); } this.list.length = 0; this.scene.remove(this.root); }
 }
+// the same vertex data under a geometry of its own, so that the per-instance colours of one renderer do not land on the shared one
+function shallow(g) { const s = new THREE.BufferGeometry(); for (const n in g.attributes) s.setAttribute(n, g.attributes[n]); s.setIndex(g.index); s.boundingBox = g.boundingBox; s.boundingSphere = g.boundingSphere; return s; }
+// frees such a geometry with its own per-instance buffers only: the shared vertex data is taken out first and stays on the GPU for others
+function free(g) { for (const n of Object.keys(g.attributes)) if (n !== 'aSide' && n !== 'aTrim') g.deleteAttribute(n); g.setIndex(null); g.dispose(); }
