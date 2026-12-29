@@ -6,7 +6,7 @@ import { Sim } from './sim.js'; import { View, renderIcons } from './view.js'; i
 let createLife = null; try { ({ createLife } = require('./life.js')); } catch {}   // optional part
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('sf-' + k) || '{}') }; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sf-' + k, JSON.stringify(v)); } catch {} } };
-const cfg = store.get('cfg', { q: 'high', master: .8, sfx: .8, music: .55, siren: .4, scroll: 1, edge: true, shake: true, voice: true, flip: false, news: true, alertA: .92, alertSmall: false }), prog = store.get('prog', { stars: {}, diff: 'normal' });
+const cfg = store.get('cfg', { q: 'ultra', master: .8, sfx: .8, music: .55, siren: .4, scroll: 1, edge: true, shake: true, voice: true, flip: false, news: true, alertA: .92, alertSmall: false }), prog = store.get('prog', { stars: {}, diff: 'normal' });
 const canvas = $('#gl'), ov = $('#ov'), octx = ov.getContext('2d'), ui = $('#ui'), globeEl = $('#globe');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 let icons = null, globe = null, game = null, screen = 'boot', W = 0, H = 0, free = false;
@@ -169,6 +169,7 @@ class Game {
   frame(dt) {
     const s = this.sim; this.t += dt; if (!this.paused) { let left = dt * this.speed; while (left > 1e-4) { const k = Math.min(left, .04); try { s.step(k); } catch (e) { if (!this.broke) { this.broke = true; console.error('sim', e); this.hud.msg('תקלה במשחק. אפשר להתחיל את הקרב מחדש מהתפריט', 'bad'); } break; } left -= k; } }
     this.camera(dt); this.wakes(); const vdt = this.paused ? 0 : dt * this.speed; this.view.update(vdt); this.life.update(vdt, this.cam); this.marks(); this.view.end(); this.fx.update(vdt, this.cam); this.world.update(this.paused ? 0 : dt, this.cam, this.f, this.t); audio.setListener(this.c.x, this.c.z, this.c.d); audio.setListenerYaw?.(this.c.yaw); audio.setIntensity(s.heat); if (!this.paused) this.engines(dt); audio.siren(!!s.siren && !this.paused);
+    if (this.world.cycle) { const E = this.world.env, k = E.wet > .4 ? 'rain' : E.veil > .4 ? 'desert' : E.lights > .6 ? 'night' : 'day'; if (k !== (this._amb || 'day')) { this._amb = k; audio.ambient(k); if (k === 'rain') this.hud.msg('גשם יורד על הארץ', 'info'); if (k === 'desert') this.hud.msg('אובך וחול מהמדבר', 'info'); } }
     this.news.update(this.paused ? 0 : dt); this.world.render(this.cam); this.overlay();
     if ((this.tt -= dt) <= 0) { this.tt = .12; const st = this.steps.find(q => !q[1]()); this.tut = st ? st[0] : ''; this.sel = this.sel.filter(e => !e.dead && this.view.visible(e)); this.hud.refresh(); this.hud.minimap([[0, 0], [W, 0], [W, H - this.hud.deck * Z], [0, H - this.hud.deck * Z]].map(p => this.sight(p[0], p[1]))); this.fix = repairs(s); this.hover = this.mouse.over ? this.pick(this.mouse.x, this.mouse.y) : null; const u = this.own(), hv = this.hover, cap = hv && u.length && (!this.mode || this.mode.t === 'cap') && s.canCapture?.(u, hv); canvas.style.cursor = cap ? CURS.cap : this.mode ? this.mode.t === 'place' || this.mode.t === 'cap' ? CURS.n : this.mode.t === 'amove' ? CURS.atk : CURS.tgt : hv ? hv.team === 1 && u.length ? CURS.atk : hv.team === 0 && kindOf(hv) === 'idf' ? CURS.sel : CURS.n : CURS.n; }
   }

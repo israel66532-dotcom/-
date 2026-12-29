@@ -126,7 +126,13 @@ uniform vec4 uB;                // saturation, contrast, flash, time
 uniform vec3 uLift;
 uniform vec3 uGain;
 uniform vec3 uSharp;            // texel, strength
-uniform vec4 uTint;             // weather tint rgb, amount
+uniform vec2 uSize;
+uniform vec4 uRain;             // amount, slant, height of the picture in pixels, unused
+float wDrops( vec2 p, float n, float sp, float sd ) {   // one curtain of falling drops: long thin streaks in cells of a sheared grid
+	p.x += p.y * uRain.y; vec2 q = vec2( p.x * n, p.y * n * 0.075 + uB.w * sp ); float cx = floor( q.x ); q.y += fract( sin( cx * 91.7 + sd ) * 4373.1 ) * 9.0;
+	vec2 id = vec2( cx, floor( q.y ) ), f = fract( q ); float r = fract( sin( dot( id, vec2( 12.9898, 78.233 ) ) + sd ) * 43758.5453 );
+	return step( 0.62, r ) * smoothstep( 0.16, 0.0, abs( f.x - 0.2 - 0.6 * fract( r * 17.0 ) ) ) * smoothstep( 0.0, 0.25, f.y ) * smoothstep( 0.75, 0.3, f.y );
+}
 ${TONE_GLSL}
 void main() {
 	vec3 c = texture2D( tScene, vUv ).rgb;
@@ -152,9 +158,13 @@ void main() {
 	c = mix( vec3( l ), c, uB.x );
 	c = pow( max( c, 0.0 ) / 0.36, vec3( uB.y ) ) * 0.36;      // pivot above mid grey: shadows deepen, bright ground keeps its place
 	c = c * uGain + uLift * ( 1.0 - c );
-	c = mix( c, c * uTint.rgb, uTint.a );
 	vec2 q = vUv - 0.5; q.x *= 0.82;
 	c *= mix( 1.0, smoothstep( 0.92, 0.2, length( q ) * 1.25 ), uA.z );
+	if ( uRain.x > 0.01 ) {
+		vec2 p = vUv * vec2( uSize.x / uSize.y, 1.0 );
+		float d = wDrops( p, 58.0, 2.6, 1.0 ) * 0.5 + wDrops( p, 105.0, 2.1, 5.0 ) * 0.36 + wDrops( p, 170.0, 1.7, 9.0 ) * 0.26;
+		c += ( 0.1 + 0.5 * c ) * d * uRain.x * vec3( 0.86, 0.95, 1.06 ) * 0.62;
+	}
 	c = clamp( c, 0.0, 1.0 );
 #ifdef W_LUMA
 	// plain 8-bit target feeding the anti-aliasing pass: encode here, luma in alpha
@@ -212,7 +222,7 @@ export function createPost(renderer, tier, env) {
     uA: { value: new THREE.Vector4(env.bloom !== undefined ? env.bloom : 0.07, env.exposure, g.vig, 1.0) },
     uB: { value: new THREE.Vector4(g.sat, g.contrast, 0, 0) },
     uLift: { value: new THREE.Vector3().fromArray(g.lift) }, uGain: { value: new THREE.Vector3().fromArray(g.gain) },
-    uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, wTME: { value: 1 }, uSharp: { value: new THREE.Vector3() },
+    uRain: { value: new THREE.Vector4(env.wet || 0, 0.14, 0, 0) }, uSize: { value: size }, wTME: { value: 1 }, uSharp: { value: new THREE.Vector3() },
   };
   const fdef = {}; if (LEVELS) fdef.W_BLOOM = 1; if (useAO) fdef.W_AO = 1; if (useFXAA) fdef.W_LUMA = 1;
   const mFinal = mk(FINAL_FRAG, fu, fdef);

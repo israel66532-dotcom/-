@@ -456,10 +456,11 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   }
 
   // ---------------------------------------------------------------- weather: lightning in rain
-  let flash = 0, nextStrike = rain ? 6 + (T.seed & 7) : 1e9, strikeT = -1, strikeSeed = T.seed >>> 0;
+  let storm = rain, flash = 0, nextStrike = rain ? 6 + (T.seed & 7) : 1e9, strikeT = -1, strikeSeed = T.seed >>> 0;
   const srnd = () => { strikeSeed = (strikeSeed * 1664525 + 1013904223) >>> 0; return strikeSeed / 4294967296; };
   function stepWeather(dt, time) {
-    if (!rain) return;
+    if (cyc && storm !== env.wet > .55) { storm = !storm; nextStrike = storm ? 2 + srnd() * 5 : 1e9; }
+    if (!storm && strikeT < 0) return;
     nextStrike -= dt;
     if (nextStrike <= 0) { nextStrike = 7 + srnd() * 16; strikeT = 0; if (api.onLightning) api.onLightning(0.6 + srnd() * 0.4); }
     if (strikeT >= 0) {
@@ -474,14 +475,17 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   // ---------------------------------------------------------------- the course of the day (theatres with a clock)
   let hourOf = null, dayT = 0, shadeDir = sunDir.clone(), skyNo = -1;
-  function setHour(h) {
-    const n = cyc.at(h), rgb = (c, a, k = 1) => c.setRGB(a[0] * k, a[1] * k, a[2] * k), g = env.grade, P = post.uniforms;
+  let days = 0, lastH = HOUR0;
+  function setHour(h, day) {
+    if (day !== undefined) { days = day; lastH = h; } else { if (h < lastH - 12) days++; lastH = h; }
+    const n = cyc.at(h + 24 * days), rgb = (c, a, k = 1) => c.setRGB(a[0] * k, a[1] * k, a[2] * k), g = env.grade, P = post.uniforms;
     paintSky(env); aim(); baseSunI = sun.intensity = env.sunI; baseHemiI = hemi.intensity = env.hemiI; rgb(sun.color, env.sun); rgb(hemi.color, env.hemiSky); rgb(hemi.groundColor, env.hemiGround); sun.shadow.intensity = env.shadowI;
     rgb(scene.background, env.haze); rgb(scene.fog.color, env.haze); scene.fog.density = env.fogDensity * 1.9; U.wHazeP.value.set(env.fogDensity, env.fogHeight, env.fogBase, env.fogMax);
     U.wCloudP.value.w = env.cloud; U.wCloudQ.value.x = 1 - env.cloudCover; U.wCloudQ.value.z = env.shadowI; U.wFowP.value.set(env.fow[0], env.fow[1], env.fow[2], U.wFowP.value.w);
     const l = env.lights, N = Math.max(0, l * 2 - 1); U.wFowTint.value.setRGB(0.95 - 0.15 * N, 0.99 - 0.04 * N, 1.06 + 0.24 * N); UU.wUnitP.value.x = env.glow; UU.wUnitP.value.w = l; TU.wTerrQ.value.w = env.land || 0;
     rgb(WU.wWaterDeep.value, env.water.deep); rgb(WU.wWaterShallow.value, env.water.shallow); rgb(WU.wFoamCol.value, env.water.foam); rgb(WU.wSkyTop.value, env.skyTop); rgb(WU.wSkyHor.value, env.skyHorizon); WU.wWaterP.value.set(env.water.amp, 240 + 180 * N, 1.3 - 1.14 * N, env.water.bed);
     P.uA.value.z = g.vig; P.uB.value.x = g.sat; P.uB.value.y = g.contrast; P.uLift.value.fromArray(g.lift); P.uGain.value.fromArray(g.gain);
+    P.uRain.value.x = env.wet; U.wTimeV.value.y = env.wet; U.wVeilP.value.x = 0.32 * env.veil; U.wWindV.value.z = 0.022 + 0.03 * Math.max(env.wet, env.veil);
     const F = lampField(); if (F && F.shine) F.shine(l);
     if (skies[n]) { umats.relight(skies[n], env.envI, env.unit); if (n !== skyNo && canal) canal.material.envMap = skies[n]; skyNo = n; }
     // shadows the hills throw far away are worked out anew when the sun has moved on a little
