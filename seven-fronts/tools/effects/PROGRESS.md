@@ -46,3 +46,6 @@ and new: fx-view.js (the view transform the effects are seen through).
 - ROUND 2: 1 fires/water close up in game, 2 longer thinner smoke, 3 trails fade+motor flame, 4 720 map size+cull, ultra render, smoke, report
 - R2 code in: height field by world.size, seen() cull, Trail wrapper, uCrowd, S_FLAME motor, columns, longer smoke. Tools: game.cjs + scenes.cjs. Next: look at pictures
 - R2: explosion smoke denser, crowd softened; next isr big, ultra, yem water, day salvo, smoke
+- R2: ultra ok, isr 720 ok, stress/fuzz/dispose ok, home smoke ok; rerunning gaza smoke; then report
+- RULE: every browser run through scratchpad/slot.sh (slot.sh timeout 280 node ...)
+- R2 done, final smoke home,gaza ok, cull verified; reporting (out/r2_*.jpg)

@@ -221,16 +221,19 @@ export function placeFeatures(G, F) {
   };
   // 4 u barrier pieces along a polyline [x,z,...]; gap(x,z) leaves openings; returns the placed mid points
   const barrier = (name, pts, o = {}) => {
-    const out = [];
+    const out = [], all = [];
     for (let k = 0; k + 3 < pts.length; k += 2) {
-      const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 4));
+      const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 4)), fl = (o.flags || 0) | 40;
       for (let i = 0; i < n; i++) {
         const x0 = ax + (bx - ax) * i / n, z0 = az + (bz - az) * i / n, x1 = ax + (bx - ax) * (i + 1) / n, z1 = az + (bz - az) * (i + 1) / n, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-        if (!ok(mx, mz, 1.6, (o.flags || 0) | 40) || !ok(x0, z0, 0.9, (o.flags || 0) | 40) || !ok(x1, z1, 0.9, (o.flags || 0) | 40) || (o.gap && o.gap(mx, mz))) continue;
-        const idx = emit(name, mx, mz, Math.atan2(-(z1 - z0), x1 - x0), { sx: L / n / 4, rank: o.rank !== undefined ? o.rank : rng() * 0.98, tint: o.tint });
-        if (o.block) blockCells(name, idx, segCells(x0, z0, x1, z1), 2.2);
-        out.push(mx, mz);
+        all.push(ok(mx, mz, 1.6, fl) && ok(x0, z0, 0.9, fl) && ok(x1, z1, 0.9, fl) && !(o.gap && o.gap(mx, mz)) ? [x0, z0, x1, z1, mx, mz, L / n / 4] : null);
       }
+    }
+    for (let i = 0; i < all.length; i++) {
+      const q = all[i]; if (!q || (o.runs && !((all[i - 1] && (all[i - 2] || all[i + 1])) || (all[i + 1] && all[i + 2])))) continue;      // (runs: no lone pieces, three in a row at least)
+      const idx = emit(name, q[4], q[5], Math.atan2(-(q[3] - q[1]), q[2] - q[0]), { sx: q[6], rank: o.rank !== undefined ? o.rank : rng() * 0.98, tint: o.tint });
+      if (o.block) blockCells(name, idx, segCells(q[0], q[1], q[2], q[3]), 2.2);
+      out.push(q[4], q[5]);
     }
     return out;
   };
@@ -474,7 +477,7 @@ function placeGeo(G, F, A) {
   for (const name in geo.fences) {
     const pts = geo.fences[name], side = geo.sides[name], gaps = crossings(pts, 1.4);
     const gapF = (x, z) => { for (const g of gaps) if (Math.hypot(x - g[0], z - g[1]) < 3.3) return true; return wad[wIdx(x, z)] > 0.45; };
-    barrier('bfence', pts, { block: 1, flags: 17, rank: 0.02, gap: gapF });
+    barrier('bfence', pts, { block: 1, flags: 17, rank: 0.02, gap: gapF, runs: 1 });
     path(geo.offset(pts, 1.9 * side));
     for (let k = 14; k + 1 < pts.length; k += 2) {
       const n = nrm(pts, k), i = k >> 1;
@@ -491,7 +494,7 @@ function placeGeo(G, F, A) {
   // ---- quiet frontiers: a light fence with marker signs and a worn track
   for (const name in geo.quiet) {
     const pts = geo.quiet[name], side = geo.sides[name];
-    barrier('fence', pts, { rank: 0.25, flags: 1, gap: (x, z) => hash2f(x | 0, z | 0, seed + 961) < 0.1 });
+    barrier('fence', pts, { rank: 0.25, runs: 1, flags: 1, gap: (x, z) => hash2f(x | 0, z | 0, seed + 961) < 0.1 });
     path(geo.offset(pts, 2.4 * side));
     for (let k = 6; k + 1 < pts.length; k += 16) { const n = nrm(pts, k), x = pts[k] + n[0] * side * 1.2, z = pts[k + 1] + n[1] * side * 1.2; if (ok(x, z, 0.4, 1)) emit('sign', x, z, Math.atan2(n[0] * side, n[1] * side), { rank: 0.3 }); }
   }
@@ -519,7 +522,7 @@ function placeGeo(G, F, A) {
     const tree = (x, z, sc, rank) => put(sea || dry ? (rng() < 0.6 ? 3 : 1) : green ? (rng() < 0.4 ? 0 : 1) : rng() < 0.5 ? 1 : 2, x, z, sc, rng() * TAU, [0.92, 1, 0.9], rank === undefined ? rk() : rank, 0);
     const bush = (x, z, sc) => put(4, x, z, sc, rng() * TAU, [0.78, 1, 0.72], rk(), 0), car = (x, z, yaw) => emit(rng() < 0.14 ? 'van' : 'car', x, z, yaw, { tint: carTint(), s: 0.92, rank: 0.1 + 0.85 * rng() });
     // rows of 4 u pieces between two points of a lot, stretched a little to fit
-    const row = (name, f, u0, v0, u1, v1, o) => { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.round(L / 4)), sx = L / n / 4; if (L < 1.5) return; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = local(f, u0 + (u1 - u0) * t, v0 + (v1 - v0) * t), q = local(f, u1, v1), q0 = local(f, u0, v0); if (land(p[0], p[1])) emit(name, p[0], p[1], Math.atan2(-(q[1] - q0[1]), q[0] - q0[0]), Object.assign({ sx, rank: 0.05 + 0.6 * rng() }, o)); } };
+    const row = (name, f, u0, v0, u1, v1, o) => { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.round(L / 4)), sx = L / n / 4; if (L < 1.5) return; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = local(f, u0 + (u1 - u0) * t, v0 + (v1 - v0) * t), q = local(f, u1, v1), q0 = local(f, u0, v0), hx = (q[0] - q0[0]) / n / 2, hz = (q[1] - q0[1]) / n / 2; if (land(p[0], p[1]) && Math.abs(heightAt(p[0] + hx, p[1] + hz) - heightAt(p[0] - hx, p[1] - hz)) < 0.3 * L / n) emit(name, p[0], p[1], Math.atan2(-(q[1] - q0[1]), q[0] - q0[0]), Object.assign({ sx, rank: 0.05 + 0.6 * rng() }, o)); } };
     const hedge = (f, u0, v0, u1, v1) => row(dry ? 'gwall' : 'hedge', f, u0, v0, u1, v1), wall = (f, u0, v0, u1, v1) => row('gwall', f, u0, v0, u1, v1);
     const prop = (name, f, u, v, yaw, o) => { const p = local(f, u, v); if (land(p[0], p[1])) emit(name, p[0], p[1], f.rot + yaw, Object.assign({ rank: 0.1 + 0.6 * rng() }, o)); };
     ct.dry = dry;

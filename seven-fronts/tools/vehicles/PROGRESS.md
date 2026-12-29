@@ -137,3 +137,7 @@ Owned files: src/view.js, src/models-ext*.js, assets/models/, vehicle section of
 - b2 repainted dark matt grey, larger panels, no side tint (home null).
 - models-ext-lod.js: uses three's meshopt_simplifier (clustering only as a fallback) - torn roofs gone at middle distance.
 - view.js: civil palette, mark(e,c,a) corner brackets. 720 map: dev/big.cjs (pictures + counts), dev/war.cjs (long play with the scripted commander).
+- view.js: night wiring (lit materials home/base/foe, base lamps, headlights), dispose fixed (this.chute was gone), library houses near -> far directly. Long play on 720 (15 min, scripted commander): no errors, view 1-3 ms, 93 batches. Browser runs go through scratchpad/slot.sh.
+- left: night picture, headlight strength (world-glsl.js line ~373, 0.6), smoke home/syr/isr/gaza (dev/smoke4.log), final report.
+- view.js roofOf(rm): fires and smoke stand on real roof points (checked on hq, factory, city block: dev/burn_*.png). Headlights 0.6 -> 1.05 in world-glsl.js. Final smoke running: dev/smoke5.log; then only the report is left.
+- all done; final report sent

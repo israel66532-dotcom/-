@@ -45,12 +45,12 @@ export function trimStreets(pl, streets) {
 export function fillBlocks(pl, streets, blocked, rng) {
   const out = [], KIND = ['park', 'cars', 'garden', 'park', 'garden', 'cars', 'garden'];
   const free = (x, z, w, d, rot) => { const c = Math.cos(rot), n = Math.sin(rot); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const u = a * w / 4, v = b * d / 4, X = x + u * c + v * n, Z = z - u * n + v * c; if (inLot(pl, X, Z, 0.9) || blocked(X, Z)) return false; for (const f of out) { const dx = X - f.x, dz = Z - f.z, fc = Math.cos(f.rot), fn = Math.sin(f.rot); if (Math.abs(dx * fc - dz * fn) < f.w / 2 + 0.5 && Math.abs(dx * fn + dz * fc) < f.d / 2 + 0.5) return false; } for (const s of streets) { const h = halfStreet(s.w); for (let i = 0; i < s.pts.length; i += 4) if (Math.hypot(s.pts[i] - X, s.pts[i + 1] - Z) < h - 0.05) return false; } } return true; };
+  for (const q of pl.open || []) out.push({ t: 'square', x: q.x, z: q.z, w: q.r * 1.7, d: q.r * 1.7, rot: pl.lots.length ? pl.lots[0].rot : 0 });
   for (const [w, d] of [[13, 9.5], [10, 8.5], [8, 7], [6, 6], [4.5, 5]]) for (const s of streets) { const n = s.pts.length >> 1, h = halfStreet(s.w);
     for (let i = 3; i < n - 3; i += 2) for (const sd of [-1, 1]) {
       const [tx, tz] = dir(s.pts, i), nx = -tz * sd, nz = tx * sd, x = s.pts[i * 2] + nx * (h + d / 2 + 0.15), z = s.pts[i * 2 + 1] + nz * (h + d / 2 + 0.15), rot = Math.atan2(-nx, -nz);
       if (out.length > 34 || !free(x, z, w, d, rot)) continue; const k = out.length + (rng() * 2 | 0); out.push({ t: w < 9 && KIND[k % 7] === 'cars' ? 'garden' : KIND[k % 7], x, z, w, d, rot });
     } }
-  for (const q of pl.open || []) out.push({ t: 'square', x: q.x, z: q.z, w: q.r * 1.7, d: q.r * 1.7, rot: pl.lots.length ? pl.lots[0].rot : 0 });
   return out;
 }
 export const local = (f, u, v) => { const c = Math.cos(f.rot), n = Math.sin(f.rot); return [f.x + u * c + v * n, f.z - u * n + v * c]; };

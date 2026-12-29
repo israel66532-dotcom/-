@@ -44,9 +44,9 @@ function tintGround(mat, keep, aniso, T, tier) {
     f = f.replace(D, 'vec3 wFlat = vec3( 0.0 ); float wOwn = 0.0; ' + D).replace(A, A + ' wFlat += C[ i ] * b; if ( i == 6 || i == 7 ) wOwn += b; else if ( i == 9 ) wOwn += b * 0.45; else if ( i == 0 ) wOwn += b * 0.25;');
     const R = '// --- roads: worn dirt tracks'; if (streets && !f.includes(R)) { console.warn('world: ground shader changed, city streets left out'); streets = null; }
     if (streets) f = f.replace(R, `vec3 st = vec3( 0.0 );
-	{ vec2 suv = vec2( - 1.0 ); for ( int i = 0; i < ${streets.n}; i++ ) { vec2 q = ( wxz - wCity[ i ] ) / ${streets.tile.toFixed(1)} + 0.5; if ( q.x > 0.004 && q.y > 0.004 && q.x < 0.996 && q.y < 0.996 ) { float fi = float( i ), side = ${streets.side.toFixed(1)}; suv = ( vec2( mod( fi, side ), floor( fi / side + 0.001 ) ) + q ) / side; break; } }
-	vec2 sgx = dFdx( wxz ) * ${(1 / streets.tile / streets.side).toFixed(8)}, sgy = dFdy( wxz ) * ${(1 / streets.tile / streets.side).toFixed(8)};
-	if ( suv.x >= 0.0 ) { st = textureGrad( wStreetTex, suv, sgx, sgy ).rgb; W_TO( 0, smoothstep( 0.25, 0.75, st.g * ( 1.0 - st.r ) * 1.33 ) * 0.85 ) W_TO( 6, smoothstep( 0.25, 0.6, max( st.r, st.b * 1.4 ) ) ) } }
+	{ vec2 sgx = dFdx( wxz ) * ${(1 / streets.tile / streets.side).toFixed(8)}, sgy = dFdy( wxz ) * ${(1 / streets.tile / streets.side).toFixed(8)};      // (the pictures of two neighbouring cities can overlap at the rim)
+	for ( int i = 0; i < ${streets.n}; i++ ) { vec2 q = ( wxz - wCity[ i ] ) / ${streets.tile.toFixed(1)} + 0.5; if ( q.x > 0.004 && q.y > 0.004 && q.x < 0.996 && q.y < 0.996 ) { float fi = float( i ), side = ${streets.side.toFixed(1)}; st = max( st, textureGrad( wStreetTex, ( vec2( mod( fi, side ), floor( fi / side + 0.001 ) ) + q ) / side, sgx, sgy ).rgb ); } }
+	if ( st.r + st.g + st.b > 0.01 ) { W_TO( 0, smoothstep( 0.25, 0.75, st.g * ( 1.0 - st.r ) * 1.33 ) * 0.85 ) W_TO( 6, smoothstep( 0.25, 0.6, max( st.r, st.b * 1.4 ) ) ) } }
 	` + R);
     f = f.replace(B, `{ vec3 sat = texture2D( wSatTex, ( wxz * ( 240.0 / wGrid.w ) + 52.0 ) / 344.0 ).rgb; vec3 fl = max( wFlat / wSum, vec3( 0.004 ) );
 	vec3 grain = clamp( col / fl, 0.0, 2.5 ); float lf = dot( fl, vec3( 0.2126, 0.7152, 0.0722 ) ), ls = dot( sat, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -91,13 +91,15 @@ function createTownBuildings(T, tier, decor, unitMat, propMat) {
 
 // The road network for traffic: centre lines as drawn, points about two units apart, all on the ground (heightAt). A road that ends at another
 // one ends exactly on a point of that road, which can be an inner point. Airstrips are left out; kind 'patrol' is the army track along a border.
-function roadNet(roads) {
+function roadNet(roads, areas = []) {
+  // the road into a base is closed to civil traffic, like the patrol roads
+  const inBase = (r) => [0, r.pts.length - 2].some((i) => areas.some((a) => Math.abs(r.pts[i] - a[1]) < a[3] / 2 && Math.abs(r.pts[i + 1] - a[2]) < a[3] / 2));
   const keep = new Map(); roads.forEach((r) => { for (const e of [r.a, r.b]) if (e && e.junction) { const [q, i] = e.junction; if (!keep.has(q)) keep.set(q, new Set()); keep.get(q).add(i); } });
   const out = [];
   roads.forEach((r, q) => {
     if (r.strip) return; const n = r.pts.length >> 1, pts = [];
     for (let i = 0; i < n; i++) if (i === 0 || i === n - 1 || (i & 1) === 0 || (keep.has(q) && keep.get(q).has(i))) pts.push([r.pts[i * 2], r.pts[i * 2 + 1]]);
-    out.push({ pts, w: r.type === 2 && !r.street ? 4.5 : r.hw * 2, kind: r.patrol ? 'patrol' : r.street ? 'street' : r.type === 2 ? 'highway' : 'road' });
+    out.push({ pts, w: r.type === 2 && !r.street ? 4.5 : r.hw * 2, kind: r.patrol || inBase(r) ? 'patrol' : r.street ? 'street' : r.type === 2 ? 'highway' : 'road' });
   });
   return out;
 }
@@ -406,7 +408,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   const api = {
     scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
-    unitMat, makeUnitMat, setFog, minimap, update, render, resize, clearDecor, dispose, size: MAP, roads: roadNet(T.roads),
+    unitMat, makeUnitMat, setFog, minimap, update, render, resize, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
     env, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },

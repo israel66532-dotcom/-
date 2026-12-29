@@ -186,6 +186,21 @@ function rasterRoads(roads, rDist, rAccH, rAccW, rType, rHw, rDx, rDz) {
   }
 }
 
+// an even strip under a border fence: the height along the line is smoothed and its grade limited, the sides run out into the hill
+function gradeFence(H, line, rDist, rHw, padW) {
+  const px = [], pz = [];
+  for (let k = 0; k + 3 < line.length; k += 2) { const L = Math.hypot(line[k + 2] - line[k], line[k + 3] - line[k + 1]), n = Math.max(1, Math.round(L)); for (let i = 0; i < n; i++) { px.push(line[k] + (line[k + 2] - line[k]) * i / n); pz.push(line[k + 1] + (line[k + 3] - line[k + 1]) * i / n); } }
+  const n = px.length, inside = (i) => px[i] > 0 && pz[i] > 0 && px[i] < MAP && pz[i] < MAP, at = (x, z) => H[clamp(Math.round((z + EXT) / HS), 0, HN - 1) * HN + clamp(Math.round((x + EXT) / HS), 0, HN - 1)];
+  let h = Float32Array.from(px, (x, i) => at(x, pz[i])); const t = new Float32Array(n);
+  for (let pass = 0; pass < 3; pass++) { for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let q = Math.max(0, i - 7); q <= Math.min(n - 1, i + 7); q++) { a += h[q]; w++; } t[i] = a / w; } h.set(t); }
+  for (let i = 1; i < n; i++) h[i] = clamp(h[i], h[i - 1] - 0.24, h[i - 1] + 0.24);
+  for (let i = n - 2; i >= 0; i--) h[i] = clamp(h[i], h[i + 1] - 0.24, h[i + 1] + 0.24);
+  const R = 7, best = new Map();
+  for (let i = 0; i < n; i++) { if (!inside(i) || h[i] < 0.5) continue; const i0 = Math.ceil((px[i] - R - WX0) / HS), i1 = Math.floor((px[i] + R - WX0) / HS), j0 = Math.ceil((pz[i] - R - WX0) / HS), j1 = Math.floor((pz[i] + R - WX0) / HS);
+    for (let j = Math.max(0, j0); j <= Math.min(WN - 1, j1); j++) for (let q = Math.max(0, i0); q <= Math.min(WN - 1, i1); q++) { const d = Math.hypot(WX0 + q * HS - px[i], WX0 + j * HS - pz[i]); if (d > R) continue; const c = j * WN + q, b = best.get(c); if (!b) best.set(c, [d, h[i]]); else if (d < b[0]) { b[0] = d; b[1] = h[i]; } } }
+  for (const [c, [d, y]] of best) { const o = (((c / WN) | 0) + W0) * HN + (c % WN) + W0; if (H[o] < 0.3) continue; const w = (1 - smoothstep(2.2, R, d)) * smoothstep(rHw[c], rHw[c] + 2.2, rDist[c]) * (1 - padW[c]); H[o] += (y - H[o]) * w; }
+}
+
 // fine relief inside the window: micro noise, crags, dunes, terraces, wadis, road beds, exact pads
 function detailPass(o) {
   const { H, Mc, padW, padT, rDist, rHw, rAccH, rAccW, sandC, slopeC, wad, dCoast, B, hills, sFine, dwx, dwz, hasSea, terrC, relief } = o;
@@ -991,6 +1006,7 @@ export function generateTerrain(mission, sunDir) {
   let terrC = null; if (geo) { terrC = new Float32Array(CN2); for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) terrC[j * CN + i] = geo.terrace(C0 + i * CS, C0 + j * CS); }
   detailPass({ H, Mc, padW, padT, rDist, rHw, rAccH, rAccW, sandC, slopeC, wad, dCoast, B, hills, sFine, dwx, dwz, hasSea: !!sea, terrC, relief: geo ? (x, z) => { const q = 1 - 0.85 * bilin(sSup, CN, (x - C0) / CS, (z - C0) / CS), i = Math.floor((x - C0) / CS) * CS + C0, j = Math.floor((z - C0) / CS) * CS + C0, a = (x - i) / CS, b = (z - j) / CS; return q * (geo.elev(x, z, hills) - lerp(lerp(geo.elev(i, j, hills), geo.elev(i + CS, j, hills), a), lerp(geo.elev(i, j + CS, hills), geo.elev(i + CS, j + CS, hills), a), b)); } : null });
   const riverD = geo ? carveRiver(H, geo.river, rDist, rHw) : null;
+  if (geo) for (const k in geo.fences) gradeFence(H, geo.fences[k], rDist, rHw, padW);
   mark('detail');
 
   function heightAt(x, z) {
