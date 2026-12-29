@@ -2,7 +2,7 @@
 // The army look: olive and sand paint, concrete walls and gabions round a gravel pad, floodlights, a team mark on the roof.
 // Footprints, turret pivots, muzzles and heights are those of the procedural models.
 import { G, M, mix, glow } from './models-core.js';
-import { T, bpal, slab, flag } from './models-bkit.js';
+import { T, bpal, slab, stripe, dashes } from './models-bkit.js';
 import { BX } from './models-bext.js';
 
 const BAKE = { dust: { a: 0.22, h: 0.7 } }, HP = Math.PI / 2;
@@ -62,3 +62,50 @@ BX.tech = p => { const B = bpal(p), g = new G();
   walls(g, -4.75, -4.75, 4.75, -4.75, 0.8); walls(g, -4.78, -4.5, -4.78, 0.2, 0.8); walls(g, 4.78, -4.5, 4.78, -0.8, 0.8);
   walls(g, -4.75, 4.7, -0.9, 4.7, 0.95, 'cbar_s'); walls(g, 2.1, 4.7, 4.75, 4.7, 0.95, 'cbar_s'); mast(g, 4.2, 4.0, -2.4, 0.85);
   return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 6, bake: BAKE }; };
+
+// air base: aircraft stands in front, hardened shelters, control tower, fuel and crew quarters behind
+BX.airbase = p => { const B = bpal(p), g = new G(), Y = M(0xa98d3c, 0), W = M(0xb4b1a4, 0);
+  slab(g, 24, 16, { top: M(0x55544f, 6), panel: 4, gap: 0.035, stain: 0.34, var: 0.08, side: B.concD });
+  g.flat(0, T + 0.008, -5.35, 23.7, 5.1, B.slab, { sub: 2 });
+  for (const x of [-9, -3, 3, 9]) { stripe(g, x, -2.6, x, 5.6, 0.1, Y); stripe(g, x - 0.8, 5.6, x + 0.8, 5.6, 0.1, Y);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { stripe(g, x + sx * 2.5, 3 + sz * 3.4, x + sx * 1.6, 3 + sz * 3.4, 0.09, W); stripe(g, x + sx * 2.5, 3 + sz * 3.4, x + sx * 2.5, 3 + sz * 2.6, 0.09, W); } }
+  dashes(g, -11.6, -2.6, 11.6, -2.6, 0.1, Y, 14, 0.6);
+  for (const x of [-5.2, 0.7, 6.6]) { g.part('m_has', [x, T, -5.3]); mark(g, B, x, T + 2.68, -5.3, 1.6, 1.1); }
+  g.part('m_atc', [-10.2, T, -6.3]);
+  g.part('cabin', [-8.7, T, -3.6], [0, HP, 0], [0.6, 0.86, 0.5], { tint: [0.8, 0.8, 0.68] });
+  g.part('tank_r', [10.75, T, -6.9], [0, 0.6, 0], [1.0, 0.9, 1.0], { tint: [0.8, 0.8, 0.68] }); g.part('genset_m', [10.7, T, -4.1], null, 0.9, GT);
+  walls(g, 9.7, -5.3, 11.8, -5.3, 0.7); walls(g, -11.8, 7.7, -6.4, 7.7, 0.75, 'cbar_s'); walls(g, 6.4, 7.7, 11.8, 7.7, 0.75, 'cbar_s');
+  g.part('barrels', [-6.0, T, -2.9 + 6.6], null, 0.8); g.part('crates', [0, T, 6.7], [0, HP, 0], 0.55);
+  for (const [x, z, a] of [[-11.5, -1.7, 0.8], [-2.25, -2.9, 0], [3.65, -2.9, 0], [11.5, -1.7, -0.8], [-11.5, 6.6, 2.4], [11.5, 6.6, -2.4]]) mast(g, x, z, a, 0.85);
+  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 8, bake: BAKE }; };
+
+// automatic gun post: weapon station on a roof carried by blast walls and gabions
+BX.tower = p => { const B = bpal(p), g = new G(), t = new G();
+  pad(g, B, 4, 4);
+  for (const [x, z, r] of [[0, 1.0, 0], [0, -1.0, Math.PI], [1.0, 0, HP], [-1.0, 0, -HP]]) g.part('twall', [x, T, z], [0, r, 0], [1.6, 1.2, 0.8], { tint: [0.74, 0.72, 0.64] });
+  g.box(0, T + 3.12, 0, 2.3, 0.2, 2.3, B.conc, { b: 0.04 }); mark(g, B, 0, T + 3.33, -0.75, 1.6, 0.6);
+  t.part('m_crows', [0, 0, 0.55], null, 1.05);
+  for (const [x, z] of [[-1.5, 1.5], [1.5, 1.5]]) g.part('hesco', [x, T, z], null, [0.62, 0.7, 0.62]); g.part('genset_m', [1.45, T, -1.4], [0, HP, 0], 0.55, GT);
+  mast(g, -1.6, -1.6, 0.8, 0.95); g.part('rmast', [1.6, T, 0.2], null, [0.5, 0.6, 0.5]);
+  return { nodes: [['hull', [0, 0, 0], g], ['turret', [0, 3.55, 0], t]], muzzle: [0, 0.58, 1.95], height: 4.7, bake: BAKE }; };
+
+// laser: beam director turning on its power container, generator beside it
+BX.beam = p => { const B = bpal(p), g = new G(), t = new G();
+  pad(g, B, 4, 4);
+  g.part('container', [0, T, 0.35], null, [0.56, 0.64, 1.0], { tint: [0.95, 0.9, 0.62] });
+  t.part('m_laser', [0, 0.0, 0.1], null, 1.02);
+  g.part('genset', [-0.9, T, -1.35], [0, HP, 0], 0.7, GT); g.part('dish_r', [1.35, T, -1.3], [0, -0.5, 0], 1.3); mark(g, B, -0.9, T + 1.24, -1.35, 1.1, 0.6);
+  walls(g, -1.9, 1.85, 1.9, 1.85, 0.62, 'cbar_s'); mast(g, 1.7, 0.4, -1.2, 0.75);
+  return { nodes: [['hull', [0, 0, 0], g], ['turret', [0, 1.5, 0.4], t]], muzzle: [0, 0.78, 1.32], height: 3, bake: BAKE }; };
+
+// drone unit: field shelter with an airframe, one on its launch trailer, control cabin
+BX.dronebase = p => { const B = bpal(p), g = new G(), D = { tint: [0.8, 0.8, 0.68] };
+  pad(g, B, 10, 8, B.slab);
+  g.part('cabin', [-3.55, T, -1.5], null, [0.85, 0.9, 0.7], D); mark(g, B, -3.55, T + 2.24, -1.5, 1.9, 1.3); g.part('dish_r', [-4.2, T + 2.2, -3.1], [0, 0.6, 0], 1.1); g.part('ac', [-3.2, T + 2.2, 0.1], null, 0.9);
+  g.part('m_tent', [0.75, T, -2.0]); g.part('m_uav', [0.75, T + 0.35, -1.6], null, 1.15); g.part('pallet', [0.75, T, -1.6], null, [1, 1.9, 1.2]);
+  g.part('m_rdeck', [3.6, T, 0.6], null, 0.75); g.part('m_uav', [3.6, T + 0.95, 0.55], [-0.35, 0, 0], 1.0);
+  g.part('m_uav', [0.2, T + 0.35, 2.3], [0, 0.5, 0], 1.0); g.part('pallet', [0.2, T, 2.3], [0, 0.5, 0], [1, 1.9, 1.2]);
+  g.part('genset_m', [3.8, T, -3.1], null, 0.8, GT); g.part('crates', [-3.2, T, 3.0], [0, HP, 0], [0.6, 0.75, 0.6]);
+  walls(g, -4.8, -3.8, -0.9, -3.8, 0.75); walls(g, 2.4, 3.75, 4.8, 3.75, 0.9, 'cbar_s'); g.part('rmast', [-4.4, T, 1.6], null, [0.7, 0.62, 0.7]);
+  mast(g, 4.6, -1.4, -0.8, 0.8); mast(g, -4.6, 3.3, 2.2, 0.8);
+  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 2, 0], height: 5.2, bake: BAKE }; };

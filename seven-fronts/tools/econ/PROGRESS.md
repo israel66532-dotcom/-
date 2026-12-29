@@ -6,3 +6,7 @@
 - sim places cities (addT, any angle), econ.js written (sectors, ships, raids, choices, alerts), 240 theatres verified identical to the base run (base-*.txt).
 - Step cost: BLANK field list in sim.js (same object shape), units-only grid, cached city fog. CPU ~0.9 ms/step at 720 with ~460 entities.
 - run.mjs: `node run.mjs diff seed minutes bot|novice|idle [real]`, env V=1 prints events, env P='{"inc":..}' overrides mission fields. Now tuning length.
+- 720 is the only 'isr' (old layout in old240/). City mixes per city; tall buildings only where they hide no main street and not beside a base. Ships berth about 11 from the port's centre.
+- Balance: pile 5000, load 180, money 10000, inc 43, bhp 7; ship pay and calls cut (ports ~30 % of the economy). DIFF.hard: dmg 1.1, inc 1.12, wave .92, money .95 (all theatres).
+- News keys from the sim: sea_attack, reserve, aid, bond, repair.
+- Tests: test/econ.mjs [real], test/sim.mjs [levels] [seed] [missions] [novice]; step max is CPU time.

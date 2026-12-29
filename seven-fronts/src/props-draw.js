@@ -24,6 +24,7 @@ export function createProps(T, tier, mats, look, ctx) {
     else m = make({ set: 'prp' }, hug ? 'prophug' : 'prop');
     m.name = 'prop-' + key; own.push(m); mat.set(key, m); return m;
   };
+  let grass = null; const grassMat = () => { if (!grass) { grass = make({ set: 'prp', wind: 1 }, 'prop'); grass.name = 'prop-grass'; own.push(grass); } return grass; };
   function addLib(name) {
     const a = T.props[name], n = a.length / PSTRIDE; if (!n) return;
     const meta = Object.assign({}, PROP_META[name], LIB_META[name]), vars = libVariants(name), nv = vars.length, count = new Uint32Array(nv), items = [];
@@ -53,14 +54,14 @@ export function createProps(T, tier, mats, look, ctx) {
     const regP = (v) => Math.max(-1, Math.min(Math.ceil(MAP / 120), Math.floor(v / 120)));
   const lushRef = [0.37, 0.43, 0.15];
   for (const name in (T.props || {})) {
-    if (hasLib(name)) { addLib(name); continue; }
-    const a = T.props[name], meta = PROP_META[name], n = a.length / PSTRIDE; if (!n || !meta || !PROPS[name]) continue;
+    const meta = PROP_META[name], lib = hasLib(name); if (lib && !(meta && meta.wind)) { addLib(name); continue; }
+    const a = T.props[name], n = a.length / PSTRIDE; if (!n || !meta || !PROPS[name]) continue;
     if (meta.minTier && tier.decor < meta.minTier) continue;
-    const nv = meta.v || 1, list = [];
-    for (let v = 0; v < nv; v++) { const g = PROPS[name](T.seed * 17 + v * 13 + 3); geos.push(g); list.push(g); }
+    const list = lib ? libVariants(name).map((vr) => { for (const g of vr.geo) geos.push(g); return vr.geo[0]; }) : [], nv = lib ? list.length : meta.v || 1;
+    for (let v = 0; v < nv && !lib; v++) { const g = PROPS[name](T.seed * 17 + v * 13 + 3); geos.push(g); list.push(g); }
     const buckets = new Map();
     for (let i = 0; i < n; i++) { const o = i * PSTRIDE; if (a[o + 11] > tier.decor) continue; const v = ((i * 5 + Math.abs(a[o] * 2.3 | 0)) >>> 0) % nv, key = v * 256 + (regP(a[o + 2]) + 1) * 16 + regP(a[o]) + 1; let b = buckets.get(key); if (!b) buckets.set(key, b = []); b.push(i); }
-    const mat = meta.wind ? mats.decor : meta.hug ? mats.prophug : mats.prop;
+    const mat = lib ? grassMat() : meta.wind ? mats.decor : meta.hug ? mats.prophug : mats.prop;
     for (const [key, items] of buckets) {
       const geo = list[(key / 256) | 0], gr = geo.boundingSphere.radius + geo.boundingSphere.center.length();
       const mesh = new THREE.InstancedMesh(geo, mat, items.length); mesh.name = 'prop-' + name;
@@ -84,7 +85,7 @@ export function createProps(T, tier, mats, look, ctx) {
       mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad + 1);
       mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad, y0 - rad, z0 - rad), new THREE.Vector3(x1 + rad, y1 + rad, z1 + rad));
       mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, ibr, big: false };
-      group.add(mesh); meshes.push(mesh); propCount += items.length; propTris += items.length * geo.attributes.position.count / 3;
+      group.add(mesh); meshes.push(mesh); propCount += items.length; propTris += items.length * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
     }
   }
 

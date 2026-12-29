@@ -217,7 +217,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wSunCol: { value: new THREE.Color() }, wSkyCol: { value: new THREE.Color() },
     wSkyTop: { value: C3(env.skyTop) }, wSkyHor: { value: C3(env.skyHorizon) },
     wWaterP: { value: new THREE.Vector4(rain ? 0.34 : 0.24, env.time === 'night' ? 260 : 520, 1, env.time === 'night' ? 0.8 : 1.4) },
-    wLakeP: { value: T.geo ? new THREE.Vector4(T.geo.deadC[0], T.geo.deadC[1], 24, 1) : new THREE.Vector4(0, 0, 0, 0) },   // salt lake: centre xz, radius, on
+    wLakeP: { value: T.geo ? new THREE.Vector4(T.geo.deadC[0], T.geo.deadC[1], 24 * MAP / 240, 1) : new THREE.Vector4(0, 0, 0, 0) },   // salt lake: centre xz, radius, on
   };
   const water = createWater(T, U, WU); if (water) { keep(water); scene.add(water.mesh); }
 

@@ -384,6 +384,7 @@ const TERRAIN_COLOR = /* glsl */`
 	float saltK = max( 0.5 - rg.a, 0.0 ) * 2.0 * wRegionP.x;
 	col = mix( col, vec3( 0.66, 0.65, 0.61 ) * ( 0.75 + 0.5 * nC.g ), smoothstep( 0.25, 0.75, saltK + ( nB.r - 0.5 ) * 0.5 ) * 0.85 );
 	float snowK = smoothstep( wTerrP.x, wTerrP.x + 2.2, wHgt + ( nB.r - 0.5 ) * 2.5 ) * ( 1.0 - smoothstep( 0.1, 0.3, wSlope ) ) * 0.92;
+	snowK = max( snowK, smoothstep( 0.35, 0.8, max( rg.a - 0.5, 0.0 ) * 2.0 * wRegionP.x + ( nB.r - 0.5 ) * 0.7 ) * ( 1.0 - smoothstep( 0.22, 0.5, wSlope ) ) * ( 1.0 - 0.75 * smoothstep( 0.2, 0.8, rtype ) * ( 1.0 - smoothstep( 1.4, 2.6, rdist ) ) ) * 0.92 );      // the summit named by the region map
 	if ( snowK > 0.004 ) {
 		vec4 sn = textureGrad( wGA, vec3( wxz * ( 1.0 / 30.0 ), ${lay('snow')}.0 ), gX * ( 1.0 / 30.0 ), gY * ( 1.0 / 30.0 ) );
 		snowK *= smoothstep( 0.0, 0.5, snowK + sn.a * 0.6 - 0.1 );

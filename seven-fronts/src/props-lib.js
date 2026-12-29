@@ -78,7 +78,12 @@ export const LIB = {
   whouse: [[['b:hall', 0, 0, 0, 0, [0.82, 0.72, 0.85]]]],
   shed: [[['b:shed', 0, 0, 0, 90, [0.62, 0.72, 0.6]]]],
   ghouse: [[['b:e_green', 0, 0, 0, 0, 0.66]]],
-  otank: [[['b:e_wtank', 0, 0, 0, 0, [2, 1.15, 2]]], [['b:e_wtank', 0, 0, 0, 140, [2, 1.08, 2], { tint: [0.95, 0.9, 0.8] }]]],
+  otank: [[['b:e_tank', 0, 0, 0, 0, 1.12]], [['b:e_tank', 0, 0, 0, 140, [1.12, 1.05, 1.12]]]],
+  solar: [[['solp', -1, 0, 0, 0, 1], ['solp', 1, 0, 0, 0, 1]]],
+  villa: ['h_vil', 'h_mac', 'h_lui', 'h_cy'].map((h) => [['b:' + h, 0, 0, 0, 0, 0.68]]),
+  // grass and reeds (up: lit like the ground they stand on); drawn by the static, wind-bent path of props-draw.js
+  tuft: [[['gr_a', 0, -0.02, 0, 0, 1, { up: 1 }]], [['gr_b', 0, -0.02, 0, 30, 1, { up: 1 }]], [['gr_a', 0, -0.02, 0, 75, [1.1, 0.8, 1.1], { up: 1 }]], [['gr_b', 0, -0.02, 0, 100, [0.9, 1.1, 0.9], { up: 1 }]]],
+  reed: [[['rd_a', 0, -0.03, 0, 0, 1, { up: 1 }]], [['rd_a', 0, -0.03, 0, 40, [1.1, 0.85, 1.1], { up: 1 }]]],
   pumpjack: [[['pump', 0, 0, 0.1, 0, 1]]],
   pipe: [[['pipe', 0, 0, 0, 0, 1], ['pipe', 0, 0, 0.42, 180, [1, 0.62, 0.62]]]],
   pylon: [[['pyl', 0, 0, 0, 0, 1], ['#glow', 0, 10, 0, 0, [0.09, 0.09, 0.09], RED]]],
@@ -114,7 +119,7 @@ function lampBox() {
 // quantised part -> float arrays. Layout per level: position u16 x3, octahedral normal i8 x2, uv u16 x2, preview colour u8 x3, indices
 function decode(id, lod) {
   if (id === '#glow') return lampBox();
-  const src = dataOf(id), E = src.index.parts[partOf(id)]; lod = Math.min(lod, E.lods.length - 1);
+  const src = dataOf(id), E = (lod > 1 && src.index.parts[partOf(id) + '_f']) || src.index.parts[partOf(id)]; lod = Math.min(lod, E.lods.length - 1);
   const key = id + '|' + lod; let p = parts.get(key); if (p) return p;
   const L = E.lods[lod], bb = E.bb, ub = E.uvb, nv = L.nv, nt = L.nt; let o = L.o;
   const take = (T, n) => { const bytes = n * T.BYTES_PER_ELEMENT, u = new Uint8Array(bytes); u.set(src.bin.subarray(o, o + bytes)); o += bytes + (4 - bytes % 4) % 4; return new T(u.buffer); };
@@ -145,7 +150,7 @@ function compose(list, lod) {
     for (let v = 0; v < d.nv; v++) {
       const a = v * 3, b = (v0 + v) * 3;
       V.set(d.pos[a], d.pos[a + 1], d.pos[a + 2]).applyMatrix4(M); pos[b] = V.x; pos[b + 1] = V.y; pos[b + 2] = V.z;
-      V.set(d.nor[a], d.nor[a + 1], d.nor[a + 2]).applyMatrix3(NM).normalize(); nor[b] = V.x; nor[b + 1] = V.y; nor[b + 2] = V.z;
+      V.set(d.nor[a], d.nor[a + 1], d.nor[a + 2]).applyMatrix3(NM).normalize(); if (o.up) V.set(d.pos[a] * 0.7, 1, d.pos[a + 2] * 0.7).normalize(); nor[b] = V.x; nor[b + 1] = V.y; nor[b + 2] = V.z;
       for (let c = 0; c < 3; c++) col[b + c] = d.col[a + c] * t[c];
     }
     if (o.glow) glw.fill(o.glow, v0, v0 + d.nv);

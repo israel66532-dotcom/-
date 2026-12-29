@@ -16,6 +16,8 @@ import { EBLD2 } from './models-ebld2.js';
 import { buildExt, buildProp, buildCity, PROP_KEYS, bextReady, bextTextured } from './models-bext.js';
 import './models-bext-il.js';
 import './models-bext-il2.js';
+import './models-bext-foe.js';
+import { ruinOf, RUIN_KEYS } from './models-bext-ruin.js';
 import { ECON } from './models-bext-econ.js';
 import './models-bext-civ.js';
 
@@ -35,12 +37,13 @@ const C_INF = new Set(['rifle', 'spike', 'commando', 'militant', 'kornet']);
 const C_AIR = new Set(['f35', 'f15', 'apache', 'hermes', 'harop', 'shahed', 'c130', 'b2']);
 const C_SMALL = new Set(['quad', 'fpv', 'tomahawk', 'missile', 'rocket', 'interceptor', 'ballistic', 'bomb']);
 const C_VEH = new Set(['truck', 'merkava', 'abrams', 't72', 'bmp', 'namer', 'd9', 'roem', 'lahak', 'ew', 'technical', 'grad', 'saar', 'boat']);
-export const budgetOf = k => (C_INF.has(k) ? 1500 : C_AIR.has(k) ? 6000 : C_SMALL.has(k) ? 500 : C_VEH.has(k) ? 7000 : 14000);
+const BIG = { airbase: 19000, dronebase: 15500, ehq: 15500, ebunker: 16500 };       // the largest sites, one or two on a map
+export const budgetOf = k => BIG[k] || (C_INF.has(k) ? 1500 : C_AIR.has(k) ? 6000 : C_SMALL.has(k) ? 500 : C_VEH.has(k) ? 7000 : 14000);
 
 const FALLBACK_PAL = { main: 0x8a8a68, dark: 0x4c4f3c, light: 0xb9b48f, accent: 0x3f78c9 };
 // Buildings and props composed from library parts (models-bext*.js) take over when their data is bundled; without it
 // (plain node, missing files) the procedural models below are used. Same return shape either way.
-export { buildProp, buildCity, PROP_KEYS, bextReady, bextTextured };
+export { buildProp, buildCity, PROP_KEYS, bextReady, bextTextured, ruinOf, RUIN_KEYS };
 export function buildModel(key, pal) {
   const x = buildExt(key, pal || FALLBACK_PAL, budgetOf(key) - 40);
   if (x) return x;

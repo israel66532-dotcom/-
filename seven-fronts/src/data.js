@@ -246,6 +246,6 @@ export const MISSIONS = [
 export const DIFF = {
   easy: { n: 'קל', dmg: .7, inc: .65, wave: 1.35, money: 1.5 },
   normal: { n: 'רגיל', dmg: 1, inc: 1, wave: 1, money: 1 },
-  hard: { n: 'קשה', dmg: 1.15, inc: 1.25, wave: .85, money: .9 },
+  hard: { n: 'קשה', dmg: 1.1, inc: 1.12, wave: .92, money: .95 },
 };
 export const FROM = { irq: 'שיגור מעיראק', yem: 'שיגור מתימן', irn: 'שיגור מאיראן' };

@@ -177,6 +177,9 @@ const FRAG_COLOR = /* glsl */`
 		// library part: scanned / authored textures, vertex colour as tint
 		alb *= bA.rgb; wBaseCol = alb; rough = bN.r; metal = wBldMetal[ min( wS - 32, 63 ) ]; wAOS = bN.b;
 		vec2 bt = bN.ga * 2.0 - 1.0; wBldN = vec3( bt, sqrt( max( 1.0 - dot( bt, bt ), 0.0 ) ) ); dustK = 0.7;
+#ifdef W_GRASS
+		wBldN = vec3( 0.0, 0.0, 1.0 ); rough = 1.0; metal = 0.0; wAOS = 1.0; dustK = 0.0; wFoliage = 1.0;
+#endif
 #ifdef W_LIT
 		{
 			// window glass in a library texture: mirror-smooth and bluish. Rooms (cells of world space) have the light on or off.
@@ -503,13 +506,14 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (opts.side !== undefined) m.side = opts.side;
     if (opts.roughness !== undefined) m.roughness = opts.roughness;
     if (opts.metalness !== undefined) m.metalness = opts.metalness;
-    const wind = variant === 'decor', hug = variant === 'prophug';
+    const wind = variant === 'decor' || !!opts.wind, hug = variant === 'prophug';
     if (variant === 'decor') m.defines = Object.assign(m.defines || {}, { W_DECOR: 1 });
     if (variant === 'prop' || hug) m.defines = Object.assign(m.defines || {}, { W_PROP: 1 });
     if (variant === 'rock') m.defines = Object.assign(m.defines || {}, { W_ROCK: 1 });
     const pset = PU && opts.set === 'prp', tex = (bld || pset) && (variant === '' || variant === 'prop' || variant === 'prophug'), rtex = RU && variant === 'rock';
     if (tex) m.defines = Object.assign(m.defines || {}, { W_BLD: 1 });
     if (pset) m.defines = Object.assign(m.defines || {}, { W_PRP: 1 });
+    if (opts.wind) m.defines = Object.assign(m.defines || {}, { W_GRASS: 1 });
     if (rtex) m.defines = Object.assign(m.defines || {}, { W_ROCKTEX: 1 });
     const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');
     if (stex) m.defines = Object.assign(m.defines || {}, { W_SURF: 1 });
@@ -518,7 +522,7 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (key) m.defines = Object.assign(m.defines || {}, { W_KEY: 1 });
     if (lit) m.defines = Object.assign(m.defines || {}, { W_LIT: 1 });
     patchMaterial(m, U, {
-      key: 'unit' + variant + (tex ? 'B' : '') + (pset ? 'P' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : ''), uniforms: Object.assign({}, pset ? PU : tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null, lit ? { wLitP: { value: new THREE.Vector4(...(LIT[opts.lit] || LIT.base)) } } : null),
+      key: 'unit' + variant + (tex ? 'B' : '') + (pset ? 'P' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : '') + (opts.wind ? 'W' : ''), uniforms: Object.assign({}, pset ? PU : tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null, lit ? { wLitP: { value: new THREE.Vector4(...(LIT[opts.lit] || LIT.base)) } } : null),
       vertPars: VERT_PARS + (hug ? HUG_PARS : ''), vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : hug ? HUG_HOOK : '',
       fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragSurface: FRAG_SURFACE, fragEmissive: FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: FRAG_AFTER, noIBLDiffuse: true,

@@ -165,7 +165,7 @@ export function makeGeo(mission, seed, size = 240) {
   const biome4 = (x, z) => {
     const a = arid(x, z), bas = plateau(x, z) * smoothstep(hermon[1] + 5, hermon[1] + 14, z);
     let red = 0.85 * smoothstep(204, 226, z) * (0.7 + 0.3 * gnoise(x / 13, z / 13, seed + 608)) + 0.6 * bl(x, z, 172, 214, 30, 30, 0);
-    const snow = smoothstep(1650, 2250, metres(x * K, z * K) + 160 * gnoise(x / 4, z / 4, seed + 625)) * (z < 60 ? 1 : 0);
+    const snow = smoothstep(1350, 1800, metres(x * K, z * K) + 160 * gnoise(x / 4, z / 4, seed + 625)) * (z < 60 ? 1 : 0);
     const mx = x * K, mz = z * K; let salt = 0; if (Math.abs(mx - deadC[0]) < 30 * K && Math.abs(mz - deadC[1]) < 38 * K) { const q = distPoly(dead, mx, mz, true); salt = inPoly(dead, mx, mz) ? 1 - smoothstep(0, 2.5, q) : 1 - smoothstep(0.5, 5 + 1.5 * K, q); }
     return [a, bas, clamp(red, 0, 1), snow - salt];
   };

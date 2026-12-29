@@ -1306,7 +1306,7 @@ export function renderMinimap(T, sunDir) {
     const hi = (Math.floor((z + 0.5 + EXT) / HS)) * HN + Math.floor((x + 0.5 + EXT) / HS), h = H[hi];
     const o = (mz * MM + mx) * 4;
     let r, g, b;
-    if (h < 0) { const d = clamp(-h / 4.5, 0, 1); r = lerp(70, 22, d); g = lerp(150, 62, d); b = lerp(160, 110, d); if (T.geo && Math.abs(x - T.geo.deadC[0]) < 16 && Math.abs(z - T.geo.deadC[1]) < 26) { r = lerp(120, 70, d); g = lerp(190, 150, d); b = lerp(180, 150, d); } }
+    if (h < 0) { const d = clamp(-h / 4.5, 0, 1); r = lerp(70, 22, d); g = lerp(150, 62, d); b = lerp(160, 110, d); if (T.geo && Math.abs(x - T.geo.deadC[0]) < 16 * MAP / 240 && Math.abs(z - T.geo.deadC[1]) < 26 * MAP / 240) { r = lerp(120, 70, d); g = lerp(190, 150, d); b = lerp(180, 150, d); } }
     else {
       const gx = (H[hi + D1] - H[hi - D1]) * 0.5, gz = (H[hi + D1 * HN] - H[hi - D1 * HN]) * 0.5, sl = Math.hypot(gx, gz);
       const cxf = (x + 0.5 + EXT) / CS, czf = (z + 0.5 + EXT) / CS;
