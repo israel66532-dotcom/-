@@ -9,19 +9,19 @@ import * as THREE from 'three';
 //        short particles can never evict lingering smoke
 // ------------------------------------------------------------------------------------------
 export const TIERS = {
-  low:   { part: [1100, 1100, 1700],  streak: 900,  seg: 2400,  trails: 40,  decalLong: 40,  decalShort: 72,  debris: 40,  lights: 1, nfl: 3, noise: 32, detail: 0, dens: 0.5,  ribK: 3, life: 0.7,  spacing: 1.5 },
-  med:   { part: [2200, 2300, 3600],  streak: 1800, seg: 5000,  trails: 64,  decalLong: 80,  decalShort: 128, debris: 90,  lights: 2, nfl: 4, noise: 48, detail: 1, dens: 0.75, ribK: 4, life: 0.85, spacing: 1.2 },
-  high:  { part: [3600, 3900, 6500],  streak: 3000, seg: 9000,  trails: 96,  decalLong: 128, decalShort: 192, debris: 160, lights: 3, nfl: 6, noise: 64, detail: 1, dens: 1.0,  ribK: 5, life: 1.0,  spacing: 1.0 },
-  ultra: { part: [5200, 6000, 10800], streak: 4400, seg: 16000, trails: 128, decalLong: 192, decalShort: 288, debris: 260, lights: 4, nfl: 6, noise: 64, detail: 1, dens: 1.3,  ribK: 6, life: 1.15, spacing: 0.85 },
+  low:   { part: [500, 1000, 1000, 1400],  streak: 900,  seg: 2400,  trails: 64,  decalLong: 40,  decalShort: 72,  debris: 40,  lights: 1, nfl: 3, noise: 32, detail: 0, dens: 0.5,  ribK: 3, life: 0.7,  spacing: 1.5 },
+  med:   { part: [1100, 2000, 2100, 2900],  streak: 1800, seg: 5000,  trails: 80,  decalLong: 80,  decalShort: 128, debris: 90,  lights: 2, nfl: 4, noise: 48, detail: 1, dens: 0.75, ribK: 4, life: 0.85, spacing: 1.2 },
+  high:  { part: [2000, 3400, 3600, 5000],  streak: 3000, seg: 9000,  trails: 96,  decalLong: 128, decalShort: 192, debris: 160, lights: 3, nfl: 6, noise: 64, detail: 1, dens: 1.0,  ribK: 5, life: 1.0,  spacing: 1.0 },
+  ultra: { part: [3000, 5000, 5600, 8400], streak: 4400, seg: 16000, trails: 128, decalLong: 192, decalShort: 288, debris: 260, lights: 4, nfl: 6, noise: 64, detail: 1, dens: 1.3,  ribK: 6, life: 1.15, spacing: 0.85 },
 };
 
 // ------------------------------------------------------------------------------------------
-// tiny deterministic RNG (xorshift32) — no allocation, good enough for visuals
+// tiny deterministic RNG (xorshift32), good enough for visuals. The state lives in a typed array: a
+// closure variable holding a 32-bit value would be re-boxed on the heap at every call
 // ------------------------------------------------------------------------------------------
 export function makeRng(seed) {
-  let s = (seed | 0) || 0x9e3779b9;
-  const next = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) * 2.3283064365386963e-10; };
-  return next;
+  const s = new Int32Array(1); s[0] = (seed | 0) || 0x9e3779b9;
+  return () => { let x = s[0]; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; s[0] = x; return (x >>> 0) * 2.3283064365386963e-10; };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -249,13 +249,15 @@ float fogFactor(float depth) {
   if (uFogP.x < 1.5) return smoothstep(uFogP.y, uFogP.z, depth);
   return 1.0 - exp(-uFogP.y * uFogP.y * depth * depth);
 }
-// incandescence ramp: 0 cold .. ~0.3 dull red .. 0.6 orange .. 1 yellow-white .. 1.5 white hot (HDR)
+// incandescence ramp, tuned for ACES + bloom. One hue family (green/red 0.1 .. 0.4): the tone curve itself
+// bleaches bright orange into yellow and then white, so intensity does most of the work.
+// T: 0.2 dull red ember .. 0.45 deep orange .. 0.7 orange-yellow .. 1.0 yellow-white .. 1.4+ white hot (HDR)
 vec3 fireRamp(float T) {
-  float r = smoothstep(0.02, 0.36, T);
-  float g = smoothstep(0.2, 0.98, T); g *= g;
-  float b = smoothstep(0.6, 1.5, T); b *= b;
-  float I = T * T * (0.55 + 1.75 * T);
-  return vec3(r, g * 0.86, b * 0.72) * I * 4.6;
+  float T3 = T * T * T;
+  float g = min(0.085 + 0.2 * T, 0.42);
+  float b = min(0.012 + 0.06 * T3, 0.28);
+  float I = 16.0 * (1.0 - exp(-0.5625 * T3));                     // 9 T^3, rolling off at 16 so bloom is never flooded
+  return vec3(1.0, g, b) * (I * smoothstep(0.0, 0.2, T));
 }
 `;
 

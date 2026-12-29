@@ -20,16 +20,17 @@ const STRIDE = 20;
 //   turb        meander amplitude, rise buoyancy (u/s), wind coupling
 //   space       distance between control points
 export const TRAIL_KINDS = {
-  interceptor: { w0: 0.13, w1: 1.25, grow: 0.42, life: 9.5, hot: 1.15, hotI: 2.3, hotC: [1.0, 0.82, 0.62], op: 0.62, alb: [0.80, 0.80, 0.82], turb: 1.25, rise: 0.25, wind: 1.0, space: 2.2 },
-  missile:     { w0: 0.08, w1: 0.62, grow: 0.75, life: 3.6, hot: 0.34, hotI: 1.6, hotC: [1.0, 0.72, 0.42], op: 0.5,  alb: [0.66, 0.66, 0.67], turb: 0.5,  rise: 0.3,  wind: 1.0, space: 1.5 },
-  rocket:      { w0: 0.10, w1: 0.85, grow: 0.6,  life: 5.0, hot: 0.5,  hotI: 1.9, hotC: [1.0, 0.66, 0.34], op: 0.52, alb: [0.56, 0.54, 0.52], turb: 0.75, rise: 0.25, wind: 1.0, space: 2.0 },
-  ballistic:   { w0: 0.24, w1: 2.1,  grow: 0.35, life: 12.0, hot: 1.5, hotI: 2.8, hotC: [1.0, 0.74, 0.46], op: 0.6,  alb: [0.74, 0.72, 0.70], turb: 1.6,  rise: 0.2,  wind: 1.0, space: 3.0 },
-  drone:       { w0: 0.05, w1: 0.34, grow: 0.9,  life: 1.7, hot: 0.0,  hotI: 0.0, hotC: [1.0, 0.7, 0.4],    op: 0.14, alb: [0.5, 0.5, 0.52],    turb: 0.25, rise: 0.1,  wind: 1.0, space: 1.2 },
-  cruise:      { w0: 0.07, w1: 0.5,  grow: 0.8,  life: 2.8, hot: 0.2,  hotI: 1.2, hotC: [1.0, 0.7, 0.45],   op: 0.26, alb: [0.7, 0.7, 0.72],    turb: 0.4,  rise: 0.15, wind: 1.0, space: 2.0 },
-  jet:         { w0: 0.09, w1: 0.7,  grow: 0.5,  life: 4.6, hot: 0.16, hotI: 1.3, hotC: [1.0, 0.62, 0.36],  op: 0.24, alb: [0.86, 0.87, 0.9],   turb: 0.5,  rise: 0.0,  wind: 1.0, space: 3.0 },
+  interceptor: { w0: 0.15, w1: 1.1,  grow: 0.4,  life: 9.5, hot: 1.9,  hotI: 1.15, hotC: [1.0, 0.88, 0.74], op: 0.5,  alb: [0.78, 0.78, 0.80], turb: 1.25, rise: 0.25, wind: 1.0, space: 2.2 },
+  missile:     { w0: 0.09, w1: 0.68, grow: 0.75, life: 3.6, hot: 0.45, hotI: 0.9, hotC: [1.0, 0.8, 0.58], op: 0.5,  alb: [0.64, 0.64, 0.65], turb: 0.5,  rise: 0.3,  wind: 1.0, space: 1.5 },
+  rocket:      { w0: 0.11, w1: 0.92, grow: 0.6,  life: 5.0, hot: 0.7,  hotI: 1.0, hotC: [1.0, 0.6, 0.28], op: 0.52, alb: [0.54, 0.52, 0.50], turb: 0.75, rise: 0.25, wind: 1.0, space: 2.0 },
+  ballistic:   { w0: 0.26, w1: 1.7,  grow: 0.33, life: 12.0, hot: 1.7, hotI: 1.15, hotC: [1.0, 0.68, 0.38], op: 0.54,  alb: [0.72, 0.70, 0.68], turb: 1.6,  rise: 0.2,  wind: 1.0, space: 3.0 },
+  drone:       { w0: 0.05, w1: 0.36, grow: 0.9,  life: 1.7, hot: 0.0,  hotI: 0.0, hotC: [1.0, 0.7, 0.4],    op: 0.14, alb: [0.5, 0.5, 0.52],    turb: 0.25, rise: 0.1,  wind: 1.0, space: 1.2 },
+  cruise:      { w0: 0.07, w1: 0.54, grow: 0.8,  life: 2.8, hot: 0.18, hotI: 1.0, hotC: [1.0, 0.7, 0.45],   op: 0.26, alb: [0.7, 0.7, 0.72],    turb: 0.4,  rise: 0.15, wind: 1.0, space: 2.0 },
+  jet:         { w0: 0.09, w1: 0.75, grow: 0.5,  life: 4.6, hot: 0.14, hotI: 1.1, hotC: [1.0, 0.62, 0.36],  op: 0.24, alb: [0.86, 0.87, 0.9],   turb: 0.5,  rise: 0.0,  wind: 1.0, space: 3.0 },
   // internal kinds
-  debris:      { w0: 0.07, w1: 0.5,  grow: 1.3,  life: 1.9, hot: 0.28, hotI: 1.1, hotC: [1.0, 0.6, 0.3],    op: 0.5,  alb: [0.13, 0.12, 0.11], turb: 0.35, rise: 0.5,  wind: 0.8, space: 0.7 },
-  frag:        { w0: 0.05, w1: 0.42, grow: 0.9,  life: 3.4, hot: 0.5,  hotI: 1.5, hotC: [1.0, 0.7, 0.4],    op: 0.34, alb: [0.5, 0.48, 0.47],  turb: 0.6,  rise: 0.2,  wind: 1.0, space: 1.0 },
+  debris:      { w0: 0.04, w1: 0.36, grow: 1.1,  life: 1.7, hot: 0.1,  hotI: 0.9, hotC: [1.0, 0.6, 0.3],    op: 0.42, alb: [0.10, 0.095, 0.09], turb: 0.3, rise: 0.4,  wind: 0.8, space: 0.6 },
+  debris2:     { w0: 0.07, w1: 0.8,  grow: 0.8,  life: 2.8, hot: 0.14, hotI: 1.0, hotC: [1.0, 0.6, 0.3],    op: 0.46, alb: [0.11, 0.105, 0.10], turb: 0.6, rise: 0.5,  wind: 0.9, space: 1.1 },
+  frag:        { w0: 0.05, w1: 0.45, grow: 0.9,  life: 3.4, hot: 0.4,  hotI: 1.2, hotC: [1.0, 0.7, 0.4],    op: 0.3,  alb: [0.5, 0.48, 0.47],  turb: 0.6,  rise: 0.2,  wind: 1.0, space: 1.0 },
 };
 export const TRAIL_KIND_LIST = Object.keys(TRAIL_KINDS);
 const NK = TRAIL_KIND_LIST.length;
@@ -50,8 +51,9 @@ varying vec3 vFlDir;
 varying vec3 vW;
 varying float vEnv;
 varying float vFog;
+varying float vPxw;   // half width in pixels (before the minimum-width clamp)
 flat varying vec4 vK;     // life, hot life, hot intensity, opacity
-flat varying vec3 vHotC;
+flat varying vec4 vHotC;  // exhaust tint, flame core half width
 flat varying vec4 vAlb;   // albedo, seed
 
 vec3 drift(vec3 p, float age, float turb, float rise, float wind, float seed) {
@@ -102,10 +104,12 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vU = vec4(position.y, mix(aC.w, aD.w, s), age, w);
   vS = S; vT = Tn; vW = P;
-  vEnv = press * cap * thin * smoothstep(0.02, 0.2, sl) * smoothstep(0.4, 3.0, -mv.z);
+  // (smoke dissolves as it comes up to the lens: a trail crossing right in front of the camera must not wall off the view)
+  vEnv = press * cap * thin * smoothstep(0.02, 0.2, sl) * smoothstep(0.6, 5.0 + 4.0 * w, -mv.z);
   vFog = fogFactor(-mv.z);
   vK = vec4(life, k1.x, k1.y, k1.z);
-  vHotC = k2.rgb;
+  vHotC = vec4(k2.rgb, k0.x * 1.5 + 0.02);
+  vPxw = pxw;
   vAlb = vec4(k3.rgb, seed);
   flashLight(Cd, vFl, vFlDir);
 }
@@ -121,17 +125,18 @@ varying vec3 vFlDir;
 varying vec3 vW;
 varying float vEnv;
 varying float vFog;
+varying float vPxw;
 flat varying vec4 vK;
-flat varying vec3 vHotC;
+flat varying vec4 vHotC;
 flat varying vec4 vAlb;
 
 void main() {
   float v = vU.x, age = vU.z, w = vU.w, life = vK.x;
-  float v2 = v * v;
-  if (v2 >= 1.0) discard;
+  float av = abs(v);
+  if (av >= 1.0) discard;
   float t = clamp(age / life, 0.0, 1.0);
-  float hs = sqrt(1.0 - v2);
   float seed = vAlb.w;
+  // noise that sticks to the smoke: arc length along the trail, physical width across it
   float f = 0.15 / sqrt(max(w, 0.12));
   vec3 nc = vec3(vU.y * f * 0.62, v * w * f, seed * 9.0 + age * 0.05);
   vec4 n1 = texture(uNoise, nc);
@@ -142,34 +147,49 @@ void main() {
 #else
   float b = n1.r; vec2 g = (n1.gb - 0.5) * 1.3;
 #endif
-  float body = hs * (0.3 + 0.95 * b);
-  float er = mix(0.03, 0.9, t * sqrt(t));
-  float d = smoothstep(er, er + 0.32, body);
-  float fade = 1.0 - smoothstep(0.45, 1.0, t);
-  float fadeIn = smoothstep(0.0, 0.06, age);
+  // billowing silhouette: the edge is pushed in and out by the billows. Fresh exhaust is a tight
+  // rope, old smoke is ragged and finally breaks up into separate puffs.
+  float rag = mix(0.22, 0.62, smoothstep(0.0, 0.3, t)) * smoothstep(0.6, 2.5, vPxw);
+  float e = av * (1.0 + 0.3 * rag) + (0.62 - b) * rag;
+  if (e >= 1.0) discard;
+  float thick = sqrt(1.0 - e * e);
+  float body = thick * (0.42 + 0.9 * b);
+  float er = 0.86 * t * sqrt(t);
+  float d = smoothstep(er, er + 0.4, body);
+  float fade = 1.0 - smoothstep(0.5, 1.0, t);
+  float fadeIn = smoothstep(0.0, 0.05, age);
 
   vec3 S = normalize(vS), T = normalize(vT);
   vec3 F = cross(S, T);
-  vec3 N = normalize(S * (v * 1.0 - g.y * 1.1) - T * (g.x * 1.1) + F * (hs * 0.85 + 0.2));
+  vec3 N = normalize(S * (v * 1.1 - g.y * 1.25) - T * (g.x * 1.25) + F * (thick * 0.85 + 0.2));
   float ndl = dot(N, uSunDir);
   float wrap = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
-  float ao = 0.45 + 0.55 * b;
+  float ao = 0.4 + 0.6 * b;
   vec3 Vd = normalize(vW - cameraPosition);
   float fwd = pow(max(dot(Vd, uSunDir), 0.0), 4.0) * (1.0 - d * 0.75);
   vec3 amb = mix(uAmbGnd, uAmbSky, N.y * 0.5 + 0.5);
-  vec3 light = amb * (0.55 + 0.45 * ao) + uSunCol * (wrap * wrap * ao + fwd * 0.5);
-  light += vFl * (0.6 + 0.4 * dot(N, normalize(vFlDir)));
+  vec3 light = amb * (0.5 + 0.5 * ao) + uSunCol * (wrap * wrap * ao + fwd * 0.5);
+  light += vFl * (0.35 + 0.65 * max(dot(N, normalize(vFlDir)), 0.0));
 
-  // exhaust: white-hot at the nozzle, cooling through orange; it also lights the young smoke
+  // exhaust: a thin incandescent core, white-hot at the nozzle and cooling through orange along the
+  // arc; it also lights the young smoke around it from the inside
   vec3 em = vec3(0.0);
   float hot = vK.y;
-  if (hot > 0.0 && age < hot * 2.2) {
+  if (hot > 0.0 && age < hot * 2.0) {
     float x = age / hot;
-    float Tm = 1.34 * exp(-x * 2.1);
-    float prof = (1.0 - v2);
-    float flick = 0.82 + 0.36 * n1.a;
-    em = fireRamp(Tm * (0.42 + 0.58 * prof * prof) * flick) * vHotC * (vK.z * prof * uGain);
-    light += vHotC * (2.2 * exp(-x * 1.6) * vK.z);
+    // a white-hot plume right behind the nozzle, then a long afterglow that reddens as it dies:
+    // the luminous arc that hangs in the sky behind every interceptor
+    float Tm = 0.62 * exp(-age * 16.0) + 0.64 * exp(-x * 1.7);
+    float cw = min(max(vHotC.w / max(w, 1e-3), 0.9 / max(vPxw, 0.05)), 1.0);
+    float q = v / cw;
+    float prof = exp(-q * q * 2.2);
+    float flick = 0.8 + 0.4 * n1.a;
+    float Tx = Tm * (0.6 + 0.4 * prof) * flick;
+    vec3 fr = fireRamp(Tx);
+    // the kind's own tint where it is hottest, plain incandescence as it cools
+    vec3 hue = mix(fr / max(fr.r, 1e-4), vHotC.rgb, smoothstep(0.75, 1.15, Tx));
+    em = hue * (fr.r * vK.z * prof * uGain);
+    light += mix(vec3(1.0, 0.45, 0.16), vHotC.rgb, 0.3) * (vK.z * exp(-x * 2.2) * (0.3 + 0.7 * prof) * 0.8);
   }
   vec3 lit = vAlb.rgb * light;
   float alpha = d * vK.w * fade * fadeIn * vEnv;
@@ -182,7 +202,7 @@ void main() {
 
 class TrailHandle {
   constructor(sys, id, gen) { this.s = sys; this.i = id; this.g = gen; }
-  add(x, y, z) { const s = this.s; if (s.gen[this.i] === this.g) s.add(this.i, x, y, z); }
+  add(x, y, z) { const s = this.s; if (s.gen[this.i] === this.g && x === x && y === y && z === z) { const q = s.q; q[17] = x; q[18] = y; q[19] = z; s._add(this.i); } }
   end() { const s = this.s; if (s.gen[this.i] === this.g) s.end(this.i); }
 }
 const NULL_HANDLE = { add() {}, end() {} };
@@ -194,9 +214,10 @@ export class Ribbons {
     const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
     ib.setUsage(THREE.DynamicDrawUsage);
     this.ring = new RingUpload(ib, STRIDE, live, S);
-    ib.onUpload(() => { this.ring.uploaded(); });
     this.liveRange = { start: 0, count: 0 };
-    this.liveLo = 1e9; this.liveHi = -1;
+    this.liveLo = 1e9; this.liveHi = -1; this.liveVer = 0; this.liveQueued = -1;
+    // the dirty span of live slots is only forgotten once an upload that covered all of it has happened
+    ib.onUpload(() => { this.ring.uploaded(); if (this.liveQueued === this.liveVer) { this.liveLo = 1e9; this.liveHi = -1; } });
 
     const K = tier.ribK, pos = new Float32Array((K + 1) * 2 * 3), idx = new Uint16Array(K * 6);
     for (let i = 0; i <= K; i++) { pos[i * 6] = i / K; pos[i * 6 + 1] = -1; pos[i * 6 + 3] = i / K; pos[i * 6 + 4] = 1; }
@@ -237,6 +258,7 @@ export class Ribbons {
     this.active = new Uint8Array(T); this.gen = new Uint32Array(T); this.last = new Float32Array(T);
     this.free = new Int32Array(T); this.freeN = T; for (let i = 0; i < T; i++) this.free[i] = T - 1 - i;
     this.time = 0; this.activeCount = 0; this.seedState = 0.23;
+    this.q = new Float64Array(20);    // staging area of the span writer, see _put
   }
 
   kindIndex(name) { const i = TRAIL_KIND_LIST.indexOf(name); return i < 0 ? 1 : i; }
@@ -255,20 +277,37 @@ export class Ribbons {
     return id < 0 ? NULL_HANDLE : new TrailHandle(this, id, this.gen[id]);
   }
 
-  _write(slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, t1, t2, u1, u2, kind, seed, cap0, cap1) {
-    const o = slot * STRIDE, A = this.array;
-    A[o] = ax; A[o + 1] = ay; A[o + 2] = az; A[o + 3] = t1;
-    A[o + 4] = bx; A[o + 5] = by; A[o + 6] = bz; A[o + 7] = t2;
-    A[o + 8] = cx; A[o + 9] = cy; A[o + 10] = cz; A[o + 11] = u1;
-    A[o + 12] = dx; A[o + 13] = dy; A[o + 14] = dz; A[o + 15] = u2;
-    A[o + 16] = kind; A[o + 17] = seed; A[o + 18] = cap0; A[o + 19] = cap1;
+  // The span being written is staged in this.q (A, B, C, D control points, t1, t2, u1, u2, seed) and the
+  // helpers below only take integers: floats passed through calls would each be boxed on the heap.
+  _put(slot, kind, cap0, cap1) {
+    const o = slot * STRIDE, A = this.array, q = this.q;
+    A[o] = q[0]; A[o + 1] = q[1]; A[o + 2] = q[2]; A[o + 3] = q[12];
+    A[o + 4] = q[3]; A[o + 5] = q[4]; A[o + 6] = q[5]; A[o + 7] = q[13];
+    A[o + 8] = q[6]; A[o + 9] = q[7]; A[o + 10] = q[8]; A[o + 11] = q[14];
+    A[o + 12] = q[9]; A[o + 13] = q[10]; A[o + 14] = q[11]; A[o + 15] = q[15];
+    A[o + 16] = kind; A[o + 17] = q[16]; A[o + 18] = cap0; A[o + 19] = cap1;
+  }
+  // stage the span B -> C of a trail with n committed points (the caller fills in the far control point D)
+  _stageBC(id, n) {
+    const p = this.pts, o = id * 12, q = this.q;
+    const bx = p[o + 3], by = p[o + 4], bz = p[o + 5], cx = p[o + 6], cy = p[o + 7], cz = p[o + 8];
+    if (n >= 3) { q[0] = p[o]; q[1] = p[o + 1]; q[2] = p[o + 2]; } else { q[0] = 2 * bx - cx; q[1] = 2 * by - cy; q[2] = 2 * bz - cz; }
+    q[3] = bx; q[4] = by; q[5] = bz; q[6] = cx; q[7] = cy; q[8] = cz;
+    q[12] = this.tB[id]; q[13] = this.tC[id]; q[14] = this.uB[id]; q[15] = this.uC[id];
   }
   _kill(slot) { const o = slot * STRIDE, A = this.array; A[o + 4] = A[o + 8]; A[o + 5] = A[o + 9]; A[o + 6] = A[o + 10]; A[o + 7] = -1e6; }
-  _touch(slot) { if (slot < this.liveLo) this.liveLo = slot; if (slot > this.liveHi) this.liveHi = slot; }
+  _touch(slot) { if (slot < this.liveLo) this.liveLo = slot; if (slot > this.liveHi) this.liveHi = slot; this.liveVer++; }
 
   add(id, x, y, z) {
     if (!(x === x && y === y && z === z)) return;
-    const p = this.pts, o = id * 12, now = this.time, kind = this.kind[id], seed = this.seed[id];
+    const q = this.q; q[17] = x; q[18] = y; q[19] = z;
+    this._add(id);
+  }
+  // the new head position is taken from q[17..19]
+  _add(id) {
+    const p = this.pts, q = this.q, o = id * 12, now = this.time, kind = this.kind[id];
+    const x = q[17], y = q[18], z = q[19];
+    q[16] = this.seed[id];
     this.last[id] = now;
     let n = this.n[id];
     if (n === 0) {
@@ -277,49 +316,51 @@ export class Ribbons {
     }
     let dx = x - p[o + 6], dy = y - p[o + 7], dz = z - p[o + 8], dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dist > 70) {                     // teleported: close this ribbon and start a new one in place
-      this._finish(id); this.n[id] = 0; this.add(id, x, y, z); return;
+      this._finish(id); this.n[id] = 0; this._add(id); return;
     }
     p[o + 9] = x; p[o + 10] = y; p[o + 11] = z; this.tH[id] = now;
     if (dist >= this.spacing[kind]) {
-      if (n >= 2) {
-        const ax = n >= 3 ? p[o] : 2 * p[o + 3] - p[o + 6], ay = n >= 3 ? p[o + 1] : 2 * p[o + 4] - p[o + 7], az = n >= 3 ? p[o + 2] : 2 * p[o + 5] - p[o + 8];
-        this._write(this.ring.alloc(), ax, ay, az, p[o + 3], p[o + 4], p[o + 5], p[o + 6], p[o + 7], p[o + 8], x, y, z, this.tB[id], this.tC[id], this.uB[id], this.uC[id], kind, seed, n === 2 ? 1 : 0, 0);
-      }
+      if (n >= 2) { this._stageBC(id, n); q[9] = x; q[10] = y; q[11] = z; this._put(this.ring.alloc(), kind, n === 2 ? 1 : 0, 0); }
       p[o] = p[o + 3]; p[o + 1] = p[o + 4]; p[o + 2] = p[o + 5];
       p[o + 3] = p[o + 6]; p[o + 4] = p[o + 7]; p[o + 5] = p[o + 8];
       p[o + 6] = x; p[o + 7] = y; p[o + 8] = z;
       this.tB[id] = this.tC[id]; this.tC[id] = now; this.uB[id] = this.uC[id]; this.uC[id] += dist;
       n = this.n[id] = n + 1; dx = dy = dz = dist = 0;
     }
-    // live span B -> C (its far tangent still follows the head)
     const sa = id * 2, sb = sa + 1;
-    const bx = p[o + 3], by = p[o + 4], bz = p[o + 5], cx = p[o + 6], cy = p[o + 7], cz = p[o + 8];
+    // live span B -> C (its far tangent still follows the head)
     if (n >= 2) {
-      const ax = n >= 3 ? p[o] : 2 * bx - cx, ay = n >= 3 ? p[o + 1] : 2 * by - cy, az = n >= 3 ? p[o + 2] : 2 * bz - cz;
-      if (dist > 0) this._write(sa, ax, ay, az, bx, by, bz, cx, cy, cz, x, y, z, this.tB[id], this.tC[id], this.uB[id], this.uC[id], kind, seed, n === 2 ? 1 : 0, 0);
-      else this._write(sa, ax, ay, az, bx, by, bz, cx, cy, cz, 2 * cx - bx, 2 * cy - by, 2 * cz - bz, this.tB[id], this.tC[id], this.uB[id], this.uC[id], kind, seed, n === 2 ? 1 : 0, 0);
+      this._stageBC(id, n);
+      if (dist > 0) { q[9] = x; q[10] = y; q[11] = z; } else { q[9] = 2 * q[6] - q[3]; q[10] = 2 * q[7] - q[4]; q[11] = 2 * q[8] - q[5]; }
+      this._put(sa, kind, n === 2 ? 1 : 0, 0);
     } else this._kill(sa);
     // live span C -> head
     if (dist > 0) {
-      const px = n >= 2 ? bx : cx - dx, py = n >= 2 ? by : cy - dy, pz = n >= 2 ? bz : cz - dz;
-      this._write(sb, px, py, pz, cx, cy, cz, x, y, z, x + dx, y + dy, z + dz, this.tC[id], now, this.uC[id], this.uC[id] + dist, kind, seed, n === 1 ? 1 : 0, 0);
+      const cx = p[o + 6], cy = p[o + 7], cz = p[o + 8];
+      if (n >= 2) { q[0] = p[o + 3]; q[1] = p[o + 4]; q[2] = p[o + 5]; } else { q[0] = cx - dx; q[1] = cy - dy; q[2] = cz - dz; }
+      q[3] = cx; q[4] = cy; q[5] = cz; q[6] = x; q[7] = y; q[8] = z; q[9] = x + dx; q[10] = y + dy; q[11] = z + dz;
+      q[12] = this.tC[id]; q[13] = now; q[14] = this.uC[id]; q[15] = this.uC[id] + dist;
+      this._put(sb, kind, n === 1 ? 1 : 0, 0);
     } else this._kill(sb);
     this._touch(sa); this._touch(sb);
   }
 
   _finish(id) {
-    const p = this.pts, o = id * 12, n = this.n[id], kind = this.kind[id], seed = this.seed[id];
+    const p = this.pts, q = this.q, o = id * 12, n = this.n[id], kind = this.kind[id];
+    q[16] = this.seed[id];
     if (n >= 1) {
       const bx = p[o + 3], by = p[o + 4], bz = p[o + 5], cx = p[o + 6], cy = p[o + 7], cz = p[o + 8], hx = p[o + 9], hy = p[o + 10], hz = p[o + 11];
       const dx = hx - cx, dy = hy - cy, dz = hz - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz), moved = dist > 1e-4;
       if (n >= 2) {
-        const ax = n >= 3 ? p[o] : 2 * bx - cx, ay = n >= 3 ? p[o + 1] : 2 * by - cy, az = n >= 3 ? p[o + 2] : 2 * bz - cz;
-        if (moved) this._write(this.ring.alloc(), ax, ay, az, bx, by, bz, cx, cy, cz, hx, hy, hz, this.tB[id], this.tC[id], this.uB[id], this.uC[id], kind, seed, n === 2 ? 1 : 0, 0);
-        else this._write(this.ring.alloc(), ax, ay, az, bx, by, bz, cx, cy, cz, 2 * cx - bx, 2 * cy - by, 2 * cz - bz, this.tB[id], this.tC[id], this.uB[id], this.uC[id], kind, seed, n === 2 ? 1 : 0, 1);
+        this._stageBC(id, n);
+        if (moved) { q[9] = hx; q[10] = hy; q[11] = hz; this._put(this.ring.alloc(), kind, n === 2 ? 1 : 0, 0); }
+        else { q[9] = 2 * cx - bx; q[10] = 2 * cy - by; q[11] = 2 * cz - bz; this._put(this.ring.alloc(), kind, n === 2 ? 1 : 0, 1); }
       }
       if (moved) {
-        const px = n >= 2 ? bx : cx - dx, py = n >= 2 ? by : cy - dy, pz = n >= 2 ? bz : cz - dz;
-        this._write(this.ring.alloc(), px, py, pz, cx, cy, cz, hx, hy, hz, hx + dx, hy + dy, hz + dz, this.tC[id], this.tH[id], this.uC[id], this.uC[id] + dist, kind, seed, n === 1 ? 1 : 0, 1);
+        if (n >= 2) { q[0] = bx; q[1] = by; q[2] = bz; } else { q[0] = cx - dx; q[1] = cy - dy; q[2] = cz - dz; }
+        q[3] = cx; q[4] = cy; q[5] = cz; q[6] = hx; q[7] = hy; q[8] = hz; q[9] = hx + dx; q[10] = hy + dy; q[11] = hz + dz;
+        q[12] = this.tC[id]; q[13] = this.tH[id]; q[14] = this.uC[id]; q[15] = this.uC[id] + dist;
+        this._put(this.ring.alloc(), kind, n === 1 ? 1 : 0, 1);
       }
     }
     this._kill(id * 2); this._kill(id * 2 + 1); this._touch(id * 2); this._touch(id * 2 + 1);
@@ -337,11 +378,12 @@ export class Ribbons {
   flush() {
     // trails whose owner went silent are closed so their slots return to the pool
     if (this.activeCount > 0) { const T = this.maxTrails, now = this.time; for (let i = 0; i < T; i++) if (this.active[i] && now - this.last[i] > 1.5) this.end(i); }
+    this.ib.updateRanges.length = 0;     // see Particles.flush
     let any = this.ring.flush();
     if (this.liveHi >= this.liveLo) {
       this.liveRange.start = this.liveLo * STRIDE; this.liveRange.count = (this.liveHi - this.liveLo + 1) * STRIDE;
       this.ib.updateRanges.push(this.liveRange); any = true;
-      this.liveLo = 1e9; this.liveHi = -1;
+      this.liveQueued = this.liveVer;
     }
     if (any) this.ib.needsUpdate = true;
     this.uRingC.value = this.ring.cursor;
@@ -352,7 +394,7 @@ export class Ribbons {
     for (let i = 0, n = A.length; i < n; i += STRIDE) { A[i + 3] -= dt; A[i + 7] = A[i + 7] < -1e5 ? -1e6 : A[i + 7] - dt; }
     const T = this.maxTrails;
     for (let i = 0; i < T; i++) { this.tB[i] -= dt; this.tC[i] -= dt; this.tH[i] -= dt; this.last[i] -= dt; }
-    this.ring.pending = this.ring.size; this.liveLo = 0; this.liveHi = this.live - 1;
+    this.ring.pending = this.ring.size; this.liveLo = 0; this.liveHi = this.live - 1; this.liveVer++;
   }
 
   dispose() { this.geo.dispose(); this.mat.dispose(); }

@@ -17,7 +17,7 @@ attribute vec4 aS;   // radius at birth, radius at death, rotation, spin
 attribute vec4 aQ;   // drag, vertical acceleration (buoyancy + / gravity -), seed, type
 attribute vec4 aC;   // colour (smoke albedo or emissive tint), opacity
 attribute vec4 aX;   // temperature at birth, cooling rate, stretch, emissive gain
-uniform vec3 uRingS; uniform vec3 uRingN; uniform vec3 uRingC;
+uniform vec4 uRingS; uniform vec4 uRingN; uniform vec4 uRingC;
 varying vec2 vUv;
 varying float vGnd;
 varying vec3 vW;
@@ -29,25 +29,26 @@ flat varying vec4 vR;     // noise rotation (cos, sin), sprite axis (cos, sin) r
 flat varying vec3 vFl;
 flat varying vec3 vFlDir;
 flat varying float vFog;
+flat varying vec2 vH;     // opacity of the incandescent gas, edge softness
 
 #define NT 10
 //                         wind  turb  growth noise
 const vec4 PT[NT] = vec4[NT](
-  vec4(0.50, 0.18, 5.5, 0.34),   // fire ball puff that cools into smoke
-  vec4(1.00, 0.40, 2.3, 0.33),   // lingering smoke
-  vec4(0.85, 0.22, 3.4, 0.30),   // dust
+  vec4(0.50, 0.16, 5.5, 0.34),   // fire ball puff that cools into smoke
+  vec4(1.00, 0.34, 2.3, 0.33),   // lingering smoke
+  vec4(0.85, 0.18, 3.4, 0.30),   // dust
   vec4(0.35, 0.04, 1.4, 0.40),   // flame lick
   vec4(0.00, 0.00, 1.2, 0.55),   // dirt clod / ejecta
-  vec4(0.45, 0.12, 3.0, 0.42),   // water spray, steam
+  vec4(0.45, 0.10, 3.0, 0.58),   // water spray, steam
   vec4(0.0, 0.0, 3.0, 0.0), vec4(0.0, 0.0, 3.0, 0.0), vec4(0.0, 0.0, 4.5, 0.0), vec4(0.3, 0.3, 1.0, 0.0));
-//                         erode0 erode1 soft  boil
+//                         erode0 erode1 ragged boil
 const vec4 PE[NT] = vec4[NT](
-  vec4(0.03, 0.80, 0.30, 0.30),
-  vec4(0.05, 0.86, 0.34, 0.12),
-  vec4(0.04, 0.74, 0.42, 0.10),
-  vec4(0.10, 0.86, 0.26, 0.55),
-  vec4(0.30, 0.62, 0.16, 0.00),
-  vec4(0.08, 0.80, 0.40, 0.25),
+  vec4(0.08, 0.50, 0.74, 0.30),
+  vec4(0.00, 0.55, 0.66, 0.12),
+  vec4(0.00, 0.50, 0.60, 0.10),
+  vec4(0.04, 0.55, 0.70, 0.55),
+  vec4(0.10, 0.30, 0.80, 0.00),
+  vec4(0.02, 0.50, 0.66, 0.25),
   vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
 //                         fadeIn fadeOut normal groundSoft
 const vec4 PF[NT] = vec4[NT](
@@ -56,8 +57,12 @@ const vec4 PF[NT] = vec4[NT](
   vec4(0.050, 0.30, 0.90, 0.40),
   vec4(0.100, 0.45, 0.00, 0.30),
   vec4(0.000, 0.72, 0.90, 0.25),
-  vec4(0.030, 0.35, 0.70, 0.35),
-  vec4(0.0, 0.0, 0.0, 0.6), vec4(0.0, 0.0, 0.0, 0.0), vec4(0.0, 0.0, 0.0, 0.0), vec4(0.0, 0.0, 0.0, 0.0));
+  vec4(0.030, 0.30, 0.45, 0.35),
+  vec4(0.0, 0.0, 0.0, 0.6), vec4(0.0, 0.0, 0.0, 0.3), vec4(0.0, 0.0, 0.0, 0.1), vec4(0.0, 0.0, 0.0, 0.0));
+//                         hot opacity, edge softness
+const vec2 PH[NT] = vec2[NT](
+  vec2(0.96, 0.30), vec2(0.80, 0.36), vec2(0.0, 0.50), vec2(0.62, 0.34), vec2(0.0, 0.22), vec2(0.0, 0.6),
+  vec2(0.0), vec2(0.0), vec2(0.0), vec2(0.0));
 
 void main() {
   float age = uTime - aP.w;
@@ -69,7 +74,8 @@ void main() {
   // how soon will this slot be recycled? fade out gracefully ahead of the write cursor
   float id = float(gl_InstanceID);
   float rs = uRingS.x, rn = uRingN.x, rc = uRingC.x;
-  if (id >= uRingS.z) { rs = uRingS.z; rn = uRingN.z; rc = uRingC.z; }
+  if (id >= uRingS.w) { rs = uRingS.w; rn = uRingN.w; rc = uRingC.w; }
+  else if (id >= uRingS.z) { rs = uRingS.z; rn = uRingN.z; rc = uRingC.z; }
   else if (id >= uRingS.y) { rs = uRingS.y; rn = uRingN.y; rc = uRingC.y; }
   float ahead = mod(id - rs - rc + rn, rn);
   float press = clamp(ahead / (rn * 0.09), 0.0, 1.0);
@@ -81,12 +87,14 @@ void main() {
   vec3 vt = vec3(uWind.x * K.x, aQ.y / k, uWind.z * K.x);
   vec3 v0 = aV.xyz - vt;
   vec3 c = aP.xyz + v0 * e + vt * age;
-  float ph = aQ.z * 6.2831853;
-  float tw = K.y * (1.0 - exp(-age * 0.7));
-  c += vec3(sin(age * 0.83 + ph * 3.0), 0.5 * sin(age * 0.61 + ph * 5.0), cos(age * 0.74 + ph * 7.0)) * tw;
-
   float gr = (1.0 - exp(-K.z * t)) / (1.0 - exp(-K.z));
+  // fireballs: an explosive first burst of expansion (tied to the drag time scale), then the slow billowing
+  if (type == 0) gr = mix(gr, 1.0 - exp(-age * k * 2.6), 0.5);
   float size = mix(aS.x, aS.y, gr);
+  // slow wander, proportional to the size of the puff: clouds deform instead of drifting as one rigid lump
+  float ph = aQ.z * 6.2831853;
+  float tw = K.y * size * (1.0 - exp(-age * 0.7));
+  c += vec3(sin(age * 0.83 + ph * 3.0), 0.5 * sin(age * 0.61 + ph * 5.0), cos(age * 0.74 + ph * 7.0)) * tw;
 
   vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -112,23 +120,25 @@ void main() {
 
   vec4 mv = viewMatrix * vec4(P, 1.0);
   vec4 clip = projectionMatrix * mv;
-  float bias = min(size * 0.55, 2.2);
+  // (flames reach further: a fire set inside a hull or a building still shows through it)
+  float bias = type == 3 ? min(1.2 + size * 2.2, 3.2) : min(size * 0.55, 2.2);
   if (mv.z + bias < -0.3) { vec4 cz = projectionMatrix * vec4(mv.xy, mv.z + bias, 1.0); clip.z = cz.z * clip.w / cz.w; }
   gl_Position = clip;
 
   float depth = -mv.z;
   float fin = F.x > 0.0 ? smoothstep(0.0, F.x, t) : 1.0;
   float fout = F.y > 0.0 ? 1.0 - smoothstep(F.y, 1.0, t) : 1.0;
-  float env = fin * fout * press * smoothstep(0.4, 2.0 + size, depth);
+  float env = fin * fout * press * smoothstep(0.5, 3.0 + 1.5 * size, depth);
 
   float rot = aS.z + aS.w * age;
   vUv = q;
   vW = P;
   vCol = aC;
   vA = vec4(t, age, aQ.z, aQ.w);
-  vB = vec4(aX.x * exp(-aX.y * age), aX.w, E.x + (E.y - E.x) * t * sqrt(t), E.z);
+  vB = vec4(aX.x * exp(-aX.y * age), aX.w, E.x + (E.y - E.x) * t * sqrt(t), type > 5 ? aX.z : E.z);
   vD = vec4(K.w * (0.72 + 0.28 * sqrt(size)), aQ.z * 5.0 + age * E.w, F.z, env);
   vR = vec4(cos(rot), sin(rot), axis);
+  vH = PH[type];
   flashLight(c, vFl, vFlDir);
   vFog = fogFactor(depth);
 }
@@ -147,6 +157,7 @@ flat varying vec4 vR;
 flat varying vec3 vFl;
 flat varying vec3 vFlDir;
 flat varying float vFog;
+flat varying vec2 vH;
 
 void main() {
   vec2 uv = vUv;
@@ -172,9 +183,11 @@ void main() {
     vec2 g = (n1.gb - 0.5) * 1.3;
 #endif
     g = vec2(vR.x * g.x + vR.y * g.y, -vR.y * g.x + vR.x * g.y);
-    float body = hs * (0.3 + 0.95 * b);
-    float er = vB.z + flame * (uv.y * 0.5 + 0.5) * 0.45;          // flames taper into tongues
-    float d = smoothstep(er, er + vB.w, body);
+    // density: a soft ball whose rim is eaten away by the billows, more and more as it ages
+    float shape = 1.0 - r2;
+    float body = shape - (1.0 - b) * vB.w;
+    float er = vB.z + flame * (uv.y * 0.5 + 0.5) * 0.5;           // flames taper into tongues
+    float d = smoothstep(er, er + vH.y, body + 0.08);
     float gfade = clamp(vGnd, 0.0, 1.0);
     gfade *= gfade * (3.0 - 2.0 * gfade);
 
@@ -192,29 +205,40 @@ void main() {
     float fwd = pow(max(dot(Vd, uSunDir), 0.0), 4.0) * (1.0 - d * 0.75);    // light bleeding through thin edges
     vec3 amb = mix(uAmbGnd, uAmbSky, Nw.y * 0.5 + 0.5);
     vec3 light = amb * (0.55 + 0.45 * ao) + uSunCol * (wrap * wrap * ao + fwd * 0.5);
-    light += vFl * (0.6 + 0.4 * dot(Nw, normalize(vFlDir)));
+    light += vFl * (0.4 + 0.6 * max(dot(Nw, normalize(vFlDir)), 0.0));
     vec3 lit = vCol.rgb * light;
 
-    // incandescence: hot gas shows in the creases between the sooty billows and in the thick core
+    // incandescence. Hot gas is optically thick: it is composited as a glowing surface that hides what is
+    // behind it (so overlapping puffs do not add up to white) and shows through the creases between the
+    // sooty billows as it cools.
     float temp = vB.x;
     vec3 em = vec3(0.0);
-    float smokeVis = 1.0;
+    float hotA = 0.0;
     if (temp > 0.015) {
-      float core = smoothstep(0.1, 0.9, body);
-      float heat = temp * (0.34 + 0.66 * core) * (1.28 - 0.8 * b) * (0.8 + 0.4 * n1.a);
-      heat *= 1.0 - flame * (uv.y * 0.5 + 0.5) * 0.55;
-      float emMask = smoothstep(er * 0.55, er * 0.55 + vB.w * 1.5, body);
-      em = fireRamp(heat) * (vB.y * emMask * uGain);
-      lit += vCol.rgb * fireRamp(temp * 0.55) * 0.35;              // soot lit from inside by its own fire
-      smokeVis = 1.0 - smoothstep(0.55, 1.2, temp);
+      float core = smoothstep(0.0, 0.8, body);
+      // young fire: the billows themselves blaze; cooling fire: sooty billows, glowing creases between them
+      float pat = mix(1.42 - b, 0.5 + 0.8 * b, smoothstep(0.6, 1.05, temp));
+      pat *= (0.62 + 0.45 * core) * (0.85 + 0.3 * n1.a);
+      float heat = temp * pat;
+      heat *= 1.0 - flame * (uv.y * 0.5 + 0.5) * 0.5;
+      em = fireRamp(heat) * (vB.y * uGain);
+      hotA = smoothstep(0.1, 0.5, heat) * vH.x;
+      // a dying fire inside pale smoke would tint it pink: there the last dull red is dropped and the smoke
+      // stays dark until the glow has gone (dark smoke keeps its embers)
+      float pale = smoothstep(0.18, 0.42, max(vCol.r, max(vCol.g, vCol.b)));
+      em *= 1.0 - pale * (1.0 - smoothstep(0.14, 0.5, heat));
+      lit *= 1.0 - 0.6 * smoothstep(0.03, 0.4, temp);
+      lit += vCol.rgb * fireRamp(temp * 0.6) * 0.5;                  // soot lit from inside by its own fire
     }
-    alpha = d * vCol.a * env * gfade * smokeVis;
-    float efog = 1.0 - vFog;
-    rgb = mix(lit, uFogCol, vFog) * alpha + em * (env * gfade * efog);
+    float cover = d * env * gfade;
+    float aS = vCol.a;
+    alpha = cover * (aS + hotA - aS * hotA);
+    rgb = (mix(lit, uFogCol, vFog) * (aS * (1.0 - hotA)) + em * (1.0 - vFog)) * cover;
   } else if (type < 6.5) {
     // ---------------- additive glow ----------------
+    // vB.w > 0: photographic flash, a small burnt-out core with a long soft skirt; otherwise a broad warm blob
     float f = 1.0 - r2;
-    float I = f * f * f * 0.55 + exp(-r2 * 14.0) * 0.9 * f;
+    float I = vB.w > 0.0 ? f * f / (1.0 + vB.w * r2) : f * f * f * 0.55 + exp(-r2 * 14.0) * 0.9 * f;
     float gfade = clamp(vGnd + 0.5, 0.0, 1.0);
     float dec = pow(1.0 - t, vB.x > 0.0 ? vB.x : 2.0);
     rgb = vCol.rgb * (I * dec * vB.y * env * gfade * uGain * (1.0 - vFog));
@@ -229,16 +253,17 @@ void main() {
     float x2 = exp(-dg.x * 60.0) * pow(max(0.0, 1.0 - dg.y * 1.6), 3.0);
     float I = h * 1.0 + v * 0.65 + (x1 + x2) * 0.35 + exp(-r2 * 60.0) * 0.8;
     float dec = (1.0 - t); dec *= dec;
-    rgb = vCol.rgb * (I * dec * vB.y * env * uGain * (1.0 - r2) * (1.0 - vFog));
+    rgb = vCol.rgb * (I * dec * vB.y * env * uGain * (1.0 - r2) * (1.0 - vFog) * clamp(vGnd + 0.7, 0.0, 1.0));
   } else if (type < 8.5) {
     // ---------------- expanding pressure halo ----------------
     float rr = sqrt(r2);
     float w = max(vB.x, 0.02);
     float x = (rr - 0.9 + w) / w;
     float I = exp(-x * x * 2.2) * smoothstep(1.0, 0.93, rr);
-    I += smoothstep(0.0, 0.9, rr) * 0.07 * (1.0 - smoothstep(0.86, 0.92, rr));
+    float rn = texture(uNoise, vec3(atan(uv.y, uv.x) * 0.477, vA.z * 7.0, vA.y * 0.6)).a;
+    I *= 0.45 + 1.2 * rn;                                            // an uneven front, not a drawn circle
     float dec = pow(1.0 - t, 1.6);
-    rgb = vCol.rgb * (I * dec * vB.y * env * uGain * (1.0 - vFog));
+    rgb = vCol.rgb * (I * dec * vB.y * env * uGain * (1.0 - vFog) * clamp(vGnd, 0.0, 1.0));
   } else {
     // ---------------- twinkling point ----------------
     float f = 1.0 - r2;
@@ -253,14 +278,17 @@ void main() {
 
 export class Particles {
   constructor(tier, common, renderOrder) {
-    const sizes = tier.part, n = sizes[0] + sizes[1] + sizes[2];
+    // Four rings, drawn in this order (painter's layers for a camera that looks down): dust hugging the
+    // ground, then short-lived things (flashes, flames, spray), then the smoke and fire that rise above them.
+    const sizes = tier.part, n = sizes[0] + sizes[1] + sizes[2] + sizes[3];
     this.count = n;
     this.array = new Float32Array(n * STRIDE);
     for (let i = 0; i < n; i++) { this.array[i * STRIDE + 3] = -1e6; this.array[i * STRIDE + 7] = 1; }
     const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
     ib.setUsage(THREE.DynamicDrawUsage);
-    this.rings = [new RingUpload(ib, STRIDE, 0, sizes[0]), new RingUpload(ib, STRIDE, sizes[0], sizes[1]), new RingUpload(ib, STRIDE, sizes[0] + sizes[1], sizes[2])];
-    ib.onUpload(() => { for (let i = 0; i < 3; i++) this.rings[i].uploaded(); });
+    const st = [0, sizes[0], sizes[0] + sizes[1], sizes[0] + sizes[1] + sizes[2]];
+    this.rings = [0, 1, 2, 3].map((i) => new RingUpload(ib, STRIDE, st[i], sizes[i]));
+    ib.onUpload(() => { for (let i = 0; i < 4; i++) this.rings[i].uploaded(); });
 
     const geo = this.geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -269,12 +297,12 @@ export class Particles {
     for (let i = 0; i < 6; i++) geo.setAttribute(names[i], new THREE.InterleavedBufferAttribute(ib, 4, i * 4));
     geo.instanceCount = n;
 
-    this.uRingC = new THREE.Vector3();
+    this.uRingC = new THREE.Vector4();
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         ...common,
-        uRingS: { value: new THREE.Vector3(0, sizes[0], sizes[0] + sizes[1]) },
-        uRingN: { value: new THREE.Vector3(sizes[0], sizes[1], sizes[2]) },
+        uRingS: { value: new THREE.Vector4(st[0], st[1], st[2], st[3]) },
+        uRingN: { value: new THREE.Vector4(sizes[0], sizes[1], sizes[2], sizes[3]) },
         uRingC: { value: this.uRingC },
       },
       defines: { NFL: tier.nfl, ...(tier.detail ? { FX_DETAIL: 1 } : {}) },
@@ -294,7 +322,8 @@ export class Particles {
   // delay: seconds until birth (particles may be scheduled ahead — whole effects are uploaded in one go)
   spawn(type, x, y, z, vx, vy, vz, delay, life, s0, s1, drag, grav, r, g, b, a, temp, cool, stretch, glow, rot, spin) {
     const span = life + delay;
-    const ring = this.rings[span < 1.25 ? 0 : span < 4.2 ? 1 : 2];
+    // flames are drawn with the last layer: a fire stays visible through its own smoke
+    const ring = this.rings[type === P_FLAME ? 3 : type === P_DUST && grav > -5 ? 0 : span < 1.25 ? 1 : span < 4.2 ? 2 : 3];
     const o = ring.alloc() * STRIDE, A = this.array;
     let s = this.seedState + 0.6180339887; if (s >= 1) s -= 1; this.seedState = s;
     A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = this.time + delay;
@@ -307,17 +336,20 @@ export class Particles {
 
   flush() {
     const R = this.rings;
+    // every flush describes all data that has not reached the GPU yet, so ranges queued by an earlier
+    // flush that was never rendered are dropped first (the list must not grow while nothing is drawn)
+    this.ib.updateRanges.length = 0;
     let any = false;
-    for (let i = 0; i < 3; i++) if (R[i].flush()) any = true;
+    for (let i = 0; i < 4; i++) if (R[i].flush()) any = true;
     if (any) this.ib.needsUpdate = true;
-    this.uRingC.set(R[0].cursor, R[1].cursor, R[2].cursor);
+    this.uRingC.set(R[0].cursor, R[1].cursor, R[2].cursor, R[3].cursor);
   }
 
   // shift every stored birth time (keeps float precision over very long sessions)
   rebase(dt) {
     const A = this.array;
     for (let i = 3, n = A.length; i < n; i += STRIDE) A[i] = A[i] < -1e5 ? -1e6 : A[i] - dt;
-    for (let i = 0; i < 3; i++) { this.rings[i].pending = this.rings[i].size; }
+    for (let i = 0; i < 4; i++) { this.rings[i].pending = this.rings[i].size; }
   }
 
   dispose() { this.geo.dispose(); this.mat.dispose(); }

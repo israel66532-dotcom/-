@@ -18,16 +18,16 @@ const TIMES = {
     haze: [0.62, 0.74, 0.88], hazeSun: [1.0, 0.86, 0.66],
     fogDensity: 0.0016, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
     cloud: 0.42, cloudCover: 0.47, stars: 0, glow: 1.25,
-    shadowI: 0.92, exposure: 1.0,
-    grade: { lift: [0.0, 0.0, 0.004], gain: [1.02, 1.0, 0.975], sat: 1.06, contrast: 1.045, vig: 0.24 },
+    shadowI: 0.92, exposure: 1.1,
+    grade: { lift: [0.0, 0.0, 0.004], gain: [1.02, 1.0, 0.975], sat: 1.1, contrast: 1.05, vig: 0.24 },
     water: { deep: [0.012, 0.105, 0.20], shallow: [0.07, 0.42, 0.44], foam: [0.95, 0.97, 1.0] },
     envI: 0.85,
   },
   dusk: {
     az: 264, el: 13.5,
-    sun: [1.0, 0.56, 0.26], sunI: 3.6,
+    sun: [1.0, 0.58, 0.28], sunI: 4.3,
     skyTop: [0.13, 0.20, 0.46], skyHorizon: [0.98, 0.52, 0.30], ground: [0.26, 0.20, 0.18],
-    hemiSky: [0.42, 0.48, 0.86], hemiGround: [0.50, 0.33, 0.27], hemiI: 0.92,
+    hemiSky: [0.46, 0.52, 0.90], hemiGround: [0.52, 0.36, 0.30], hemiI: 1.3,
     haze: [0.72, 0.52, 0.48], hazeSun: [1.0, 0.56, 0.24],
     fogDensity: 0.0021, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.36, cloudCover: 0.5, stars: 0.12, glow: 1.9,
@@ -38,9 +38,9 @@ const TIMES = {
   },
   night: {
     az: 152, el: 50,
-    sun: [0.60, 0.74, 1.0], sunI: 1.05,   // the moon: readable, clearly blue
+    sun: [0.56, 0.72, 1.0], sunI: 2.5,   // the moon: readable, clearly blue
     skyTop: [0.012, 0.022, 0.058], skyHorizon: [0.045, 0.075, 0.15], ground: [0.02, 0.028, 0.045],
-    hemiSky: [0.20, 0.33, 0.66], hemiGround: [0.10, 0.13, 0.22], hemiI: 0.62,
+    hemiSky: [0.22, 0.36, 0.72], hemiGround: [0.11, 0.15, 0.26], hemiI: 1.4,
     haze: [0.05, 0.085, 0.165], hazeSun: [0.14, 0.2, 0.34],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
@@ -54,7 +54,7 @@ const TIMES = {
 // multiplicative / override tweaks by weather
 const WEATHER = {
   rain: {
-    sunMul: 0.42, sunTint: [0.86, 0.92, 1.0], hemiMul: 1.12, hemiTint: [0.86, 0.92, 1.0],
+    sunMul: 0.8, sunTint: [0.92, 0.95, 1.0], hemiMul: 2.0, hemiTint: [0.86, 0.92, 1.0],
     haze: [0.47, 0.53, 0.60], hazeSun: [0.60, 0.64, 0.68], fogDensityMul: 2.0, fogHeightMul: 1.5,
     skyTop: [0.28, 0.32, 0.38], skyHorizon: [0.50, 0.55, 0.60],
     cloud: 0.25, cloudCover: 0.8, shadowI: 0.62, wet: 1.0,
@@ -64,7 +64,7 @@ const WEATHER = {
     sunMul: 0.74, sunTint: [1.0, 0.86, 0.64], hemiMul: 1.08, hemiTint: [1.0, 0.88, 0.70],
     haze: [0.80, 0.63, 0.41], hazeSun: [1.0, 0.80, 0.50], fogDensityMul: 1.9, fogHeightMul: 1.6,
     skyTop: [0.60, 0.52, 0.38], skyHorizon: [0.84, 0.68, 0.45],
-    cloud: 0.18, cloudCover: 0.3, shadowI: 0.7, wet: 0,
+    cloud: 0.07, cloudCover: 0.3, shadowI: 0.72, wet: 0,
     grade: { lift: [0.012, 0.006, 0.0], gain: [1.06, 0.99, 0.88], sat: 0.9, contrast: 0.98, vig: 0.3 },
   },
 };

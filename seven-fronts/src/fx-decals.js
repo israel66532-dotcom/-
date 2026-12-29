@@ -91,15 +91,17 @@ void main() {
       rgb += fireRamp(T * 0.95) * (0.9 * fout * env * efog * uGain);
     }
   } else if (type < 1.5) {
-    // ---- shock ring: a wall of dust racing outwards ----
-    vec4 n = texture(uNoise, vec3(l * 1.4 * (0.4 + vQ.x * 0.07) + seed * 9.0, seed * 3.0 + age * 0.3));
-    float x = (r - 0.84) / 0.095;
-    float I = exp(-x * x) * (0.45 + 0.9 * n.r);
-    float fade = pow(1.0 - t, 1.25) * smoothstep(0.0, 0.06, t);
+    // ---- shock ring: a thin pressure front skimming dust off the ground ----
+    vec4 n = texture(uNoise, vec3(l * (1.5 + vQ.x * 0.1) + seed * 9.0, seed * 3.0 + age * 0.3));
+    float x = (r - 0.86) / 0.075;
+    float br = smoothstep(t * 0.7, t * 0.7 + 0.45, n.r * 0.85 + n.a * 0.55);      // the ring tears apart as it spreads
+    float I = exp(-x * x) * (0.3 + 1.2 * n.a) * br;
+    float fade = pow(1.0 - t, 1.6) * smoothstep(0.0, 0.08, t);
     alpha = I * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
-    float y = (r - 0.9) / 0.03;
-    rgb += vec3(0.55, 0.52, 0.48) * (exp(-y * y) * fade * fade * env * efog * 0.55) * (vLight + 0.03);
+    // the pressure front itself: a faint broken line just ahead of the dust
+    float y = (r - 0.915) / 0.022;
+    rgb += vec3(0.5, 0.48, 0.45) * (exp(-y * y) * fade * fade * env * efog * 0.5 * n.a * br * (1.0 - vQ.z)) * (vLight + 0.03);
   } else if (type < 2.5) {
     // ---- light pool ----
     float f = 1.0 - r2;
@@ -118,13 +120,16 @@ void main() {
     float fade = pow(1.0 - t, 1.15) * smoothstep(0.0, 0.07, t);
     rgb = vCol.rgb * ((line * 1.0 + fill + echo) * fade * vCol.a * env * efog * uGain);
   } else if (type < 4.5) {
-    // ---- foam on water ----
-    vec4 n = texture(uNoise, vec3(l * 0.6 * (0.5 + vQ.x * 0.12) + seed * vec2(4.1, 2.3), seed * 5.0 + age * 0.1));
-    float x = (r - 0.72) / 0.2;
-    float shape = mix(1.0 - r, exp(-x * x), vQ.y);
-    float er = mix(0.12, 0.74, t);
-    float d = smoothstep(er, er + 0.28, shape * (0.42 + 0.85 * n.r));
-    float fade = pow(1.0 - t, 1.2) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.85, 1.0, r));
+    // ---- foam on water: churned white water that thins into lace and drifts apart ----
+    vec2 nl = l * (0.8 + vQ.x * 0.22) + seed * vec2(4.1, 2.3);
+    vec4 n = texture(uNoise, vec3(nl, seed * 5.0 + age * 0.07));
+    vec4 n2 = texture(uNoise, vec3(nl * 3.3 + 0.37, seed * 2.0 + age * 0.12));
+    float x = (r - 0.7) / 0.2;
+    float shape = mix(1.0 - r2, exp(-x * x), vQ.y);
+    float lace = (1.0 - n.r) * 0.7 + (1.0 - n2.r) * 0.5;               // bright seams between the cells
+    float er = mix(0.2, 0.9, t);
+    float d = smoothstep(er, er + 0.3, shape * (0.25 + 0.85 * lace) + (n.a - 0.5) * 0.25);
+    float fade = pow(1.0 - t, 1.3) * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.8, 1.0, r));
     alpha = d * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
   } else {
@@ -191,6 +196,7 @@ export class Decals {
   }
 
   flush() {
+    this.ib.updateRanges.length = 0;     // see Particles.flush
     const a = this.rings[0].flush(), b = this.rings[1].flush();
     if (a || b) this.ib.needsUpdate = true;
     this.uRingC.set(this.rings[0].cursor, this.rings[1].cursor);

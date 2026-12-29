@@ -17,8 +17,8 @@ const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
 
 // engine glow at the head of each trail kind: radius, r, g, b, intensity
 const HEAD_GLOW = {
-  interceptor: [0.85, 1.0, 0.86, 0.66, 5.0], missile: [0.5, 1.0, 0.78, 0.5, 3.4], rocket: [0.62, 1.0, 0.72, 0.42, 4.0],
-  ballistic: [1.5, 1.0, 0.8, 0.56, 6.5], cruise: [0.4, 1.0, 0.74, 0.5, 2.4], jet: [0.42, 1.0, 0.62, 0.36, 1.8],
+  interceptor: [1.1, 1.0, 0.92, 0.8, 5.0], missile: [0.65, 1.0, 0.78, 0.5, 3.6], rocket: [0.8, 1.0, 0.72, 0.42, 4.0],
+  ballistic: [1.7, 1.0, 0.8, 0.56, 6.0], cruise: [0.4, 1.0, 0.74, 0.5, 2.4], jet: [0.42, 1.0, 0.62, 0.36, 1.8],
   drone: null, debris: null, frag: [0.3, 1.0, 0.7, 0.4, 2.6],
 };
 
@@ -50,12 +50,14 @@ export function createFx(scene, world, quality) {
   scene.add(root);
 
   const config = { emissive: 1, light: 1, shake: 1 };
-  const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.115, 0.09, 0.062);
+  const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.085, 0.068, 0.05);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
-  let time = 0, disposed = false, load = 1, loadTimer = 0, probeTimer = 0, shakeAmt = 0;
-  let camX = 120, camY = 60, camZ = 160;
-  const lastTotals = new Float64Array(3);
-  let dX = 0, dY = 1, dZ = 0;
+  // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
+  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9;
+  const st = new Float64Array(10); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[LOAD] = 1; st[CAM_X] = 120; st[CAM_Y] = 60; st[CAM_Z] = 160;
+  const D = new Float64Array(3); D[1] = 1;       // scratch direction written by dirSphere / dirHemi / dirCone
+  const lastTotals = new Float64Array(4);
+  let disposed = false;
 
   // the sprite mesh also reports the viewport height (for pixel-accurate minimum widths)
   parts.mesh.onBeforeRender = (renderer, sc, camera) => {
@@ -67,15 +69,16 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   // small helpers
   // ----------------------------------------------------------------------------------------
-  const dens = () => tier.dens * load;
-  const cnt = (v) => { const f = v * tier.dens * load, n = f | 0; return rnd() < f - n ? n + 1 : n; };
-  function dirSphere() { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u); dX = s * Math.cos(a); dY = u; dZ = s * Math.sin(a); }
-  function dirHemi(minY) { const u = minY + rnd() * (1 - minY), a = rnd() * TAU, s = Math.sqrt(1 - u * u); dX = s * Math.cos(a); dY = u; dZ = s * Math.sin(a); }
-  function dirCone(elMin, elMax) { const el = (elMin + rnd() * (elMax - elMin)) * 0.0174533, a = rnd() * TAU, c = Math.cos(el); dX = c * Math.cos(a); dY = Math.sin(el); dZ = c * Math.sin(a); }
+  const dens = () => tier.dens * st[LOAD];
+  const cnt = (v) => { const f = v * tier.dens * st[LOAD], n = f | 0; return rnd() < f - n ? n + 1 : n; };
+  function dirSphere() { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u); D[0] = s * Math.cos(a); D[1] = u; D[2] = s * Math.sin(a); }
+  function dirHemi(minY) { const u = minY + rnd() * (1 - minY), a = rnd() * TAU, s = Math.sqrt(1 - u * u); D[0] = s * Math.cos(a); D[1] = u; D[2] = s * Math.sin(a); }
+  function dirCone(elMin, elMax) { const el = (elMin + rnd() * (elMax - elMin)) * 0.0174533, a = rnd() * TAU, c = Math.cos(el); D[0] = c * Math.cos(a); D[1] = Math.sin(el); D[2] = c * Math.sin(a); }
   const ok = (x, y, z) => x === x && y === y && z === z && Math.abs(x) < 1e5 && Math.abs(y) < 1e5 && Math.abs(z) < 1e5;
 
-  function glow(x, y, z, radius, r, g, b, intensity, life, decay, delay) {
-    parts.spawn(P_GLOW, x, y, z, 0, 0, 0, delay || 0, life, radius * 0.7, radius, 1, 0, r, g, b, 0, decay, 0, 0, intensity, 0, 0);
+  // sharp > 0: flash profile (burnt-out core, long skirt; pass ~40), 0: broad soft blob
+  function glow(x, y, z, radius, r, g, b, intensity, life, decay, delay, sharp) {
+    parts.spawn(P_GLOW, x, y, z, 0, 0, 0, delay || 0, life, radius * 0.7, radius, 1, 0, r, g, b, 0, decay, 0, sharp || 0, intensity, 0, 0);
   }
   function flare(x, y, z, radius, r, g, b, intensity, life, delay) {
     parts.spawn(P_FLARE, x, y, z, 0, 0, 0, delay || 0, life, radius * 0.6, radius, 1, 0, r, g, b, 0, 0, 0, 0, intensity, rnd() * TAU, 0);
@@ -84,9 +87,9 @@ export function createFx(scene, world, quality) {
     parts.spawn(P_RING, x, y, z, 0, 0, 0, delay || 0, life, r0, r1, 1, 0, r, g, b, 0, width, 0, 0, intensity, 0, 0);
   }
   function addShake(x, y, z, amount) {
-    const dx = x - camX, dy = y - camY, dz = z - camZ, d2 = dx * dx + dy * dy + dz * dz;
+    const dx = x - st[CAM_X], dy = y - st[CAM_Y], dz = z - st[CAM_Z], d2 = dx * dx + dy * dy + dz * dz;
     const a = amount / (1 + d2 / 8100);
-    shakeAmt = Math.min(1.8, shakeAmt + a);
+    st[SHAKE] = Math.min(1.8, st[SHAKE] + a);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -208,11 +211,18 @@ export function createFx(scene, world, quality) {
       const a = sunRef ? sunLum : 0.9;
       sky.set(0.16 * a + 0.006, 0.22 * a + 0.008, 0.32 * a + 0.012); gnd.set(0.1 * a + 0.004, 0.085 * a + 0.004, 0.07 * a + 0.004);
     }
+    // how much of a daylight scene this is (0 night .. 1 day), judged by the haze colour when there is one and
+    // by the lights otherwise: a burst that floods a night landscape with light must not bleach a sunlit one
+    st[SCENE_L] = sunLum * Math.max(common.uSunDir.value.y, 0) + sky.x * 0.3 + sky.y * 0.5 + sky.z * 0.2;
+    let dayK = (st[SCENE_L] - 0.5) * 2.5;
     const fog = scene.fog;
     if (fog && fog.color) {
       common.uFogCol.value.set(fog.color.r, fog.color.g, fog.color.b);
       if (fog.isFogExp2) common.uFogP.value.set(2, fog.density, 0, 0); else common.uFogP.value.set(1, fog.near, fog.far, 0);
+      dayK = (fog.color.r * 0.3 + fog.color.g * 0.5 + fog.color.b * 0.2 - 0.1) * 2.5;
     } else common.uFogP.value.set(0, 0, 1, 0);
+    dayK = dayK < 0 ? 0 : dayK > 1 ? 1 : dayK;
+    st[ADAPT] = 1 - 0.7 * dayK * dayK * (3 - 2 * dayK);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -222,7 +232,7 @@ export function createFx(scene, world, quality) {
   debris.trailEnd = (id) => ribbons.end(id);
   debris.onBounce = (x, y, z, speed, size, wet) => {
     if (wet) { splash(x, y, z, 0.35 + size * 0.8); return; }
-    if (speed < 2.5 || rnd() > load) return;
+    if (speed < 2.5 || rnd() > st[LOAD]) return;
     const s = 0.35 + size * 0.9;
     parts.spawn(P_DUST, x, y + s * 0.3, z, (rnd() - 0.5) * 1.2, 0.5 + rnd() * 0.6, (rnd() - 0.5) * 1.2, 0, 0.7 + rnd() * 0.5, s * 0.35, s * (0.9 + rnd() * 0.4), 2, 0.4, dustCol.r, dustCol.g, dustCol.b, 0.34, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
   };
@@ -234,26 +244,36 @@ export function createFx(scene, world, quality) {
     const sp = speedMin + rnd() * (speedMax - speedMin), s = sizeMin + rnd() * (sizeMax - sizeMin);
     let tid = -1;
     if (smoking) tid = ribbons.begin(smoking - 1, 14);
-    debris.spawn(x + dX * 0.3, y + dY * 0.3, z + dZ * 0.3, dX * sp, dY * sp, dZ * sp, s * (0.6 + rnd() * 0.9), s * (0.4 + rnd() * 0.7), s * (0.6 + rnd() * 0.9), r, g, b, life, heat, tid, 0.9 + rnd() * 0.9);
+    debris.spawn(x + D[0] * 0.3, y + D[1] * 0.3, z + D[2] * 0.3, D[0] * sp, D[1] * sp, D[2] * sp, s * (0.6 + rnd() * 0.9), s * (0.4 + rnd() * 0.7), s * (0.6 + rnd() * 0.9), r, g, b, life, heat, tid, 0.9 + rnd() * 0.9);
   }
 
   // ----------------------------------------------------------------------------------------
   // water
   // ----------------------------------------------------------------------------------------
   function splash(x, y, z, s) {
-    const n = cnt(3 + s * 2.2);
+    const q = Math.sqrt(s);
+    // column of spray punched straight up
+    const n = cnt(4 + s * 2.6);
     for (let i = 0; i < n; i++) {
-      dirCone(62, 88);
-      const sp = (3 + rnd() * 5.5) * Math.sqrt(s);
-      parts.spawn(P_MIST, x + dX * s * 0.2, y + 0.1, z + dZ * s * 0.2, dX * sp, dY * sp, dZ * sp, rnd() * 0.05, 0.7 + rnd() * 0.6, s * 0.16, s * (0.42 + rnd() * 0.3), 0.9, -9.5, 0.82, 0.88, 0.92, 0.55, 0, 0, 1.4, 0, rnd() * TAU, 0);
+      dirCone(72, 89);
+      const sp = (3.5 + 7.5 * rnd()) * q;
+      parts.spawn(P_MIST, x + D[0] * s * 0.15, y + 0.1, z + D[2] * s * 0.15, D[0] * sp, D[1] * sp, D[2] * sp, rnd() * 0.06, 0.75 + rnd() * 0.7, s * 0.1, s * (0.26 + rnd() * 0.22), 0.9, -9.5, 0.84, 0.9, 0.95, 0.4, 0, 0, 1.7, 0, rnd() * TAU, 0);
     }
-    const m = cnt(2 + s);
+    // crown thrown outwards at a low angle
+    const m = cnt(4 + s * 2.2);
     for (let i = 0; i < m; i++) {
-      const a = rnd() * TAU, sp = (1.5 + rnd() * 2) * Math.sqrt(s);
-      parts.spawn(P_MIST, x, y + s * 0.2, z, Math.cos(a) * sp, 0.6 + rnd(), Math.sin(a) * sp, 0, 1.0 + rnd() * 0.8, s * 0.3, s * (0.8 + rnd() * 0.5), 2.2, 0.3, 0.8, 0.86, 0.9, 0.3, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
+      dirCone(28, 58);
+      const sp = (2.2 + 3.6 * rnd()) * q;
+      parts.spawn(P_MIST, x + D[0] * s * 0.3, y + 0.1, z + D[2] * s * 0.3, D[0] * sp, D[1] * sp, D[2] * sp, rnd() * 0.04, 0.45 + rnd() * 0.45, s * 0.07, s * (0.16 + rnd() * 0.14), 0.8, -9.5, 0.84, 0.9, 0.95, 0.34, 0, 0, 1.3, 0, rnd() * TAU, 0);
     }
-    decals.spawn(D_FOAM, false, x, z, s * 0.3, s * 1.9, 0, 1.9, rnd() * TAU, 0.86, 0.9, 0.93, 0.7, waterY + 0.02, 1, 0);
-    decals.spawn(D_FOAM, false, x, z, s * 0.2, s * 1.1, 0.1, 2.6, rnd() * TAU, 0.86, 0.9, 0.93, 0.6, waterY + 0.02, 0, 0);
+    // fine mist left hanging over the spot
+    const k = cnt(1.5 + s * 0.9);
+    for (let i = 0; i < k; i++) {
+      const a = rnd() * TAU, sp = (0.8 + 1.6 * rnd()) * q;
+      parts.spawn(P_MIST, x, y + s * 0.25, z, Math.cos(a) * sp, 0.8 + rnd() * 1.2, Math.sin(a) * sp, 0.05 + rnd() * 0.1, 1.3 + rnd() * 1.2, s * 0.3, s * (0.9 + rnd() * 0.6), 2.2, 0.25, 0.82, 0.88, 0.93, 0.13, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
+    }
+    decals.spawn(D_FOAM, false, x, z, s * 0.35, s * 2.1, 0, 2.2 + rnd() * 0.5, rnd() * TAU, 0.9, 0.94, 0.97, 0.6, waterY + 0.02, 1, 0);
+    decals.spawn(D_FOAM, false, x, z, s * 0.25, s * 1.15, 0.08, 3.0 + rnd() * 0.8, rnd() * TAU, 0.9, 0.94, 0.97, 0.55, waterY + 0.02, 0, 0);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -263,75 +283,91 @@ export function createFx(scene, world, quality) {
     for (let i = 0; i < n; i++) {
       dirHemi(minY);
       const q = rnd(), sp = speed * (0.25 + 0.75 * q * q + 0.15 * rnd());
-      streaks.spawn(kind, x + dX * size * 0.25, y + dY * size * 0.25, z + dZ * size * 0.25, dX * sp, dY * sp + 1.5, dZ * sp, rnd() * 0.05,
+      streaks.spawn(kind, x + D[0] * size * 0.25, y + D[1] * size * 0.25, z + D[2] * size * 0.25, D[0] * sp, D[1] * sp + 1.5, D[2] * sp, rnd() * 0.05,
         (0.45 + 1.0 * rnd()) * lifeK, 0.7 + rnd() * 0.7, -12.5, (0.03 + 0.03 * rnd()) * (0.8 + size * 0.12), 0.04 + 0.035 * rnd(), 1, 0.92, 0.8, 1.0, 1.1 + 0.35 * rnd(), 0);
     }
   }
 
   // a delayed secondary burst (used by the big explosion)
   function pop(x, y, z, r, delay) {
-    glow(x, y, z, r * 3, 1, 0.8, 0.5, 16, 0.12, 3, delay);
+    glow(x, y, z, r * 3.4, 1, 0.8, 0.5, 9, 0.12, 2.6, delay, 24);
     const n = cnt(3);
     for (let i = 0; i < n; i++) {
       dirHemi(0);
       const sp = 3.5 * r * (0.4 + 0.6 * rnd());
-      parts.spawn(P_FIRE, x + dX * r * 0.2, y + dY * r * 0.2, z + dZ * r * 0.2, dX * sp, dY * sp + r, dZ * sp, delay + rnd() * 0.04, 2.2 + rnd() * 1.4, r * 0.3, r * (0.9 + 0.4 * rnd()), 3.2, 3.2 * (0.8 + rnd()), 0.055, 0.05, 0.045, 0.75, 1.45, 2.2, 0, 1, rnd() * TAU, (rnd() - 0.5));
+      parts.spawn(P_FIRE, x + D[0] * r * 0.2, y + D[1] * r * 0.2, z + D[2] * r * 0.2, D[0] * sp, D[1] * sp + r, D[2] * sp, delay + rnd() * 0.04, 2.2 + rnd() * 1.4, r * 0.3, r * (0.9 + 0.4 * rnd()), 3.2, 3.2 * (0.8 + rnd()), 0.055, 0.05, 0.045, 0.75, 1.45, 2.2, 0, 1, rnd() * TAU, (rnd() - 0.5));
     }
     const m = cnt(8);
     for (let i = 0; i < m; i++) {
       dirHemi(0.1); const sp = 6 + 12 * rnd();
-      streaks.spawn(S_SPARK, x, y, z, dX * sp, dY * sp, dZ * sp, delay, 0.5 + rnd() * 0.7, 0.9, -12.5, 0.04, 0.05, 1, 0.9, 0.8, 1, 1.2, 0);
+      streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp, D[2] * sp, delay, 0.5 + rnd() * 0.7, 0.9, -12.5, 0.04, 0.05, 1, 0.9, 0.8, 1, 1.2, 0);
     }
     flash(x, y + r, z, 1, 0.62, 0.3, 4, 8 + r * 7, 0.02, 0.2, 60 * r * r, delay);
   }
 
+  // A salvo landing in a single tick is started over the next few frames (EX_FRAME blasts per frame):
+  // forty simultaneous explosions become a ripple a tenth of a second long instead of one long frame.
+  const EX_FRAME = 6, EX_MAX = 64, exq = new Float32Array(EX_MAX * 5), exs = new Int32Array(3);   // exs: head, queued, started this frame
   function explosion(x, y, z, size, kind) {
     if (disposed || !ok(x, y, z)) return;
     size = +size > 0 ? Math.min(+size, 24) : 1;
-    const air = kind === 'air';
-    const big = !air && ((typeof kind === 'string' && kind.indexOf('big') >= 0) || size >= 11);
+    const code = kind === 'air' ? 1 : (typeof kind === 'string' && kind.indexOf('big') >= 0) ? 2 : 0;
+    if (size >= 0.8) {
+      if (exs[2] >= EX_FRAME && exs[1] < EX_MAX) {
+        const o = ((exs[0] + exs[1]++) % EX_MAX) * 5;
+        exq[o] = x; exq[o + 1] = y; exq[o + 2] = z; exq[o + 3] = size; exq[o + 4] = code;
+        return;
+      }
+      exs[2]++;
+    }
+    explode(x, y, z, size, code);
+  }
+  function explode(x, y, z, size, code) {
+    const air = code === 1;
+    const big = !air && (code === 2 || size >= 11);
     const g = groundAt(x, z), wet = g < waterY, surf = wet ? waterY : g;
     if (!air && y < surf + 0.05) y = surf + 0.05;
     const onGround = !air && y - surf < 1.3 + size * 0.3;
     if (size < 0.8) { smallHit(x, y, z, size, onGround, surf, wet); return; }
-    const R = 0.78 * Math.pow(size, 0.9), tau = 0.62 + 0.2 * Math.pow(size, 0.62);
+    const R = 0.82 * Math.pow(size, 0.9), tau = 0.62 + 0.2 * Math.pow(size, 0.62);
     const LIFE = tier.life, p08 = Math.pow(size, 0.8), sq = Math.sqrt(size);
     const cy = y + (onGround ? R * 0.32 : 0);
 
     // --- flash, heat glow, light -------------------------------------------------------
-    glow(x, cy, z, R * 3.3, 1, 0.84, 0.58, 24 + size * 2, 0.1 + 0.018 * size, 3, 0);
-    glow(x, cy, z, R * 1.5, 1, 0.95, 0.8, 34 + size * 2, 0.07 + 0.012 * size, 2, 0);
-    if (size >= 1.5) flare(x, cy, z, R * (5 + size * 0.25), 1, 0.82, 0.6, 3.5 + size * 0.4, 0.13 + 0.01 * size, 0);
-    glow(x, cy + R * 0.3, z, R * 2.2, 1, 0.42, 0.12, 2.3, 1.25 * tau, 1.7, 0.04);
-    flash(x, cy + R * 0.55 + 0.4, z, 1, 0.62, 0.3, 4.2 * sq + 1.5, 9 + R * 10, 0.02, 0.2 * tau + 0.04, 52 * size * size, 0);
-    flash(x, cy + R * 0.8, z, 1, 0.42, 0.14, 1.4 * sq, 5 + R * 6, 0.08, 0.9 * tau, 0, 0.05);
+    const Rf = R / (1 + R * 0.07);                 // the flash does not scale all the way up with the blast
+    glow(x, cy, z, Rf * 5.5, 1, 0.76, 0.44, 3 + size * 0.1, Math.min(0.18, 0.1 + 0.008 * size), 2.4, 0, 30);
+    glow(x, cy, z, Rf * 3.2, 1, 0.9, 0.7, 22 + size * 0.5, Math.min(0.11, 0.05 + 0.005 * size), 2.5, 0, 50);
+    if (size >= 1.5) flare(x, cy, z, Rf * (4.6 + size * 0.1), 1, 0.82, 0.6, 1.3 + size * 0.1, 0.09 + 0.004 * size, 0);
+    glow(x, cy + R * 0.3, z, R * 2.3, 1, 0.42, 0.11, 0.4, 1.0 * tau, 1.6, 0.03);
+    flash(x, cy + R * 0.55 + 0.4, z, 1, 0.62, 0.3, 3.2 * sq + 1, 8 + R * 9, 0.02, 0.18 * tau + 0.04, 30 * R * R, 0);
+    flash(x, cy + R * 0.8, z, 1, 0.45, 0.15, 1.1 * sq, 5 + R * 6, 0.08, 0.8 * tau, 6 * R * R, 0.05);
     addShake(x, y, z, 0.1 * Math.pow(size, 1.15) * (air ? 0.5 : 1));
 
     // --- fireball that cools into the smoke cloud -----------------------------------------
-    const nf = cnt(5 + 4.2 * p08);
+    const nf = cnt(5 + 4.2 * p08), kf = 5.2 / tau, eg = 1 / (1 + 0.035 * size);     // big fireballs: richer, less blinding
     for (let i = 0; i < nf; i++) {
       dirHemi(onGround ? -0.08 : -1);
-      const sp = (0.35 + 0.65 * rnd()) * 5.4 * R / tau, o = R * 0.3 * rnd();
-      const k = 3.4 / tau, rise = (0.7 + 0.9 * rnd()) * R / tau * (air ? 0.45 : 1), tint = 0.8 + 0.5 * rnd();
-      parts.spawn(P_FIRE, x + dX * o, cy + dY * o, z + dZ * o, dX * sp, dY * sp * 0.85 + (air ? 0 : R * 0.5 / tau), dZ * sp, rnd() * 0.04 * tau,
-        (2.3 + 1.8 * rnd()) * tau * LIFE, R * (0.28 + 0.14 * rnd()), R * (0.85 + 0.5 * rnd()), k, rise * k,
-        0.055 * tint, 0.05 * tint, 0.046 * tint, 0.74 + 0.2 * rnd(), 1.32 + 0.38 * rnd(), (1.65 + 0.95 * rnd()) / tau, 0, 1, rnd() * TAU, (rnd() - 0.5) * 1.3);
+      const sp = (0.3 + 0.7 * rnd()) * 1.55 * R * kf, o = R * 0.3 * rnd();
+      const rise = (0.7 + 0.9 * rnd()) * R / tau * (air ? 0.45 : 1), tint = 0.8 + 0.5 * rnd();
+      parts.spawn(P_FIRE, x + D[0] * o, cy + D[1] * o, z + D[2] * o, D[0] * sp, D[1] * sp * 0.85 + (air ? 0 : R * 0.5 / tau), D[2] * sp, rnd() * 0.03 * tau,
+        (2.3 + 1.8 * rnd()) * tau * LIFE, R * (0.3 + 0.14 * rnd()), R * (0.85 + 0.5 * rnd()), kf, rise * kf,
+        0.06 * tint, 0.054 * tint, 0.05 * tint, 0.74 + 0.2 * rnd(), 0.9 + 0.26 * rnd(), (1.15 + 0.85 * rnd()) / tau, 0, eg, rnd() * TAU, (rnd() - 0.5) * 1.3);
     }
     // white-hot heart
     const nh = cnt(1.5 + size * 0.7);
     for (let i = 0; i < nh; i++) {
       dirHemi(onGround ? 0 : -1); const sp = rnd() * 2.2 * R / tau;
-      parts.spawn(P_FIRE, x + dX * R * 0.15, cy + dY * R * 0.15, z + dZ * R * 0.15, dX * sp, dY * sp + R * 0.4 / tau, dZ * sp, 0, (0.55 + 0.3 * rnd()) * tau, R * 0.4, R * (0.8 + 0.3 * rnd()), 3 / tau, R * 1.5 / tau,
-        0.06, 0.05, 0.045, 0, 1.7, 2.6 / tau, 0, 1.15, rnd() * TAU, (rnd() - 0.5) * 2);
+      parts.spawn(P_FIRE, x + D[0] * R * 0.15, cy + D[1] * R * 0.15, z + D[2] * R * 0.15, D[0] * sp, D[1] * sp + R * 0.4 / tau, D[2] * sp, 0, (0.55 + 0.3 * rnd()) * tau, R * 0.4, R * (0.8 + 0.3 * rnd()), 3 / tau, R * 1.5 / tau,
+        0.06, 0.05, 0.045, 0, 1.6, 2.6 / tau + 1.2, 0, eg, rnd() * TAU, (rnd() - 0.5) * 2);
     }
 
     // --- smoke that keeps rising after the fire is gone ---------------------------------------
-    const ns = cnt(2.5 + 2.6 * p08);
+    const ns = cnt(4 + 3.6 * p08);
     for (let i = 0; i < ns; i++) {
-      const a = rnd() * TAU, rr = R * 0.55 * Math.sqrt(rnd()), k = 1.15, tint = 0.7 + 0.8 * rnd();
-      parts.spawn(P_SMOKE, x + Math.cos(a) * rr, cy + R * (0.1 + 0.6 * rnd()), z + Math.sin(a) * rr, (rnd() - 0.5) * R * 0.6, R * (0.5 + 0.9 * rnd()) / tau, (rnd() - 0.5) * R * 0.6,
-        (0.12 + 1.15 * rnd()) * tau, (3.4 + 3.2 * rnd()) * (0.7 + 0.3 * sq) * LIFE, R * 0.42, R * (1.25 + 0.85 * rnd()), k, (air ? 0.25 : 0.7 + 1.1 * rnd()) * k,
-        0.075 * tint, 0.07 * tint, 0.066 * tint, 0.55 + 0.25 * rnd(), 0.5, 2.6 / tau, 0, 0.8, rnd() * TAU, (rnd() - 0.5) * 0.7);
+      const a = rnd() * TAU, rr = R * 0.7 * Math.sqrt(rnd()), k = 1.0, q = rnd(), tint = 0.6 + 1.5 * q * q;
+      parts.spawn(P_SMOKE, x + Math.cos(a) * rr, cy + R * (0.1 + 0.7 * rnd()), z + Math.sin(a) * rr, (rnd() - 0.5) * R, R * (0.5 + 0.9 * rnd()) / tau, (rnd() - 0.5) * R,
+        (0.12 + 1.15 * rnd()) * tau, (3.4 + 3.2 * rnd()) * (0.7 + 0.3 * sq) * LIFE, R * 0.36, R * (0.85 + 0.65 * rnd()), k, (air ? 0.25 : 0.6 + 1.3 * rnd()) * k,
+        0.082 * tint, 0.076 * tint, 0.07 * tint, 0.5 + 0.25 * rnd(), 0.5, 2.6 / tau, 0, 0.8, rnd() * TAU, (rnd() - 0.5) * 0.7);
     }
 
     // --- sparks -----------------------------------------------------------------------------
@@ -341,48 +377,48 @@ export function createFx(scene, world, quality) {
       if (wet) splash(x, surf, z, R * 1.6);
       else {
         // --- dust skirt racing outwards along the ground ---------------------------------
-        const nd = cnt(5 + 3.4 * p08);
+        const nd = cnt(7 + 4.2 * p08);
         for (let i = 0; i < nd; i++) {
           const a = (i + rnd()) / nd * TAU, sp = (2.2 + 2.4 * rnd()) * 1.7 * R / tau, k = 2.7 / tau;
           parts.spawn(P_DUST, x + Math.cos(a) * R * 0.4, surf + R * 0.2, z + Math.sin(a) * R * 0.4, Math.cos(a) * sp, 0.25 + rnd() * 0.9, Math.sin(a) * sp, 0.02,
-            (1.5 + 1.4 * rnd()) * tau * LIFE, R * 0.28, R * (0.75 + 0.55 * rnd()), k, 0.12 * k, dustCol.r, dustCol.g, dustCol.b, 0.4 + 0.2 * rnd(), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.8);
+            (1.5 + 1.4 * rnd()) * tau * LIFE, R * 0.26, R * (0.8 + 0.6 * rnd()), k, 0.12 * k, dustCol.r, dustCol.g, dustCol.b, 0.3 + 0.16 * rnd(), 0, 0, 0.45, 0, rnd() * TAU, (rnd() - 0.5) * 0.8);
         }
-        // --- dirt fountain: spikes of ejecta with a dusty wake -----------------------------
-        const nj = cnt(2.5 + 1.7 * Math.pow(size, 0.7));
+        // --- dirt fountain: fingers of soil thrown up, falling back under gravity ----------------
+        const nj = cnt(3 + 2.2 * Math.pow(size, 0.7));
         for (let j = 0; j < nj; j++) {
-          dirCone(48, 86);
-          const cx = dX, cyy = dY, cz = dZ, v0 = (5.5 + 5.5 * rnd()) * sq;
-          for (let k = 0; k < 4; k++) {
-            const sp = v0 * (0.42 + 0.19 * k + 0.1 * rnd());
-            parts.spawn(P_CLOD, x + cx * R * 0.25, surf + 0.1, z + cz * R * 0.25, cx * sp, cyy * sp, cz * sp, 0, Math.min(2.6, 2 * cyy * sp / 14 + 0.25), R * (0.09 + 0.035 * k), R * (0.17 + 0.06 * k), 0.35, -14,
-              dirtCol.r, dirtCol.g, dirtCol.b, 0.92, 0, 0, 1.5, 0, rnd() * TAU, 0);
+          dirCone(50, 86);
+          const cx = D[0], cyy = D[1], cz = D[2], v0 = (6.5 + 6 * rnd()) * sq, fl_ = 0.6 + 0.5 * rnd();
+          for (let k = 0; k < 6; k++) {
+            const sp = v0 * (0.28 + 0.145 * k + 0.07 * rnd()), sh = 1.2 + 0.9 * rnd();
+            parts.spawn(P_DUST, x + cx * R * 0.25, surf + 0.1, z + cz * R * 0.25, cx * sp, cyy * sp, cz * sp, 0.01 * k, Math.min(2.6, (1.25 * cyy * sp / 12 + 0.3) * fl_ + 0.35), R * (0.1 - 0.006 * k), R * (0.24 - 0.018 * k), 0.8, -10.5,
+              dirtCol.r * sh, dirtCol.g * sh, dirtCol.b * sh, 0.62, 0, 0, 1.7, 0, rnd() * TAU, (rnd() - 0.5) * 2);
           }
-          parts.spawn(P_DUST, x + cx * R * 0.3, surf + R * 0.3, z + cz * R * 0.3, cx * v0 * 1.25, cyy * v0 * 1.25, cz * v0 * 1.25, 0, (1.0 + 0.7 * rnd()) * tau, R * 0.2, R * (0.55 + 0.3 * rnd()), 3.4, -1.2,
-            dustCol.r * 0.7, dustCol.g * 0.68, dustCol.b * 0.64, 0.5, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
         }
-        const nc = cnt(4 + 4.5 * p08);
+        // small stones on long ballistic arcs
+        const nc = cnt(9 + 9 * p08);
         for (let i = 0; i < nc; i++) {
-          dirCone(32, 82);
-          const sp = (3.2 + 8.5 * rnd()) * Math.pow(size, 0.45);
-          parts.spawn(P_CLOD, x + dX * R * 0.3, surf + 0.1, z + dZ * R * 0.3, dX * sp, dY * sp, dZ * sp, rnd() * 0.03, Math.min(2.8, 2 * dY * sp / 14 + 0.2), R * (0.035 + 0.05 * rnd()), R * (0.06 + 0.07 * rnd()), 0.3, -14,
-            dirtCol.r, dirtCol.g, dirtCol.b, 0.95, 0, 0, 1.1, 0, rnd() * TAU, 0);
+          dirCone(28, 82);
+          const sp = (4 + 10 * rnd()) * Math.pow(size, 0.42), cs = (0.035 + 0.05 * rnd()) * Math.pow(size, 0.25);
+          parts.spawn(P_CLOD, x + D[0] * R * 0.3, surf + 0.1, z + D[2] * R * 0.3, D[0] * sp, D[1] * sp, D[2] * sp, rnd() * 0.03, Math.min(3.2, 2 * D[1] * sp / 14 + 0.2), cs, cs * 1.15, 0.3, -14,
+            dirtCol.r, dirtCol.g, dirtCol.b, 0.95, 0, 0, 1.2, 0, rnd() * TAU, 0);
         }
         // --- marks on the ground ----------------------------------------------------------
         const sr = R * 1.6 * (0.9 + 0.25 * rnd());
         decals.spawn(D_DUST, true, x, z, sr * 1.9, sr * 1.9, 0.1, (40 + 25 * rnd()) * LIFE, rnd() * TAU, dustCol.r * 1.15, dustCol.g * 1.12, dustCol.b * 1.08, 0.3, DRAPE, 0, 0);
         decals.spawn(D_SCORCH, true, x, z, sr, sr, 0.04, (55 + 30 * rnd()) * LIFE, rnd() * TAU, 0.02, 0.017, 0.015, 0.88, DRAPE, 2.5 + size * 0.9, 0);
       }
-      decals.spawn(D_SHOCK, false, x, z, R * 0.9, R * (5.2 + size * 0.12), 0, 0.42 * tau + 0.12, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.5, wet ? waterY + 0.03 : DRAPE, 0, 0);
-      decals.spawn(D_GLOW, false, x, z, R * 6.5, R * 6.5, 0, 0.5 * tau, 0, 1, 0.56, 0.24, 2.0, wet ? waterY + 0.03 : DRAPE, 2.2, 0);
+      if (wet) decals.spawn(D_SHOCK, false, x, z, R * 1.2, R * (5.4 + size * 0.12), 0, 0.3 * tau + 0.1, rnd() * TAU, 0.8, 0.86, 0.9, 0.22, waterY + 0.03, 0, 0);
+      else decals.spawn(D_SHOCK, false, x, z, R * 1.2, R * (5.4 + size * 0.12), 0, 0.3 * tau + 0.1, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.3, DRAPE, 0, 0);
+      decals.spawn(D_GLOW, false, x, z, R * 5, R * 5, 0, 0.5 * tau, 0, 1, 0.56, 0.24, 0.38, wet ? waterY + 0.03 : DRAPE, 2.2, 0);
     } else {
-      halo(x, cy, z, R * 0.9, R * 5, 1, 0.9, 0.76, 1.0, 0.26 * tau, 0.16, 0);
+      // pressure wave visible as a faint expanding shell
+      halo(x, cy, z, R * 1.1, R * 5.5, 1, 0.9, 0.76, 0.16, 0.24 * tau, 0.045, 0.01);
     }
-    if (size >= 2.2) halo(x, cy, z, R * 0.8, R * 6.5, 1, 0.92, 0.82, 0.5, 0.24 * tau, 0.1, 0);
 
     // --- burning chunks trailing smoke -----------------------------------------------------
     if (size >= 1.7) {
       const n = Math.min(9, cnt(1.2 + size * 0.65));
-      for (let i = 0; i < n; i++) chunk(x, cy + 0.2, z, 5 + 2 * sq, 9 + 5 * sq, onGround ? 0.3 : -0.4, 0.1, 0.16 + 0.03 * size, 0.05, 0.045, 0.04, 2.6 + rnd() * 2, 1.15, trailKindIdx.debris + 1);
+      for (let i = 0; i < n; i++) chunk(x, cy + 0.2, z, 5 + 2 * sq, 9 + 5 * sq, onGround ? 0.3 : -0.4, 0.1, 0.16 + 0.03 * size, 0.05, 0.045, 0.04, 2.6 + rnd() * 2, 1.15, (size >= 6 ? trailKindIdx.debris2 : trailKindIdx.debris) + 1);
     }
 
     if (big) bigColumn(x, y, z, size, R, tau, surf, wet);
@@ -391,22 +427,23 @@ export function createFx(scene, world, quality) {
   function bigColumn(x, y, z, size, R, tau, surf, wet) {
     const LIFE = tier.life;
     addShake(x, y, z, 0.6);
-    glow(x, y + R * 0.6, z, R * 5, 1, 0.86, 0.62, 40, 0.22, 2.5, 0);
-    flare(x, y + R * 0.5, z, R * 9, 1, 0.85, 0.65, 8, 0.25, 0);
-    flash(x, y + R * 1.2, z, 1, 0.66, 0.34, 16, 30 + R * 12, 0.03, 0.5, 90 * size * size, 0);
+    const Rf = R / (1 + R * 0.07);
+    glow(x, y + R * 0.6, z, Rf * 7, 1, 0.86, 0.62, 16, 0.2, 2.5, 0, 40);
+    flare(x, y + R * 0.5, z, Rf * 11, 1, 0.85, 0.65, 4, 0.22, 0);
+    flash(x, y + R * 1.2, z, 1, 0.66, 0.34, 9, 30 + R * 12, 0.03, 0.4, 34 * R * R, 0);
     // rising stem
     const nst = cnt(9);
     for (let i = 0; i < nst; i++) {
       const f = (i + rnd()) / nst, k = 1.5 / tau, a = rnd() * TAU, rr = R * 0.25 * rnd();
       parts.spawn(P_FIRE, x + Math.cos(a) * rr, y + R * (0.3 + f * 1.4), z + Math.sin(a) * rr, (rnd() - 0.5) * R * 0.4, R * (2.6 + 1.6 * rnd()) / tau, (rnd() - 0.5) * R * 0.4, (0.05 + 0.55 * f) * tau,
-        (3.2 + 2 * rnd()) * tau * LIFE, R * 0.3, R * (0.62 + 0.25 * rnd()), k, R * 0.75 / tau * k, 0.05, 0.045, 0.042, 0.82, 1.5, 1.25 / tau, 0, 1, rnd() * TAU, (rnd() - 0.5));
+        (3.2 + 2 * rnd()) * tau * LIFE, R * 0.3, R * (0.62 + 0.25 * rnd()), k, R * 0.75 / tau * k, 0.05, 0.045, 0.042, 0.82, 1.1 + 0.15 * rnd(), 1.3 / tau, 0, 0.6, rnd() * TAU, (rnd() - 0.5));
     }
     // rolling cap
     const ncap = cnt(13);
     for (let i = 0; i < ncap; i++) {
       const a = (i + rnd()) / ncap * TAU, k = 1.25 / tau, out = R * (0.5 + 0.9 * rnd()) / tau;
-      parts.spawn(P_FIRE, x + Math.cos(a) * R * 0.3, y + R * (0.7 + 0.6 * rnd()), z + Math.sin(a) * R * 0.3, Math.cos(a) * out, R * (3.6 + 1.3 * rnd()) / tau, Math.sin(a) * out, 0.04 * tau + rnd() * 0.1,
-        (4 + 2.2 * rnd()) * tau * LIFE, R * 0.42, R * (1.0 + 0.45 * rnd()), k, R * 0.8 / tau * k, 0.05, 0.045, 0.042, 0.85, 1.65, 1.05 / tau, 0, 1, rnd() * TAU, (rnd() - 0.5) * 0.9);
+      parts.spawn(P_FIRE, x + Math.cos(a) * R * 0.3, y + R * (0.7 + 0.6 * rnd()), z + Math.sin(a) * R * 0.3, Math.cos(a) * out, R * (2.3 + 1.0 * rnd()) / tau, Math.sin(a) * out, 0.04 * tau + rnd() * 0.1,
+        (4 + 2.2 * rnd()) * tau * LIFE, R * 0.42, R * (1.0 + 0.45 * rnd()), k, R * 0.55 / tau * k, 0.05, 0.045, 0.042, 0.85, 1.12 + 0.2 * rnd(), 1.1 / tau, 0, 0.6, rnd() * TAU, (rnd() - 0.5) * 0.9);
     }
     // base surge
     if (!wet) {
@@ -424,17 +461,16 @@ export function createFx(scene, world, quality) {
       pop(px, Math.max(groundAt(px, pz), waterY) + 0.6 + rnd() * R * 0.5, pz, R * (0.22 + 0.16 * rnd()), 0.18 + rnd() * 1.1);
     }
     // long column of smoke
-    const nl = cnt(12);
+    const nl = cnt(18);
     for (let i = 0; i < nl; i++) {
-      const a = rnd() * TAU, rr = R * 0.6 * Math.sqrt(rnd()), k = 0.9, tint = 0.7 + 0.7 * rnd();
-      parts.spawn(P_SMOKE, x + Math.cos(a) * rr, y + R * (0.3 + rnd()), z + Math.sin(a) * rr, (rnd() - 0.5) * 2, 2 + rnd() * 2.5, (rnd() - 0.5) * 2, 0.4 + rnd() * 3.4, (7 + 4.5 * rnd()) * LIFE, R * 0.5, R * (1.2 + 0.7 * rnd()), k, (1.6 + 1.4 * rnd()) * k,
+      const a = rnd() * TAU, rr = R * 0.6 * Math.sqrt(rnd()), k = 0.9, q = rnd(), tint = 0.6 + 1.4 * q * q;
+      parts.spawn(P_SMOKE, x + Math.cos(a) * rr, y + R * (0.3 + 1.6 * rnd()), z + Math.sin(a) * rr, (rnd() - 0.5) * 2, 2 + rnd() * 3.5, (rnd() - 0.5) * 2, 0.4 + rnd() * 3.4, (7 + 4.5 * rnd()) * LIFE, R * 0.45, R * (0.95 + 0.6 * rnd()), k, (1.6 + 2.2 * rnd()) * k,
         0.07 * tint, 0.066 * tint, 0.062 * tint, 0.7, 0.45, 1.6, 0, 0.8, rnd() * TAU, (rnd() - 0.5) * 0.5);
     }
     sparks(x, y + R * 0.4, z, cnt(60), 34, 0.15, size, S_FRAG, 1.5);
     decals.spawn(D_SHOCK, false, x, z, R * 1.2, R * 9, 0.02, 0.9, rnd() * TAU, dustCol.r * 1.25, dustCol.g * 1.25, dustCol.b * 1.25, 0.55, wet ? waterY + 0.03 : DRAPE, 0, 0);
-    halo(x, y + R * 0.5, z, R, R * 9, 1, 0.94, 0.86, 0.7, 0.42, 0.08, 0);
     const n = Math.min(8, cnt(6));
-    for (let i = 0; i < n; i++) chunk(x, y + 1, z, 12, 24, 0.35, 0.2, 0.5, 0.06, 0.055, 0.05, 3.5 + rnd() * 2.5, 1.3, trailKindIdx.debris + 1);
+    for (let i = 0; i < n; i++) chunk(x, y + 1, z, 12, 24, 0.35, 0.2, 0.5, 0.06, 0.055, 0.05, 3.5 + rnd() * 2.5, 1.3, trailKindIdx.debris2 + 1);
   }
 
   function smallHit(x, y, z, size, onGround, surf, wet) {
@@ -454,49 +490,63 @@ export function createFx(scene, world, quality) {
   function intercept(x, y, z) {
     if (disposed || !ok(x, y, z)) return;
     const LIFE = tier.life;
-    // blinding blue-white pop, warm after-glow, star and pressure halo
-    glow(x, y, z, 7.5, 0.86, 0.93, 1.0, 34, 0.13, 2.2, 0);
-    glow(x, y, z, 3.0, 1.0, 0.98, 0.94, 60, 0.09, 2, 0);
-    glow(x, y, z, 4.8, 1.0, 0.62, 0.3, 5.5, 0.55, 1.8, 0.03);
-    flare(x, y, z, 15, 0.9, 0.94, 1.0, 9, 0.24, 0);
-    halo(x, y, z, 1.4, 12.5, 0.85, 0.92, 1.0, 1.25, 0.34, 0.11, 0);
-    halo(x, y, z, 1.0, 7, 1.0, 0.8, 0.55, 0.8, 0.5, 0.2, 0.02);
-    flash(x, y, z, 0.86, 0.92, 1.0, 9, 62, 0.015, 0.15, 3000, 0);
-    flash(x, y, z, 1.0, 0.6, 0.3, 2.6, 30, 0.05, 0.65, 0, 0.04);
-    addShake(x, y, z, 0.16);
+    // close to the ground (active protection knocking down a missile) the burst is a smaller cousin
+    const alt = y - Math.max(groundAt(x, z), waterY), ka = Math.min(1, Math.max(0, (alt - 2.5) / 6.5));
+    const S = 0.42 + 0.58 * ka, V = 0.6 + 0.4 * ka, N = 0.45 + 0.55 * ka;
+    // blinding blue-white pop with a long star, a warm after-glow and a thin pressure shell.  Interceptions
+    // happen between the ground and a camera that looks down from above, often a few dozen units from the
+    // lens: the flash is sized by that distance so that it dazzles without blanking the whole view
+    const cdx = x - st[CAM_X], cdy = y - st[CAM_Y], cdz = z - st[CAM_Z];
+    const F = S * Math.min(1, Math.max(0.42, Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) / 62));
+    glow(x, y, z, 10 * F, 0.78, 0.87, 1.0, 3.2, 0.11, 2.4, 0, 30);
+    glow(x, y, z, 5.5 * F, 1.0, 0.97, 0.92, 40, 0.07, 2.2, 0, 60);
+    glow(x, y, z, 6 * S, 1.0, 0.58, 0.26, 1.5, 0.65, 1.8, 0.03);
+    flare(x, y, z, 15 * F, 0.84, 0.91, 1.0, 4.5, 0.18, 0);
+    halo(x, y, z, 2.5 * S, 17 * S, 0.8, 0.9, 1.0, 0.09, 0.3, 0.035, 0.02);
+    // the real light is strong enough to sweep over the ground far below a burst high in the sky
+    flash(x, y, z, 0.86, 0.92, 1.0, 5, 60 * S, 0.015, 0.15, 3400 * S * S * (0.3 + 0.7 * ka) * st[ADAPT], 0);
+    flash(x, y, z, 1.0, 0.6, 0.3, 1.6, 34 * S, 0.05, 0.6, 520 * S * S * ka * st[ADAPT], 0.04);
+    addShake(x, y, z, 0.16 * S);
 
-    // fireball -> hanging brown-grey puff
-    const nf = cnt(7);
+    // fireball: burns out in a third of a second and leaves a knot of grey-brown smoke hanging in the sky
+    const nf = cnt(10 * N);
     for (let i = 0; i < nf; i++) {
-      dirSphere(); const sp = 3 + 6 * rnd(), tint = 0.8 + 0.5 * rnd();
-      parts.spawn(P_FIRE, x + dX * 0.3, y + dY * 0.3, z + dZ * 0.3, dX * sp, dY * sp, dZ * sp, rnd() * 0.03, (5 + 3.5 * rnd()) * LIFE, 0.5, 1.5 + 0.8 * rnd(), 3.6, 0.15 * 3.6,
-        0.19 * tint, 0.17 * tint, 0.155 * tint, 0.62, 1.5 + 0.3 * rnd(), 3.0 + rnd(), 0, 1.1, rnd() * TAU, (rnd() - 0.5) * 1.2);
+      dirSphere(); const sp = (8 + 13 * rnd()) * V, tint = 0.8 + 0.45 * rnd();
+      parts.spawn(P_FIRE, x + D[0] * 0.3, y + D[1] * 0.3, z + D[2] * 0.3, D[0] * sp, D[1] * sp, D[2] * sp, rnd() * 0.03, (6 + 4 * rnd()) * LIFE * (0.6 + 0.4 * ka), 0.75 * S, (2.3 + 1.2 * rnd()) * S, 5, -0.05 * 5,
+        0.4 * tint, 0.375 * tint, 0.35 * tint, 0.56, 1.25 + 0.3 * rnd(), 3.2 + 1.2 * rnd(), 0, 1.1, rnd() * TAU, (rnd() - 0.5) * 1.2);
     }
-    // smoke fingers thrown out along the debris paths
-    const arms = 4 + (cnt(2) | 0);
-    for (let a = 0; a < arms; a++) {
-      dirSphere(); const ax = dX, ay = dY * 0.75, az = dZ, v0 = 9 + 9 * rnd();
-      for (let k = 0; k < 4; k++) {
-        const sp = v0 * (0.3 + 0.23 * k), tint = 0.8 + 0.4 * rnd();
-        parts.spawn(P_SMOKE, x, y, z, ax * sp, ay * sp, az * sp, 0.02, (3.6 + 3 * rnd()) * LIFE, 0.3, 0.75 + 0.5 * rnd() + (3 - k) * 0.18, 2.3, -0.35 * 2.3,
-          0.3 * tint, 0.285 * tint, 0.27 * tint, 0.42, 0.7, 4.5, 0, 0.7, rnd() * TAU, (rnd() - 0.5));
-      }
+    // paler smoke that keeps unfolding after the flash
+    const ns = cnt(7 * N);
+    for (let i = 0; i < ns; i++) {
+      dirSphere(); const sp = (2.5 + 6 * rnd()) * V, tint = 0.8 + 0.4 * rnd();
+      parts.spawn(P_SMOKE, x + D[0] * 0.6 * S, y + D[1] * 0.6 * S, z + D[2] * 0.6 * S, D[0] * sp, D[1] * sp * 0.8, D[2] * sp, 0.04 + rnd() * 0.25, (7 + 4 * rnd()) * LIFE * (0.6 + 0.4 * ka), 0.6 * S, (2.4 + 1.5 * rnd()) * S, 1.7, -0.08 * 1.7,
+        0.55 * tint, 0.54 * tint, 0.535 * tint, 0.36 + 0.14 * rnd(), 0.5, 4.5, 0, 0.7, rnd() * TAU, (rnd() - 0.5) * 0.8);
     }
-    // streaking fragments
-    const nfr = cnt(44);
+    // the target cooking off: a couple of smaller pops around the first
+    const np = ka > 0.5 ? 1 + (cnt(1.6) | 0) : (cnt(0.8) | 0);
+    for (let i = 0; i < np; i++) {
+      dirSphere(); const d = (1.0 + 2.0 * rnd()) * S, px = x + D[0] * d, py = y + D[1] * d, pz = z + D[2] * d, dl = 0.07 + rnd() * 0.2;
+      glow(px, py, pz, 2.4 * S, 1, 0.86, 0.6, 10, 0.09, 2.2, dl, 20);
+      parts.spawn(P_FIRE, px, py, pz, D[0] * 2, D[1] * 2, D[2] * 2, dl, (3 + 2 * rnd()) * LIFE, 0.4 * S, (1.2 + 0.6 * rnd()) * S, 4, 0, 0.4, 0.375, 0.35, 0.5, 1.3, 4.5, 0, 1, rnd() * TAU, (rnd() - 0.5));
+      const m = cnt(8);
+      for (let k = 0; k < m; k++) { dirSphere(); const sp = (8 + 18 * rnd()) * V; streaks.spawn(S_SPARK, px, py, pz, D[0] * sp, D[1] * sp, D[2] * sp, dl, 0.3 + 0.5 * rnd(), 1.4, -9, 0.04, 0.05, 1, 0.92, 0.8, 1, 1.2, 0); }
+    }
+    // streaking fragments: a fast shell and a slower, longer-burning core
+    const nfr = cnt(64 * N);
     for (let i = 0; i < nfr; i++) {
-      dirSphere(); const q = rnd(), sp = 12 + 36 * q * q;
-      streaks.spawn(S_FRAG, x + dX * 0.4, y + dY * 0.4, z + dZ * 0.4, dX * sp, dY * sp, dZ * sp, 0, 0.55 + 1.35 * rnd(), 1.0 + rnd() * 1.1, -8.5, 0.05 + 0.045 * rnd(), 0.055 + 0.04 * rnd(), 1, 0.93, 0.84, 1.25, 1.3 + 0.35 * rnd(), 0);
+      dirSphere(); const q = rnd(), sp = (12 + 50 * q * q) * V, slow = q < 0.5;
+      streaks.spawn(S_FRAG, x + D[0] * 0.4 * S, y + D[1] * 0.4 * S, z + D[2] * 0.4 * S, D[0] * sp, D[1] * sp, D[2] * sp, 0, slow ? 1.1 + 1.6 * rnd() : 0.5 + 0.9 * rnd(), 0.9 + rnd() * 1.1, -8.5,
+        (0.05 + 0.045 * rnd()) * (0.7 + 0.3 * ka), 0.05 + 0.05 * rnd(), 1, 0.93, 0.84, 1.2, 1.25 + 0.4 * rnd(), 0);
     }
     // glitter sinking through the smoke
-    const nt = cnt(22);
+    const nt = cnt(26 * N);
     for (let i = 0; i < nt; i++) {
-      dirSphere(); const sp = 2 + 9 * rnd();
-      parts.spawn(P_TWINKLE, x, y, z, dX * sp, dY * sp, dZ * sp, rnd() * 0.1, 1.0 + 1.6 * rnd(), 0.14 + 0.1 * rnd(), 0.1, 1.6, -3.5 * 1.6, 1, 0.84, 0.6, 0, 0, 0, 0, 5.5, 0, 0);
+      dirSphere(); const sp = (2 + 10 * rnd()) * V;
+      parts.spawn(P_TWINKLE, x, y, z, D[0] * sp, D[1] * sp, D[2] * sp, rnd() * 0.1, 1.0 + 2.0 * rnd(), (0.13 + 0.1 * rnd()) * (0.7 + 0.3 * ka), 0.09, 1.6, -3.5 * 1.6, 1, 0.82, 0.56, 0, 0, 0, 0, 4.5, 0, 0);
     }
-    // a few heavy burning pieces that fall all the way down, trailing smoke
-    const nh = Math.min(5, cnt(3));
-    for (let i = 0; i < nh; i++) chunk(x, y, z, 6, 17, -0.6, 0.1, 0.2, 0.06, 0.055, 0.05, 5 + rnd() * 2.5, 1.5, trailKindIdx.frag + 1);
+    // heavy burning pieces that fall all the way to the ground on smoking arcs
+    const nh = Math.min(7, cnt(5 * N));
+    for (let i = 0; i < nh; i++) chunk(x, y, z, 7 * V, 19 * V, -0.5, 0.1, 0.2, 0.06, 0.055, 0.05, 5 + rnd() * 2.5, 1.5, trailKindIdx.frag + 1);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -510,49 +560,52 @@ export function createFx(scene, world, quality) {
     if (scale < 0.85) {
       glow(x + fx_ * 0.15, y + fy * 0.15, z + fz * 0.15, 0.32 + scale * 0.5, 1, 0.8, 0.5, 11, 0.055, 2, 0);
       streaks.spawn(S_TRACER, x, y, z, fx_ * 55, fy * 55, fz * 55, 0, 0.045, 0, 0, 0.07 + 0.05 * scale, 0.02, 1, 0.72, 0.36, 5, 0, 0.5 + scale);
-      if (rnd() < 0.6 * load) parts.spawn(P_SMOKE, x + fx_ * 0.3, y + fy * 0.3, z + fz * 0.3, fx_ * 2.2, fy * 2.2 + 0.3, fz * 2.2, 0, 0.5 + rnd() * 0.3, 0.12, 0.42 * (0.6 + scale), 4, 1.2, 0.55, 0.55, 0.56, 0.2, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 2);
+      if (rnd() < 0.5 * st[LOAD]) parts.spawn(P_SMOKE, x + fx_ * 0.3, y + fy * 0.3, z + fz * 0.3, fx_ * 3.2, fy * 3.2 + 0.3, fz * 3.2, 0, 0.55 + rnd() * 0.4, 0.12, 0.5 * (0.6 + scale), 4, 1.2, 0.5, 0.5, 0.51, 0.11, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 2);
       flash(x, y + 0.2, z, 1, 0.72, 0.4, 1.1, 5, 0.008, 0.045, 14 * scale, 0);
       return;
     }
-    glow(x + fx_ * 0.4, y + fy * 0.4, z + fz * 0.4, 0.95 * scale, 1, 0.82, 0.54, 24, 0.07 + 0.008 * scale, 2.4, 0);
-    glow(x + fx_ * 0.2, y + fy * 0.2, z + fz * 0.2, 0.45 * scale, 1, 0.96, 0.85, 42, 0.05, 2, 0);
-    if (scale >= 2) flare(x + fx_ * 0.3, y + fy * 0.3, z + fz * 0.3, 2.1 * scale, 1, 0.84, 0.6, 3.2, 0.085, 0);
-    // tongue of flame down the line of fire
-    const nt = cnt(2.5 + scale * 0.6);
+    // a hard white pop at the muzzle and a longer, warmer lobe thrown down the line of fire
+    glow(x + fx_ * 0.35 * scale, y + fy * 0.35 * scale, z + fz * 0.35 * scale, 1.05 * scale, 1, 0.8, 0.5, 15, 0.06 + 0.006 * scale, 2.2, 0, 26);
+    glow(x + fx_ * 0.9 * scale, y + fy * 0.9 * scale, z + fz * 0.9 * scale, 0.7 * scale, 1, 0.66, 0.3, 7, 0.075 + 0.006 * scale, 2.0, 0.005, 16);
+    if (scale >= 2) flare(x + fx_ * 0.3, y + fy * 0.3, z + fz * 0.3, 1.5 * scale, 1, 0.84, 0.6, 2.4, 0.07, 0);
+    // tongue of flame: a dense string of small puffs along the line of fire (they overlap into one jet, not
+    // a row of balls), burnt out within a tenth of a second
+    const nt = cnt(2.6 + scale * 2.4);
     for (let i = 0; i < nt; i++) {
-      const sp = (7 + 10 * rnd()) * ss, j = 0.16;
-      parts.spawn(P_FIRE, x + fx_ * 0.3, y + fy * 0.3, z + fz * 0.3, (fx_ + (rnd() - 0.5) * j) * sp, (fy + (rnd() - 0.5) * j) * sp, (fz + (rnd() - 0.5) * j) * sp, 0, 0.8 + rnd() * 0.6, 0.14 * scale, (0.42 + 0.25 * rnd()) * scale, 6.5, 0.5 * 6.5,
-        0.42, 0.41, 0.4, 0.3, 1.55, 8.5, 0, 1, rnd() * TAU, (rnd() - 0.5) * 3);
+      const f = (i + rnd()) / nt, sp = (5 + 15 * f) * ss, j = 0.07 + 0.09 * (1 - f), o = (0.08 + 0.42 * f) * scale;
+      parts.spawn(P_FIRE, x + fx_ * o, y + fy * o, z + fz * o, (fx_ + (rnd() - 0.5) * j) * sp, (fy + (rnd() - 0.5) * j) * sp, (fz + (rnd() - 0.5) * j) * sp, 0, 0.7 + rnd() * 0.7, (0.13 + 0.06 * (1 - f)) * scale, (0.26 + 0.2 * rnd()) * scale, 9, 0.4 * 9,
+        0.46, 0.45, 0.44, 0.15 + 0.08 * rnd(), 1.6, 9 + 5 * rnd() + 5 * f, 0.8, 1, rnd() * TAU, (rnd() - 0.5) * 3);
     }
     if (scale >= 2) for (let s = -1; s <= 1; s += 2) {
       // muzzle-brake side jets
-      const sp = 5.5 * ss;
-      parts.spawn(P_FIRE, x + fx_ * 0.1, y, z + fz * 0.1, sx * s * sp, 0.4, sz * s * sp, 0, 0.7 + rnd() * 0.4, 0.1 * scale, 0.32 * scale, 7, 0.4 * 7, 0.45, 0.44, 0.43, 0.26, 1.4, 10, 0, 0.9, rnd() * TAU, (rnd() - 0.5) * 3);
+      const sp = 7.5 * ss;
+      parts.spawn(P_FIRE, x + fx_ * 0.1, y, z + fz * 0.1, sx * s * sp, 0.4, sz * s * sp, 0, 0.6 + rnd() * 0.4, 0.07 * scale, 0.2 * scale, 9, 0.4 * 9, 0.46, 0.45, 0.44, 0.15, 1.35, 24, 0, 0.9, rnd() * TAU, (rnd() - 0.5) * 3);
     }
-    const nsm = cnt(1.5 + scale * 0.7);
+    // grey propellant smoke rolling out after the flash
+    const nsm = cnt(1.6 + scale * 0.8);
     for (let i = 0; i < nsm; i++) {
-      const sp = (3 + 6 * rnd()) * ss, j = 0.3;
-      parts.spawn(P_SMOKE, x + fx_ * 0.4, y + fy * 0.4, z + fz * 0.4, (fx_ + (rnd() - 0.5) * j) * sp, (fy + (rnd() - 0.5) * j) * sp + 0.3, (fz + (rnd() - 0.5) * j) * sp, 0.03, 1.0 + rnd() * 0.9, 0.2 * scale, (0.6 + 0.4 * rnd()) * scale, 3.4, 0.5 * 3.4,
-        0.5, 0.5, 0.51, 0.3, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
+      const sp = (3 + 9 * rnd()) * ss, j = 0.3, tint = 0.85 + 0.3 * rnd();
+      parts.spawn(P_SMOKE, x + fx_ * 0.4, y + fy * 0.4, z + fz * 0.4, (fx_ + (rnd() - 0.5) * j) * sp, (fy + (rnd() - 0.5) * j) * sp + 0.3, (fz + (rnd() - 0.5) * j) * sp, 0.03 + rnd() * 0.05, 1.0 + rnd() * 1.1, 0.16 * scale, (0.5 + 0.45 * rnd()) * scale, 3.4, 0.5 * 3.4,
+        0.4 * tint, 0.4 * tint, 0.41 * tint, 0.2 + 0.1 * rnd(), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
     }
     const nsp = cnt(2 + scale * 1.6);
     for (let i = 0; i < nsp; i++) {
-      const sp = 12 + 22 * rnd(), j = 0.24;
-      streaks.spawn(S_SPARK, x, y, z, (fx_ + (rnd() - 0.5) * j) * sp, (fy + (rnd() - 0.5) * j) * sp, (fz + (rnd() - 0.5) * j) * sp, 0, 0.12 + rnd() * 0.22, 2.5, -6, 0.03 + 0.012 * scale, 0.035, 1, 0.9, 0.78, 1, 1.25, 0);
+      const sp = 14 + 26 * rnd(), j = 0.22;
+      streaks.spawn(S_SPARK, x, y, z, (fx_ + (rnd() - 0.5) * j) * sp, (fy + (rnd() - 0.5) * j) * sp, (fz + (rnd() - 0.5) * j) * sp, 0, 0.1 + rnd() * 0.2, 2.5, -6, 0.03 + 0.012 * scale, 0.035, 1, 0.9, 0.78, 1, 1.25, 0);
     }
     // blast wave kicking dust off the ground under the barrel
     const gh = groundAt(x, z);
     if (scale >= 1.5 && gh >= waterY && y - gh < 4.5) {
-      const nd = cnt(3 + scale * 1.5), gx = x + fx_ * scale * 0.5, gz = z + fz * scale * 0.5;
+      const nd = cnt(3 + scale * 1.6), gx = x + fx_ * scale * 0.6, gz = z + fz * scale * 0.6;
       for (let i = 0; i < nd; i++) {
-        const a = rnd() * TAU, sp = (1.6 + 2.6 * rnd()) * ss, k = 2.4;
-        parts.spawn(P_DUST, gx + Math.cos(a) * 0.4, gh + 0.2 * scale, gz + Math.sin(a) * 0.4, Math.cos(a) * sp + fx_ * 2.5 * ss, 0.2 + rnd() * 0.5, Math.sin(a) * sp + fz * 2.5 * ss, 0.03, 1.1 + rnd() * 1.0, 0.22 * scale, (0.5 + 0.35 * rnd()) * scale, k, 0.2 * k,
-          dustCol.r, dustCol.g, dustCol.b, 0.3 + 0.12 * rnd(), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
+        const a = rnd() * TAU, sp = (1.4 + 2.4 * rnd()) * ss, k = 2.4;
+        parts.spawn(P_DUST, gx + Math.cos(a) * 0.4, gh + 0.16 * scale, gz + Math.sin(a) * 0.4, Math.cos(a) * sp + fx_ * 3.2 * ss, 0.2 + rnd() * 0.5, Math.sin(a) * sp + fz * 3.2 * ss, 0.03 + rnd() * 0.04, 1.2 + rnd() * 1.2, 0.2 * scale, (0.5 + 0.4 * rnd()) * scale, k, 0.2 * k,
+          dustCol.r, dustCol.g, dustCol.b, 0.2 + 0.12 * rnd(), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
       }
-      decals.spawn(D_SHOCK, false, gx, gz, 0.4 * scale, 1.9 * scale, 0, 0.32, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.34, DRAPE, 0, 0);
-      decals.spawn(D_GLOW, false, gx, gz, 2.6 * scale, 2.6 * scale, 0, 0.12, 0, 1, 0.6, 0.3, 1.3, DRAPE, 2, 0);
+      decals.spawn(D_SHOCK, false, gx, gz, 0.4 * scale, 1.7 * scale, 0, 0.3, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, 0.16, DRAPE, 0, 0.8);
+      decals.spawn(D_GLOW, false, gx, gz, 2.2 * scale, 2.2 * scale, 0, 0.1, 0, 1, 0.6, 0.3, 0.5, DRAPE, 2, 0);
     }
-    flash(x + fx_ * 0.5, y + 0.3, z + fz * 0.5, 1, 0.74, 0.44, 3.2 * ss, 7 + 5 * scale, 0.01, 0.065, 58 * scale * scale, 0);
+    flash(x + fx_ * 0.5, y + 0.3, z + fz * 0.5, 1, 0.74, 0.44, 2.2 * ss, 6 + 4 * scale, 0.01, 0.06, 6 * scale * scale, 0);
     if (scale >= 2.4) addShake(x, y, z, 0.022 * scale);
   }
 
@@ -569,15 +622,21 @@ export function createFx(scene, world, quality) {
 
   function impact(x, y, z, type) {
     if (disposed || !ok(x, y, z)) return;
-    if (type === 'water') { splash(x, Math.max(y, waterY), z, 1.5); return; }
+    if (type === 'water') {
+      // only shells and rockets end up here: a tall plume, a thump of light under the surface
+      const wy = Math.max(y, waterY);
+      splash(x, wy, z, 2.3);
+      glow(x, wy + 0.3, z, 2.2, 0.8, 0.9, 1.0, 1.6, 0.12, 2, 0);
+      return;
+    }
     if (type === 'metal') {
       glow(x, y, z, 0.42, 1, 0.86, 0.6, 12, 0.06, 2, 0);
       const n = cnt(6);
       for (let i = 0; i < n; i++) {
         dirHemi(-0.2); const sp = 4 + 13 * rnd();
-        streaks.spawn(S_SPARK, x, y, z, dX * sp, dY * sp + 1, dZ * sp, 0, 0.18 + rnd() * 0.4, 1.2, -12, 0.026 + 0.012 * rnd(), 0.035, 1, 0.92, 0.82, 1, 1.25 + 0.3 * rnd(), 0);
+        streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp + 1, D[2] * sp, 0, 0.18 + rnd() * 0.4, 1.2, -12, 0.026 + 0.012 * rnd(), 0.035, 1, 0.92, 0.82, 1, 1.25 + 0.3 * rnd(), 0);
       }
-      if (rnd() < 0.5 * load) parts.spawn(P_SMOKE, x, y, z, (rnd() - 0.5), 0.5, (rnd() - 0.5), 0, 0.45 + rnd() * 0.3, 0.1, 0.36, 3, 1.5, 0.3, 0.3, 0.3, 0.25, 0, 0, 0, 0, rnd() * TAU, 0);
+      if (rnd() < 0.5 * st[LOAD]) parts.spawn(P_SMOKE, x, y, z, (rnd() - 0.5), 0.5, (rnd() - 0.5), 0, 0.45 + rnd() * 0.3, 0.1, 0.36, 3, 1.5, 0.3, 0.3, 0.3, 0.25, 0, 0, 0, 0, rnd() * TAU, 0);
       flash(x, y, z, 1, 0.8, 0.5, 0.9, 3.5, 0.008, 0.045, 0, 0);
       return;
     }
@@ -589,7 +648,7 @@ export function createFx(scene, world, quality) {
     const m = cnt(2.4);
     for (let i = 0; i < m; i++) {
       dirCone(45, 85); const sp = 2 + 3.5 * rnd();
-      parts.spawn(P_CLOD, x, y, z, dX * sp, dY * sp, dZ * sp, 0, 2 * dY * sp / 14 + 0.12, 0.03 + rnd() * 0.03, 0.05 + rnd() * 0.03, 0.3, -14, dirtCol.r, dirtCol.g, dirtCol.b, 0.95, 0, 0, 1, 0, rnd() * TAU, 0);
+      parts.spawn(P_CLOD, x, y, z, D[0] * sp, D[1] * sp, D[2] * sp, 0, 2 * D[1] * sp / 14 + 0.12, 0.03 + rnd() * 0.03, 0.05 + rnd() * 0.03, 0.3, -14, dirtCol.r, dirtCol.g, dirtCol.b, 0.95, 0, 0, 1, 0, rnd() * TAU, 0);
     }
   }
 
@@ -631,14 +690,14 @@ export function createFx(scene, world, quality) {
         let acc = bm.acc[i] + dt * 55 * pw * dens();
         while (acc >= 1) {
           acc -= 1; dirSphere(); const sp = 3 + 9 * rnd();
-          streaks.spawn(S_SPARK, bx, by, bz, dX * sp, dY * sp + 1.5, dZ * sp, 0, 0.25 + rnd() * 0.5, 1.4, -11, 0.024 + 0.014 * rnd(), 0.04, 1, 0.9, 0.78, 1, 1.2 + 0.3 * rnd(), 0);
+          streaks.spawn(S_SPARK, bx, by, bz, D[0] * sp, D[1] * sp + 1.5, D[2] * sp, 0, 0.25 + rnd() * 0.5, 1.4, -11, 0.024 + 0.014 * rnd(), 0.04, 1, 0.9, 0.78, 1, 1.2 + 0.3 * rnd(), 0);
           if (rnd() < 0.16) parts.spawn(P_SMOKE, bx, by, bz, (rnd() - 0.5) * 1.5, 0.6 + rnd(), (rnd() - 0.5) * 1.5, 0, 0.8 + rnd() * 0.7, 0.15, 0.6 + rnd() * 0.4, 2, 1.6, 0.2, 0.2, 0.21, 0.32, 0.6, 5, 0, 0.6, rnd() * TAU, (rnd() - 0.5));
         }
         bm.acc[i] = acc;
       }
       const f = FREE_FLASH + i;
       fl.used[f] = 1; fl.tag[f] = 2; fl.x[f] = bx; fl.y[f] = by; fl.z[f] = bz; fl.r[f] = 0.55 + r * 0.45; fl.g[f] = 0.55 + g * 0.45; fl.b[f] = 0.55 + b * 0.45;
-      fl.peak[f] = 2.6 * pw; fl.rad[f] = 16; fl.att[f] = 0.01; fl.dec[f] = 0.06; fl.age[f] = 0.01; fl.cd[f] = 130 * pw;
+      fl.peak[f] = 2.0 * pw; fl.rad[f] = 14; fl.att[f] = 0.01; fl.dec[f] = 0.06; fl.age[f] = 0.01; fl.cd[f] = 36 * pw;
     }
     beams.flush();
   }
@@ -648,40 +707,45 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   function smokePuff(x, y, z, size, darkness, life, rise) {
     if (disposed || !ok(x, y, z)) return;
-    if (load < 1 && rnd() > load) return;
+    if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
     size = +size > 0 ? +size : 1; darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
-    life = (+life > 0 ? +life : 2) * (0.9 + 0.35 * rnd()); rise = rise === undefined ? 1 : +rise || 0;
-    const a = 0.62 - 0.57 * darkness, k = 1.1, tint = 0.85 + 0.3 * rnd();
-    parts.spawn(P_SMOKE, x + (rnd() - 0.5) * size * 0.25, y, z + (rnd() - 0.5) * size * 0.25, (rnd() - 0.5) * 0.5 * size, rise * 0.7, (rnd() - 0.5) * 0.5 * size, 0, life,
-      size * 0.3, size * (0.85 + 0.35 * rnd()), k, rise * k, a * tint * (1 + darkness * 0.08), a * tint, a * tint * (1 - darkness * 0.06), 0.34 + 0.42 * darkness,
-      darkness > 0.65 ? 0.5 : 0, 3.5, 0, 0.8, rnd() * TAU, (rnd() - 0.5) * 0.8);
+    life = (+life > 0 ? +life : 2) * (1.15 + 0.45 * rnd()); rise = rise === undefined ? 1 : +rise || 0;
+    // size is the radius the puff visibly reaches (the billows eat about a third of the sprite)
+    const a = 0.62 - 0.57 * darkness, k = 1.1, tint = 0.85 + 0.3 * rnd(), R = size * 1.5;
+    parts.spawn(P_SMOKE, x + (rnd() - 0.5) * size * 0.3, y + size * 0.1, z + (rnd() - 0.5) * size * 0.3, (rnd() - 0.5) * 0.5 * size, rise * 0.7, (rnd() - 0.5) * 0.5 * size, 0, life,
+      R * 0.28, R * (0.85 + 0.4 * rnd()), k, rise * k, a * tint * (1 + darkness * 0.08), a * tint, a * tint * (1 - darkness * 0.06), 0.3 + 0.42 * darkness,
+      darkness > 0.65 ? 0.36 : 0, 5, 0, 0.7, rnd() * TAU, (rnd() - 0.5) * 0.8);
   }
 
   function fire(x, y, z, size) {
     if (disposed || !ok(x, y, z)) return;
     size = +size > 0 ? +size : 1;
-    const ss = Math.sqrt(size), n = cnt(2.2);
+    const ss = Math.sqrt(size), n = cnt(2.6);
     for (let i = 0; i < n; i++) {
-      parts.spawn(P_FLAME, x + (rnd() - 0.5) * size * 0.5, y + (rnd() - 0.2) * size * 0.2, z + (rnd() - 0.5) * size * 0.5, (rnd() - 0.5) * 0.5, (1.3 + 1.4 * rnd()) * ss, (rnd() - 0.5) * 0.5, rnd() * 0.16,
-        0.5 + 0.45 * rnd(), size * (0.24 + 0.1 * rnd()), size * (0.4 + 0.2 * rnd()), 1, 1.6, 0.05, 0.045, 0.04, 0, 1.3 + 0.22 * rnd(), 1.5 + rnd() * 0.8, 0.9, 1, rnd() * TAU, (rnd() - 0.5) * 2);
+      // tongues of flame: born wide at the base, stretched upwards, torn off as they cool
+      const big = rnd() < 0.35 ? 1.35 : 1;
+      parts.spawn(P_FLAME, x + (rnd() - 0.5) * size * 0.6, y + (rnd() - 0.3) * size * 0.2, z + (rnd() - 0.5) * size * 0.6, (rnd() - 0.5) * 0.6, (1.5 + 1.6 * rnd()) * ss, (rnd() - 0.5) * 0.6, rnd() * 0.14,
+        0.5 + 0.5 * rnd(), size * (0.3 + 0.12 * rnd()) * big, size * (0.42 + 0.22 * rnd()) * big, 1, 1.6, 0.05, 0.045, 0.04, 0, 1.04 + 0.2 * rnd(), 1.25 + rnd() * 0.9, 1.0, 0.8, rnd() * TAU, (rnd() - 0.5) * 2);
     }
-    glow(x, y + size * 0.3, z, size * 1.25, 1, 0.5, 0.16, 2.0, 0.32, 1.4, 0);
-    if (rnd() < 0.45) streaks.spawn(S_SPARK, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 2.5, 2 + 3 * rnd(), (rnd() - 0.5) * 2.5, rnd() * 0.1, 0.7 + rnd() * 0.9, 1.3, 1.6, 0.022 + 0.012 * rnd(), 0.035, 1, 0.9, 0.8, 1, 1.0 + 0.2 * rnd(), 0);
-    flashKeep(x, y + size * 0.5, z, 1, 0.52, 0.18, (1.5 + 0.9 * rnd()) * ss, 5 + size * 4, 0.28, 15 * size * size);
+    glow(x, y + size * 0.35, z, size * 1.5, 1, 0.5, 0.16, 1.5, 0.42, 1.2, 0);
+    if (rnd() < 0.5) streaks.spawn(S_SPARK, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 2.5, 2 + 3.5 * rnd(), (rnd() - 0.5) * 2.5, rnd() * 0.1, 0.7 + rnd() * 1.1, 1.3, 1.6, 0.022 + 0.012 * rnd(), 0.035, 1, 0.9, 0.8, 1, 1.0 + 0.2 * rnd(), 0);
+    flashKeep(x, y + size * 0.5, z, 1, 0.52, 0.18, (0.7 + 0.5 * rnd()) * ss, 5 + size * 4, 0.3, 12 * size * size);
   }
 
   function dust(x, y, z, size, colorHex) {
     if (disposed || !ok(x, y, z)) return;
-    if (load < 1 && rnd() > load) return;
+    if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
     size = +size > 0 ? +size : 1;
     let r = dustCol.r, g = dustCol.g, b = dustCol.b;
     if (colorHex !== undefined && colorHex !== null) { _c.setHex(colorHex); r = _c.r; g = _c.g; b = _c.b; }
     const gh = groundAt(x, z); if (gh < waterY - 0.05) return; if (y < gh) y = gh;
-    const n = size > 2.4 ? cnt(2 + size) : 1;
+    // small sizes are the steady trickle behind moving vehicles (two soft overlapping puffs make a continuous
+    // trail at one call every fifth of a second); big ones are a burst
+    const burst = size > 2.4, n = burst ? cnt(2 + size) : 2, R = size * (burst ? 1 : 1.5);
     for (let i = 0; i < n; i++) {
-      const a = rnd() * TAU, sp = (0.3 + 0.7 * rnd()) * (size > 2.4 ? size * 0.9 : size * 0.45), k = 1.7, tint = 0.9 + 0.2 * rnd();
-      parts.spawn(P_DUST, x + Math.cos(a) * size * 0.2, y + size * 0.22, z + Math.sin(a) * size * 0.2, Math.cos(a) * sp, 0.25 + rnd() * 0.5, Math.sin(a) * sp, 0, (1.2 + 0.9 * rnd()) * (0.8 + 0.15 * size),
-        size * 0.28, size * (0.8 + 0.45 * rnd()), k, 0.22 * k, r * tint, g * tint, b * tint, 0.26 + 0.14 * rnd(), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.8);
+      const a = rnd() * TAU, sp = (0.3 + 0.7 * rnd()) * (burst ? size * 0.9 : size * 0.7), k = 1.7, tint = 0.9 + 0.2 * rnd();
+      parts.spawn(P_DUST, x + Math.cos(a) * size * 0.35, y + size * 0.25, z + Math.sin(a) * size * 0.35, Math.cos(a) * sp, 0.3 + rnd() * 0.6, Math.sin(a) * sp, burst ? 0 : i * 0.08, (1.6 + 1.3 * rnd()) * (0.8 + 0.15 * size),
+        R * 0.3, R * (0.85 + 0.5 * rnd()), k, 0.24 * k, r * tint, g * tint, b * tint, burst ? 0.26 + 0.14 * rnd() : 0.15 + 0.08 * rnd(), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.8);
     }
   }
 
@@ -693,7 +757,7 @@ export function createFx(scene, world, quality) {
     let smoking = Math.min(6, 2 + (m >> 2));
     for (let i = 0; i < m; i++) {
       const sh = 0.55 + 0.6 * rnd(), hot = rnd() < 0.4;
-      chunk(x, y, z, power * 0.3, power * 1.05, 0.2, 0.12, 0.42, _c.r * sh, _c.g * sh, _c.b * sh, 3.4 + rnd() * 3.2, hot ? 0.9 + rnd() * 0.4 : 0, smoking-- > 0 ? trailKindIdx.debris + 1 : 0);
+      chunk(x, y, z, power * 0.3, power * 1.05, 0.2, 0.15, 0.55, _c.r * sh, _c.g * sh, _c.b * sh, 3.4 + rnd() * 3.2, hot ? 0.9 + rnd() * 0.4 : 0, smoking-- > 0 ? trailKindIdx.debris + 1 : 0);
     }
   }
 
@@ -709,8 +773,8 @@ export function createFx(scene, world, quality) {
     if (disposed || !(x === x && z === z)) return;
     size = +size > 0 ? +size : 2; yaw = +yaw || 0;
     const sx = Math.sin(yaw), cz = Math.cos(yaw), bx = x - sx * size * 0.85, bz = z - cz * size * 0.85;
-    decals.spawn(D_FOAM, false, bx, bz, size * 0.34, size * 1.15, 0, 3.0 + rnd(), yaw + rnd() * 0.6, 0.86, 0.9, 0.93, 0.6, waterY + 0.02, 0, 0);
-    if (rnd() < 0.55 * load) {
+    decals.spawn(D_FOAM, false, bx + (rnd() - 0.5) * size * 0.2, bz + (rnd() - 0.5) * size * 0.2, size * 0.3, size * (0.7 + 0.25 * rnd()), 0, 3.2 + rnd() * 1.6, rnd() * TAU, 0.9, 0.94, 0.97, 0.34, waterY + 0.02, 0, 0);
+    if (rnd() < 0.55 * st[LOAD]) {
       const s = rnd() < 0.5 ? 1 : -1, fx_ = x + sx * size * 0.8 + cz * s * size * 0.25, fz = z + cz * size * 0.8 - sx * s * size * 0.25;
       parts.spawn(P_MIST, fx_, waterY + 0.15, fz, cz * s * 1.6 - sx * 0.5, 1.1 + rnd(), -sx * s * 1.6 - cz * 0.5, 0, 0.6 + rnd() * 0.4, size * 0.1, size * 0.3, 1.5, -5, 0.85, 0.9, 0.93, 0.4, 0, 0, 0, 0, rnd() * TAU, 0);
     }
@@ -728,24 +792,31 @@ export function createFx(scene, world, quality) {
   function update(dt, camera) {
     if (disposed) return;
     dt = dt > 0 ? (dt > 0.1 ? 0.1 : dt) : 0;
-    time += dt;
-    if (time > 1500) rebase(1000);
-    common.uTime.value = time; common.uGain.value = config.emissive;
-    parts.time = streaks.time = ribbons.time = decals.time = time;
-    if (camera) { const e = camera.matrixWorld.elements; camX = e[12]; camY = e[13]; camZ = e[14]; }
-    if ((probeTimer -= dt) <= 0 || lightsScanned < 0) { probeTimer = 0.25; probeScene(); }
-    shakeAmt *= Math.exp(-dt * 4.2); if (shakeAmt < 0.002) shakeAmt = 0;
+    st[TIME] += dt;
+    if (st[TIME] > 1500) rebase(1000);
+    common.uTime.value = st[TIME]; common.uGain.value = config.emissive;
+    parts.time = streaks.time = ribbons.time = decals.time = st[TIME];
+    if (camera) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; }
+    if ((st[PROBE_T] -= dt) <= 0 || lightsScanned < 0) { st[PROBE_T] = 0.25; probeScene(); }
+    st[SHAKE] *= Math.exp(-dt * 4.2); if (st[SHAKE] < 0.002) st[SHAKE] = 0;
 
     // pool pressure -> emission density
-    if ((loadTimer += dt) >= 0.5) {
+    if ((st[LOAD_T] += dt) >= 0.5) {
       let l = 1;
-      for (let i = 0; i < 3; i++) {
-        const ring = parts.rings[i], rate = (ring.total - lastTotals[i]) / loadTimer; lastTotals[i] = ring.total;
-        const cycle = ring.size / Math.max(rate, 1), want = i === 0 ? 1.1 : i === 1 ? 3.6 : 8.5;
+      for (let i = 0; i < 4; i++) {
+        const ring = parts.rings[i], rate = (ring.total - lastTotals[i]) / st[LOAD_T]; lastTotals[i] = ring.total;
+        const cycle = ring.size / Math.max(rate, 1), want = i === 0 ? 3.2 : i === 1 ? 1.1 : i === 2 ? 3.6 : 8.5;
         if (cycle < want) l = Math.min(l, cycle / want);
       }
-      load += (Math.max(0.3, l) - load) * (l < load ? 0.7 : 0.25);
-      loadTimer = 0;
+      st[LOAD] += (Math.max(0.3, l) - st[LOAD]) * (l < st[LOAD] ? 0.7 : 0.25);
+      st[LOAD_T] = 0;
+    }
+
+    // explosions held back from an overfull frame
+    exs[2] = 0;
+    while (exs[1] > 0 && exs[2] < EX_FRAME) {
+      const o = exs[0] * 5; exs[0] = (exs[0] + 1) % EX_MAX; exs[1]--; exs[2]++;
+      explode(exq[o], exq[o + 1], exq[o + 2], exq[o + 3], exq[o + 4]);
     }
 
     debris.update(dt);
@@ -767,13 +838,13 @@ export function createFx(scene, world, quality) {
   }
 
   function rebase(d) {
-    time -= d;
+    st[TIME] -= d;
     parts.rebase(d); streaks.rebase(d); ribbons.rebase(d); decals.rebase(d);
   }
 
   function dispose() {
     if (disposed) return;
-    disposed = true;
+    disposed = true; st[SHAKE] = 0; exs[1] = 0;
     scene.remove(root);
     for (const l of lights) { root.remove(l); if (l.dispose) l.dispose(); }
     decals.dispose(); debris.dispose(); parts.dispose(); ribbons.dispose(); streaks.dispose(); beams.dispose();
@@ -785,7 +856,7 @@ export function createFx(scene, world, quality) {
   return {
     explosion, intercept, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
     debris: debrisBurst, ring, wake,
-    shake: () => shakeAmt * config.shake,
+    shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
     flash: (x, y, z, colorHex, intensity, radius, seconds) => { if (disposed || !ok(x, y, z)) return; _c.setHex(colorHex === undefined ? 0xffffff : colorHex); const i = +intensity > 0 ? +intensity : 4, r = +radius > 0 ? +radius : 20; glow(x, y, z, r * 0.25, _c.r, _c.g, _c.b, i * 4, Math.max(0.08, (+seconds || 0.3) * 0.5), 2, 0); flash(x, y, z, _c.r, _c.g, _c.b, i, r, 0.02, +seconds > 0 ? +seconds : 0.3, i * r * r * 0.5, 0); },
@@ -793,7 +864,7 @@ export function createFx(scene, world, quality) {
     setWind: (wx, wz) => { common.uWind.value.set(+wx || 0, 0, +wz || 0); },
     config,
     stats: () => ({
-      quality: TIERS[quality] ? quality : 'high', time, load, drawCalls: 6, lights: lights.length,
+      quality: TIERS[quality] ? quality : 'high', time: st[TIME], load: st[LOAD], sceneLum: st[SCENE_L], lightAdapt: st[ADAPT], drawCalls: 6, lights: lights.length,
       particles: parts.count, streaks: streaks.count, ribbonSpans: ribbons.array.length / 20, decals: decals.count,
       debris: debris.count, trails: ribbons.activeCount, heightStep: hf.step, heightBakeMs: hf.bakeMs,
     }),

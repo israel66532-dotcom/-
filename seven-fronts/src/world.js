@@ -1,0 +1,308 @@
+// Seven Fronts — world: terrain, water, sky, weather, light, fog of war, post-processing.
+// createWorld(renderer, mission, quality) -> the object described in CONTRACT.md. Everything is procedural and seeded.
+import * as THREE from 'three';
+import * as MODELS from './models.js';
+import { generateTerrain, MAP, NAV, CELL, EXT, HN } from './world-terrain.js';
+import { envFor } from './world-env.js';
+import { makeNoiseTexture } from './world-glsl.js';
+import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
+import { createUnitMaterials } from './world-unit.js';
+import { createDecor } from './world-decor.js';
+import { createSky } from './world-sky.js';
+import { createPost } from './world-post.js';
+import { createDetailTextures } from './world-detail.js';
+
+const NN = NAV * NAV;
+// What each tier pays for. Estimates only (see the hand-over notes): low targets integrated GPUs, med/high a mid-range card at 1440p.
+const TIERS = {
+  low: { grid: 2, outer: [[104, 8]], shadow: 1024, msaa: 0, bloom: 0, ao: 0, decor: 0.3, decorShadow: false, rockShadow: false, aniso: 2, bump: 0.7, detail: 0.6, detailTex: 0 },
+  med: { grid: 1, outer: [[40, 2], [64, 4]], shadow: 2048, msaa: 4, bloom: 1, ao: 0, decor: 0.62, decorShadow: true, rockShadow: false, aniso: 4, bump: 1, detail: 0.85, detailTex: 512 },
+  high: { grid: 0.5, outer: [[16, 1], [24, 2], [64, 4]], shadow: 2048, msaa: 4, bloom: 1, ao: 1, decor: 0.86, decorShadow: true, rockShadow: true, aniso: 8, bump: 1, detail: 1, detailTex: 512 },
+  ultra: { grid: 0.5, outer: [[16, 0.5], [24, 1], [64, 2]], shadow: 4096, msaa: 4, bloom: 2, ao: 2, decor: 1.01, decorShadow: true, rockShadow: true, aniso: 16, bump: 1, detail: 1, detailTex: 1024 },
+};
+const now = () => performance.now();
+const C3 = (a) => new THREE.Color(a[0], a[1], a[2]);
+
+export function createWorld(renderer, mission, quality = 'high', debugOpts = null) {
+  const t0 = now();
+  const tier = Object.assign({}, TIERS[quality] || TIERS.high, debugOpts || {});
+  const env = envFor(mission);
+  const T = generateTerrain(mission, env.sunDir);
+  const tGen = now() - t0;
+  const look = env.look;
+  const maxAniso = Math.min(tier.aniso, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
+  const disposables = [];
+  const keep = (x) => { disposables.push(x); return x; };
+
+  // ---------------------------------------------------------------- renderer state (restored in dispose)
+  const saved = { shadow: renderer.shadowMap.enabled, shadowType: renderer.shadowMap.type, shadowAuto: renderer.shadowMap.autoUpdate };
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = true;
+
+  // ---------------------------------------------------------------- data textures
+  const floatLinear = renderer.extensions.has('OES_texture_float_linear');
+  const hd = new Float32Array(HN * HN * 2);
+  for (let i = 0, n = HN * HN; i < n; i++) { hd[i * 2] = T.H[i]; hd[i * 2 + 1] = T.SH[i]; }
+  let heightTex;
+  if (floatLinear) heightTex = new THREE.DataTexture(hd, HN, HN, THREE.RGFormat, THREE.FloatType);
+  else { const hh = new Uint16Array(hd.length); for (let i = 0; i < hd.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(hd[i]); heightTex = new THREE.DataTexture(hh, HN, HN, THREE.RGFormat, THREE.HalfFloatType); }
+  heightTex.magFilter = heightTex.minFilter = THREE.LinearFilter; heightTex.generateMipmaps = false; heightTex.needsUpdate = true; keep(heightTex);
+  const dataTex = (data, w, h, fmt, opts = {}) => {
+    const t = new THREE.DataTexture(data, w, h, fmt, THREE.UnsignedByteType);
+    t.magFilter = opts.nearest ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = opts.mip ? THREE.LinearMipmapLinearFilter : t.magFilter; t.generateMipmaps = !!opts.mip;
+    if (opts.aniso) t.anisotropy = maxAniso;
+    t.needsUpdate = true; return keep(t);
+  };
+  const nrmTex = dataTex(T.nrm, HN, HN, THREE.RGBAFormat, { mip: true, aniso: true });
+  const zoneTex = dataTex(T.zone, 225, 225, THREE.RGBAFormat);
+  const zone2Tex = dataTex(T.zone2, 225, 225, THREE.RGBAFormat);
+  const roadTex = dataTex(T.roadTex, 641, 641, THREE.RGBAFormat);
+  const roadDirTex = dataTex(T.roadDir, 641, 641, THREE.RGFormat);
+  const hashTex = dataTex(T.hashTab, 256, 1, THREE.RedFormat, { nearest: true });
+  const markTex = T.markTex ? dataTex(T.markTex, 641, 641, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const noiseTex = keep(makeNoiseTexture(T.seed)); noiseTex.anisotropy = maxAniso;
+  const fogData = new Uint8Array(NN * 2);
+  const fogTex = new THREE.DataTexture(fogData, NAV, NAV, THREE.RGFormat, THREE.UnsignedByteType);
+  fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter; fogTex.generateMipmaps = false; fogTex.needsUpdate = true; keep(fogTex);
+
+  // ---------------------------------------------------------------- shared uniforms
+  const sunDir = new THREE.Vector3().fromArray(env.sunDir).normalize();
+  const windDir = new THREE.Vector2(Math.cos(T.windAng), Math.sin(T.windAng));
+  const sand = env.weather === 'sand', rain = env.weather === 'rain';
+  const U = {
+    wHeightTex: { value: heightTex }, wFogTex: { value: fogTex }, wNoiseTex: { value: noiseTex },
+    wTimeV: { value: new THREE.Vector4(0, env.wet, 0, 1) },
+    wSunDir: { value: sunDir },
+    wHazeCol: { value: C3(env.haze) }, wHazeSunCol: { value: C3(env.hazeSun) },
+    wHazeP: { value: new THREE.Vector4(env.fogDensity, env.fogHeight, env.fogBase, env.fogMax) },
+    wCloudP: { value: new THREE.Vector4(0, 0, 1 / 210, env.cloud) },
+    wCloudQ: { value: new THREE.Vector4(1 - env.cloudCover, 0.13, env.shadowI, 0) },
+    wFowP: { value: new THREE.Vector4(0.56, 0.2, 0.62, 1) },
+    wFowTint: { value: env.time === 'night' ? new THREE.Color(0.8, 0.95, 1.3) : new THREE.Color(0.86, 0.95, 1.12) },
+    wVeilP: { value: new THREE.Vector4(sand ? 0.9 : 0, 1 / 170, 6, 0) },
+    wWindV: { value: new THREE.Vector4(windDir.x, windDir.y, sand ? 0.05 : rain ? 0.04 : 0.022, 0.012) },
+  };
+
+  // ---------------------------------------------------------------- scene + lights
+  const scene = new THREE.Scene(); scene.name = 'world';
+  scene.background = C3(env.haze);
+  scene.fog = new THREE.FogExp2(C3(env.haze).getHex(), env.fogDensity * 1.9);
+  scene.fog.color.setRGB(env.haze[0], env.haze[1], env.haze[2]);
+  const sun = new THREE.DirectionalLight(0xffffff, env.sunI); sun.color.setRGB(env.sun[0], env.sun[1], env.sun[2]); sun.name = 'sun';
+  sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.radius = quality === 'low' ? 1.6 : 2.2; sun.shadow.intensity = env.shadowI;
+  sun.position.copy(sunDir).multiplyScalar(260).add(new THREE.Vector3(120, 0, 120)); sun.target.position.set(120, 0, 120);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, env.hemiI); hemi.color.setRGB(env.hemiSky[0], env.hemiSky[1], env.hemiSky[2]); hemi.groundColor.setRGB(env.hemiGround[0], env.hemiGround[1], env.hemiGround[2]); hemi.name = 'sky-light';
+  scene.add(sun, sun.target, hemi);
+  const baseSunI = env.sunI, baseHemiI = env.hemiI;
+
+  // ---------------------------------------------------------------- sky + environment map
+  const groundCol = [look.dry[0] * 0.5, look.dry[1] * 0.5, look.dry[2] * 0.5];
+  const sky = createSky(renderer, U, env, groundCol); scene.add(sky.mesh);
+  let envMap = null;
+  try { envMap = sky.bakeEnv(); } catch (e) { console.warn('world: environment map bake failed', e); }
+
+  // ---------------------------------------------------------------- terrain
+  const TU = {
+    wNrmTex: { value: nrmTex }, wZoneTex: { value: zoneTex }, wZone2Tex: { value: zone2Tex }, wRoadTex: { value: roadTex }, wRoadDirTex: { value: roadDirTex }, wHashTex: { value: hashTex },
+    wPal: { value: [look.lush, look.dry, look.soil, look.sand, look.gravel, look.rock, look.rock2, look.track].map(C3) },
+    wCrops: { value: look.crops.map(C3) },
+    wFarmA: { value: new THREE.Vector4(T.parcel.ox, T.parcel.oz, T.parcel.cos, T.parcel.sin) },
+    wFarmB: { value: new THREE.Vector4(T.parcel.rowH, T.parcel.wMin, T.parcel.wMax, T.parcel.salt) },
+    wTerrP: { value: new THREE.Vector4(look.snow < 50 ? T.hills * look.snow + 2.5 : 1e4, look.strata, T.hills, T.sea ? 1 : 0) },
+    wTerrQ: { value: new THREE.Vector4(T.B.asphalt ? 1 : 0, tier.decorShadow ? 0.22 : 0.42, tier.bump, 0) },
+    wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
+    wSkyRef: { value: new THREE.Color() },
+    wMarkTex: { value: markTex },
+  };
+  // ground detail layers (GPU generated); the low tier runs the same blend on plain noise
+  let detail = null;
+  if (tier.detailTex > 0) { try { detail = keep(createDetailTextures(renderer, tier.detailTex, maxAniso)); } catch (e) { console.warn('world: detail textures unavailable', e); detail = null; } }
+  if (detail) { TU.wDetA = { value: detail.texA }; TU.wDetN = { value: detail.texN }; }
+  const terrainMat = keep(createTerrainMaterial(U, TU, !!detail));
+  const terrain = keep(buildTerrainMeshes(T, tier, terrainMat)); scene.add(terrain.group);
+
+  // ---------------------------------------------------------------- water
+  const WU = {
+    wWaterDeep: { value: C3(env.water.deep) }, wWaterShallow: { value: C3(env.water.shallow) }, wFoamCol: { value: C3(env.water.foam) },
+    wSunCol: { value: new THREE.Color() }, wSkyCol: { value: new THREE.Color() },
+    wSkyTop: { value: C3(env.skyTop) }, wSkyHor: { value: C3(env.skyHorizon) },
+    wWaterP: { value: new THREE.Vector4(rain ? 0.34 : 0.24, env.time === 'night' ? 260 : 520, 1, env.time === 'night' ? 0.8 : 1.4) },
+  };
+  const water = createWater(T, U, WU); if (water) { keep(water); scene.add(water.mesh); }
+
+  // ---------------------------------------------------------------- unit material + decor
+  const UU = {
+    wDustCol: { value: C3(look.track) },
+    wUnitP: { value: new THREE.Vector4(env.glow, tier.detail, 1, 0) },
+  };
+  const umats = keep(createUnitMaterials(U, UU, envMap, env.envI));
+  const unitMat = umats.make(); unitMat.name = 'unitMat';
+  const makeUnitMat = (opts) => umats.make(opts || {});
+  const decorMats = { decor: umats.make({}, 'decor'), rock: umats.make({}, 'rock'), depthWind: umats.makeDepth() };
+  const decor = keep(createDecor(T, tier, decorMats, look, MODELS.DECOR)); scene.add(decor.group);
+
+  // ---------------------------------------------------------------- post
+  const post = keep(createPost(renderer, tier, env));
+
+  // ---------------------------------------------------------------- fog of war (temporal smoothing + soft edges)
+  const fogTgt = new Float32Array(NN * 2), fogCur = new Float32Array(NN * 2), fogTmp = new Float32Array(NN * 2);
+  let fogInit = false, fogLive = false;
+  function setFog(arr) {
+    if (!arr || arr.length < NN) return;
+    // 3x3 binomial blur of the two masks (visible, explored)
+    for (let i = 0; i < NN; i++) { const v = arr[i]; fogTmp[i * 2] = v === 2 ? 1 : 0; fogTmp[i * 2 + 1] = v >= 1 ? 1 : 0; }
+    for (let z = 0; z < NAV; z++) {
+      const zm = z > 0 ? z - 1 : 0, zp = z < NAV - 1 ? z + 1 : z;
+      for (let x = 0; x < NAV; x++) {
+        const xm = x > 0 ? x - 1 : 0, xp = x < NAV - 1 ? x + 1 : x;
+        for (let k = 0; k < 2; k++) {
+          const a = fogTmp[(zm * NAV + xm) * 2 + k] + fogTmp[(zm * NAV + xp) * 2 + k] + fogTmp[(zp * NAV + xm) * 2 + k] + fogTmp[(zp * NAV + xp) * 2 + k];
+          const b = fogTmp[(zm * NAV + x) * 2 + k] + fogTmp[(zp * NAV + x) * 2 + k] + fogTmp[(z * NAV + xm) * 2 + k] + fogTmp[(z * NAV + xp) * 2 + k];
+          fogTgt[(z * NAV + x) * 2 + k] = (a + 2 * b + 4 * fogTmp[(z * NAV + x) * 2 + k]) / 16;
+        }
+      }
+    }
+    if (!fogInit) { fogCur.set(fogTgt); fogInit = true; pushFog(); }
+    fogLive = true;
+  }
+  function pushFog() { for (let i = 0; i < NN * 2; i++) fogData[i] = (fogCur[i] * 255 + 0.5) | 0; fogTex.needsUpdate = true; }
+  function stepFog(dt) {
+    if (!fogLive || dt <= 0) return;
+    const kv = 1 - Math.exp(-dt * 5.5), ke = 1 - Math.exp(-dt * 3.5); let moving = false;
+    for (let i = 0; i < NN * 2; i += 2) {
+      const dv = fogTgt[i] - fogCur[i], de = fogTgt[i + 1] - fogCur[i + 1];
+      if (dv > 0.004 || dv < -0.004) { fogCur[i] += dv * kv; moving = true; } else fogCur[i] = fogTgt[i];
+      if (de > 0.004 || de < -0.004) { fogCur[i + 1] += de * ke; moving = true; } else fogCur[i + 1] = fogTgt[i + 1];
+    }
+    pushFog(); fogLive = moving;
+  }
+  // until the game sends the first mask everything is shown as visible
+  fogCur.fill(1); pushFog();
+
+  // ---------------------------------------------------------------- minimap
+  let minimap = null;
+  if (typeof document !== 'undefined') {
+    minimap = document.createElement('canvas'); minimap.width = minimap.height = MAP;
+    const ctx = minimap.getContext('2d'); const img = ctx.createImageData(MAP, MAP); img.data.set(T.minimap); ctx.putImageData(img, 0, 0);
+  }
+
+  // ---------------------------------------------------------------- height queries
+  const H = T.H;
+  function heightAt(x, z) {
+    let fx = (x + EXT) * 2, fz = (z + EXT) * 2;
+    if (fx < 0) fx = 0; else if (fx > HN - 1.001) fx = HN - 1.001;
+    if (fz < 0) fz = 0; else if (fz > HN - 1.001) fz = HN - 1.001;
+    const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, i = iz * HN + ix;
+    const a = H[i], b = H[i + 1], c = H[i + HN], d = H[i + HN + 1];
+    return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+  }
+  function normalAt(x, z, target) {
+    const e = 0.5, gx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), gz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+    const il = 1 / Math.sqrt(gx * gx + gz * gz + 1);
+    return (target || new THREE.Vector3()).set(-gx * il, il, -gz * il);
+  }
+
+  // ---------------------------------------------------------------- decor clearing (new buildings)
+  function clearDecor(x, z, r) {
+    if (!(r > 0)) return 0;
+    return decor.clear(x, z, r, Math.max(0, r - 2), (bx, bz) => {
+      const c = Math.min(NAV - 1, Math.max(0, bz / CELL | 0)) * NAV + Math.min(NAV - 1, Math.max(0, bx / CELL | 0));
+      if (T.blockedByDecor[c] && T.terrainLand[c]) { T.blockedByDecor[c] = 0; T.land[c] = 1; }
+    });
+  }
+
+  // ---------------------------------------------------------------- per-frame: light rig following the view
+  const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), lightX = new THREE.Vector3(), lightY = new THREE.Vector3(), ctr = new THREE.Vector3();
+  const NDC = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const hits = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  // light-space basis (fixed: the sun does not move during a mission)
+  lightX.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); lightY.crossVectors(sunDir, lightX).normalize();
+  const sinEl = Math.max(0.05, sunDir.y), cosEl = Math.sqrt(Math.max(0, 1 - sunDir.y * sunDir.y));
+  let shadowR = 0;
+  function fitShadow(camera, focus) {
+    const gy = focus ? focus.y : 0;
+    camera.updateMatrixWorld();
+    let n = 0; ctr.set(0, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      v0.set(NDC[i][0], NDC[i][1], 0.5).unproject(camera).sub(camera.position).normalize();
+      let t = v0.y < -1e-3 ? (gy - camera.position.y) / v0.y : 1e9;
+      const cap = 190; if (t > cap || t < 0) t = cap;
+      hits[i].copy(camera.position).addScaledVector(v0, t); ctr.add(hits[i]); n++;
+    }
+    ctr.multiplyScalar(1 / n);
+    let R = 8; for (let i = 0; i < 4; i++) { v1.copy(hits[i]).sub(ctr); v1.y = 0; R = Math.max(R, v1.length()); }
+    R = Math.min(170, R + 5);
+    R = Math.pow(2, Math.ceil(Math.log2(R) * 4) / 4);                  // quantised: resolution only changes in steps while zooming
+    // height range of the ground in view
+    let lo = 1e9, hi = -1e9;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const h = heightAt(ctr.x + i * R * 0.5, ctr.z + j * R * 0.5); if (h < lo) lo = h; if (h > hi) hi = h; }
+    lo = Math.min(lo, gy) - 1; hi = Math.max(hi, gy) + 14;
+    const halfW = R, halfH = R * sinEl + (hi - lo) * 0.5 * cosEl + 2;
+    ctr.y = (lo + hi) * 0.5;
+    const S = tier.shadow, tx = 2 * halfW / S, ty = 2 * halfH / S;
+    const cx = Math.round(ctr.dot(lightX) / tx) * tx, cy = Math.round(ctr.dot(lightY) / ty) * ty, cz = ctr.dot(sunDir);
+    v2.set(0, 0, 0).addScaledVector(lightX, cx).addScaledVector(lightY, cy).addScaledVector(sunDir, cz);
+    sun.target.position.copy(v2); sun.position.copy(v2).addScaledVector(sunDir, 300);
+    sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+    const cam = sun.shadow.camera;
+    if (cam.right !== halfW || cam.top !== halfH) { cam.left = -halfW; cam.right = halfW; cam.top = halfH; cam.bottom = -halfH; cam.near = 1; cam.far = 620; cam.updateProjectionMatrix(); }
+    const texel = Math.max(tx, ty);
+    sun.shadow.normalBias = texel * 1.4; sun.shadow.bias = -texel * 0.9 / 619;
+    shadowR = R;
+  }
+
+  // ---------------------------------------------------------------- weather: lightning in rain
+  let flash = 0, nextStrike = rain ? 6 + (T.seed & 7) : 1e9, strikeT = -1, strikeSeed = T.seed >>> 0;
+  const srnd = () => { strikeSeed = (strikeSeed * 1664525 + 1013904223) >>> 0; return strikeSeed / 4294967296; };
+  function stepWeather(dt, time) {
+    if (!rain) return;
+    nextStrike -= dt;
+    if (nextStrike <= 0) { nextStrike = 7 + srnd() * 16; strikeT = 0; if (api.onLightning) api.onLightning(0.6 + srnd() * 0.4); }
+    if (strikeT >= 0) {
+      strikeT += dt;
+      const e = (t0, w) => Math.max(0, 1 - Math.abs(strikeT - t0) / w);
+      flash = Math.max(e(0.04, 0.05), 0.7 * e(0.16, 0.06), 0.9 * e(0.27, 0.12));
+      if (strikeT > 0.6) { strikeT = -1; flash = 0; }
+    }
+    hemi.intensity = baseHemiI * (1 + flash * 5.5); sun.intensity = baseSunI * (1 + flash * 1.5);
+    U.wTimeV.value.z = flash;
+  }
+
+  // ---------------------------------------------------------------- frame
+  let lastTime = 0;
+  function update(dt, camera, focus, time) {
+    dt = dt > 0 ? Math.min(dt, 0.1) : 0;
+    const t = Number.isFinite(time) ? time : lastTime + dt; lastTime = t;
+    U.wTimeV.value.x = t;
+    U.wCloudP.value.x = t * 0.0042 * windDir.x; U.wCloudP.value.y = t * 0.0042 * windDir.y;
+    stepFog(dt); stepWeather(dt, t);
+    WU.wSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); WU.wSkyCol.value.copy(hemi.color).multiplyScalar(hemi.intensity);
+    TU.wSkyRef.value.copy(WU.wSkyCol.value);
+    if (camera) fitShadow(camera, focus);
+  }
+  function render(camera) {
+    sky.uniforms.wSkyP.value.w = lastTime;
+    post.render(scene, camera, lastTime, flash);
+  }
+  function resize() { post.resize(); }
+
+  let dead = false;
+  function dispose() {
+    if (dead) return; dead = true;
+    scene.remove(terrain.group, decor.group, sky.mesh); if (water) scene.remove(water.mesh);
+    for (const d of disposables) d.dispose();
+    sky.dispose(); if (sun.shadow.map) sun.shadow.map.dispose(); sun.dispose(); hemi.dispose();
+    renderer.shadowMap.enabled = saved.shadow; renderer.shadowMap.type = saved.shadowType; renderer.shadowMap.autoUpdate = saved.shadowAuto;
+    renderer.setRenderTarget(null);
+  }
+
+  const api = {
+    scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
+    unitMat, makeUnitMat, setFog, minimap, update, render, resize, clearDecor, dispose,
+    onLightning: null, get flash() { return flash; },
+    env, quality: TIERS[quality] ? quality : 'high',
+    stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, walkFrac: T.stats.walkFrac },
+    _debug: { T, U, TU, UU, post, tier, terrain, decor, sky, get shadowR() { return shadowR; } },
+  };
+  api.stats.totalMs = now() - t0;
+  return api;
+}

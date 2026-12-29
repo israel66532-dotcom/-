@@ -61,13 +61,16 @@ void main() {
     float flick = 0.9 + 0.1 * sin(uTime * 211.0 + seed * 40.0) * sin(uTime * 77.0 + seed * 11.0);
     float sc = max(0.035, px * 0.75);                        // needle core, never thinner than ~1.5 px
     float core = exp(-x * x / (sc * sc)) * (0.035 / sc);
-    float si = max(0.14, px * 2.0);
+    float si = max(0.2, px * 2.8);
     float inner = exp(-x * x / (si * si)) * (0.75 + 0.5 * n2);
-    float halo = exp(-abs(x) * 2.6) * (0.45 + 1.1 * n1);
+    float halo = exp(-abs(x) * 5.5) * (0.35 + 1.3 * n1);
     float edge = 1.0 - smoothstep(0.75, 1.0, abs(x) / max(0.55, px * 3.0));
     float ends = smoothstep(0.0, 0.5, y) * smoothstep(0.0, 0.35, len - y);
-    vec3 hot = vec3(1.0, 0.98, 0.95);
-    rgb = hot * (core * 26.0) + mix(hot, vCol.rgb, 0.55) * (inner * 5.5) + vCol.rgb * (halo * 0.85);
+    // white needle, saturated sheath, faint breathing halo.  The sheath stays near 1.0 and uses a deepened tint:
+    // anything brighter is bleached to white by the tone mapper and the beam would lose its colour
+    vec3 tint = vCol.rgb * sqrt(vCol.rgb); tint /= max(max(tint.r, tint.g), max(tint.b, 1e-3));
+    vec3 hot = mix(tint, vec3(1.0), 0.8);
+    rgb = hot * (core * 4.5) + tint * (inner * 1.5 + halo * 0.4);
     rgb *= power * flick * edge * (0.25 + 0.75 * ends);
   } else {
     vec2 u = vUv.xy; float r2 = dot(u, u);
@@ -89,7 +92,7 @@ void main() {
     float flick = 0.8 + 0.2 * sin(uTime * 143.0 + seed * 20.0) * sin(uTime * 61.0 + seed * 7.0);
     vec3 hot = vec3(1.0, 0.97, 0.92);
     vec3 molten = mix(vec3(1.0, 0.5, 0.14), vec3(1.0, 0.78, 0.42), smoothstep(0.0, 0.6, ton));   // the target starts to glow
-    rgb = hot * (core * 30.0 + star * 5.0) + mix(vCol.rgb, hot, 0.3) * (glow * 3.4 + spikes * 3.0) + molten * (glow * 2.4 * smoothstep(0.05, 0.5, ton));
+    rgb = hot * (core * 12.0 + star * 3.4) + mix(vCol.rgb, hot, 0.15) * (glow * 0.75 + spikes * 2.3) + molten * (glow * 0.95 * smoothstep(0.05, 0.5, ton));
     rgb *= power * flick;
   }
   rgb *= uGain;
@@ -101,7 +104,7 @@ void main() {
 
 export class Beams {
   constructor(tier, common, renderOrder, maxBeams) {
-    const n = this.max = maxBeams * 2;
+    const n = this.max = maxBeams * 3;
     this.array = new Float32Array(n * STRIDE);
     const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
     ib.setUsage(THREE.DynamicDrawUsage);

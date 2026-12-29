@@ -99,8 +99,8 @@ void main() {
     float hot = smoothstep(0.55, 1.0, alongF) * core;
     rgb = (vCol.rgb * core + vec3(1.0, 0.96, 0.9) * hot * hot * dot(vCol.rgb, vec3(0.33)) * 1.5) * tail;
   } else if (kind < 2.5) {
-    // steady dot / glow
-    rgb = vCol.rgb * (core * f * 0.6 + exp(-r2 * 12.0) * f);
+    // engine glow: a small hot point in a soft halo (a plain bright disc reads as a ball from the game camera)
+    rgb = vCol.rgb * (exp(-r2 * 26.0) * f * 1.15 + core * f * 0.28);
   } else {
     // burning fragment: flickers, stays hot longer
     float fl = 0.7 + 0.3 * sin(t * 90.0 + vS.z * 40.0) * sin(t * 37.0 + vS.z * 17.0);
@@ -122,9 +122,9 @@ export class Streaks {
     const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.array, STRIDE, 1);
     ib.setUsage(THREE.DynamicDrawUsage);
     this.ring = new RingUpload(ib, STRIDE, imm, tier.streak);
-    this.immUsed = 0; this.immPrev = 0;
+    this.immUsed = 0; this.immPrev = 0; this.immDirty = 0;
     this.immRange = { start: 0, count: 0 };
-    ib.onUpload(() => this.ring.uploaded());
+    ib.onUpload(() => { this.ring.uploaded(); this.immDirty = 0; });
 
     const geo = this.geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -168,10 +168,13 @@ export class Streaks {
 
   flush() {
     const A = this.array;
+    this.ib.updateRanges.length = 0;     // see Particles.flush
     let any = this.ring.flush();
     const used = this.immUsed, top = used > this.immPrev ? used : this.immPrev;
     for (let i = used; i < this.immPrev; i++) { A[i * STRIDE + 3] = -1e6; A[i * STRIDE + 7] = 1; }   // retire last frame's leftovers
-    if (top > 0) { this.immRange.start = 0; this.immRange.count = top * STRIDE; this.ib.updateRanges.push(this.immRange); any = true; }
+    // everything touched since the last upload that actually reached the GPU (several updates may pass between renders)
+    if (top > this.immDirty) this.immDirty = top;
+    if (this.immDirty > 0) { this.immRange.start = 0; this.immRange.count = this.immDirty * STRIDE; this.ib.updateRanges.push(this.immRange); any = true; }
     this.immPrev = used; this.immUsed = 0;
     if (any) this.ib.needsUpdate = true;
     this.uRingC.value = this.ring.cursor;
