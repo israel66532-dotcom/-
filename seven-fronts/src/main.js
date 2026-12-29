@@ -63,7 +63,7 @@ const CURS = { n: `${CUR('#f1ead2', 'M5 4l19 9-8 3-3 8z')} 5 4,default`, atk: `$
 
 class Game {
   constructor(m, diff) {
-    this.audio = audio; this.cfg = cfg; this.world = createWorld(renderer, m, cfg.q); this.fx = createFx(this.world.scene, this.world, cfg.q); this.cam = new THREE.PerspectiveCamera(38, W / H, 1, 700);
+    this.audio = audio; this.cfg = cfg; this.world = createWorld(renderer, m, cfg.q); this.fx = createFx(this.world.scene, this.world, cfg.q); this.cam = new THREE.PerspectiveCamera(38, W / H, 1, Math.max(700, (m.size || 240) * 1.7));
     this.view = null; this.sel = []; this.groups = {}; this.mode = null; this.speed = 1; this.paused = false; this.pings = []; this.keys = {}; this.mouse = { x: W / 2, y: H / 2, in: true }; this.drag = null; this.hover = null; this.tut = ''; this.tt = 0; this.t = 0;
     this.S = m.size || 240; this.big = this.S / 240;   // map size in world units, and how many times larger than a classic theatre
     this.f = new THREE.Vector3(m.player[0], 0, m.player[1]); this.goal = { x: m.player[0], z: m.player[1], d: 62, yaw: 0 }; this.c = { ...this.goal, d: 95 };

@@ -3,7 +3,7 @@
 const path = require('node:path'), fs = require('node:fs');
 const { chromium } = require('playwright');
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '../dist'));
-const ids = (process.argv[3] || 'gaza,leb,syr,irq,yem,home,irn').split(',');
+const ids = (process.argv[3] || 'gaza,leb,syr,irq,yem,home,irn,isr').split(',');
 const q = process.argv[4] || 'low';
 const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
 

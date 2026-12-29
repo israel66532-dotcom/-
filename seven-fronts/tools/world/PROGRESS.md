@@ -285,3 +285,10 @@ Battlefields must feel lived-in, commercial-RTS level; ORIGINAL designs only (no
 - 720 layout loads with globalThis.__isrBig = 1 (BIG=1 for tgen/shade; gshotB.cjs in game; big.cjs = checks of lots, streets, areas, ports, lanes).
 - cityPlan streets are paved first, roads run into them; lots = 'house' sites with rot; city ground = fitted plane; mission.areas = level gravel yards with fence, gates, floodlights.
 - Roads now go round piles and houses in all theatres (fix for the pile/hut on the road in leb).
+
+## SESSION 10 STATE
+- 720 is the default (no __isrBig). src/world-streets.js (new): trimStreets, fillBlocks (parks/car parks/gardens), paintStreets -> one canvas map of all cities, read in tintGround (world.js). Street texels are taken out of roadTex (type 0).
+- Bases are road ends (inArea/endN in the generator), nothing civil within 6 u of a base (CIVIL set in emit).
+- Browser runs only through ../slot.sh (shootq.sh does it). FAR=2500 in gshotB lifts the camera far plane for the overview.
+- Open: smoke all, GPU memory/low cost, overview picture, airfields/borders at 720, final report.
+- DONE in session 10: border fences on a graded strip (gradeFence), snow on Hermon from the region map (world-ground.js), salt lake radius by map size, all eight smoke ok on gameD, econ test ok before the snow change. Final report sent. Open: see the report's defects.
