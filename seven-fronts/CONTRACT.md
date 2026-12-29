@@ -75,3 +75,24 @@ Assets must work from file:// (Electron) with no network: WebGL refuses file:// 
 ## Scanned / authored vehicle models (CC Attribution)
 Vehicles, aircraft, drones and soldiers come from downloaded CC BY models where a good, clean one exists; src/models.js stays as fallback. Buildings and props also come from libraries (CC BY / CC0): the buildings agent owns src/models*.js (except models-ext*), src/models-bext*.js and assets/buildings/. The vehicle-asset agent owns src/view.js, src/models-ext*.js and assets/models/.
 Every used model is credited (title, author, source URL, licence, "modified") in `public/CREDITS.txt` and in the in-game credits screen. Anything that looks extracted from a commercial game, or a re-upload of someone else's work, is not used.
+
+## Civil economy, news and civil life (binding for the three agents and for me)
+Idea: the home front carries the front line. The country works, trades and ships; every siren, every hit on a city and every blocked sea lane costs money.
+Ownership: economy agent = src/econ.js, src/sim.js, src/data.js, src/israel.js, test/. News agent = src/news.js, src/news.css, src/ui.js, src/style.css, src/main.js.
+Civil life agent = src/life.js, src/models-bext-econ.js, civil files in assets/models/ and assets/life/.
+
+Sites: `mission.econ = [{ k, n, x, z }]`, k is a BLDS key with `econ: true` (team 0, not commandable, not sellable, can be hit and rebuilt):
+cport (port), crig (gas rig, in the sea), cpower (coastal power station), cdesal (desalination), chitech, cindustry, cfarm, cmarket, cminerals (Dead Sea works), cairport.
+Sea lanes: `mission.lanes = [{ to: siteIndex, pts: [[x, z], ...] }]`, from the map edge to a port, water all the way.
+Trade ships are ordinary ents (team 0, kind 'ship', `def.trade: true`, never controllable): keys tcontainer, tcargo, ttanker, tfishing, tferry.
+
+`sim.econ` (plain data, read by news.js, ui.js, life.js; only the sim writes it):
+  { perMin, sectors: [{ k, n, perMin, full, state }], sites: [{ e, k, n, share, state }], work, sheltered, hour, ledger: [{ t, n, amt }] }
+  state: 'open' | 'shelter' | 'hit' | 'closed' | 'blocked'; share 0..1; work = share of people at work 0..1; hour 0..24 (one game day lasts about 6 minutes, light does not change).
+`sim.alerts = [{ id, area, x, z, eta, until }]`: one per city or region under fire now; eta = seconds to impact.
+Events through sim.on: ('alert', a), ('allclear', a), ('trade', ship, amount), ('site', site, state), ('news', { kind, title, text, x, z, prio }).
+kinds: alert, war, econ, sea, home, sport-like colour items; prio 3 = breaking. The sim emits facts, news.js writes the wording.
+
+news.js: `createNews(root, game)` -> { event(name, ...args), update(dt), dispose() }.
+life.js: `createLife(scene, world, sim, quality)` -> { update(dt, cam), dispose() }: commuters, buses, trucks, farm machines, small craft; instanced, never blocks units or picks clicks.
+Everything must also work in missions without `econ` (older theatres): then sim.econ is null and nothing of this shows, except alerts and news.
