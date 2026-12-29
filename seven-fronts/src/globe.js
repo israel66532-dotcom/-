@@ -128,7 +128,11 @@ function geo() {
   const coast = mesh(world, world.objects.land);
   const borders = mesh(world, world.objects.countries, (a, b) => a !== b);
   const il = feature(world, world.objects.countries).features.find((f) => f.id === '376' || (f.properties && f.properties.name === 'Israel'));
-  return (GEO = { land, coast, borders, il });
+  // the highlight marks the playable Land of Israel theatre, which includes Judea and Samaria
+  const polys = (f) => (f ? (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) : []);
+  const js = polys(feature(world, world.objects.countries).features.find((f) => f.id === '275')).filter((p) => p[0][0][0] > 34.8);
+  const area = il && { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [...polys(il), ...js] } };
+  return (GEO = { land, coast, borders, il: area });
 }
 
 // R = land, G = blurred land (distance-to-coast cue). Canvas fills only, no pixel loops.
