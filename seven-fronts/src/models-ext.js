@@ -53,7 +53,7 @@ export function extModel(key) {
   models.set(key, m); return m;
 }
 
-function pixel(c, srgb) { const t = new THREE.DataTexture(new Uint8Array([c[0], c[1], c[2], 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
+function pixel(c, srgb) { const t = new THREE.DataTexture(new Uint8Array([c[0], c[1], c[2], c[3] ?? 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 async function bitmap(bytes, size) {
   const blob = new Blob([bytes], { type: 'image/webp' }), opt = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
   if (size) { opt.resizeWidth = size; opt.resizeHeight = size; opt.resizeQuality = 'high'; }
@@ -68,7 +68,7 @@ export async function decodeTextures(key, size, aniso) {
   const f = fileOf(key); if (!f) return null;
   const S = Math.min(size || 4096, f.header.tex && f.header.tex.size || 1024), a = textureBytes(f, 'a'), n = textureBytes(f, 'n'), o = textureBytes(f, 'o');
   if (!a) return null;
-  const [ba, bn, bo] = await Promise.all([bitmap(a, S), n ? bitmap(n, S) : null, o ? bitmap(o, S) : null]);
+  const [ba, bn, bo] = await Promise.all([bitmap(a, S), n ? bitmap(n, S).catch(() => null) : null, o ? bitmap(o, S).catch(() => null) : null]);   // relief and gloss may be missing, the colours not
   return { map: texture(ba, true, aniso), normalMap: bn ? texture(bn, false, aniso) : null, ormMap: bo ? texture(bo, false, aniso) : null };
 }
 
@@ -77,32 +77,43 @@ const TEX_SIZE = { low: 256, med: 512, high: 1024, ultra: 1024 };
  *  the model's mean colour stands in, so nothing flashes white. */
 export function loadExtModels(renderer, quality, ctx) {
   const size = TEX_SIZE[quality] || 1024, aniso = ctx && ctx.aniso || 4, entries = new Map(), wait = []; let dead = false, busy = 0;
-  // three models at a time, in the order they were asked for: the pictures arrive over several frames instead of all in one
-  const next = () => { while (busy < 3 && wait.length) { busy++; wait.shift()().finally(() => { busy--; next(); }); } };
+  // a few models at a time, in the order they were asked for: the pictures arrive over several frames instead of all in one. A decoder that
+  // does not answer gives its place free after a while (its picture is still taken when it comes)
+  const next = () => { while (busy < 6 && wait.length) { let held = true; const free = () => { if (held) { held = false; busy--; next(); } }; busy++; setTimeout(free, 8000); wait.shift().run().finally(free); } };
   const flatN = pixel([128, 128, 255], false), flatO = pixel([255, 215, 0], false);
-  function textures(key) {
-    let e = entries.get(key); if (e) return e;
+  function textures(key, ahead = false) {
+    let e = entries.get(key); if (e) { const i = ahead ? -1 : wait.findIndex(w => w.key === key); if (i > 0) wait.unshift(wait.splice(i, 1)[0]); return e; }   // shown now: before what is only prepared
     const f = fileOf(key); if (!f) return null;
     const mats = new Set(), avg = f.header.avg || [128, 128, 128];
-    e = { map: pixel(avg, true), normalMap: flatN, ormMap: flatO, ready: false, failed: false,
+    // alpha 120: the stand-in is painted as well (see sidePaint), a unit is never seen without the colour of its side
+    e = { map: pixel(f.header.side ? [avg[0], avg[1], avg[2], 120] : avg, true), normalMap: flatN, ormMap: flatO, ready: false, failed: false,
       bind(m) { mats.add(m); apply(m); }, unbind(m) { mats.delete(m); } };
     const apply = m => { m.map = e.map; m.normalMap = e.normalMap; m.aoMap = m.roughnessMap = m.metalnessMap = e.ormMap; };
     entries.set(key, e);
     // small things and soldiers carry 512 pictures; the low tier halves everything once more
-    e.done = new Promise(ok => { wait.push(() => dead ? Promise.resolve(ok()) : decodeTextures(key, Math.min(size, quality === 'low' ? 256 : 4096), aniso).then(t => {
+    const take = t => {
       if (!t) { e.failed = true; return; }
       if (dead) { t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose(); return; }
-      const old = e.map; e.map = t.map; if (t.normalMap) e.normalMap = t.normalMap; if (t.ormMap) e.ormMap = t.ormMap; e.ready = true; e.own = t;
+      const old = e.map; e.map = t.map; if (t.normalMap) e.normalMap = t.normalMap; if (t.ormMap) e.ormMap = t.ormMap; e.ready = true; e.failed = false; e.own = t;
       try { renderer.initTexture(e.map); if (t.normalMap) renderer.initTexture(t.normalMap); if (t.ormMap) renderer.initTexture(t.ormMap); } catch (err) { /* uploaded on first draw instead */ }
       for (const m of mats) apply(m);
       old.dispose();
-    }).catch(err => { e.failed = true; console.warn('models-ext: pictures of ' + key + ' failed to decode', err); }).finally(ok)); }); next();
+    };
+    let tries = 0; const S = Math.min(size, quality === 'low' ? 256 : 4096);
+    e.done = new Promise(ok => {
+      const run = () => dead ? Promise.resolve(ok()) : decodeTextures(key, S, aniso).then(t => { take(t); ok(); }).catch(err => {
+        if (dead) return ok(); e.failed = true; if (++tries === 5) console.warn('models-ext: pictures of ' + key + ' do not decode, trying on', err);
+        setTimeout(() => { wait.push({ key, run }); next(); }, Math.min(10000, 300 * 2 ** tries));   // short of memory, most likely: again a little later
+      });
+      wait.push({ key, run }); next(); });
     return e;
   }
   return {
     quality, size, textures,
     /** start decoding ahead of time (the units a mission will show) */
-    prewarm(keys) { for (const k of keys) if (fileOf(k)) textures(k); },
+    prewarm(keys) { for (const k of keys) if (fileOf(k)) textures(k, true); },
+    /** pictures asked for, there, failed */
+    state() { const a = [...entries]; return { all: a.length, ready: a.filter(x => x[1].ready).length, missing: a.filter(x => !x[1].ready).map(x => x[0]) }; },
     /** resolves when every picture asked for so far is there, or after ms milliseconds */
     ready(ms = 2000) { return Promise.race([Promise.all([...entries.values()].map(e => e.done)), new Promise(ok => setTimeout(ok, ms))]); },
     dispose() { dead = true; for (const e of entries.values()) { e.map.dispose(); if (e.own) { if (e.own.normalMap) e.own.normalMap.dispose(); if (e.own.ormMap) e.own.ormMap.dispose(); } } entries.clear(); flatN.dispose(); flatO.dispose(); },
