@@ -111,7 +111,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   let near = [], full = new Set();   // full: road sides with a queue at their beginning
  
   function drive(dt) {
-    const h = hour(); let want = Math.round(total * (econ ? 0.14 + 0.5 * bump(h, 5.5, 8, 18, 22) + 0.36 * Math.max(bump(h, 6, 7, 8.5, 10), bump(h, 15.5, 16.5, 18, 19.5)) : 0.6) * Math.min(1, near.sum / 420 + 0.1)); want = Math.min(want, near.sum / 10 | 0); let n = 0; C.want = want;
+    const h = hour(); let want = Math.round(total * (econ ? 0.14 + 0.5 * bump(h, 5.5, 8, 18, 22) + 0.36 * Math.max(bump(h, 6, 7, 8.5, 10), bump(h, 15.5, 16.5, 18, 19.5)) : 0.6) * Math.min(1, near.sum / 420 + 0.1)); want = Math.min(want, near.sum / 13 | 0); let n = 0; C.want = want;
     while (cars.length < want) cars.push({ on: false, h: 0, x: 0, z: 0 });
     const by = new Map(); for (const c of cars) if (c.on) { const k = c.e.i * 2 + (c.f ? 1 : 0); let l = by.get(k); if (!l) by.set(k, l = []); l.push(c); } full.clear(); for (const [k, l] of by) { l.sort((a, b) => a.s - b.s); if (l[0].s < 4 && l[0].v < 1.5 || l.length * 6.5 > l[0].e.len) full.add(k); }
     for (const c of cars) {

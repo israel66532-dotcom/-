@@ -288,6 +288,9 @@ const FRAG_COLOR = /* glsl */`
 	alb = mix( alb, wDustCol * ( 0.8 + 0.4 * gA ), dust * 0.62 ); rough = mix( rough, 0.92, dust * 0.7 ); metal *= 1.0 - dust * 0.8;
 	// rain: darker, glossier on top
 	alb *= 1.0 - 0.22 * wTimeV.y * ( 1.0 - metal ); rough = mix( rough, rough * 0.45, wTimeV.y * ( 0.35 + 0.65 * max( onr.y, 0.0 ) ) );
+#ifdef W_GRASS
+	rough = 1.0;
+#endif
 	diffuseColor.rgb = alb;
 	wRoughS = clamp( rough, 0.045, 1.0 ); wMetalS = clamp( metal, 0.0, 1.0 ); wBumpHt = bumpH * amt;
 `;

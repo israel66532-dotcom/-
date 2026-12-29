@@ -22,3 +22,7 @@ Work dir: scratchpad/life (tools/ = copy of ext/tools). Repo files owned: src/li
 - src/life.js written (first version), testing
 - life.js runs in the real game (isr, high): dev/a_tlv.png, a_tlvw.png good; checking port, farm, alert, near view; then old theatres + smoke
 - sites deployed in repo by buildings agent 11:07; data.js still has model: stand-ins (economy agent must drop them; dev/build.cjs OWN=1 strips them for tests). Softer awnings/roof tints in staging copy, tell buildings agent after game check
+- RULE: every browser run through scratchpad/slot.sh (dev/retry.sh does it); one page at a time, close right after. Economy agent removed model: stand-ins from data.js
+- life.js: yards cut out of the road graph, only visible enemies count as danger, market round; next: e run (ships, market, farm), then long probe, old theatres, smoke
+- coordinator defect: traffic out of base yards / closed roads / give way to tanks: implemented in life.js (closeRoads, e.cut, push out of units); probe.cjs measures it (inBase, unitTouch)
+- life.js final, smoke ok; report next

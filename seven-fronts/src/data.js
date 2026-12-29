@@ -244,8 +244,8 @@ export const MISSIONS = [
 ];
 
 export const DIFF = {
-  easy: { n: 'קל', dmg: .7, inc: .65, wave: 1.35, money: 1.5 },
+  easy: { n: 'קל', dmg: .7, inc: .65, wave: 1.35, money: 1.5, bar: .7 },
   normal: { n: 'רגיל', dmg: 1, inc: 1, wave: 1, money: 1 },
-  hard: { n: 'קשה', dmg: 1.1, inc: 1.12, wave: .92, money: .95 },
+  hard: { n: 'קשה', dmg: 1.1, inc: 1.12, wave: .92, money: .95, salvo: 2, bar: 1.35 },   // a theatre can set its own values: mission.lv.hard
 };
 export const FROM = { irq: 'שיגור מעיראק', yem: 'שיגור מתימן', irn: 'שיגור מאיראן' };
