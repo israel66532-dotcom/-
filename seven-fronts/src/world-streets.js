@@ -2,7 +2,12 @@
 // a picture per city that the ground material reads: kerbs, pavements, lane markings, crossings, parking bays, lawns. The materials themselves are
 // the scanned ones of the ground; this file only says where each of them lies. trimStreets and fillBlocks are pure (generator), paintStreets needs a canvas.
 import { BLDS } from './data.js';
-export const TILE = 124;                                 // side of the square a city's picture covers, in units
+// the square that every city's picture covers: its middle goes to city.cx, city.cz; returns the side, one size for all
+export function frameCities(cities) {
+  let side = 60;
+  for (const c of cities) { let a = 1e9, b = 1e9, e = -1e9, d = -1e9; const add = (x, z, r) => { a = Math.min(a, x - r); e = Math.max(e, x + r); b = Math.min(b, z - r); d = Math.max(d, z + r); }; for (const s of c.streets) for (let i = 0; i < s.pts.length; i += 2) add(s.pts[i], s.pts[i + 1], 8); for (const l of c.plan.lots) add(l.x, l.z, 11); for (const f of c.fill) add(f.x, f.z, 9); c.cx = (a + e) / 2; c.cz = (b + d) / 2; side = Math.max(side, e - a, d - b); }
+  return Math.ceil(side * 1.012);
+}
 // half width of the carriageway and of the whole street with its pavements, for a street w wide
 export const halfRoad = (w) => w >= 8 ? 2.95 : 2.1, halfStreet = (w) => w / 2 + 0.6;
 
@@ -52,11 +57,11 @@ export const local = (f, u, v) => { const c = Math.cos(f.rot), n = Math.sin(f.ro
 
 // the street map: red = asphalt, blue = pavement slabs (full blue = kerb), red + green = paint, green alone = lawn. One tile per city, three by three.
 export function paintStreets(T, res) {
-  const cities = T.cities, n = Math.ceil(Math.sqrt(cities.length)), cv = document.createElement('canvas'); cv.width = cv.height = n * res;
+  const cities = T.cities, TILE = frameCities(cities), n = Math.ceil(Math.sqrt(cities.length)), cv = document.createElement('canvas'); cv.width = cv.height = n * res;
   const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
   cities.forEach((ct, ci) => {
     const pl = ct.plan, S = ct.streets; g.save(); g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
-    g.translate(ci % n * res + res / 2, (ci / n | 0) * res + res / 2); g.scale(k, k); g.translate(-pl.x, -pl.z); g.lineJoin = 'round';
+    g.translate(ci % n * res + res / 2, (ci / n | 0) * res + res / 2); g.scale(k, k); g.translate(-ct.cx, -ct.cz); g.lineJoin = 'round';
     const line = (pts, w, col, cap = 'butt') => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = cap; g.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? g.lineTo(pts[i], pts[i + 1]) : g.moveTo(pts[0], pts[1]); g.stroke(); };
     const box = (f, u0, v0, u1, v1, col) => { g.fillStyle = col; g.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = local(f, u, v); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.fill(); };
     // a street reaches the far side of the one it ends at; an open end stops square, closed off by the pavement
@@ -88,5 +93,5 @@ export function paintStreets(T, res) {
     for (const f of ct.fill) if (f.t === 'cars') { g.strokeStyle = PAINT; g.lineWidth = 0.12; g.lineCap = 'butt'; for (let u = -f.w / 2 + 0.7; u <= f.w / 2 - 0.6; u += 1.45) { const a = local(f, u, -f.d / 2 + 0.35), b = local(f, u, -f.d / 2 + 2.9); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } }
     g.restore();
   });
-  return { canvas: cv, side: n };
+  return { canvas: cv, side: n, tile: TILE };
 }

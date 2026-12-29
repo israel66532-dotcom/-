@@ -15,6 +15,7 @@ import { EBLD } from './models-ebld.js';
 import { EBLD2 } from './models-ebld2.js';
 import { buildExt, buildProp, buildCity, PROP_KEYS, bextReady, bextTextured } from './models-bext.js';
 import './models-bext-il.js';
+import './models-bext-il2.js';
 import { ECON } from './models-bext-econ.js';
 import './models-bext-civ.js';
 

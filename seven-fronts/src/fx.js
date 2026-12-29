@@ -338,7 +338,7 @@ export function createFx(scene, world, quality) {
       const a = rnd() * TAU, sp = (0.8 + 1.6 * rnd()) * q;
       parts.spawn(P_MIST, x, y + s * 0.25, z, Math.cos(a) * sp, 0.8 + rnd() * 1.2, Math.sin(a) * sp, 0.05 + rnd() * 0.1, 1.3 + rnd() * 1.2, s * 0.3, s * (0.9 + rnd() * 0.6), 2.2, 0.25, 0.82, 0.88, 0.93, 0.13, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5));
     }
-    decals.spawn(D_FOAM, false, x, z, s * 0.35, s * 2.1, 0, 2.2 + rnd() * 0.5, rnd() * TAU, 0.9, 0.94, 0.97, 0.6, waterY + 0.02, 1, 0);
+    decals.spawn(D_FOAM, false, x, z, s * 0.35, s * 2.1, 0, 2.2 + rnd() * 0.5, rnd() * TAU, 0.9, 0.94, 0.97, lib ? 0.36 : 0.6, waterY + 0.02, 1, 0);
     decals.spawn(D_FOAM, false, x, z, s * 0.25, s * 1.15, 0.08, 3.0 + rnd() * 0.8, rnd() * TAU, 0.9, 0.94, 0.97, 0.55, waterY + 0.02, 0, 0);
   }
 

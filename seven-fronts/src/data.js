@@ -65,11 +65,11 @@ export const UNITS = {
   patrol:  { n: 'סירת סיור', d: 'סירה מהירה וזולה עם תותח 25 מ"מ. טובה מול סירות תקיפה, ומלווה אוניות סוחר.', kind: 'ship', cost: 900, t: 14, hp: 620, ar: 'light', sp: 11, sight: 36, r: 2.2, w: W.nav25, from: 'cport', sea: 1, model: 'boat', icon: 'boat' },
 
   // merchant shipping (src/econ.js): sails its lane by itself, cannot be given orders, is never lost with its crew
-  tcontainer: { n: 'אוניית מכולות', kind: 'ship', trade: 1, cost: 0, hp: 1800, ar: 'light', sp: 5.6, sight: 16, r: 5, len: 24, pay: 1000 },
-  ttanker: { n: 'מכלית', kind: 'ship', trade: 1, cost: 0, hp: 1600, ar: 'light', sp: 5.2, sight: 16, r: 5, len: 22, pay: 900 },
-  tcargo: { n: 'אוניית מטען', kind: 'ship', trade: 1, cost: 0, hp: 1400, ar: 'light', sp: 6, sight: 16, r: 4, len: 17, pay: 650 },
+  tcontainer: { n: 'אוניית מכולות', kind: 'ship', trade: 1, cost: 0, hp: 1800, ar: 'light', sp: 5.6, sight: 16, r: 5, len: 24, pay: 800 },
+  ttanker: { n: 'מכלית', kind: 'ship', trade: 1, cost: 0, hp: 1600, ar: 'light', sp: 5.2, sight: 16, r: 5, len: 22, pay: 720 },
+  tcargo: { n: 'אוניית מטען', kind: 'ship', trade: 1, cost: 0, hp: 1400, ar: 'light', sp: 6, sight: 16, r: 4, len: 17, pay: 560 },
   tferry: { n: 'מעבורת נוסעים', kind: 'ship', trade: 1, cost: 0, hp: 1200, ar: 'light', sp: 7.5, sight: 16, r: 4, len: 16, pay: 220 },
-  tfishing: { n: 'סירת דיג', kind: 'ship', trade: 1, cost: 0, hp: 300, ar: 'light', sp: 6, sight: 14, r: 1.6, len: 5, pay: 70 },
+  tfishing: { n: 'סירת דיג', kind: 'ship', trade: 1, cost: 0, hp: 300, ar: 'light', sp: 6, sight: 14, r: 1.6, len: 5, pay: 50 },
 
   militant:{ n: 'חוליית חמושים', kind: 'inf', cost: 160, hp: 140, ar: 'inf', sp: 5.4, sight: 24, r: 1.1, w: W.ak, e: 1, from: 'ecamp' },
   kornet:  { n: 'חוליית קורנט', kind: 'inf', cost: 320, hp: 120, ar: 'inf', sp: 4.8, sight: 30, r: 1.1, w: W.kornet, e: 1, from: 'ecamp' },
@@ -167,11 +167,11 @@ export const PALS = {
 const E = (k, x, z, f) => ({ k, x, z, f });
 const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases.find(b => b[0] === n)[i];
 // the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
-const TOWN = { 'קריית שמונה': [80, 36, 24], 'חיפה': [-8, 48, 18], 'תל אביב': [-28, 46, 17], 'ירושלים': [12, 40, 24], 'אשקלון': [-48, 40, 18], 'באר שבע': [82, 40, 24], 'אילת': [78, 40, 18], 'אריאל': [95, 40, 17], 'קריית ארבע': [100, 40, 18] };   // main avenue: degrees from south towards east, half length, distance of the side streets
-const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 12000, size: G.size,
-  pile: 6000, cap: 70, period: 150, salvo: 1.6, tick: 1.1, inc: 54, wave: [240, 95, 10], bhp: 8, xp: .25, guard: 6,   // pile: money in each depot; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages
+const TOWN = { 'קריית שמונה': [80, 36, 24, 'small'], 'חיפה': [-8, 48, 18, 'mixed'], 'תל אביב': [-28, 46, 17, 'metro'], 'ירושלים': [12, 40, 24, 'stone'], 'אשקלון': [-48, 40, 18, 'small'], 'באר שבע': [82, 40, 24, 'mixed'], 'אילת': [78, 40, 18, 'resort'], 'אריאל': [95, 40, 17, 'small'], 'קריית ארבע': [100, 40, 18, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
+const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
+  pile: 5000, load: 180, cap: 70, period: 150, salvo: 1.6, tick: 1.1, inc: 43, wave: [240, 95, 10], bhp: 7, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
-  cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
+  cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
   towns: [...G.cities, ...G.yosh.towns].map(c => [c[1], c[2], 0]), vill: G.yosh.villages.map(p => [...p, 3]), areas: G.areas,
   piles: [[314, 412], [372, 346], [350, 446], [292, 456], [388, 214], [484, 212], [382, 268], [308, 594], [398, 540]],
   econ: [

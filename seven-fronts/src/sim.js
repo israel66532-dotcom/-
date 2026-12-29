@@ -400,7 +400,7 @@ export class Sim {
     else { const k = Math.min(b.mhp - b.hp, b.mhp * .035 * dt), c = k / b.mhp * b.def.cost * .3; if (this.money >= c) { this.money -= c; b.hp += k; } }
   }
   truck(u, dt) {
-    if (u.ht > 0) { u.ht -= dt; if (u.ht <= 0) { if (u.load) { this.money += u.load; this.stats.earned += u.load; this.on('cash', u, u.load); this.snd('cash', u.x, u.z, .5); u.load = 0; } else { const s = u.src; if (s && s.amount > 0) { u.load = Math.min(240, s.amount); s.amount -= u.load; if (s.amount <= 0) { s.dead = false; this.remove(s); this.on('gone', s); } } } } return; }
+    if (u.ht > 0) { u.ht -= dt; if (u.ht <= 0) { if (u.load) { this.money += u.load; this.stats.earned += u.load; this.on('cash', u, u.load); this.snd('cash', u.x, u.z, .5); u.load = 0; } else { const s = u.src; if (s && s.amount > 0) { u.load = Math.min(this.m.load || 240, s.amount); s.amount -= u.load; if (s.amount <= 0) { s.dead = false; this.remove(s); this.on('gone', s); } } } } return; }
     let t; if (u.load) { t = u.dep; if (!t || t.dead) { t = null; let bd = 1e9; for (const e of this.ents) if (!e.dead && e.team === 0 && (e.k === 'supply' || e.k === 'hq') && e.built >= 1) { const d = hyp(e.x - u.x, e.z - u.z) + (e.k === 'hq' ? 15 : 0); if (d < bd) { bd = d; t = e; } } u.dep = t; } }
     else { t = u.src; if (!t || t.dead) { t = null; let bd = 1e9; const c = this.ents.find(e => e.k === 'supply' && !e.dead && e.team === 0) || u; for (const e of this.ents) if (!e.dead && e.def.pile && e.amount > 0) { const d = hyp(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; t = e; } } u.src = t; } }
     if (!t) { u.path = null; return; } const s = t.def.s, dx = Math.max(0, Math.abs(t.x - u.x) - s[0] / 2), dz = Math.max(0, Math.abs(t.z - u.z) - s[1] / 2);

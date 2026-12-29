@@ -9,19 +9,19 @@ const WORK = {
   crig: { n: 'גז מהים', rate: 260, from: 0, to: 24, night: 1, auto: 1 },
   cpower: { n: 'חשמל', rate: 130, from: 5, to: 23, night: .6, auto: 1 },
   cdesal: { n: 'מים', rate: 80, from: 0, to: 24, night: 1, auto: 1 },
-  chitech: { n: 'היי-טק', rate: 480, from: 8, to: 18.5, night: .15 },
-  cindustry: { n: 'תעשייה', rate: 120, from: 6, to: 22, night: .3 },
+  chitech: { n: 'היי-טק', rate: 480, from: 8, to: 18.5, night: .2 },
+  cindustry: { n: 'תעשייה', rate: 130, from: 6, to: 22, night: .4 },
   cfarm: { n: 'חקלאות', rate: 85, from: 5.5, to: 15.5, night: .05 },
   cmarket: { n: 'מסחר בשוק', rate: 150, from: 7.5, to: 17.5, night: .05 },
   cminerals: { n: 'מחצבים', rate: 160, from: 6, to: 18, night: .5 },
-  cairport: { n: 'תעופה ותיירות', rate: 200, from: 5, to: 23, night: .25 },
-  cities: { n: 'עבודה ומסחר בערים', rate: 60, from: 7.5, to: 17.5, night: .2 },
+  cairport: { n: 'תעופה ותיירות', rate: 210, from: 5, to: 23, night: .4 },
+  cities: { n: 'עבודה ומסחר בערים', rate: 65, from: 7.5, to: 17.5, night: .35 },
   cport: { n: 'סחר ימי', rate: 0, from: 0, to: 24, night: 1 },
   fishing: { n: 'דיג', rate: 0, from: 0, to: 24, night: 1 },
 };
 const share = (w, h) => { if (w.to - w.from >= 24) return 1; const up = clamp((h - w.from) / 1.2, 0, 1), dn = clamp((w.to + 1.2 - h) / 1.2, 0, 1); return w.night + (1 - w.night) * Math.min(up, dn); };
 // ships of each lane: kinds that call there, and seconds between two calls
-const CALLS = [{ ks: ['tcontainer', 'ttanker', 'tcargo'], every: 105 }, { ks: ['tcontainer', 'tcargo', 'tferry'], every: 100 }, { ks: ['tcargo'], every: 190 }];
+const CALLS = [{ ks: ['tcontainer', 'ttanker', 'tcargo'], every: 140 }, { ks: ['tcontainer', 'tcargo', 'tferry'], every: 135 }, { ks: ['tcargo'], every: 230 }];
 const LEVEL = { easy: 1.3, normal: 1, hard: .85 };
 const CMD = {
   reserve: { n: 'גיוס מילואים', d: 'כוח מילואים מתייצב מיד במפקדה: טנקים, נגמ"ש וחי"ר. בארבע הדקות הבאות חסרים עובדים וההכנסה יורדת ברבע.', cost: 0, cd: 480, first: 60 },

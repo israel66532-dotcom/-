@@ -14,12 +14,15 @@ export function createProps(T, tier, mats, look, ctx) {
   let propCount = 0, propTris = 0;
   const make = mats.prop.userData.wMake, own = [], bound = [], sets = [], cells = new Map();
   const bias = tier.decor >= 1 ? 1 : tier.decor >= 0.7 ? 0.75 : 0.55;
-  let libMat = null, libHug = null, dirty = true;
-  const extMat = new Map();
-  const matOf = (tex, hug) => {
-    if (tex) { let m = extMat.get(tex); if (!m) { const t = extStore().textures(tex); m = make({ map: t.map, normalMap: t.normalMap || undefined, ormMap: t.ormMap || undefined }); if (t.bind) { t.bind(m); bound.push([t, m]); } m.name = 'prop-' + tex; own.push(m); extMat.set(tex, m); } return m; }
-    if (hug) { if (!libHug) { libHug = make({ set: 'prp' }, 'prophug'); own.push(libHug); } return libHug; }
-    if (!libMat) { libMat = make({ set: 'prp' }, 'prop'); own.push(libMat); } return libMat;
+  let dirty = true;
+  const mat = new Map();
+  // one material per picture set: the vehicle store, the scenery parts ('prp') or the buildings kit ('bld', the ordinary prop material)
+  const matOf = (vr, hug) => {
+    if (!vr.tex && vr.set === 'bld') return hug ? mats.prophug : mats.prop;
+    const key = vr.tex || (hug ? '#hug' : '#prop'); let m = mat.get(key); if (m) return m;
+    if (vr.tex) { const t = extStore().textures(vr.tex); m = make({ map: t.map, normalMap: t.normalMap || undefined, ormMap: t.ormMap || undefined }); if (t.bind) { t.bind(m); bound.push([t, m]); } }
+    else m = make({ set: 'prp' }, hug ? 'prophug' : 'prop');
+    m.name = 'prop-' + key; own.push(m); mat.set(key, m); return m;
   };
   function addLib(name) {
     const a = T.props[name], n = a.length / PSTRIDE; if (!n) return;
@@ -27,7 +30,7 @@ export function createProps(T, tier, mats, look, ctx) {
     for (let i = 0; i < n; i++) { const o = i * PSTRIDE; if (a[o + 11] > tier.decor) continue; const v = ((i * 5 + Math.abs(a[o] * 2.3 | 0)) >>> 0) % nv; items.push(i, v); count[v]++; }
     const pools = vars.map((vr, v) => vr.geo.map((g, l) => {
       geos.push(g); if (!count[v]) return null;
-      const mesh = new THREE.InstancedMesh(g, matOf(vr.tex, meta.hug), count[v]); mesh.name = 'prop-' + name + '-' + v + '-' + l; mesh.count = 0; mesh.visible = false;
+      const mesh = new THREE.InstancedMesh(g, matOf(vr, meta.hug), count[v]); mesh.name = 'prop-' + name + '-' + v + '-' + l; mesh.count = 0; mesh.visible = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count[v] * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
       mesh.castShadow = !!(tier.decorShadow && meta.shadow); mesh.receiveShadow = true; if (meta.hug && !vr.tex && mats.depthHug) mesh.customDepthMaterial = mats.depthHug;
       mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; group.add(mesh); return { mesh, n: 0, was: 0 };

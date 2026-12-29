@@ -10,6 +10,7 @@ import * as MODELS from './models.js';
 import { PALS, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
 import { Batches } from './models-ext-draw.js';
+import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -48,6 +49,7 @@ function tintOf(home, pal) {
 export class View {
   constructor(sim, world, fx) {
     this.sim = sim; this.world = world; this.fx = fx; this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
+    this.dark = world.env.lights > 0; this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.obs = new Map(); this.wrecks = []; this.pool = new Map(); this.time = 0; this.ghost = null;
     // instanced units
@@ -90,7 +92,7 @@ export class View {
   bmodel(key, pal) {
     const k = 'B|' + key + '|' + pal; let r = this.rms.get(k); if (r) return r; const md = cityModel(key) || model(key, pal); let rad = .5;
     for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
-    r = { key, ext: false, bld: true, nodes: md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, null, p.far || null], far: p.far || null, src: null })), mat: this.mat, radius: rad, height: md.height, pose: null, tint: WHITE, moving: md.nodes.length > 1 };
+    r = { key, ext: false, bld: true, lamps: this.dark ? modelLamps(md.nodes) : null, nodes: md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, null, p.far || null], far: p.far || null, src: null })), mat: this.litMat[pal === 'civ' ? 'home' : pal === 'il' ? 'base' : 'foe'], radius: rad, height: md.height, pose: null, tint: WHITE, moving: md.nodes.length > 1 };
     this.rms.set(k, r); return r;
   }
   freshLods(rm) {
@@ -188,8 +190,15 @@ export class View {
     this.projectiles(s.proj); this.projectiles(s.flys); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT);
-    this.bat.end();
+    this.bat.end(); if (this.dark) this.lights();
     function g(e) { return e.y + .1; }
+  }
+  // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles
+  lights() {
+    const s = this.sim, on = e => e.isB && !e.dead && e.built >= 1 && !(e.off > s.t) && !e.def.pile && !e.def.launch && e.k !== 'tunnel' && this.visible(e), H = this.heads; let sig = 0; H.length = 0;
+    for (const e of s.ents) { if (on(e)) sig = (sig * 31 + e.id + 1) | 0; else if (e.kind === 'veh' && !e.dead && e.sp > .4 && this.visible(e)) H.push(e.x, e.z, Math.sin(e.h), Math.cos(e.h)); }
+    if (sig !== this.lsig) { this.lsig = sig; setBaseLights(s.ents.filter(on).map(e => ({ x: e.x, y: e.y, z: e.z, r: e.r, team: isCivil(e.def) ? 2 : e.team, rot: e.h, lamps: this.obs.get(e.id)?.rm?.lamps }))); }
+    setMovingLights(H);
   }
   projectiles(list) {
     for (const p of list) {
@@ -213,7 +222,7 @@ export class View {
     }
     this.wrecks = this.wrecks.filter(w => !w.done);
   }
-  setGhost(k, x, z, ok) { if (this.ghost && this.ghost.k !== k) { this.scene.remove(this.ghost.g); this.ghost = null; } if (!k) return; if (!this.ghost) { this.ghost = { k, g: this.make(nameOf(k), 'il', this.okMat) }; this.scene.add(this.ghost.g); this.ghost.g.traverse(m => { m.castShadow = false; }); } const g = this.ghost.g; g.position.set(x, this.world.heightAt(x, z) + .05, z); const mt = ok ? this.okMat : this.badMat; g.traverse(m => { if (m.isMesh) m.material = mt; }); }
+  setGhost(k, x, z, ok) { if (this.ghost && this.ghost.k !== k) { this.scene.remove(this.ghost.g); this.ghost = null; } if (!k) return; if (!this.ghost) { this.ghost = { k, g: this.make(nameOf(k), isCivil(BLDS[k]) ? 'civ' : 'il', this.okMat) }; this.scene.add(this.ghost.g); this.ghost.g.traverse(m => { m.castShadow = false; }); } const g = this.ghost.g; g.position.set(x, this.world.heightAt(x, z) + .05, z); const mt = ok ? this.okMat : this.badMat; g.traverse(m => { if (m.isMesh) m.material = mt; }); }
   // ---- ground markers ----
   begin() { this.gn = 0; }
   quad(ax, az, bx, bz, cx, cz, dx, dz, c, a) { if (this.gn + 6 > this.gmax) return; const P = this.gpos, C = this.gcol, h = (x, z) => Math.max(this.world.heightAt(x, z), this.world.waterY) + .16; const y = [h(ax, az), h(bx, bz), h(cx, cz), h(dx, dz)], q = [ax, y[0], az, bx, y[1], bz, cx, y[2], cz, ax, y[0], az, cx, y[2], cz, dx, y[3], dz]; P.set(q, this.gn * 3); for (let i = 0; i < 6; i++) { const j = (this.gn + i) * 4; C[j] = c.r; C[j + 1] = c.g; C[j + 2] = c.b; C[j + 3] = a; } this.gn += 6; }
@@ -228,7 +237,7 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } this.chute.dispose(); }
+  dispose() { this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
 // soldiers: the nodes of a downloaded squad model are its poses (stand, walk0..n, fire)
 function poseOf(nodes) {

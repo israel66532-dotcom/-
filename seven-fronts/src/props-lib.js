@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { getAssets } from './assets-state.js';
 
-let D = null, LF = null, MX = null;
+let D = null, B = null, LF = null, MX = null;
 try { D = require('./props-data.js').PRP; } catch (e) { D = null; }         // bundlers only; plain ESM has no require
+try { B = require('./models-bext-data.js').BLD; } catch (e) { B = null; }
 try { LF = require('./life-files.js'); } catch (e) { LF = null; }
 try { MX = require('./models-ext.js'); } catch (e) { MX = null; }
 /** picture store of the vehicle models (models-ext.js), null without it */
@@ -14,19 +15,22 @@ export const extStore = () => (MX ? MX.extStore() : null);
 const CAR = (LF && LF.CAR_SCALE) || 0.75, LORRY = (LF && LF.LORRY_SCALE) || 0.8;
 
 // ---- the compositions. A variant is a list of parts: [part id, x, y, z, yaw in degrees, scale | [sx, sy, sz], { tint:[r,g,b], pitch, roll, near }]
-// (near: only drawn in the finest level) or { ext: [file, node], s } for a model of the vehicle store. Sizes and origins follow the
+// ('b:' in front: a part of the buildings kit, assets/buildings/; '#glow': a lamp, a box that shines at night; near: only drawn in the finest level) or { ext: [file, node], s } for a model of the vehicle store. Sizes and origins follow the
 // generated models: vehicles look along +Z, barriers run 4 u along X, the origin lies on the ground in the middle.
 const car = (n) => ({ ext: ['lcars', n], s: CAR }), lorry = (n) => ({ ext: ['lwork', n], s: LORRY });
 const row = (id, n, step, s, o) => Array.from({ length: n }, (_, i) => [id, (i - (n - 1) / 2) * step, 0, 0, (i % 2) * 180, s, o]);
+const WARM = { tint: [1, 0.72, 0.36], glow: -2.6, near: 0 }, COOL = { tint: [0.8, 0.9, 1], glow: -3.2 }, RED = { tint: [1, 0.12, 0.06], glow: -3 };
+const PAINT = [[0.5, 0.17, 0.1], [0.12, 0.26, 0.45], [0.16, 0.36, 0.22], [0.62, 0.45, 0.16], [0.42, 0.44, 0.46]];
+const STEELBOX = (x, level, z, c) => ['b:container', x, level * 0.86, z, level * 180, [0.8, 0.43, 0.4], { tint: PAINT[c].map((v) => v * 1.7) }];
 export const LIB = {
   car: [car('sedan'), car('hatch'), car('compact'), car('wagon'), car('suv'), car('hatch'), car('minivan'), car('sedan'), car('pickup')],
   van: [lorry('van')],
   wreck: [[['wr_a', 0, -0.04, 0, 0, 1]], [['wr_b', 0, -0.04, 0, 0, 1]], [['wr_c', 0, -0.05, 0, 0, 0.92]]],
   ruin: [
-    [['ru_shell', 0, -0.05, 0, 0, 1], ['rb_b', 1.5, -0.03, 1.25, 30, 0.5]],
+    [['ru_des', 0, -0.05, 0, 0, [1, 1.35, 1.1]], ['rb_b', 1.1, -0.03, 1.5, 30, 0.6]],
+    [['ru_h3', 0, -0.05, 0, 0, 1], ['rb_b', 0.6, -0.04, 1.6, 70, [0.9, 1.3, 0.6]], ['bw_p', -1.3, 0.12, 1.75, 40, 0.7, { roll: 82 }]],
+    [['ru_des', 0, -0.05, 0, 180, [0.95, 1.6, 1.2]], ['rb_a', -1.0, -0.05, 1.6, 0, [0.6, 0.6, 0.5]]],
     [['bw_c', -1.15, -0.05, -0.95, 0, [1.25, 1, 1.2]], ['bw_l', 0.75, -0.05, -1.4, 0, [0.9, 0.85, 1.3]], ['bw_p', 1.5, -0.08, 0.95, 20, 0.9], ['rb_b', 0.35, -0.04, 0.2, 70, [0.95, 1.15, 0.8]], ['bw_l', -1.5, -0.35, 0.75, 90, [0.55, 0.6, 1.3]]],
-    [['ru_shell', 0, -0.05, 0, 180, [0.95, 0.82, 1]], ['rb_a', -1.0, -0.05, 1.5, 0, [0.6, 0.6, 0.5]], ['bw_p', 1.6, -0.1, 1.2, 0, 0.6]],
-    [['bw_l', 0, -0.05, -1.35, 180, [1.5, 0.95, 1.4]], ['bw_l', 1.6, -0.05, -0.2, 90, [1.0, 0.7, 1.4]], ['bw_c', -1.2, -0.05, 0.5, 90, [1, 0.72, 1]], ['rb_a', 0.2, -0.05, 0.5, 0, [0.9, 0.7, 0.75]], ['rb_b', 0.2, -0.05, -0.35, 200, [0.9, 1, 0.7]]],
   ],
   rubble: [
     [['rb_b', 0, 0, 0, 0, 0.95]], [['rb_b', 0, 0, 0, 140, [0.85, 1.25, 0.95]], ['bw_p', 0.5, 0.16, 0.2, 40, 0.55, { roll: 84 }]],
@@ -34,33 +38,86 @@ export const LIB = {
   ],
   wall: [[['fw_a', 0, 0, 0, 0, 1]], [['fw_b', 0, 0, 0, 0, 1]], [['fw_a', 0, 0, 0, 180, 1]], [['fw_b', 0, 0, 0, 180, 1]]],
   fence: [[['fe_p', 0, 0, 0, 0, 1]]],
-  bfence: [[['bf_p', 0, 0, 0, 0, 1], ['coil', -1, 2.42, 0, 0, [1, 0.8, 0.8]], ['coil', 1, 2.42, 0, 0, [1, 0.8, 0.8]]]],
-  twall: [row('tw', 4, 1, [1.02, 0.86, 0.9])],
-  hesco: [row('hes', 4, 1, [0.76, 0.76, 0.76]), row('hes', 4, 1, [0.76, 0.72, 0.8])],
-  sandbag: [[['sbag_a', 0, 0, 0, 0, 0.95]], [['sbag_a', 0, 0, 0, 0, [1, 0.86, 1.1]]]],
+  // see-through security fence: posts every 2 u, wire coil on top
+  bfence: [[['fe_p', -1, 0, 0, 0, [0.5, 1.75, 1]], ['fe_p', 1, 0, 0, 0, [0.5, 1.75, 1]], ['coil', -1, 1.95, 0, 0, [1, 0.8, 0.8]], ['coil', 1, 1.95, 0, 0, [1, 0.8, 0.8]]]],
+  twall: [row('b:twall', 4, 1, [0.84, 0.78, 0.8], { tint: [0.62, 0.6, 0.55] }).map((p) => (p[4] = 0, p))],
+  hesco: [row('b:hesco', 4, 1, [0.74, 0.74, 0.74]), row('b:hesco', 4, 1, [0.74, 0.7, 0.8])],
+  sandbag: [[['b:sandbags', 0, 0, 0, 0, 0.62]], [['b:sandbags', 0, 0, 0, 180, [0.58, 0.66, 0.6]]]],
   boat: [[['bo_row', 0, 0, 0, 0, 1]], [['bo_f', 0, 0, 0, 0, 0.84]], { ext: ['lmisc', 'sail'], s: 0.7 }, [['bo_row', 0, 0, 0, 180, [0.95, 1, 0.95], { tint: [2.0, 1.5, 1.35] }]]],
+  // ---- streets
+  lamp: [[['lamp', 0.51, 0, 0, 0, 1], ['#glow', 0.93, 2.6, 0, 0, [0.26, 0.03, 0.1], WARM]]],
+  pole: [[['pole', 0, 0, 0, 0, 1], ['pole', 0.65, 3.12, 0, 0, [0.9, 0.37, 0.9], { roll: 90 }]], [['pole', 0, 0, 0, 90, [1.1, 1, 1.1]], ['pole', 0.65, 3.12, 0, 0, [0.9, 0.37, 0.9], { roll: 90 }]]],
+  busstop: [[['stop', 0, 0, 0, 0, 1]]],
+  bench: [[['bench', 0, 0, 0, 0, 1]]],
+  bin: [[['bin', 0, 0, 0, 0, 1]], [['bin', -0.34, 0, 0, 0, 1], ['bin', 0.34, 0, 0.03, 8, 1]]],
+  dumpster: [[['b:dump', 0, 0, 0, 0, 1]]],
+  ubox: [[['ubox1', 0, 0, 0, 0, 1]], [['ubox2', 0, 0, 0, 0, 1]]],
+  cone: [[['cone', 0, 0, 0, 0, 1]]],
+  roadwork: [[['board', 0, 0, 0, 0, 1], ['cone', 0.95, 0, 0.1, 0, 1], ['cone', -0.95, 0, 0.1, 40, 1]]],
+  stall: [[['b:e_stall', 0, 0, 0, 0, 0.85]]],
+  gwall: [[['b:gwall', -1, 0, 0, 90, 1], ['b:gwall', 1, 0, 0, 90, 1], ['b:gpost', 0, 0, 0, 0, 1], ['b:gpost', 2, 0, 0, 0, 1]]],
+  hedge: [[['b:hedge', -1, 0, 0, 0, 1], ['b:hedge', 1, 0, 0, 0, 1]]],
+  umbrella: [[['umb_b', 0, 0, 0, 0, 1]], [['umb_r', 0, 0, 0, 0, 1]], [['umb_b', 0, 0, 0, 20, 0.92, { tint: [2.4, 1.9, 1.3] }]]],
+  goal: [[['goal', 0, 0, -0.18, 0, 1]]],
+  rail: [[['rail', 0, 0, 0, 0, 1]]],
+  // ---- camps and bases
+  flood: [[['b:flood', 0, 0, 0, -90, 1], ['#glow', -0.45, 4.02, 0.2, 0, [0.34, 0.24, 0.03], COOL], ['#glow', 0.45, 4.02, 0.2, 0, [0.34, 0.24, 0.03], COOL]]],
+  guard: [[['gtow', 0, 0, 0, 0, 1], ['#glow', 0, 4.35, 0, 0, [0.12, 0.08, 0.12], COOL]]],
+  crate: [[['b:crates', 0, 0, 0, 0, 0.5]], [['b:crates', 0, 0, 0, 90, 0.46]], [['b:crates', 0, 0, 0, 200, [0.5, 0.56, 0.44]]]],
+  barrel: [
+    [['drum', 0, 0, 0, 0, 1], ['drum', 0.46, 0, 0.08, 60, 1], ['drum', 0.2, 0, 0.45, 100, 1, { tint: [1.5, 0.8, 0.45] }]],
+    [['drum', 0, 0, 0, 0, 1, { tint: [1.5, 0.8, 0.45] }], ['drum', 0.5, 0, -0.1, 0, 1, { tint: [1.5, 0.8, 0.45] }], ['drum', -0.35, 0.21, 0.5, 30, 1, { roll: 90 }]],
+    [['drum', 0, 0, 0, 0, 1, { tint: [1.3, 1.1, 0.5] }], ['drum', 0.47, 0, 0, 0, 1, { tint: [1.3, 1.1, 0.5] }], ['drum', 0, 0, 0.47, 0, 1], ['drum', 0.47, 0, 0.47, 0, 1]],
+  ],
+  mast: [[['b:rmast', 0, 0, 0, 0, 1.06], ['#glow', 0, 8.5, 0, 0, [0.09, 0.09, 0.09], RED]]],
+  tank: [[['b:tank_r', 0, 0, 0, 0, 0.6]]],
+  sock: [[['sock', 0.7, 0, 0, 0, 1]]],
+  // ---- port, oil, power, farms
+  crane: [[['b:e_crane', -1.89, 0, 0, 180, 0.65]], [['b:e_crane', -1.89, 0, 0, 176, [0.65, 0.68, 0.65]]]],
+  cont: [[STEELBOX(0, 0, -0.52, 0), STEELBOX(0.1, 0, 0.52, 1)], [STEELBOX(0, 0, -0.52, 2), STEELBOX(-0.08, 0, 0.52, 3), STEELBOX(0.1, 1, -0.1, 4)], [STEELBOX(0, 0, -0.52, 1), STEELBOX(0.05, 0, 0.52, 0), STEELBOX(0, 1, -0.5, 3), STEELBOX(0.12, 1, 0.5, 2)], [STEELBOX(0.06, 0, -0.52, 4), STEELBOX(0, 0, 0.52, 2)]],
+  whouse: [[['b:hall', 0, 0, 0, 0, [0.82, 0.72, 0.85]]]],
+  shed: [[['b:shed', 0, 0, 0, 90, [0.62, 0.72, 0.6]]]],
+  ghouse: [[['b:e_green', 0, 0, 0, 0, 0.66]]],
+  otank: [[['b:e_wtank', 0, 0, 0, 0, [2, 1.15, 2]]], [['b:e_wtank', 0, 0, 0, 140, [2, 1.08, 2], { tint: [0.95, 0.9, 0.8] }]]],
+  pumpjack: [[['pump', 0, 0, 0.1, 0, 1]]],
+  pipe: [[['pipe', 0, 0, 0, 0, 1], ['pipe', 0, 0, 0.42, 180, [1, 0.62, 0.62]]]],
+  pylon: [[['pyl', 0, 0, 0, 0, 1], ['#glow', 0, 10, 0, 0, [0.09, 0.09, 0.09], RED]]],
+  turbine: [[['turb', 0, 0, 0, 0, 1], ['blades', 0, 6.64, 0.5, 0, 1]]],
+  lhouse: [[['lhouse', 0, 0, 0, 0, 1], ['#glow', 0, 6.9, 0.24, 0, [0.7, 0.5, 0.7], { tint: [1, 0.86, 0.5], glow: -4.5 }]]],
+  vent: [[['vent', 0, -0.05, 0, 0, 1]]],
 };
 /** how a name is drawn when its library model replaces the generated one (world-props.js PROP_META otherwise) */
-export const LIB_META = { van: { shadow: 1, tint: 1 }, wall: { hug: 1, shadow: 1 }, rubble: { hug: 1, shadow: 1 }, fence: { hug: 1 }, barrel: { shadow: 1 } };
+export const LIB_META = {
+  van: { shadow: 1, tint: 1 }, wall: { hug: 1, shadow: 1 }, rubble: { hug: 1, shadow: 1 }, fence: { hug: 1 }, bfence: { hug: 1, shadow: 0 }, barrel: { shadow: 1 }, umbrella: { shadow: 1 },
+  busstop: { shadow: 1 }, bench: { shadow: 1 }, bin: { shadow: 1 }, dumpster: { shadow: 1 }, ubox: { shadow: 1 }, cone: {}, roadwork: {}, stall: { shadow: 1 }, gwall: { hug: 1, shadow: 1 }, hedge: { hug: 1, shadow: 1 },
+};
 
-const store = () => { const a = getAssets(); return D && D.bin && D.index && a && a.prp && a.prp.big && a.prp.big.texA && a.prp.small && a.prp.small.texA ? a.prp : null; };
-export const libReady = () => !!store();
+const full = (s) => !!(s && s.big && s.big.texA && s.small && s.small.texA);
+const setOf = (id) => (id.slice(0, 2) === 'b:' ? 'bld' : 'prp'), dataOf = (id) => (setOf(id) === 'bld' ? B : D), partOf = (id) => (setOf(id) === 'bld' ? id.slice(2) : id);
+const variantSet = (v) => setOf((v.find((p) => p[0][0] !== '#') || ['x'])[0]);
+const canDraw = (p) => { if (p[0][0] === '#') return true; const A = getAssets(), d = dataOf(p[0]); return !!(A && d && d.bin && d.index && d.index.parts[partOf(p[0])] && full(A[setOf(p[0])])); };
 const extNode = (v) => { if (!extStore()) return null; const m = MX.extModel(v.ext[0]); return (m && m.nodes.find((n) => n.name === v.ext[1])) || null; };
 /** true when every variant of the prop can be drawn from library models right now */
 export function hasLib(name) {
   const L = LIB[name]; if (!L) return false;
-  try { return L.every((v) => (v.ext ? !!extNode(v) : libReady() && v.every((p) => !!D.index.parts[p[0]]))); } catch (e) { return false; }
+  try { return L.every((v) => (v.ext ? !!extNode(v) : v.every(canDraw))); } catch (e) { return false; }
 }
 export const libNames = () => Object.keys(LIB);
 
 const s2l = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const parts = new Map();
+let lampB = null;
+function lampBox() {
+  if (lampB) return lampB; const g = new THREE.BoxGeometry(1, 1, 1), nv = g.attributes.position.count;
+  lampB = { pos: g.attributes.position.array, nor: g.attributes.normal.array, uv: new Float32Array(nv * 2), col: new Float32Array(nv * 3).fill(1), srf: new Float32Array(nv).fill(3), idx: g.index.array, nv, nt: g.index.count / 3 }; g.dispose(); return lampB;
+}
 // quantised part -> float arrays. Layout per level: position u16 x3, octahedral normal i8 x2, uv u16 x2, preview colour u8 x3, indices
 function decode(id, lod) {
-  const E = D.index.parts[id]; lod = Math.min(lod, E.lods.length - 1);
+  if (id === '#glow') return lampBox();
+  const src = dataOf(id), E = src.index.parts[partOf(id)]; lod = Math.min(lod, E.lods.length - 1);
   const key = id + '|' + lod; let p = parts.get(key); if (p) return p;
   const L = E.lods[lod], bb = E.bb, ub = E.uvb, nv = L.nv, nt = L.nt; let o = L.o;
-  const take = (T, n) => { const bytes = n * T.BYTES_PER_ELEMENT, u = new Uint8Array(bytes); u.set(D.bin.subarray(o, o + bytes)); o += bytes + (4 - bytes % 4) % 4; return new T(u.buffer); };
+  const take = (T, n) => { const bytes = n * T.BYTES_PER_ELEMENT, u = new Uint8Array(bytes); u.set(src.bin.subarray(o, o + bytes)); o += bytes + (4 - bytes % 4) % 4; return new T(u.buffer); };
   const P = take(Uint16Array, nv * 3), N = take(Int8Array, nv * 2), U = take(Uint16Array, nv * 2), K = take(Uint8Array, nv * 3), idx = take(L.w === 4 ? Uint32Array : Uint16Array, nt * 3);
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), srf = new Float32Array(nv);
   for (let v = 0; v < nv; v++) {
@@ -80,7 +137,7 @@ const M = new THREE.Matrix4(), NM = new THREE.Matrix3(), E3 = new THREE.Euler(),
 function compose(list, lod) {
   const use = list.filter((p) => !(p[6] && p[6].near && lod > 0)).map((p) => [p, decode(p[0], lod)]);
   let nv = 0, ni = 0; for (const [, d] of use) { nv += d.nv; ni += d.nt * 3; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), srf = new Float32Array(nv), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), srf = new Float32Array(nv), glw = new Float32Array(nv), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let v0 = 0, i0 = 0;
   for (const [p, d] of use) {
     const s = p[5] === undefined ? 1 : p[5], o = p[6] || {}, t = o.tint || [1, 1, 1];
@@ -91,18 +148,19 @@ function compose(list, lod) {
       V.set(d.nor[a], d.nor[a + 1], d.nor[a + 2]).applyMatrix3(NM).normalize(); nor[b] = V.x; nor[b + 1] = V.y; nor[b + 2] = V.z;
       for (let c = 0; c < 3; c++) col[b + c] = d.col[a + c] * t[c];
     }
+    if (o.glow) glw.fill(o.glow, v0, v0 + d.nv);
     uv.set(d.uv, v0 * 2); srf.set(d.srf, v0); for (let i = 0; i < d.nt * 3; i++) idx[i0 + i] = d.idx[i] + v0;
     v0 += d.nv; i0 += d.nt * 3;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(nv), 1)); g.setAttribute('surf', new THREE.BufferAttribute(srf, 1));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(glw, 1)); g.setAttribute('surf', new THREE.BufferAttribute(srf, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
 }
 /** -> [{ geo:[near, middle, far], tex: null | store key }] : three detail levels per variant; tex names a vehicle-store picture set */
 export function libVariants(name) {
   return LIB[name].map((v) => {
-    if (!v.ext) return { geo: [0, 1, 2].map((l) => compose(v, l)), tex: null };
+    if (!v.ext) return { geo: [0, 1, 2].map((l) => compose(v, l)), tex: null, set: variantSet(v) };
     const n = extNode(v), last = n.lods[2] || n.lods[1] || n.lods[0];
     return { tex: v.ext[0], geo: [0, 1, 2].map((l) => {
       const s = n.lods[l] || last, g = new THREE.BufferGeometry(), nv = s.attributes.position.count, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), P = s.attributes.position, N = s.attributes.normal, U = s.attributes.uv;

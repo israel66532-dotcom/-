@@ -10,7 +10,7 @@ import { makeNoiseTexture, patchMaterial } from './world-glsl.js';
 import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
-import { paintStreets, TILE } from './world-streets.js';
+import { paintStreets } from './world-streets.js';
 import { PROPS } from './world-props.js';
 import { createSky } from './world-sky.js';
 import { createPost } from './world-post.js';
@@ -32,7 +32,7 @@ function tintGround(mat, keep, aniso, T, tier) {
   let streets = null, wStreetTex = null, wCity = null;
   if (T.cities && T.cities.length && typeof document !== 'undefined') {      // the street map of the planned cities
     const m = paintStreets(T, tier.aniso >= 8 ? 768 : tier.aniso >= 4 ? 640 : 512), t = keep(new THREE.CanvasTexture(m.canvas)); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace;
-    streets = { n: T.cities.length, side: m.side }; wStreetTex = { value: t }; wCity = { value: T.cities.map((c) => new THREE.Vector2(c.plan.x, c.plan.z)) };
+    streets = { n: T.cities.length, side: m.side, tile: m.tile }; wStreetTex = { value: t }; wCity = { value: T.cities.map((c) => new THREE.Vector2(c.cx, c.cz)) };
   }
   const src = tintBytes(), n = Math.round(Math.sqrt(src.length / 3)), px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { px[i * 4] = src[i * 3]; px[i * 4 + 1] = src[i * 3 + 1]; px[i * 4 + 2] = src[i * 3 + 2]; px[i * 4 + 3] = 255; }
   const setup = (t) => { t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, aniso); t.flipY = false; t.needsUpdate = true; return keep(t); };
@@ -42,19 +42,23 @@ function tintGround(mat, keep, aniso, T, tier) {
     if (!f.includes(A) || !f.includes(B) || !f.includes(D)) { console.warn('world: ground shader changed, satellite tint left out'); return; }
     sh.uniforms.wSatTex = uni;
     f = f.replace(D, 'vec3 wFlat = vec3( 0.0 ); float wOwn = 0.0; ' + D).replace(A, A + ' wFlat += C[ i ] * b; if ( i == 6 || i == 7 ) wOwn += b; else if ( i == 9 ) wOwn += b * 0.45; else if ( i == 0 ) wOwn += b * 0.25;');
+    const R = '// --- roads: worn dirt tracks'; if (streets && !f.includes(R)) { console.warn('world: ground shader changed, city streets left out'); streets = null; }
+    if (streets) f = f.replace(R, `vec3 st = vec3( 0.0 );
+	{ vec2 suv = vec2( - 1.0 ); for ( int i = 0; i < ${streets.n}; i++ ) { vec2 q = ( wxz - wCity[ i ] ) / ${streets.tile.toFixed(1)} + 0.5; if ( q.x > 0.004 && q.y > 0.004 && q.x < 0.996 && q.y < 0.996 ) { float fi = float( i ), side = ${streets.side.toFixed(1)}; suv = ( vec2( mod( fi, side ), floor( fi / side + 0.001 ) ) + q ) / side; break; } }
+	vec2 sgx = dFdx( wxz ) * ${(1 / streets.tile / streets.side).toFixed(8)}, sgy = dFdy( wxz ) * ${(1 / streets.tile / streets.side).toFixed(8)};
+	if ( suv.x >= 0.0 ) { st = textureGrad( wStreetTex, suv, sgx, sgy ).rgb; W_TO( 0, smoothstep( 0.25, 0.75, st.g * ( 1.0 - st.r ) * 1.33 ) * 0.85 ) W_TO( 6, smoothstep( 0.25, 0.6, max( st.r, st.b * 1.4 ) ) ) } }
+	` + R);
     f = f.replace(B, `{ vec3 sat = texture2D( wSatTex, ( wxz * ( 240.0 / wGrid.w ) + 52.0 ) / 344.0 ).rgb; vec3 fl = max( wFlat / wSum, vec3( 0.004 ) );
 	vec3 grain = clamp( col / fl, 0.0, 2.5 ); float lf = dot( fl, vec3( 0.2126, 0.7152, 0.0722 ) ), ls = dot( sat, vec3( 0.2126, 0.7152, 0.0722 ) );
 	col = mix( col, sat * mix( 1.0, lf / max( ls, 0.01 ), 0.3 ) * grain, 0.82 * ( 1.0 - wOwn / wSum ) * ( 1.0 - 0.9 * debris ) ); }
 ${streets ? `	// planned streets, from their map (src/world-streets.js): red asphalt, blue pavement (full blue: kerb), red + green paint, green alone lawn
-	{ vec2 suv = vec2( - 1.0 ); for ( int i = 0; i < ${streets.n}; i++ ) { vec2 q = ( wxz - wCity[ i ] ) / ${TILE.toFixed(1)} + 0.5; if ( q.x > 0.004 && q.y > 0.004 && q.x < 0.996 && q.y < 0.996 ) { float fi = float( i ), side = ${streets.side.toFixed(1)}; suv = ( vec2( mod( fi, side ), floor( fi / side + 0.001 ) ) + q ) / side; break; } }
-	vec2 sgx = dFdx( wxz ) * ${(1 / TILE / streets.side).toFixed(8)}, sgy = dFdy( wxz ) * ${(1 / TILE / streets.side).toFixed(8)};
-	if ( suv.x >= 0.0 ) { vec3 st = textureGrad( wStreetTex, vec2( suv.x, suv.y ), sgx, sgy ).rgb; float pnt = min( st.r, st.g ), lawn = st.g * ( 1.0 - st.r ) * 1.33, wr = 0.86 + 0.28 * ( nB.g * 0.6 + nC.a * 0.4 ), px = length( fwidth( wxz ) );
+	if ( st.r + st.g + st.b > 0.01 ) { float pnt = min( st.r, st.g ), lawn = st.g * ( 1.0 - st.r ) * 1.33, wr = 0.86 + 0.28 * ( nB.g * 0.6 + nC.a * 0.4 ), px = length( fwidth( wxz ) );
 		col = mix( col, C[ 0 ] * vec3( 0.86, 0.98, 0.8 ) * wr, smoothstep( 0.25, 0.75, lawn ) * 0.85 );
 		vec2 jq = abs( fract( vec2( wxz.x + wxz.y, wxz.x - wxz.y ) * 0.78 ) - 0.5 ); float jt = ( 1.0 - smoothstep( 0.02, 0.06 + px, min( jq.x, jq.y ) ) ) * ( 1.0 - smoothstep( 0.08, 0.3, px ) );
 		vec3 pv = mix( vec3( 0.335, 0.32, 0.295 ) * ( 0.78 + 0.44 * nC.a ) * ( 1.0 - 0.22 * jt ), vec3( 0.54, 0.53, 0.51 ), smoothstep( 0.66, 0.95, st.b ) );
 		col = mix( col, pv, smoothstep( 0.12, 0.45, st.b ) );
 		vec3 as = C[ 6 ] * ( 0.8 + 0.34 * ( nB.r * 0.5 + nC.b * 0.5 ) ); col = mix( col, as, smoothstep( 0.3, 0.7, st.r ) );
-		col = mix( col, vec3( 0.60, 0.59, 0.56 ) * ( 0.8 + 0.3 * nC.b ), smoothstep( 0.2, 0.8, pnt ) * ( 0.62 + 0.3 * nC.g ) ); } }
+		col = mix( col, vec3( 0.60, 0.59, 0.56 ) * ( 0.8 + 0.3 * nC.b ), smoothstep( 0.2, 0.8, pnt ) * ( 0.62 + 0.3 * nC.g ) ); }
 ` : ''}	` + B);
     if (streets) { sh.uniforms.wStreetTex = wStreetTex; sh.uniforms.wCity = wCity; }
     sh.fragmentShader = 'uniform sampler2D wSatTex;\n' + (streets ? `uniform sampler2D wStreetTex; uniform vec2 wCity[ ${streets.n} ];\n` : '') + f;

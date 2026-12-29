@@ -1,4 +1,5 @@
 // Headless balance / crash test: a simple scripted commander plays every mission.
+// node test/sim.mjs [levels] [seed] [missions] [novice]
 import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS } from '../src/data.js';
 const inP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [e, f] = P[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) c = !c; } return c; };
 export function flatWorld(m) {
@@ -24,7 +25,7 @@ export function bot(s, who) {
   };
 }
 if (process.argv[1].endsWith('sim.mjs')) for (const diff of (process.argv[2] || 'easy,normal,hard').split(',')) for (const m of MISSIONS.filter(m => !process.argv[4] || process.argv[4].includes(m.id))) {
-  const s = new Sim({ mission: m, diff, world: flatWorld(m), seed: +(process.argv[3] || 1) }), b = bot(s); const t0 = Date.now(); let mx = 0;
-  while (!s.ended && s.t < 2700) { const a = performance.now(); s.step(1 / 20); b(); mx = Math.max(mx, performance.now() - a); for (const e of s.ents) if (!(e.x > -500 && e.x < 800) || Number.isNaN(e.hp) || Number.isNaN(e.y)) throw new Error('NaN ' + e.k + ' ' + e.o); if (Number.isNaN(s.money)) throw new Error('money'); }
-  console.log(diff.padEnd(7), m.id.padEnd(5), s.ended ? (s.ended.win ? 'WIN ' : 'LOSE') + ' ' + s.ended.stars : 'time', 't=' + (s.t / 60).toFixed(1) + 'm', 'town', s.town.toFixed(2), 'rank', s.rank, 'ents', s.ents.length, JSON.stringify(s.stats), s.gs.map(g => g.s).join(' '), 'ms/step', ((Date.now() - t0) / (s.t * 20)).toFixed(2), 'max', mx.toFixed(0), s.ended?.why || '');
+  const s = new Sim({ mission: m, diff, world: flatWorld(m), seed: +(process.argv[3] || 1) }), b = bot(s, process.argv[5]); const t0 = process.cpuUsage(); let mx = 0;
+  while (!s.ended && s.t < 2700) { const a = process.cpuUsage(); s.step(1 / 20); mx = Math.max(mx, process.cpuUsage(a).user / 1000); b(); for (const e of s.ents) if (!(e.x > -500 && e.x < 800) || Number.isNaN(e.hp) || Number.isNaN(e.y)) throw new Error('NaN ' + e.k + ' ' + e.o); if (Number.isNaN(s.money)) throw new Error('money'); }
+  console.log(diff.padEnd(7), m.id.padEnd(5), s.ended ? (s.ended.win ? 'WIN ' : 'LOSE') + ' ' + s.ended.stars : 'time', 't=' + (s.t / 60).toFixed(1) + 'm', 'town', s.town.toFixed(2), 'rank', s.rank, 'ents', s.ents.length, JSON.stringify(s.stats), s.gs.map(g => g.s).join(' '), 'ms/step', (process.cpuUsage(t0).user / 1000 / (s.t * 20)).toFixed(2), 'max', mx.toFixed(0), s.ended?.why || '');
 }

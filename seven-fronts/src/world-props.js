@@ -361,7 +361,7 @@ export const PROPS = {
   },
   hwire() {               // high-tension conductors: unit span along +x at pylon height
     const k = new Kit(), n = 6;
-    for (const [y0, z] of [[6.7, -2.4], [6.7, 2.4], [8.3, -1.65], [8.3, 1.65]]) for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, s0 = -1.1 * 4 * t0 * (1 - t0), s1 = -1.1 * 4 * t1 * (1 - t1), w = 0.025;
+    for (const [y0, z] of [[6.25, -1.75], [6.25, 1.75], [7.65, -1.75], [7.65, 1.75], [9.1, -1.75], [9.1, 1.75]]) for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, s0 = -1.1 * 4 * t0 * (1 - t0), s1 = -1.1 * 4 * t1 * (1 - t1), w = 0.025;
       k.quad([t0, y0 + s0 + w, z], [t0, y0 + s0 - w, z], [t1, y0 + s1 - w, z], [t1, y0 + s1 + w, z], DARK, 1); k.quad([t1, y0 + s1 + w, z], [t1, y0 + s1 - w, z], [t0, y0 + s0 - w, z], [t0, y0 + s0 + w, z], DARK, 1);
       k.quad([t0, y0 + s0, z - w], [t0, y0 + s0, z + w], [t1, y0 + s1, z + w], [t1, y0 + s1, z - w], DARK, 1); }
     return k.build();
