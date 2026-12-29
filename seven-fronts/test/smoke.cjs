@@ -37,7 +37,7 @@ const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: tru
         return { t: Math.round(s.t), ents: s.ents.length, earned: s.stats.earned, inter: s.stats.inter, ended: s.ended, miss, nan };
       });
       await p.waitForTimeout(3000);
-      if (shots) await p.screenshot({ path: path.join(shots, id + '.png') });
+      if (shots) await p.screenshot({ path: path.join(shots, id + '.png'), timeout: 240000 });
       if (r.nan) errs.add(r.nan + ' entities with NaN');
       if (r.miss.length) errs.add('could not build: ' + r.miss);
       if (!r.earned) errs.add('no income');
