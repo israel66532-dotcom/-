@@ -1,0 +1,4 @@
+import { loadSoup } from './lib.mjs'; import { sourceTextures } from './boxpaint.mjs'; import sharp from 'sharp';
+const [f, out, ids, sz = 400] = process.argv.slice(2); const T = await sourceTextures(await loadSoup(f)); const L = (ids && ids !== '-' ? ids.split(',').map(Number) : [...T.keys()]).filter(k => T.has(k)); const S = +sz, C = 4, comp = [];
+for (const [i, k] of L.entries()) { const t = T.get(k), d = t.d, ch = d.length / (t.w * t.h); console.log(k, t.w, t.h, ch); comp.push({ input: await sharp(Buffer.from(d), { raw: { width: t.w, height: t.h, channels: ch } }).removeAlpha().resize(S, S).png().toBuffer(), left: i % C * S, top: (i / C | 0) * S }); }
+await sharp({ create: { width: C * S, height: Math.ceil(L.length / C) * S, channels: 3, background: '#888' } }).composite(comp).png().toFile(out);

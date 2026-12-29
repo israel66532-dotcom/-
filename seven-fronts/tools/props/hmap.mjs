@@ -1,0 +1,5 @@
+// node tools/hmap.mjs <glb> <step> [x0 z0 x1 z1]   prints the top height of each cell (data only)
+import { readGltf } from './gltf.mjs'; const [f, st, ...r] = process.argv.slice(2), S = +st, g = readGltf(f), m = new Map(); let b = [1e9, 1e9, -1e9, -1e9];
+for (const d of g.draws) for (let i = 0; i < d.pos.length; i += 3) { const x = d.pos[i], y = d.pos[i + 1], z = d.pos[i + 2]; if (r.length && (x < +r[0] || z < +r[1] || x > +r[2] || z > +r[3])) continue; b = [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)]; const k = Math.floor(x / S) + ',' + Math.floor(z / S); m.set(k, Math.max(m.get(k) ?? -1e9, y)); }
+const X0 = Math.floor(b[0] / S), X1 = Math.floor(b[2] / S), Z0 = Math.floor(b[1] / S), Z1 = Math.floor(b[3] / S); console.log('x from', (X0 * S).toFixed(1), 'step', S); console.log('z\\x   ' + Array.from({ length: X1 - X0 + 1 }, (_, i) => ((X0 + i) * S).toFixed(0).padStart(4)).join(' '));
+for (let z = Z0; z <= Z1; z++) { let s = (z * S).toFixed(1).padStart(6); for (let x = X0; x <= X1; x++) { const v = m.get(x + ',' + z); s += v === undefined ? '    .' : v.toFixed(1).padStart(5); } console.log(s); }

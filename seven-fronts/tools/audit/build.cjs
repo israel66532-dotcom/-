@@ -1,0 +1,2 @@
+const R='/home/user/-/seven-fronts',es=require(R+'/node_modules/esbuild'),fs=require('fs'),O=__dirname+'/../game';fs.rmSync(O,{recursive:true,force:true});fs.cpSync(R+'/public',O,{recursive:true});
+es.build({entryPoints:{game:R+'/src/main.js',style:R+'/src/style.css'},bundle:true,outdir:O,format:'iife',loader:{'.woff2':'file','.json':'json','.webp':'dataurl','.bin':'binary','.hdr':'binary','.jpg':'dataurl','.png':'dataurl','.glb':'binary'},logLevel:'warning'}).then(()=>console.log('built',(fs.statSync(O+'/game.js').size/1e6).toFixed(1)+'MB')).catch(()=>process.exit(1));

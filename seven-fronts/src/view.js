@@ -14,8 +14,11 @@ import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
+// Civil buildings and ships never wear a side's colours: whatever palette the entity has, they are built with this neutral one.
+const CIVIL = { main: 0xb9b2a2, dark: 0x6d685e, light: 0xd8d2c4, accent: 0x9a968c };
+const isCivil = d => !!(d && (d.civ || d.econ || d.neutral || d.trade)), palOf = pal => (pal === 'civ' ? CIVIL : PALS[pal]);
 const cache = new Map();
-export function model(key, pal) { const k = key + '|' + pal; let m = cache.get(k); if (!m) { try { m = MODELS.buildModel(key, PALS[pal]); } catch (e) { console.warn('view: no model for ' + key + ', plain block instead', e); m = null; } cache.set(k, m = m && m.nodes && m.nodes.length ? m : block(key)); } return m; }
+export function model(key, pal) { const k = key + '|' + pal; let m = cache.get(k); if (!m) { try { m = MODELS.buildModel(key, palOf(pal)); } catch (e) { console.warn('view: no model for ' + key + ', plain block instead', e); m = null; } cache.set(k, m = m && m.nodes && m.nodes.length ? m : block(key)); } return m; }
 // a key without any model yet: a plain concrete block of the footprint, so that nothing stops the game
 function block(key) {
   const d = Object.values(BLDS).find(b => b.model === key) || BLDS[key], [w, l] = d ? d.s : [1.6, 3], h = d ? 3 : 1.4, g = new THREE.BoxGeometry(w * .8, h, l * .8).toNonIndexed(), n = g.attributes.position.count; g.translate(0, h / 2, 0); g.deleteAttribute('uv');
@@ -30,6 +33,7 @@ function cityModel(key) {
   cities.set(key, m); return m;
 }
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
+const NEUTRAL = new THREE.Color(0xe4e2dc);
 const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]];
 // projected radius in pixels above which the fine / middle level of detail is used
 const LOD_BLD = { low: [230, 74], med: [150, 52], high: [112, 40], ultra: [88, 30] };        // the same for buildings
@@ -46,7 +50,6 @@ export class View {
     this.sim = sim; this.world = world; this.fx = fx; this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.obs = new Map(); this.wrecks = []; this.pool = new Map(); this.time = 0; this.ghost = null;
-    const cg = new THREE.SphereGeometry(1.5, 10, 5, 0, Math.PI * 2, 0, Math.PI * .42).toNonIndexed(); cg.deleteAttribute('uv'); const n = cg.attributes.position.count, col = new Float32Array(n * 3).fill(.55), gl = new Float32Array(n); cg.setAttribute('color', new THREE.BufferAttribute(col, 3)); cg.setAttribute('glow', new THREE.BufferAttribute(gl, 1)); this.chute = cg;
     // instanced units
     this.bat = new Batches(this.scene); this.gb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
     this.cam = null; this.fr = new THREE.Frustum(); this.cp = new THREE.Vector3(); this.K = 0; this.lodPx = LOD_PX[world.quality] || LOD_PX.high; this.lodBld = LOD_BLD[world.quality] || LOD_BLD.high; this.tone = new THREE.Color(); this.regs = new Map(); this.frame = 0;
@@ -74,7 +77,7 @@ export class View {
       }
       this.xms.set(key, x);
     }
-    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal), accent: new THREE.Color((PALS[pal] || PALS.il).accent) });   // accent: colour of the small recognition panel (node 'mark')
+    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal), accent: new THREE.Color((palOf(pal) || PALS.il).accent) });   // accent: colour of the small recognition panel (node 'mark')
     else {
       const md = model(key, pal), nodes = md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, p.geo, p.geo] })); let rad = .5;
       for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
@@ -94,7 +97,7 @@ export class View {
     for (const nd of rm.nodes) {
       const g = nd.lods[0], at = g.attributes.position; if (nd.src === at) continue; nd.src = at; const n = at.count / 3;
       for (let i = 1; i < 3; i++) this.dropLod(nd, i);
-      nd.lods[1] = simplified(g, Math.max(260, n * .34 | 0), .16); nd.lods[2] = nd.far || simplified(g, Math.max(120, n * .1 | 0), .42);
+      nd.lods[1] = nd.far ? (this.world.quality === 'low' ? nd.far : g) : simplified(g, Math.max(1800, n * .4 | 0), .08, .012);   /* library houses bring their own far shell */ nd.lods[2] = nd.far || simplified(g, Math.max(500, n * .14 | 0), .3, .04);
     }
   }
   dropLod(nd, i) { const g = nd.lods[i]; nd.lods[i] = null; if (!g || g === nd.lods[0] || g === nd.far) return; const b = this.gb.get(g); if (b) { this.bat.drop(b); this.gb.delete(g); } g.dispose(); }
@@ -122,9 +125,9 @@ export class View {
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
   add(e) {
     const o = { g: new THREE.Group(), e }; const d = e.def;
-    if (e.isB) { const rm = o.rm = this.bmodel(d.model, e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.h = rm.height; if (d.pile) o.piles = 1; }
+    if (e.isB) { const rm = o.rm = this.bmodel(d.model, isCivil(d) ? 'civ' : e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.h = rm.height; if (d.pile) o.piles = 1; }
     else {
-      const rm = o.rm = this.rmodel(d.swarm ? 'quad' : d.model, e.pal); o.lod = 1;
+      const rm = o.rm = this.rmodel(d.swarm ? 'quad' : d.model, isCivil(d) ? 'civ' : e.pal); o.lod = 1;
       if (e.kind === 'inf' && rm.pose) { o.men = SQUAD.map(([x, z], i) => { const m = new THREE.Object3D(); m.position.set(x, 0, z); m.userData.ph = i * .37; m.userData.P = rm.pose.stand; o.g.add(m); return m; }); o.h = 1.7; }
       else if (d.swarm) { o.quads = []; for (let i = 0; i < d.swarm; i++) { const q = this.spawn(rm); q.g.userData.ph = i * 2.4; o.g.add(q.g); o.quads.push(q); } o.h = 1.2; }
       else { const h = this.spawn(rm); o.g.add(h.g); o.body = h; o.n = h.n; o.h = rm.height; }
@@ -145,7 +148,7 @@ export class View {
   // write one instanced entity (or its wreck) into the batches
   draw(o, c) {
     const g = o.g, rm = o.rm; if (!this.inView(g.position, rm.bld ? rm.radius + 6 : rm.radius)) return; if (rm.bld) this.freshLods(rm); if (!o.still) g.updateMatrixWorld(true); const L = o.lod = this.lodOf(rm, g.position, o.lod);
-    if (o.men) { for (const m of o.men) { if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[1] || m.userData.P[0]; if (geo) this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r, c.g, c.b); } if (o.ch) { const b = this.batch(this.chute, this.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } }
+    if (o.men) { for (const m of o.men) { if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[1] || m.userData.P[0]; if (geo) this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r, c.g, c.b); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
     else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c); } }
     else { o.body.lod = L; this.drawHolder(o.body, c); }
   }
@@ -160,7 +163,7 @@ export class View {
       // a finished building without moving parts is placed once; its matrices are reused until it is hit out of the world
       if (o.still && (e.built < 1 || o.sx !== e.x || o.sz !== e.z || o.sy !== e.y || o.sh !== e.h)) { o.still = false; o.g.rotation.y = e.h; } if (!o.still) this.place(o, e, dt);
       if (o.men) { const alive = Math.max(1, Math.ceil(e.hp / e.mhp * 3)), mv = e.sp > .6, P = o.rm.pose; o.men.forEach((m, i) => { m.visible = i < alive; if (mv && P.walk) { const f = (t * e.def.sp * .62 + m.userData.ph) % 1; m.userData.P = P.walk[Math.min(P.walk.length - 1, f * P.walk.length | 0)]; m.position.y = Math.abs(Math.sin(f * Math.PI * 2)) * .09; } else { m.userData.P = e.tgt && P.fire ? P.fire : P.stand; m.position.y = 0; } if (!mv && e.tgt) m.rotation.y = (e.th || 0) - e.h; else m.rotation.y = 0; const wx = e.x + Math.cos(e.h) * m.position.x + Math.sin(e.h) * m.position.z, wz = e.z - Math.sin(e.h) * m.position.x + Math.cos(e.h) * m.position.z; if (!(e.drop > 0)) m.position.y += this.world.heightAt(wx, wz) - e.y; });
-        if (e.chute && !o.ch) { o.ch = new THREE.Group(); for (const [x, z] of SQUAD) { const c = new THREE.Object3D(); c.position.set(x * 2.2, 3, z * 2.2); o.ch.add(c); } o.g.add(o.ch); } if (o.ch && !(e.drop > 0)) { o.g.remove(o.ch); o.ch = null; e.chute = 0; } }
+        if (e.chute && !o.ch) { o.ch = new THREE.Group(); for (const [x, z] of SQUAD) { const c = new THREE.Object3D(); c.position.set(x * 2.2, 1.15, z * 2.2); c.rotation.y = x * 7 + z; o.ch.add(c); } for (const m of o.men) { m.position.x *= 2.2; m.position.z *= 2.2; } o.g.add(o.ch); } if (o.ch && !(e.drop > 0)) { o.g.remove(o.ch); o.ch = null; e.chute = 0; for (const m of o.men) { m.position.x /= 2.2; m.position.z /= 2.2; } } }
       else if (o.quads) { const alive = Math.max(1, Math.ceil(e.hp / e.mhp * o.quads.length)); o.quads.forEach((h, i) => { const q = h.g; q.visible = i < alive; const a = t * (.5 + (i % 3) * .2) + q.userData.ph, r = i ? 1.1 + (i % 3) * .55 : 0; q.position.set(Math.cos(a) * r, Math.sin(t * 2 + i * 1.3) * .4 + (i % 2) * .5, Math.sin(a) * r); q.rotation.set(Math.sin(a) * .12, 0, Math.cos(a) * .12); if (h.n.rotor) h.n.rotor.rotation.y = t * 30 % 6.283; }); }
       else {
         const n = o.n, on = !(e.off > s.t) && !(e.isB && e.built < 1);
@@ -217,6 +220,13 @@ export class View {
   ring(x, z, r, w, c, a = .9, dash = 0) { const n = Math.max(18, Math.min(110, r * 5 | 0)); for (let i = 0; i < n; i++) { if (dash && i % dash === 0) continue; const p = i / n * 6.2832, q = (i + 1) / n * 6.2832, s0 = Math.sin(p), c0 = Math.cos(p), s1 = Math.sin(q), c1 = Math.cos(q); this.quad(x + s0 * r, z + c0 * r, x + s1 * r, z + c1 * r, x + s1 * (r + w), z + c1 * (r + w), x + s0 * (r + w), z + c0 * (r + w), c, a); } }
   line(x0, z0, x1, z1, w, c, a, dash) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 1.4), px = (z1 - z0) / (L || 1) * w / 2, pz = -(x1 - x0) / (L || 1) * w / 2; for (let i = 0; i < n; i++) { if (dash && i % 2) continue; const a0 = i / n, b0 = (i + 1) / n, ax = x0 + (x1 - x0) * a0, az = z0 + (z1 - z0) * a0, bx = x0 + (x1 - x0) * b0, bz = z0 + (z1 - z0) * b0; this.quad(ax - px, az - pz, bx - px, bz - pz, bx + px, bz + pz, ax + px, az + pz, c, a); } }
   rect(x, z, w, d, c, a = .9) { const X = w / 2 + .5, Z = d / 2 + .5; this.line(x - X, z - Z, x + X, z - Z, .22, c, a); this.line(x + X, z - Z, x + X, z + Z, .22, c, a); this.line(x + X, z + Z, x - X, z + Z, .22, c, a); this.line(x - X, z + Z, x - X, z - Z, .22, c, a); }
+  /** Marker around a building, turned with it. Bases and enemy buildings: a closed frame in colour c. Civil ones: neutral light
+   *  grey corner brackets, so that they never look like something to command. */
+  mark(e, c, a = .9) {
+    const d = e.def, X = d.s[0] / 2 + .5, Z = d.s[1] / 2 + .5, s = Math.sin(e.h || 0), k = Math.cos(e.h || 0), L = (x0, z0, x1, z1, w, q) => this.line(e.x + x0 * k + z0 * s, e.z - x0 * s + z0 * k, e.x + x1 * k + z1 * s, e.z - x1 * s + z1 * k, w, q, a);
+    if (!isCivil(d)) { L(-X, -Z, X, -Z, .22, c); L(X, -Z, X, Z, .22, c); L(X, Z, -X, Z, .22, c); L(-X, Z, -X, -Z, .22, c); return; }
+    const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
+  }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
   dispose() { this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } this.chute.dispose(); }
 }
@@ -233,7 +243,7 @@ export function renderIcons(keys) {
   const stage = () => { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setSize(S, S, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 400), sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.position.set(-3, 5, 4); sc.add(sun, new THREE.HemisphereLight(0xdfe8ff, 0x7a6848, 1.7)); return { r, sc, cam }; };
   const shoot = (st, k, g) => { const { r, sc, cam } = st; g.rotation.y = BLDS[k] ? .55 : .85; sc.add(g); g.updateMatrixWorld(true); box.setFromObject(g); if (BLDS[k]) box.min.y = Math.max(box.min.y, -.3); const c = box.getCenter(V), sz = box.getSize(V2), R = Math.max(sz.x * .62, sz.y * .75, sz.z * .5), D = R / Math.tan(12 * Math.PI / 180) * 1.02; cam.position.set(c.x, c.y + D * .42, c.z + D * .91); cam.lookAt(c); r.render(sc, cam); cx.clearRect(0, 0, S, S); cx.drawImage(r.domElement, 0, 0); out[k] = cv.toDataURL('image/png'); sc.remove(g); };
   const st = stage(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
-  for (const [k, pal] of keys) { const md = model(nameOf(k), pal), g = new THREE.Group(); const put = (geo, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); g.add(m); }; if (md.walk) SQUAD.forEach(([x, z]) => put(md.nodes[0].geo, [x * .8, 0, z * .8])); else for (const n of md.nodes) put(n.geo, n.pos); shoot(st, k, g); }
+  for (const [k, pal] of keys) { const md = model(nameOf(k), isCivil(BLDS[k]) ? 'civ' : pal), g = new THREE.Group(); const put = (geo, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); g.add(m); }; if (md.walk) SQUAD.forEach(([x, z]) => put(md.nodes[0].geo, [x * .8, 0, z * .8])); else for (const n of md.nodes) put(n.geo, n.pos); shoot(st, k, g); }
   mat.dispose(); st.r.dispose(); st.r.forceContextLoss();
   // downloaded models
   const todo = keys.filter(([k]) => !BLDS[k] && extModel(nameOf(k)));

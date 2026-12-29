@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { RingUpload, GLSL_COMMON, GLSL_VERT, GLSL_TONE } from './fx-core.js';
 
 const STRIDE = 20;
-export const S_SPARK = 0, S_TRACER = 1, S_DOT = 2, S_FRAG = 3;
+export const S_SPARK = 0, S_TRACER = 1, S_DOT = 2, S_FRAG = 3, S_FLAME = 4;
 
 const VERT = /* glsl */`
 attribute vec4 aP;   // spawn position, birth
@@ -103,6 +103,10 @@ void main() {
   } else if (kind < 2.5) {
     // engine glow: a small hot point in a soft halo (a plain bright disc reads as a ball from the game camera)
     rgb = vCol.rgb * (exp(-r2 * 26.0) * f * 1.15 + core * f * 0.28);
+  } else if (kind > 3.5) {
+    float w = mix(0.04, 0.12, alongF), dh = length(vec2(vUv.x, a - L));
+    float tongue = exp(-vUv.x * vUv.x / (w * w)) * smoothstep(0.0, 0.9, alongF) * smoothstep(L + 0.35, L - 0.1, a);
+    rgb = mix(vec3(1.0, 0.36, 0.08), vCol.rgb, alongF * alongF) * tongue + mix(vCol.rgb, vec3(1.0, 0.5, 0.2), 0.7) * (exp(-dh * dh * 6.0) * f * 0.04);
   } else {
     // burning fragment: flickers, stays hot longer
     float fl = 0.7 + 0.3 * sin(t * 90.0 + vS.z * 40.0) * sin(t * 37.0 + vS.z * 17.0);
@@ -111,7 +115,7 @@ void main() {
   }
   rgb *= uGain;
   if (rgb.r + rgb.g + rgb.b < 0.002) discard;
-  if (kind > 0.5 && kind < 2.5) rgb = fxEmit(rgb);                  // tracers and engine glows carry a colour of their own
+  if ((kind > 0.5 && kind < 2.5) || kind > 3.5) rgb = fxEmit(rgb);                  // tracers and engine glows carry a colour of their own
   gl_FragColor = vec4(rgb, 0.0);
   ${GLSL_TONE}
 }
@@ -167,6 +171,17 @@ export class Streaks {
     A[o + 8] = 1; A[o + 9] = 0; A[o + 10] = radius; A[o + 11] = 0;
     A[o + 12] = r; A[o + 13] = g; A[o + 14] = b; A[o + 15] = S_DOT;
     A[o + 16] = 0; A[o + 17] = 0; A[o + 18] = 0; A[o + 19] = intensity;
+  }
+
+  // motor flame for this frame only: a short tapering tongue behind the head (unit direction dx, dy, dz) in a soft warm glow
+  flame(x, y, z, dx, dy, dz, len, radius, r, g, b, intensity) {
+    if (this.immUsed >= this.immCount) return;
+    const o = this.immUsed++ * STRIDE, A = this.array, v = len * 20;
+    A[o] = x - dx * len; A[o + 1] = y - dy * len; A[o + 2] = z - dz * len; A[o + 3] = this.time - 0.05;
+    A[o + 4] = dx * v; A[o + 5] = dy * v; A[o + 6] = dz * v; A[o + 7] = 1e3;
+    A[o + 8] = 1; A[o + 9] = 0; A[o + 10] = radius; A[o + 11] = 0.05;
+    A[o + 12] = r; A[o + 13] = g; A[o + 14] = b; A[o + 15] = S_FLAME;
+    A[o + 16] = len; A[o + 17] = 0; A[o + 18] = 0; A[o + 19] = intensity;
   }
 
   flush() {

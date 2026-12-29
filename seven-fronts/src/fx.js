@@ -76,7 +76,7 @@ export function createFx(scene, world, quality) {
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
   const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10, EXPK = 11, VIEW_SRC = 12;
-  const st = new Float64Array(13); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[EXPK] = 1; st[LOAD] = 1; st[CAM_X] = 120; st[CAM_Y] = 60; st[CAM_Z] = 160;
+  const st = new Float64Array(13); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[EXPK] = 1; st[LOAD] = 1; const MAP = world && world.size > 0 ? +world.size : 240; st[CAM_X] = MAP / 2; st[CAM_Y] = 60; st[CAM_Z] = MAP / 2 + 40;
   const D = new Float64Array(3); D[1] = 1;       // scratch direction written by dirSphere / dirHemi / dirCone
   const lastTotals = new Float64Array(4);
   let disposed = false;
@@ -91,6 +91,26 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   // small helpers
   // ----------------------------------------------------------------------------------------
+  // What the camera cannot see is not started at all. The frustum is last frame's, so every caller adds a margin; before the
+  // first frame everything counts as seen. far: small things are dropped earlier than smoke and blasts.
+  const fr = new Float64Array(25), _pm = new THREE.Matrix4();      // six planes, then a flag: known
+  function readFrustum(camera) {
+    const e = _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+    for (let i = 0; i < 6; i++) {
+      const r = i >> 1, s = i & 1 ? 1 : -1, o = i * 4;
+      const a = e[3] + s * e[r], b = e[7] + s * e[4 + r], c = e[11] + s * e[8 + r], d = e[15] + s * e[12 + r], l = 1 / Math.max(1e-9, Math.sqrt(a * a + b * b + c * c));
+      fr[o] = a * l; fr[o + 1] = b * l; fr[o + 2] = c * l; fr[o + 3] = d * l;
+    }
+    fr[24] = fr[0] === fr[0] ? 1 : 0;
+  }
+  function seen(x, y, z, r, far) {
+    if (!fr[24]) return true;
+    const dx = x - st[CAM_X], dy = y - st[CAM_Y], dz = z - st[CAM_Z];
+    if (dx * dx + dy * dy + dz * dz > far * far) return false;
+    for (let o = 0; o < 24; o += 4) if (fr[o] * x + fr[o + 1] * y + fr[o + 2] * z + fr[o + 3] < -r) return false;
+    return true;
+  }
+  const FINE = 190, WIDE = 420;
   const dens = () => tier.dens * st[LOAD];
   const cnt = (v) => { const f = v * tier.dens * st[LOAD], n = f | 0; return rnd() < f - n ? n + 1 : n; };
   function dirSphere() { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u); D[0] = s * Math.cos(a); D[1] = u; D[2] = s * Math.sin(a); }
@@ -358,6 +378,12 @@ export function createFx(scene, world, quality) {
     if (disposed || !ok(x, y, z)) return;
     size = +size > 0 ? Math.min(+size, 24) : 1;
     const code = kind === 'air' ? 1 : (typeof kind === 'string' && kind.indexOf('big') >= 0) ? 2 : 0;
+    if (!seen(x, y + size, z, 14 + size * 3, WIDE)) {
+      // out of sight: only the mark it leaves on the ground
+      addShake(x, y, z, 0.1 * Math.pow(size, 1.15));
+      if (size >= 1.4 && code !== 1 && y - groundAt(x, z) < 1.3 + size * 0.3 && groundAt(x, z) > waterY) { const sr = 1.3 * Math.pow(size, 0.88); decals.spawn(D_SCORCH, true, x, z, sr, sr, 0.04, (55 + 30 * rnd()) * tier.life, rnd() * TAU, 0.02, 0.017, 0.015, 0.86, DRAPE, 2 + size * 0.6, 0); }
+      return;
+    }
     if (size >= 0.8) {
       if (exs[2] >= EX_FRAME && exs[1] < EX_MAX) {
         const o = ((exs[0] + exs[1]++) % EX_MAX) * 5;
@@ -538,6 +564,7 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   function intercept(x, y, z) {
     if (disposed || !ok(x, y, z)) return;
+    if (!seen(x, y, z, 30, WIDE)) return;
     if (lib) { lib.intercept(x, y, z); return; }
     const LIFE = tier.life;
     // close to the ground (active protection knocking down a missile) the burst is a smaller cousin
@@ -605,7 +632,8 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   function muzzle(x, y, z, yaw, scale, pitch) {
     if (disposed || !ok(x, y, z)) return;
-    scale = pos(scale, 8, 1); yaw = fin(yaw, 1e6, 0); pitch = fin(pitch, 1e6, 0);
+    scale = pos(scale, 8, 1); if (!seen(x, y, z, 6 + scale * 4, scale < 1.15 ? FINE : WIDE)) return;
+    yaw = fin(yaw, 1e6, 0); pitch = fin(pitch, 1e6, 0);
     const cp = Math.cos(pitch), fx_ = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw), ss = Math.sqrt(scale);
     if (lib) { lib.muzzle(x, y, z, fx_, fy, fz, scale); return; }
@@ -664,7 +692,7 @@ export function createFx(scene, world, quality) {
   function tracer(ax, ay, az, bx, by, bz, colorHex, heavy) {
     if (disposed || !ok(ax, ay, az) || !ok(bx, by, bz)) return;
     const dx = bx - ax, dy = by - ay, dz = bz - az, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (dist < 0.05) return;
+    if (dist < 0.05 || !seen(ax + dx * 0.5, ay + dy * 0.5, az + dz * 0.5, dist * 0.5 + 2, FINE + dist)) return;
     _c.setHex(colorHex === undefined || colorHex === null ? 0xffc070 : colorHex);
     if (lib && rnd() > (heavy ? 0.5 : 0.34)) return;          // only some of the rounds in a belt are tracers
     const speed = heavy ? 185 : 250, len = Math.min(heavy ? 7.5 : 4.6, dist * 0.9), inv = speed / dist;
@@ -675,6 +703,7 @@ export function createFx(scene, world, quality) {
 
   function impact(x, y, z, type) {
     if (disposed || !ok(x, y, z)) return;
+    if (!seen(x, y, z, 5, type === 'water' ? WIDE : FINE)) return;
     if (type === 'water') {
       // only shells and rockets end up here: a tall plume, a thump of light under the surface
       const wy = Math.max(y, waterY);
@@ -762,7 +791,8 @@ export function createFx(scene, world, quality) {
   function smokePuff(x, y, z, size, darkness, life, rise) {
     if (disposed || !ok(x, y, z)) return;
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
-    size = pos(size, 30, 1); darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
+    size = pos(size, 30, 1); if (!seen(x, y + 9, z, 16 + size * 2, WIDE)) return;
+    darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
     life = pos(life, 30, 2) * (1.15 + 0.45 * rnd()); rise = rise === undefined ? 1 : fin(rise, 50, 0);
     if (lib) { lib.smokePuff(x, y, z, size, darkness, life, rise); return; }
     // size is the radius the puff visibly reaches (the billows eat about a third of the sprite)
@@ -774,7 +804,7 @@ export function createFx(scene, world, quality) {
 
   function fire(x, y, z, size) {
     if (disposed || !ok(x, y, z)) return;
-    size = pos(size, 12, 1);
+    size = pos(size, 12, 1); if (!seen(x, y + 9, z, 16 + size * 2, WIDE)) return;
     if (lib) { lib.fire(x, y, z, size); return; }
     const ss = Math.sqrt(size), n = cnt(2.6);
     for (let i = 0; i < n; i++) {
@@ -791,7 +821,7 @@ export function createFx(scene, world, quality) {
   function dust(x, y, z, size, colorHex) {
     if (disposed || !ok(x, y, z)) return;
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
-    size = pos(size, 20, 1);
+    size = pos(size, 20, 1); if (!seen(x, y, z, 6 + size * 2, size > 2.4 ? WIDE : FINE)) return;
     let r = dustCol.r, g = dustCol.g, b = dustCol.b;
     if (colorHex !== undefined && colorHex !== null) { _c.setHex(colorHex); r = _c.r; g = _c.g; b = _c.b; }
     const gh = groundAt(x, z); if (gh < waterY - 0.05) return; if (y < gh) y = gh;
@@ -808,6 +838,7 @@ export function createFx(scene, world, quality) {
 
   function debrisBurst(x, y, z, n, colorHex, power) {
     if (disposed || !ok(x, y, z)) return;
+    if (!seen(x, y, z, 25, WIDE)) return;
     n = Math.max(0, Math.min(60, n | 0)); power = pos(power, 40, 8);
     _c.setHex(colorHex === undefined || colorHex === null ? 0x4a4a44 : colorHex);
     const k = Math.min(1, 0.45 + 0.55 * dens()), m = Math.max(1, Math.round(n * k));
@@ -828,7 +859,7 @@ export function createFx(scene, world, quality) {
 
   function wake(x, z, yaw, size) {
     if (disposed || !ok(x, 0, z)) return;
-    size = pos(size, 40, 2); yaw = fin(yaw, 1e6, 0);
+    size = pos(size, 40, 2); yaw = fin(yaw, 1e6, 0); if (!seen(x, waterY, z, size * 3 + 6, WIDE)) return;
     const sx = Math.sin(yaw), cz = Math.cos(yaw), bx = x - sx * size * 0.85, bz = z - cz * size * 0.85;
     decals.spawn(D_FOAM, false, bx + (rnd() - 0.5) * size * 0.2, bz + (rnd() - 0.5) * size * 0.2, size * 0.3, size * (0.7 + 0.25 * rnd()), 0, 3.2 + rnd() * 1.6, rnd() * TAU, 0.9, 0.94, 0.97, 0.34, waterY + 0.02, 0, 0);
     if (rnd() < 0.55 * st[LOAD]) {
@@ -839,7 +870,17 @@ export function createFx(scene, world, quality) {
 
   function trail(kind) {
     if (disposed) return { add() {}, end() {} };
-    return ribbons.handle(trailKindIdx[kind] === undefined ? 'missile' : kind);
+    return new Trail(trailKindIdx[kind] === undefined ? 'missile' : kind);
+  }
+  // a missile's trail exists only while the missile is in (or near) the picture: it is cut on the way out and begun anew on the way in
+  class Trail {
+    constructor(kind) { this.k = kind; this.h = null; }
+    add(x, y, z) {
+      if (disposed || !ok(x, y, z)) return;
+      if (!seen(x, y, z, 28, WIDE)) { this.end(); return; }
+      (this.h || (this.h = ribbons.handle(this.k))).add(x, y, z);
+    }
+    end() { if (this.h) { this.h.end(); this.h = null; } }
   }
 
   const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
@@ -847,7 +888,7 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   // per frame
   // ----------------------------------------------------------------------------------------
-  const head = { x: 0, y: 0, z: 0 };
+  const head = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
   function update(dt, camera) {
     if (disposed) return;
     dt = dt > 0 ? (dt > 0.1 ? 0.1 : dt) : 0;
@@ -855,7 +896,8 @@ export function createFx(scene, world, quality) {
     if (st[TIME] > 1500) rebase(1000);
     common.uTime.value = st[TIME]; common.uGain.value = config.emissive;
     parts.time = streaks.time = ribbons.time = decals.time = st[TIME];
-    if (camera && camera.matrixWorld) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; }
+    if (camera && camera.matrixWorld) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; if (camera.projectionMatrix && camera.matrixWorldInverse) readFrustum(camera); }
+    ribbons.tick(dt);
     if ((st[PROBE_T] -= dt) <= 0 || lightsScanned < 0) { st[PROBE_T] = 0.25; probeScene(); }
     st[SHAKE] *= Math.exp(-dt * 4.2); if (st[SHAKE] < 0.002) st[SHAKE] = 0;
     st[FLASH_E] *= Math.exp(-dt * 7);
@@ -890,7 +932,9 @@ export function createFx(scene, world, quality) {
         const hg = headGlowByIdx[ribbons.kind[i]];
         if (hg && ribbons.headInto(i, head)) {
           const f = 0.86 + 0.28 * rnd();
-          streaks.dot(head.x, head.y, head.z, hg[0] * f * (lib ? 0.4 : 1), hg[1], hg[2], hg[3], hg[4] * f);
+          const l = lib ? Math.sqrt(head.dx * head.dx + head.dy * head.dy + head.dz * head.dz) : 0;
+          if (l > 1e-3) streaks.flame(head.x, head.y, head.z, head.dx / l, head.dy / l, head.dz / l, hg[0] * 1.1 * f, hg[0] * 0.8, hg[1], hg[2], hg[3], hg[4] * 0.8 * f);
+          else if (!lib) streaks.dot(head.x, head.y, head.z, hg[0] * f, hg[1], hg[2], hg[3], hg[4] * f);
         }
       }
     }

@@ -1,0 +1,21 @@
+# News, red alert, economy interface
+- Economy agent: a9a35e9b71e1ea673. Civil life agent: acf5229faacb984e0 (life.js, hooked by me in main.js).
+- 10:20 read contract. Plan: news.js (alert panel right edge under goals; ticker + strap above .sel; channel "מגדלור"), news.css, econ panel in ui.js.
+- Icons: Tabler Icons 3.63 (MIT), inlined SVG.
+- Agreed with economy agent: econ.choices=[{k,n,d,on,cost,err,cd}], sim.econCmd(k,arg?) -> null|error ('repair' arg = site ent, else most damaged); econ.loss={siren,damage,sea,reserve}; econ.ships=[{e,n,to,eta,amt,state sail|wait|dock|leave}]; news events have key + site; econ null without economy, alerts always an array.
+- 480 map support in ui.js/main.js done (S=sim.size, camera, minimap, base jumps V/Home + strip above minimap, city names); smoke pending
+- smoke isr,home OK at 240; reported ready for 480 to economy agent. news.js/news.css written, static design page tools/page.cjs+scenes.cjs -> pg/*.png
+- 720 map: checked (max height 260, wheel step and pan grow, minimap canvas capped at 480 px, news.js areas scale with size).
+- main.js: part() guard for news and life; life.js optional require. Checks: tools/real.cjs (real game shot).
+- red alert verified in real game (sh_alert_home.png), message sent. NEXT: econ panel in ui.js
+- econ panel (EconPanel in ui.js; M or click on money) done against mock (tools/scenes.cjs ec*). Selecting an econ site shows repair card. NEXT: real game checks, credits, smoke, perf, econ/life hookup when files appear.
+- 4K: #ui zoom in quarter steps (main.js resize, --z), credits [Interface] added. NEXT: news tests, perf, real shots, smoke
+- econ agent requests done: sim.makes in menu, trade ships not selectable + hover name, econ site state/repair, no sell. Big map test flag: globalThis.__isrBig=1 before load. NEXT: real 720 shots, smoke, perf, life.js
+- kinds idf/civ/foe: minimap marks, hover nameTag, selection chip done; build out2
+- smoke home,isr OK on out2
+- engine sounds: Game.engines() in main.js; test tools/eng.js on out3
+- view.mark in marks(); econ keys reserve/aid/bond/repair/sea_attack worded; 12 sectors. econ.js exists behind __isrBig. NEXT: real big-map shots: economy panel, marks, news; smoke; life.js when it exists.
+- real econ panel OK (sh_econ.png)
+- town names restored for older theatres with sim.alerts; shots sh_marks sh_720 sh_flip
+- click/life stub checks OK; final smoke running on out3 (all theatres)
+- life.js hooked and live (sh_final_isr.png); waiting smoke2.log, then final report

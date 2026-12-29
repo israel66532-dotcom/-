@@ -1,6 +1,7 @@
 // Red alert panel, breaking news and ticker. The channel "מגדלור" and all of its graphics are fictional.
 // Icons: Tabler Icons (MIT), outline set, path data only.
 const ICO = {
+  city: 'M8 9l5 5v7h-5v-4m0 4h-5v-7l5 -5m1 1v-6a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v17h-8M13 7l0 .01M17 7l0 .01M17 11l0 .01M17 15l0 .01',
   lighthouse: 'M12 3l2 3l2 15h-8l2 -15l2 -3M8 9l8 0M3 11l2 -2l-2 -2M21 11l-2 -2l2 -2',
   warn: 'M12 9v4M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0M12 16h.01',
   urgent: 'M8 16v-4a4 4 0 0 1 8 0v4M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7M6 17a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1l0 -2',
@@ -82,13 +83,15 @@ class AlertPanel {
   constructor(root, game, places) {
     this.g = game; this.P = places; this.on = false; this.sig = ''; this.known = new Set(); this.level = 0; this.cells = []; this.quiet = 0; this.top = 0; this.end = 0;
     this.el = node(`<section class="al" hidden aria-label="התרעות"><header><span class="al-i">${ico('urgent')}</span><div role="status"><h2></h2><p></p></div><output><b></b><small>שניות</small></output></header><div class="al-b"></div><footer>${ico('shelter')}<span>התרעת משחק · שבע חזיתות</span></footer></section>`);
-    const q = s => this.el.querySelector(s); this.h = q('h2'); this.sub = q('p'); this.out = q('output'); this.num = q('output b'); this.body = q('.al-b'); this.icon = q('.al-i'); root.append(this.el);
+    const q = s => this.el.querySelector(s); this.h = q('h2'); this.sub = q('p'); this.out = q('output'); this.num = q('output b'); this.unit = q('output small'); this.body = q('.al-b'); this.icon = q('.al-i'); root.append(this.el);
     const go = e => { const b = e.target.closest('[data-x]'); if (!b) return; game.look(+b.dataset.x, +b.dataset.z); game.audio?.sfx?.('click'); };
     this.body.onpointerdown = e => { if (e.button === 0) { e.preventDefault(); go(e); } }; this.body.onclick = e => { if (!e.detail) go(e); }; this.el.oncontextmenu = e => e.preventDefault();   // detail 0 = keyboard
     const goals = root.querySelector('.goals'); if (goals) { this.ro = new ResizeObserver(() => { this.top = goals.offsetTop + goals.offsetHeight + 12; this.el.style.top = this.top + 'px'; }); this.ro.observe(goals); }
   }
   text(e, v) { if (e._v !== v) e.textContent = e._v = v; }
-  areaOf(a) { return a.region || AREA[a.area] || this.P.find(p => p.n === a.area)?.area || (this.g.sim.m.geo ? band(a.z * 240 / (this.g.S || 240)) : this.g.sim.m.place); }
+  /** older theatres number their towns; here they have names */
+  nameOf(a) { return /^יישוב \d/.test(a.area) && near(this.P, a.x, a.z, 40)?.n || a.area; }
+  areaOf(a) { const n = this.nameOf(a); return a.region || AREA[n] || this.P.find(p => p.n === n)?.area || (this.g.sim.m.geo ? band(a.z * 240 / (this.g.S || 240)) : this.g.sim.m.place); }
   room() { return innerHeight / (this.g.uiZ || 1) - (this.top || 240) - (document.body.classList.contains('flip') ? 258 : 244); }
   update(list, dt) {
     const c = this.g.cfg || {}, op = c.alertA ?? .92; if (this._op !== op) this.el.style.setProperty('--al-a', this._op = op); const low = !!c.alertSmall || innerHeight <= 760; if (this._sm !== low) this.el.classList.toggle('low', this._sm = low); if (this._nr !== !!c.alertSmall) this.el.classList.toggle('small', this._nr = !!c.alertSmall);
@@ -100,7 +103,7 @@ class AlertPanel {
     this.level = Math.max(this.level, !c.alertSmall && n <= 8 && n * ROW + G.size * GROUP <= room ? 0 : n <= 14 && mid <= room ? 1 : G.size * ROW <= room ? 2 : 3);
     let sig = this.level + ''; for (const g of G.values()) { sig += '|' + g.n; for (const a of g.list) sig += ',' + a.id; } if (sig !== this.sig) { this.sig = sig; this.build(G); }
     const air = list.every(a => a.cls === 'drone'), s = min < 1e9 ? Math.ceil(min) : 0; this.text(this.h, air ? 'חדירת כלי טיס' : 'צבע אדום'); if (this._air !== air) this.el.classList.toggle('air', this._air = air);
-    if (this.out.hidden !== !s) this.out.hidden = !s; if (s) this.text(this.num, String(s)); this.text(this.sub, s ? 'היכנסו למרחב המוגן' : 'הישארו במרחב המוגן');
+    if (this.out.hidden !== !s) this.out.hidden = !s; if (s) { this.text(this.num, String(s)); this.text(this.unit, s === 1 ? 'שנייה' : 'שניות'); } this.text(this.sub, s ? 'היכנסו למרחב המוגן' : 'הישארו במרחב המוגן');
     for (const q of this.cells) { const eta = q.g ? G.get(q.g)?.min : list.find(a => String(a.id) === q.id)?.eta, t = eta > 0 && eta < 1e9 ? String(Math.ceil(eta)) : ''; if (q.t !== t) { q.t = t; if (t && q.n) q.n.textContent = t; else { q.el.innerHTML = t ? `<b>${t}</b><small>שנ׳</small>` : ico('shelter'); q.n = q.el.querySelector('b'); q.el.title = t ? '' : 'במרחב המוגן'; } } }
   }
   build(G) {
@@ -108,7 +111,7 @@ class AlertPanel {
     for (const g of G.values()) {
       if (this.level >= 2) { const a = g.list.reduce((p, q) => q.eta > 0 && !(p.eta > 0 && p.eta <= q.eta) ? q : p); h += `<button type="button" class="al-r${g.list.map(cls).some(Boolean) ? ' new' : ''}" ${at(a)}><span>${esc(g.n)}<em>${count(g.list.length, 'מוקד', 'מוקדים')}</em></span><i data-g="${esc(g.n)}"></i></button>`; continue; }
       h += `<h3>${esc(g.n)}${this.level ? `<i data-g="${esc(g.n)}"></i>` : ''}</h3>`;
-      h += this.level ? `<div class="al-c">${g.list.map(a => `<button type="button" class="${cls(a)}" ${at(a)}>${esc(a.area)}</button>`).join('')}</div>` : g.list.map(a => `<button type="button" class="al-r${cls(a)}" ${at(a)}><span>${esc(a.area)}</span><i data-id="${esc(a.id)}"></i></button>`).join('');
+      h += this.level ? `<div class="al-c">${g.list.map(a => `<button type="button" class="${cls(a)}" ${at(a)}>${esc(this.nameOf(a))}</button>`).join('')}</div>` : g.list.map(a => `<button type="button" class="al-r${cls(a)}" ${at(a)}><span>${esc(this.nameOf(a))}</span><i data-id="${esc(a.id)}"></i></button>`).join('');
     }
     if (this.level === 3) h = `<div class="al-c">${h}</div>`;
     this.body.innerHTML = h; this.known = now; this.cells = [...this.body.querySelectorAll('i')].map(el => ({ el, g: el.dataset.g, id: el.dataset.id, t: null, n: null }));
@@ -148,7 +151,11 @@ const D = {
   sitework: { prio: 1, gap: 50, lines: [d => `חוזרים לעבודה: ${d.n} ${agree(d.n, d.k, ['פעיל', 'פעילה', 'פעילים'])} שוב`, d => `אחרי ההתרעה: ${d.n} ${agree(d.n, d.k, ['חזר', 'חזרה', 'חזרו'])} לשגרה`] },
   blocked: { prio: 3, gap: 60, lines: ['נתיב השיט {to} חסום', 'אוניות ממתינות בים: הדרך {to} חסומה', 'התנועה הימית {to} נעצרה'], sub: ['האוניות ממתינות במים פתוחים', 'חיל הים נערך לפתיחת הנתיב'] },
   siteclosed: { prio: 2, gap: 40, lines: [d => `${d.n} ${agree(d.n, d.k, ['נסגר', 'נסגרה', 'נסגרו'])} עד להודעה חדשה`, d => `הפעילות ${d.at} הופסקה`] },
-  sea: { prio: 3, gap: 60, lines: ['אוניית סחר הותקפה בים', 'דיווח על תקיפת אוניית סחר'], sub: ['חיל הים בדרך למקום', 'מצב הצוות בבדיקה'] },
+  sea_attack: { prio: 3, gap: 60, lines: ['אוניית סחר הותקפה בים', 'דיווח על תקיפת אוניית סחר', 'תקיפה בנתיב השיט: אוניית סחר דיווחה על ירי'], sub: ['{text}', 'חיל הים בדרך למקום'] },
+  reserve: { prio: 3, gap: 0, lines: ['גיוס מילואים נרחב יצא לדרך', 'אלפי אנשי מילואים מתייצבים ביחידות', 'צו מילואים: היחידות מתמלאות'], sub: ['במקומות העבודה נערכים למחסור בידיים', 'מעסיקים מתבקשים לגלות התחשבות'] },
+  aid: { prio: 3, gap: 0, lines: ['חבילת סיוע אמריקאית אושרה', 'רכבת אווירית בדרך: סיוע אמריקאי לישראל', 'הסיוע האמריקאי הגיע'], sub: ['מיירטים וציוד יחולקו לסוללות', 'המטוסים הראשונים כבר נחתו'] },
+  bond: { prio: 2, gap: 0, lines: ['המדינה הנפיקה מלווה מלחמה', 'מלווה המלחמה יצא לדרך, הציבור נענה', 'האוצר מגייס כסף מהציבור במלווה מיוחד'] },
+  repair: { prio: 1, gap: 30, lines: ['צוותי תיקון יצאו {to}', 'עבודות דחופות {at}', 'צוותים עובדים {at} להחזרת הפעילות'] },
 };
 const COLOUR = ['עומס תנועה בכביש החוף לכיוון צפון', 'התחזית: מעונן חלקית, הים נוח לשיט', 'מפלס הכינרת עלה בסנטימטר אחד', 'עונת המסיק: בתי הבד בגליל פתוחים למבקרים', 'עלייה במספר הנרשמים לקורסי עזרה ראשונה', 'כדורגל: דרבי הדרום הסתיים בתיקו 1:1', 'כדורסל: ניצחון חוץ לקבוצת הצפון, 79:84', 'להקת דולפינים נצפתה מול חופי הרצליה', 'רצפת פסיפס עתיקה נחשפה בחפירה ליד אשקלון', 'מחיר העגבניות ירד השבוע בשווקים', 'מתנדבים ארזו חבילות לחיילים בכל רחבי הארץ', 'אלפי עגורים נחתו בעמק החולה', 'התיאטראות: ההצגות יתקיימו באולמות מוגנים', 'נפתחה ההרשמה למרוץ ההתנדבות השנתי', 'תלמידי תיכון בנו רובוט שמחלק ארוחות', 'חוקרים פיתחו זן חיטה שעמיד ליובש', 'קו האוטובוס החדש לבאר שבע יוצא כל עשר דקות', 'הספריות העירוניות יישארו פתוחות עד מאוחר', 'פריחה מוקדמת: הנרקיסים הקדימו השנה', 'הזמר המסתורי מהמקלט: הסרטון כבש את הרשת', 'טיפ לבית: בדקו שהפנס והמים במרחב המוגן במקום', 'מכירת הדובדבנים בגולן נפתחה מוקדם מהצפוי', 'שחייני מים פתוחים חצו את הכינרת', 'חידון התנ"ך: הגמר ישודר ביום חמישי', 'מוזיאון המדע מציע סיורים מקוונים לילדים', 'גן החיות: פילון חדש למשפחה', 'כבאים חילצו חתול מצמרת עץ בחיפה', 'מאפיית שכונה מחלקת חלות למשפחות המילואימניקים', 'רוח ערה בערבה: רוכבי האופניים מתבקשים להיזהר', 'שיא של צוללנים בשונית באילת', 'הרכבת: תדירות מוגברת בקו החוף', 'יום התרמת דם: התורים ארוכים ומצב הרוח טוב', 'בית קפה בירושלים פתח ספריית השאלה', 'הדבוראים מדווחים על יבול דבש גדול', 'ילדי הגן שתלו חורשה חדשה ליד מודיעין', 'שבוע הספר יתקיים השנה גם במקלטים'];
 
@@ -211,7 +218,7 @@ export function createNews(root, game) {
     trade: (s, amt) => { if (s?.k === 'tfishing') return desk.say('fish', {}, xz(s)); const to = sim.econ?.ships?.find(q => q.e === s)?.to; if (s?.k === 'tferry') return desk.say('ferry', { at: to ? pre('ב', to) : 'בנמל' }, xz(s)); if (s) desk.say('shipin', { ship: s.def?.n || 'אוניית סחר', at: to ? pre('ב', to) : 'בנמל' }, xz(s)); },
     site,
     // facts with their own text from the sim: known keys get the newsroom's wordings, anything else is read out as written
-    news: o => { if (!o) return; const s = o.site && siteAt(o.site), at = xz(o); if (o.key === 'sea_attack') return desk.say('sea', {}, at); if (s && seen.has(s.n) && desk.recent.some(t => t.includes(s.n))) return; const t = o.title || o.text; if (t) desk.put({ t, sub: o.title ? o.text : '', prio: o.prio || 1, at }); },
+    news: o => { if (!o) return; const s = o.site && siteAt(o.site), at = xz(o); if (D[o.key]) return desk.say(o.key, { text: o.text || '', at: o.site ? pre('ב', o.site) : 'בשטח', to: o.site ? pre('ל', o.site) : 'לשטח' }, at); if (s && seen.has(s.n) && desk.recent.some(t => t.includes(s.n))) return; const t = o.title || o.text; if (t) desk.put({ t, sub: o.title ? o.text : '', prio: o.prio || 1, at }); },
   };
   const watch = () => {   // once a second: goals, end of a barrage, power
     const G = sim.gs || [], g = sim.m.goals || []; if (was) G.forEach((q, i) => { if (q.ok && !was[i] && !q.keep) { const f = g[i]?.t === 'front' && g[i].f; if (f === 'cells') desk.say('cells'); else if (f) desk.say('front', { f: FRONT[f] || '' }); else if (GOAL[g[i]?.k]) desk.say('goal', { n: GOAL[g[i].k] }); } }); if (G.length) was = G.map(q => q.ok || q.keep);

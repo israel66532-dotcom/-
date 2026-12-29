@@ -53,6 +53,7 @@ attribute vec4 aD;   // P3, arc length at P2
 attribute vec4 aK;   // kind, seed, start cap, end cap
 uniform vec4 uK0[NK]; uniform vec4 uK1[NK]; uniform vec4 uK2[NK]; uniform vec4 uK3[NK];
 uniform float uRingS; uniform float uRingN; uniform float uRingC;
+uniform float uCrowd;   // how full of trails the sky is: in a dense salvo the older smoke goes sooner
 varying vec4 vU;      // across, arc length, age, half width
 varying vec3 vS;      // side vector
 varying vec3 vT;      // tangent
@@ -83,7 +84,7 @@ void main() {
   vec4 k0 = uK0[kind], k1 = uK1[kind], k2 = uK2[kind], k3 = uK3[kind];
   vec3 P1 = aB.xyz, P2 = aC.xyz;
   vec3 sg = P2 - P1; float L = length(sg);
-  float tOld = aA.w, tNew = aB.w, life = k0.w;
+  float tOld = aA.w, tNew = aB.w, life = k0.w / (1.0 + uCrowd);
   if (uTime - tNew >= life || L < 1e-5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   vec3 m1 = P2 - aA.xyz, m2 = aD.xyz - P1;
   m1 *= L / max(length(m1), 1e-5); m2 *= L / max(length(m2), 1e-5);
@@ -118,7 +119,7 @@ void main() {
   // (smoke dissolves as it comes up to the lens: a trail crossing right in front of the camera must not wall off the view)
   vEnv = press * cap * thin * smoothstep(0.02, 0.2, sl) * smoothstep(0.6, 5.0 + 4.0 * w, -mv.z);
   vFog = fogFactor(-mv.z);
-  vK = vec4(life, k1.x, k1.y, k1.z);
+  vK = vec4(life, k1.x, k1.y, k1.z / (1.0 + 0.3 * uCrowd));
   vHotC = vec4(k2.rgb, k0.x * 1.5 + 0.02);
   vPxw = pxw; vPer = 30.0 * k0.y;
   vAlb = vec4(k3.rgb, seed);
@@ -275,9 +276,9 @@ export class Ribbons {
       k3.push(new THREE.Vector4(k.alb[0], k.alb[1], k.alb[2], k.wind));
       this.spacing[i] = k.space * tier.spacing; this.kindLife[i] = life;
     });
-    this.uRingC = { value: 0 };
+    this.uRingC = { value: 0 }; this.uCrowd = { value: 0 }; this.recent = 0; this.heavy = TRAIL_KIND_LIST.map((k) => (k === 'interceptor' || k === 'ballistic' || k === 'rocket' ? 1 : k === 'missile' ? 0.4 : 0)); this.crowds = strip ? 1 : 0;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { ...common, uK0: { value: k0 }, uK1: { value: k1 }, uK2: { value: k2 }, uK3: { value: k3 }, uRingS: { value: live }, uRingN: { value: S }, uRingC: this.uRingC },
+      uniforms: { ...common, uK0: { value: k0 }, uK1: { value: k1 }, uK2: { value: k2 }, uK3: { value: k3 }, uRingS: { value: live }, uRingN: { value: S }, uRingC: this.uRingC, uCrowd: this.uCrowd },
       defines: { NFL: tier.nfl, NK, ...(tier.detail ? { FX_DETAIL: 1 } : {}), ...(strip ? { FX_STRIP: 1 } : {}) },
       vertexShader: GLSL_COMMON + GLSL_VERT + VERT,
       fragmentShader: GLSL_COMMON + FRAG,
@@ -305,7 +306,7 @@ export class Ribbons {
     const id = this.free[--this.freeN];
     this.active[id] = 1; this.n[id] = 0; this.kind[id] = kindIdx; this.last[id] = this.time; this.gen[id]++;
     let s = this.seedState + 0.6180339887; if (s >= 1) s -= 1; this.seedState = s; this.seed[id] = s;
-    this.activeCount++;
+    this.activeCount++; this.recent += this.heavy[kindIdx];
     return id;
   }
   handle(kindName) {
@@ -408,8 +409,11 @@ export class Ribbons {
     this.active[id] = 0; this.gen[id]++; this.free[this.freeN++] = id; this.activeCount--;
   }
 
-  // position of a trail's head (for engine glows); returns false if the trail has no point yet
-  headInto(id, out) { if (!this.active[id] || this.n[id] === 0) return false; const o = id * 12; out.x = this.pts[o + 9]; out.y = this.pts[o + 10]; out.z = this.pts[o + 11]; return true; }
+  // a few trails keep their full life; from about five in as many seconds on, old smoke thins out faster
+  tick(dt) { this.recent *= Math.exp(-dt * 0.22); const c = Math.min(1.1, Math.max(0, (this.recent - 5) / 10)) * this.crowds; this.uCrowd.value += (c - this.uCrowd.value) * Math.min(1, dt * 1.5); }
+
+  // position of a trail's head and the way it flies (for engine glows); returns false if the trail has no point yet
+  headInto(id, out) { if (!this.active[id] || this.n[id] === 0) return false; const o = id * 12; out.x = this.pts[o + 9]; out.y = this.pts[o + 10]; out.z = this.pts[o + 11]; const k = this.n[id] > 1 ? 3 : 6; out.dx = out.x - this.pts[o + k]; out.dy = out.y - this.pts[o + k + 1]; out.dz = out.z - this.pts[o + k + 2]; return true; }
 
   flush() {
     // trails whose owner went silent are closed so their slots return to the pool

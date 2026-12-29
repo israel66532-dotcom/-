@@ -7,7 +7,7 @@
 // triangles of textured parts use surf = 32 + layer (see CONTRACT.md, photoreal direction) once the texture layers are loaded,
 // and a vertex-coloured preview with ordinary surface ids before that. Geometry already handed out is upgraded in place.
 import * as THREE from 'three';
-import { G, bake } from './models-core.js';
+import { G, M, bake } from './models-core.js';
 
 let D = null;                                   // { bin: Uint8Array, index, ready, quality, onChange }
 try { D = require('./models-bext-data.js').BLD; } catch (e) { D = null; }   // bundlers only; plain ESM has no require
@@ -179,4 +179,23 @@ export function buildProp(name, o = {}) {
   LIVE.push({ out, st: stateNow(), make });
   return out.nodes[0].geo;
 }
+// City building as ONE geometry for instanced drawing. far = false: the composed model; far = true: about 300 triangles, the body
+// (parts that carry a third level) on a plain foundation. null for unknown keys or when the library data is missing.
+export function buildCity(key, far = false) {
+  if (!bextReady() || !BX[key]) return null;
+  if (!far) { const m = buildExt(key, CITY_PAL, 14000); return m ? m.nodes[0].geo : null; }
+  const make = () => {
+    const m = BX[key](CITY_PAL), X = m.nodes[0][2].X || [], g = new G(), f = m.lot || [6, 6];
+    g.box(0, -1.5, 0, f[0], 1.7, f[1], M(0x8f8a7e, 2), { nb: true });
+    const stamps = X.filter(x => D.index.parts[x.id + '_f']).map(x => ({ x: Object.assign({}, x, { id: x.id + '_f', o: Object.assign({}, x.o, { lod: 0 }) }), P: decode(x.id + '_f', 0) }));
+    if (!stamps.length) return null;
+    const geo = bake([{ g, pos: [0, 0, 0] }], { key: null, ao: 0, refine: false })[0];
+    return { nodes: [{ name: 'hull', pos: [0, 0, 0], geo: merge(geo, stamps, null, bextTextured()) }] };
+  };
+  let out = null; try { out = make(); } catch (e) { return null; }
+  if (!out) return null;
+  LIVE.push({ out, st: stateNow(), make });
+  return out.nodes[0].geo;
+}
+const CITY_PAL = { main: 0x8a8a68, dark: 0x4c4f3c, light: 0xb9b48f, accent: 0x3f78c9 };
 export const PROP_KEYS = () => Object.keys(PROPS);

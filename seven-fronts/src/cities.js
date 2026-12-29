@@ -5,7 +5,7 @@
 // streets from the middle outwards. No lot touches a street or another lot, and nothing stands in the sea. `open` are squares kept free.
 import { BLDS } from './data.js';
 const rng = s => () => { let t = s = s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const CORE = ['capt2', 'coffice', 'capt0', 'cshop', 'capt1', 'coffice', 'capt0'], MID = ['capt0', 'house2', 'cshop', 'capt1', 'house1', 'house2'], EDGE = ['house0', 'cstone', 'house3', 'house1', 'house0', 'house3', 'cstone'];
+const CORE = ['ctower', 'capt3', 'coffice', 'cmall', 'capt2', 'capt3', 'cshop', 'ctower'], MID = ['capt0', 'capt2', 'cshop', 'capt1', 'house2', 'capt3', 'house1'], EDGE = ['house0', 'cstone', 'house3', 'house1', 'house0', 'house3', 'cstone'];
 const cache = new WeakMap(), hyp = Math.hypot, r1 = v => Math.round(v * 100) / 100;
 export function cityPlan(mission, i) {
   const c = mission.cities && mission.cities[i]; if (!c) return null;
@@ -25,12 +25,15 @@ function plan(m, city, i) {
   const g = m.geo, far = -m.size, sea = g ? [[g.coast[0][0], far], ...g.coast, [far, g.coast[g.coast.length - 1][1]], [far, far]] : null;
   const dry = (X, Z, d) => { if (sea && (inside(sea, X, Z) || g.coast.some((p, k) => k && segD(X, Z, g.coast[k - 1], p) < d))) return false; return !g || ![g.deadSea, g.kinneret, g.redSea].some(w => inside(w, X, Z)); };
   const streets = [], add = (w, q) => { let run = []; const cut = () => { if (run.length > 1) streets.push({ w, pts: run }); run = []; }; for (const p of q) dry(p[0], p[1], 5) ? run.push(p) : cut(); cut(); };
-  const along = (t0, s0, s1, w, k) => { const q = []; for (let s = s0; s < s1 + 4; s += 8) q.push(P(Math.min(s, s1), t0 + Math.sin(s / 21 + k) * 1.6)); add(w, q); };
-  const e = L + 5; along(0, -e, e, 8, 0); along(-V + j(1.5), -e + 6 + R() * 8, e - 6 - R() * 8, 6, 1); along(V + j(1.5), -e + 6 + R() * 8, e - 6 - R() * 8, 6, 2);
-  const nc = L > 37 ? 4 : 3, step = 2 * (L - 9) / (nc - 1); for (let c = 0; c < nc; c++) { const s = -L + 9 + c * step + j(3), sk = j(4), q = []; for (let t = -V - 10; t <= V + 10.1; t += (V + 10) / 4) q.push(P(s + sk * t / V, t)); add(c === 1 ? 8 : 6, q); }
+  const along = (t0, s0, s1, w, k) => { const q = [], n = Math.ceil((s1 - s0) / 7); for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n; q.push(P(s, t0 + (k ? Math.sin(s / 21 + k) * 1.6 : 0))); } add(w, q); };
+  // cross streets first; the two side streets end at the outermost of them, so every block is closed and only the avenue and one cross street lead out
+  const nc = L > 37 ? 4 : 3, step = 2 * (L - 5) / (nc - 1), mid = 1, C = []; for (let c = 0; c < nc; c++) C.push([-L + 5 + c * step + (c && c < nc - 1 ? j(4) : j(1.5)), j(3)]);
+  const side = [-V + j(1.2), V + j(1.2)], T = (t0, s, k) => t0 + Math.sin(s / 21 + k) * 1.6, meet = (c, t) => c[0] + c[1] * t / V, exit = 13;
+  along(0, meet(C[0], 0) - exit, meet(C[nc - 1], 0) + exit, 8, 0); side.forEach((t, k) => along(t, meet(C[0], t), meet(C[nc - 1], t), 6, k + 1));
+  C.forEach((c, q) => { const a = T(side[0], meet(c, side[0]), 1), b = T(side[1], meet(c, side[1]), 2), A = q === mid ? a - exit : a, B = q === mid ? b + exit : b, l = []; for (let i = 0; i <= 8; i++) { const t = A + (B - A) * i / 8; l.push(P(meet(c, t), t)); } add(q === mid ? 8 : 6, l); });
   const S = (m.econ || []).filter(q => hyp(q.x - x, q.z - z) < 90).map(q => { const [w, d] = BLDS[q.k].s; return box(q.x, q.z, w, d, q.h || 0, 2.5); });
   // the square: a free place beside the avenue near the middle
-  const sq = P((nc === 3 ? step / 2 : 0) - 2, 11.5), open = [{ x: sq[0], z: sq[1], r: 6 }];
+  const sq = P((C[mid][0] + C[mid + 1][0]) / 2, V > 20 ? 11 : 10), open = [{ x: sq[0], z: sq[1], r: 6 }];
   // walk along both sides (a second time with small houses for the gaps) of every street, avenue first, and set building beside building; the outermost go until the count fits
   const lots = [], done = [], cross = (A, w) => streets.some(q => q.pts.some((b, k) => { if (!k) return false; const p = q.pts[k - 1], l = hyp(b[0] - p[0], b[1] - p[1]) || 1; return !apart(A, box((p[0] + b[0]) / 2, (p[1] + b[1]) / 2, q.w, l + .5, Math.atan2(b[0] - p[0], b[1] - p[1]))); }));
   let school = 0, work = 0;
@@ -40,9 +43,9 @@ function plan(m, city, i) {
       const p = st.pts[q - 1], b = st.pts[q], l = hyp(b[0] - p[0], b[1] - p[1]), dx = (b[0] - p[0]) / l, dz = (b[1] - p[1]) / l, nx = -dz * sd, nz = dx * sd;
       for (; left < l; left += 1) {
         const X0 = p[0] + dx * left, Z0 = p[1] + dz * left, o = hyp(((X0 - x) * ux + (Z0 - z) * uz) * .75, (X0 - x) * uz - (Z0 - z) * ux) / L; if (!k) { const K = o < .42 ? CORE : o < .72 ? MID : EDGE; k = fill ? EDGE[R() * EDGE.length | 0] : !school && o > .3 && R() < .3 ? 'cschool' : work < 2 && o > .6 && R() < .2 ? 'cwork' : K[R() * K.length | 0]; }
-        const [w, d] = BLDS[k].s, off = st.w / 2 + d / 2 + .7 + R() * (fill ? 2.4 : .6), X = r1(X0 + nx * off), Z = r1(Z0 + nz * off), rot = r1(Math.atan2(-nx, -nz)), B = box(X, Z, w, d, rot, .45);
+        const [w, d] = BLDS[k].s, off = st.w / 2 + d / 2 + .5 + R() * (fill ? 2 : .4), X = r1(X0 + nx * off), Z = r1(Z0 + nz * off), rot = r1(Math.atan2(-nx, -nz)), B = box(X, Z, w, d, rot, .45);
         if (!dry(X, Z, 6.5) || open.some(c => hyp(c.x - X, c.z - Z) < c.r + hyp(w, d) / 2 - 1) || S.some(c => !apart(B, c)) || done.some(c => !apart(B, c)) || cross(box(X, Z, w, d, rot, .25))) continue;
-        if (k === 'cschool') school = 1; if (k === 'cwork') work++; done.push(B); lots.push({ k, x: X, z: Z, rot, o }); k = null; left += w - 1 + (R() < .25 ? 3 : 0);
+        if (k === 'cschool') school = 1; if (k === 'cwork') work++; done.push(B); lots.push({ k, x: X, z: Z, rot, o }); k = null; left += w - 2;
       }
       left -= l;
     }

@@ -20,6 +20,8 @@ export function makeLibraryFx(c) {
   const lean = () => (rnd() - 0.5) * 1.3;
   // heat < 0: dust (drawn under everything else, darkened on wet ground)
   function sheet(book, x, y, z, vx, vy, vz, delay, life, s0, s1, drag, rise, r, g, b, a, heat, cool, gain) {
+    // (the smoke fills about the middle half of its cells: sizes are given for what is seen)
+    if (book === BOOK.sm0 || book === BOOK.sm1) { s0 *= 1.45; s1 *= 1.65; }
     parts.spawn(P_BOOK + book, x, y, z, vx, vy, vz, delay, life, s0, s1, drag, rise * drag, r, g, b, a, heat, cool, 0, gain, lean(), (rnd() - 0.5) * 0.12);
   }
   // picture whose up axis points along (dx, dy, dz), foot at (x, y, z); size = half width, stretch = height / width
@@ -44,7 +46,7 @@ export function makeLibraryFx(c) {
     const o = rnd() * TAU;
     for (let i = 0; i < n; i++) {
       const w = o + (i + rnd() * 0.7) / n * TAU, sp = R * (1.5 + 1.2 * rnd()), t = 0.9 + 0.2 * rnd();
-      sheet(rnd() < 0.5 ? BOOK.cl0 : BOOK.sm0, x + Math.cos(w) * R * 0.35, surf + R * 0.3, z + Math.sin(w) * R * 0.35, Math.cos(w) * sp + dx, 0.3, Math.sin(w) * sp + dz, 0.02, life * (0.8 + 0.5 * rnd()), R * 0.35, R * (0.95 + 0.5 * rnd()), 2.2, 0.12,
+      sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x + Math.cos(w) * R * 0.35, surf + R * 0.3, z + Math.sin(w) * R * 0.35, Math.cos(w) * sp + dx, 0.3, Math.sin(w) * sp + dz, 0.02, life * (0.8 + 0.5 * rnd()), R * 0.35, R * (0.95 + 0.5 * rnd()), 2.2, 0.12,
         dustCol.r * t * 1.1, dustCol.g * t * 1.12, dustCol.b * t * 1.18, a, -1, 0, 0);
     }
   }
@@ -78,11 +80,11 @@ export function makeLibraryFx(c) {
         tint, tint * 0.95, tint * 0.9, (fuel ? 0.88 : 0.5) * (0.5 + 0.5 * k), fuel ? 0.82 : 0.76, fuel ? 0.12 : 1.2, 1);
     }
     // smoke that stays behind, thin and grey
-    const ns = Math.max(1, cnt((fuel ? 2 + 0.25 * size : 1) * k));
+    const ns = Math.max(fuel ? 2 : 1, cnt((fuel ? 2.4 + 0.3 * size : 1.2) * k));
     for (let i = 0; i < ns; i++) {
-      const w = rnd() * TAU, o = R * 0.6 * rnd(), t = air ? 0.36 : 0.13 + 0.1 * rnd();
-      sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (2.0 + 1.3 * rnd() + 0.4 * sq) * LIFE, R * 0.95, R * (1.6 + 0.7 * rnd()), 0.9, 0.9 + 0.8 * rnd(),
-        t, t * 0.97, t * 0.94, 0.8 * k, 0, 0, 0);
+      const w = rnd() * TAU, o = R * 0.6 * rnd(), t = air ? 0.3 : 0.1 + 0.09 * rnd();
+      sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (4.6 + 2.6 * rnd() + 0.9 * sq) * LIFE, R * 0.95, R * (1.9 + 0.8 * rnd()), 0.9, 0.8 + 0.7 * rnd(),
+        t, t * 0.97, t * 0.94, 0.95 * k, 0, 0, 0);
     }
     sparks(x, cy, z, Math.min(40, cnt(5 + 3.4 * size)), (13 + 5 * rnd()) * Math.pow(size, 0.34), ground ? 0.05 : -1, size, S_SPARK, 0.7);
 
@@ -113,7 +115,7 @@ export function makeLibraryFx(c) {
     const nl = cnt(6 * k);
     for (let i = 0; i < nl; i++) {
       const t = 0.09 + 0.08 * rnd();
-      sheet(SM[i & 1], x + (rnd() - 0.5) * R, surf + R * (0.8 + 0.5 * i), z + (rnd() - 0.5) * R, 0, 2, 0, dur * 0.4 + 0.25 * i, (4.5 + 2 * rnd()) * LIFE, R * 1.1, R * (1.9 + 0.5 * rnd()), 0.8, 1.8 + rnd(), t, t * 0.97, t * 0.94, 0.55 * k, 0, 0, 0);
+      sheet(SM[i & 1], x + (rnd() - 0.5) * R, surf + R * (0.8 + 0.5 * i), z + (rnd() - 0.5) * R, 0, 2, 0, dur * 0.4 + 0.25 * i, (8 + 3 * rnd()) * LIFE, R * 1.1, R * (1.9 + 0.5 * rnd()), 0.8, 1.8 + rnd(), t, t * 0.97, t * 0.94, 0.8 * k, 0, 0, 0);
     }
     if (!wet) skirt(x, surf, z, R * 1.5, cnt(8 * k), 0.4 * k, 2.4 * LIFE, 0, 0);
     sparks(x, y + R * 0.4, z, cnt(26), 30, 0.15, size, S_FRAG, 1.2);
@@ -165,8 +167,8 @@ export function makeLibraryFx(c) {
       glow(x, y, z, 0.8 * s, 1, 0.78, 0.5, 5, 0.1, 2, 0, 20);
       const n = Math.max(2, cnt(3 * k + 1));
       for (let i = 0; i < n; i++) {
-        const sp = (4 + 9 * rnd()) * Math.sqrt(s), t = 0.5 + 0.12 * rnd();
-        sheet(i & 1 ? BOOK.cl0 : BOOK.sm0, x - dx * 0.4, y - 0.1, z - dz * 0.4, -dx * sp + (rnd() - 0.5) * 2, 0.4, -dz * sp + (rnd() - 0.5) * 2, 0.02 + 0.05 * i, (1.2 + 0.9 * rnd()) * LIFE, 0.35 * s, (0.95 + 0.5 * rnd()) * s, 3, 0.5, t, t, t * 1.01, 0.45 * k, 0, 0, 0);
+        const sp = (4 + 9 * rnd()) * Math.sqrt(s), t = 0.34 + 0.1 * rnd();
+        sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x - dx * 0.4, y - 0.1, z - dz * 0.4, -dx * sp + (rnd() - 0.5) * 2, 0.4, -dz * sp + (rnd() - 0.5) * 2, 0.02 + 0.05 * i, (1.2 + 0.9 * rnd()) * LIFE, 0.35 * s, (0.95 + 0.5 * rnd()) * s, 3, 0.5, t, t, t * 1.01, 0.45 * k, 0, 0, 0);
       }
       if (low) skirt(x - dx * s, gh, z - dz * s, 0.8 * s, cnt(3 * k), 0.35 * k, 1.3 * LIFE, -dx * 3, -dz * 3);
       flash(x, y + 0.3, z, 1, 0.74, 0.44, 1.8, 5 + 3 * scale, 0.02, 0.12, 9 * scale * scale, 0);
@@ -176,8 +178,8 @@ export function makeLibraryFx(c) {
     const s = scale / 2.6, jx = dz, jz = -dx;
     jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.09, 0.62 * s, 0.85 * s, 2.0, 1.08, 1, 1.5);
     for (let q = -1; q <= 1; q += 2) jet(BOOK.mz0, x, y, z, jx * q + dx * 0.25, 0.05, jz * q + dz * 0.25, 0, 0.07, 0.24 * s, 0.34 * s, 1.8, 0.85, 2, 1.1);
-    sheet(BOOK.ex1, x + dx * 1.5 * s, y + dy * 1.5 * s, z + dz * 1.5 * s, dx * 7, dy * 7 + 0.3, dz * 7, 0, (1.1 + 0.3 * rnd()) * LIFE, 1.3 * s, 2.5 * s, 4, 0.5, 0.42, 0.41, 0.4, 0.62 * (0.4 + 0.6 * k), 0.9, 5, 1);
-    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.5 * s, 3.4, 0.5, 0.45, 0.45, 0.45, 0.5 * k, 0, 0, 0);
+    sheet(BOOK.ex1, x + dx * 1.5 * s, y + dy * 1.5 * s, z + dz * 1.5 * s, dx * 7, dy * 7 + 0.3, dz * 7, 0, (1.1 + 0.3 * rnd()) * LIFE, 1.3 * s, 2.5 * s, 4, 0.5, 0.33, 0.32, 0.31, 0.6 * (0.4 + 0.6 * k), 0.9, 5, 1);
+    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.5 * s, 3.4, 0.5, 0.36, 0.36, 0.36, 0.5 * k, 0, 0, 0);
     glow(x + dx * 0.6, y + dy * 0.6, z + dz * 0.6, 1.5 * s, 1, 0.78, 0.48, 8, 0.07, 2.2, 0, 30);
     const n = cnt(4);
     for (let i = 0; i < n; i++) { const sp = 14 + 24 * rnd(), j = 0.25; streaks.spawn(S_SPARK, x, y, z, (dx + (rnd() - 0.5) * j) * sp, (dy + (rnd() - 0.5) * j) * sp, (dz + (rnd() - 0.5) * j) * sp, 0, 0.08 + rnd() * 0.15, 2.5, -6, 0.03, 0.03, 1, 0.9, 0.78, 1, 1.2, 0); }
@@ -201,12 +203,12 @@ export function makeLibraryFx(c) {
     flash(x, y, z, 1, 0.6, 0.3, 1.2 * fk, 26 * S, 0.05, 0.35, 200 * S * S * ka * c.dayAdapt() * fk, 0.04);
     addShake(x, y, z, 0.12 * S);
     // a hard little burst that is out in a fraction of a second and leaves a knot of pale smoke drifting off
-    const b = rnd() < 0.5 ? BOOK.ex1 : BOOK.ex0, H = 2.5 * S, t = 0.5 + 0.12 * rnd();
+    const b = rnd() < 0.5 ? BOOK.ex1 : BOOK.ex0, H = 2.5 * S, t = 0.33 + 0.1 * rnd();
     sheet(b, x, y, z, 0, 0, 0, 0, 1.5 + 0.4 * rnd(), H * 0.85, H * 1.15, 1, 0.05, t, t * 0.98, t * 0.96, 0.75 * (0.5 + 0.5 * k), 1.05, 2.0, 1);
     const n = Math.max(1, cnt(2 * k));
     for (let i = 0; i < n; i++) {
       dirSphere();
-      sheet(SM[i & 1], x + D[0] * S, y + D[1] * S, z + D[2] * S, D[0] * 3, D[1] * 2, D[2] * 3, 0.15 + 0.2 * rnd(), (2.6 + 1.4 * rnd()) * LIFE, 1.0 * S, (2.2 + 0.8 * rnd()) * S, 1.6, 0.1, 0.55, 0.545, 0.54, 0.34 * k, 0, 0, 0);
+      sheet(SM[i & 1], x + D[0] * S, y + D[1] * S, z + D[2] * S, D[0] * 3, D[1] * 2, D[2] * 3, 0.15 + 0.2 * rnd(), (2.6 + 1.4 * rnd()) * LIFE, 1.0 * S, (2.2 + 0.8 * rnd()) * S, 1.6, 0.1, 0.38, 0.375, 0.37, 0.34 * k, 0, 0, 0);
     }
     const nf = cnt(20 * S * fk);
     for (let i = 0; i < nf; i++) {
@@ -220,16 +222,19 @@ export function makeLibraryFx(c) {
   function smokePuff(x, y, z, size, dark, life, rise) {
     // the callers send several puffs a second for one fire: about half of them, larger, make the same column
     if (rnd() > 0.55) return;
-    const k = thin(), a = (0.52 - 0.45 * dark) * (0.85 + 0.35 * rnd());
-    hang[0] += size * size * 0.5;
-    sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()), 1.1, rise,
+    // dark smoke is something burning: it stands as a column that is seen from the other end of the map
+    const col = dark > 0.6, k = col ? Math.max(0.7, thin()) : thin(), a = (col ? 0.3 - 0.27 * dark : 0.44 - 0.38 * dark) * (0.85 + 0.35 * rnd());
+    if (col) { life *= 1.9; rise *= 1.15; } else hang[0] += size * size * 0.5;
+    const grow = col ? 1.5 : 1;
+    sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()) * grow, 1.1, rise,
       a * (1 + 0.06 * dark), a, a * (1 - 0.05 * dark), (0.5 + 0.48 * dark) * (0.35 + 0.65 * k), 0, 0, 0);
   }
 
   function fire(x, y, z, size) {
-    const n = Math.max(1, cnt(1.4)), ss = Math.sqrt(size);
+    // size 1.4 and up is a burning building: a patch of fire several flames wide, taller towards the middle
+    const house = size >= 1.4, n = Math.max(house ? 2 : 1, cnt(house ? 3.4 : 1.8)), ss = Math.sqrt(size);
     for (let i = 0; i < n; i++) {
-      const s = size * (0.5 + 0.4 * rnd()), ox = (rnd() - 0.5) * size * 0.9, oz = (rnd() - 0.5) * size * 0.9;
+      const w = rnd() * TAU, q = Math.sqrt(rnd()), o = q * size * (house ? 1.15 : 0.55), s = size * (0.5 + 0.4 * rnd()) * (house ? 1.35 - 0.6 * q : 1), ox = Math.cos(w) * o, oz = Math.sin(w) * o;
       jet(FL[(rnd() * 2) | 0], x + ox, y - size * 0.15, z + oz, (rnd() - 0.5) * 0.25 + 0.12, 1, (rnd() - 0.5) * 0.25, rnd() * 0.1, 0.6 + 0.45 * rnd(), s * 0.85, s * 1.1, 1.5 + 0.5 * rnd(), 0.86, 0.15, 1);
     }
     glow(x, y + size * 0.4, z, size * 1.3, 1, 0.5, 0.16, 0.45, 0.4, 1.2, 0);
@@ -241,7 +246,7 @@ export function makeLibraryFx(c) {
     const burst = size > 2.4, n = burst ? cnt(2 + size * 0.6) : 1;
     for (let i = 0; i < n; i++) {
       const w = rnd() * TAU, sp = size * (burst ? 0.9 : 0.4) * rnd(), t = 0.9 + 0.2 * rnd();
-      sheet(rnd() < 0.5 ? BOOK.cl0 : BOOK.sm0, x + Math.cos(w) * size * 0.25, y + size * 0.35, z + Math.sin(w) * size * 0.25, Math.cos(w) * sp, 0.4, Math.sin(w) * sp, 0, (1.3 + 0.8 * rnd()) * (0.85 + 0.12 * size), size * 0.5, size * (1.1 + 0.5 * rnd()), 1.7, 0.2, r * t, g * t, b * t, burst ? 0.4 : 0.26, -1, 0, 0);
+      sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x + Math.cos(w) * size * 0.25, y + size * 0.35, z + Math.sin(w) * size * 0.25, Math.cos(w) * sp, 0.4, Math.sin(w) * sp, 0, (1.3 + 0.8 * rnd()) * (0.85 + 0.12 * size), size * 0.5, size * (1.1 + 0.5 * rnd()), 1.7, 0.2, r * t, g * t, b * t, burst ? 0.4 : 0.26, -1, 0, 0);
     }
   }
   // spray hanging over a hit on water
@@ -249,5 +254,5 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, intercept, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] *= Math.exp(-dt * 0.55); } };
+  return { explode, intercept, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }

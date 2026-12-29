@@ -135,9 +135,19 @@ class Game {
   // --- frame ---
   frame(dt) {
     const s = this.sim; this.t += dt; if (!this.paused) { let left = dt * this.speed; while (left > 1e-4) { const k = Math.min(left, .04); s.step(k); left -= k; } }
-    this.camera(dt); const vdt = this.paused ? 0 : dt * this.speed; this.view.update(vdt); this.life.update(vdt, this.cam); this.marks(); this.view.end(); this.fx.update(vdt, this.cam); this.world.update(this.paused ? 0 : dt, this.cam, this.f, this.t); audio.setListener(this.c.x, this.c.z, this.c.d); audio.setListenerYaw?.(this.c.yaw); audio.setIntensity(s.heat); audio.siren(!!s.siren && !this.paused);
+    this.camera(dt); const vdt = this.paused ? 0 : dt * this.speed; this.view.update(vdt); this.life.update(vdt, this.cam); this.marks(); this.view.end(); this.fx.update(vdt, this.cam); this.world.update(this.paused ? 0 : dt, this.cam, this.f, this.t); audio.setListener(this.c.x, this.c.z, this.c.d); audio.setListenerYaw?.(this.c.yaw); audio.setIntensity(s.heat); if (!this.paused) this.engines(dt); audio.siren(!!s.siren && !this.paused);
     this.news.update(this.paused ? 0 : dt); this.world.render(this.cam); this.overlay();
     if ((this.tt -= dt) <= 0) { this.tt = .12; const st = this.steps.find(q => !q[1]()); this.tut = st ? st[0] : ''; this.sel = this.sel.filter(e => !e.dead && this.view.visible(e)); this.hud.refresh(); this.hud.minimap([[0, 0], [W, 0], [W, H - 140 * Z], [0, H - 140 * Z]].map(p => this.ground(p[0], p[1])).filter(Boolean)); this.hover = this.mouse.over ? this.pick(this.mouse.x, this.mouse.y) : null; const u = this.own(), hv = this.hover; canvas.style.cursor = this.mode ? this.mode.t === 'place' ? CURS.n : this.mode.t === 'amove' ? CURS.atk : CURS.tgt : hv ? hv.team === 1 && u.length ? CURS.atk : hv.team === 0 && kindOf(hv) === 'idf' ? CURS.sel : CURS.n : CURS.n; }
+  }
+  /** Engine sounds: every 0.6 s the nearest moving unit of each kind that the player can see, within 90 units of the view. */
+  engines(dt) {
+    if ((this.engT = (this.engT || 0) - dt) > 0) return; this.engT = .6; const near = {}, d2 = {};
+    for (const u of this.sim.ents) {
+      if (u.isB || u.dead) continue; const k = u.kind, air = k === 'heli' || k === 'uav'; if (!air && k !== 'veh') continue; if (!air && !(u.sp > .4)) continue;   // helicopters and drones run while they hover
+      const d = (u.x - this.c.x) ** 2 + (u.z - this.c.z) ** 2, n = u.k === 'd9' ? 'dozer' : k === 'uav' || u.def.swarm ? 'uav' : k === 'heli' ? 'heli' : u.def.ar === 'heavy' ? 'tank' : 'truck';
+      if (d < 8100 && !(d >= d2[n]) && this.view.visible(u)) { d2[n] = d; near[n] = u; }
+    }
+    for (const n in near) audio.sfx(n, near[n].x, near[n].z);
   }
   camera(dt) {
     const g = this.goal, c = this.c, k = this.keys; let mx = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0), mz = (k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0); const m = this.mouse;
@@ -148,9 +158,9 @@ class Game {
   marks() {
     const v = this.view, s = this.sim, C = (this.col ||= { g: new THREE.Color(0x7dff8a), r: new THREE.Color(0xff5040), b: new THREE.Color(0x58c8ff), o: new THREE.Color(0xff8a30), y: new THREE.Color(0xffe08a), w: new THREE.Color(0xffffff) }); v.begin();
     const rng = (k, x, z) => { const d = BLDS[k], r = d.ad?.range || d.laser?.range || d.w?.range; if (r) v.ring(x, z, r, .5, C.b, .55, 3); };
-    for (const e of this.sel) { const c = e.team === 1 ? C.r : e.team === 2 ? C.y : kindOf(e) === 'civ' ? C.w : C.g; if (e.isB) { v.rect(e.x, e.z, e.def.s[0], e.def.s[1], c); rng(e.k, e.x, e.z); if (e.rally) { v.line(e.x, e.z, e.rally[0], e.rally[1], .3, C.b, .7, 1); v.ring(e.rally[0], e.rally[1], 1, .35, C.b, .9); } } else v.ring(e.x, e.z, e.r + .25, .2, c, .95); }
+    for (const e of this.sel) { const c = e.team === 1 ? C.r : e.team === 2 ? C.y : kindOf(e) === 'civ' ? C.w : C.g; if (e.isB) { v.mark(e, c); rng(e.k, e.x, e.z); if (e.rally) { v.line(e.x, e.z, e.rally[0], e.rally[1], .3, C.b, .7, 1); v.ring(e.rally[0], e.rally[1], 1, .35, C.b, .9); } } else v.ring(e.x, e.z, e.r + .25, .2, c, .95); }
     if (this.sel.length === 1) { const e = this.sel[0]; if (e.def.w?.range && !e.isB) v.ring(e.x, e.z, e.def.w.range, .35, C.y, .35, 2); if (e.def.jam) v.ring(e.x, e.z, e.def.jam, .35, C.b, .5, 2); }
-    if (this.hover && !this.sel.includes(this.hover)) { const e = this.hover, c = e.team === 1 ? C.r : e.team ? C.y : C.w; e.isB ? v.rect(e.x, e.z, ...e.def.s, c, .5) : v.ring(e.x, e.z, e.r + .3, .16, c, .6); }
+    if (this.hover && !this.sel.includes(this.hover)) { const e = this.hover, c = e.team === 1 ? C.r : e.team ? C.y : C.w; e.isB ? v.mark(e, c, .5) : v.ring(e.x, e.z, e.r + .3, .16, c, .6); }
     if (this.mode && this.mouse.over) { const p = this.ground(this.mouse.x, this.mouse.y); if (p) { if (this.mode.t === 'place') { const k = this.mode.k, [x, z] = s.snap(k, ...p), ok = !s.canPlace(k, x, z); v.setGhost(k, x, z, ok); v.rect(x, z, ...BLDS[k].s, ok ? C.g : C.r); rng(k, x, z); if (BLDS[k].ad) for (const b of s.ents) if (b.team === 0 && b.k === k) rng(k, b.x, b.z); } else if (this.mode.t === 'power') { const r = POWERS[this.mode.p].r; v.ring(...p, r, .6, C.o, .9); v.ring(...p, r * .3, .3, C.o, .6, 2); } } }
   }
   overlay() {

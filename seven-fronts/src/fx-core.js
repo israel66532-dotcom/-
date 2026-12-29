@@ -173,14 +173,14 @@ export function makeNoiseTexture(N, seed) {
 // ------------------------------------------------------------------------------------------
 export function makeHeightField(world) {
   const hAt = world && typeof world.heightAt === 'function' ? (x, z) => { const h = +world.heightAt(x, z); return h === h ? h : 0; } : () => 0;
-  const MAP = 240, MARGIN = 36;
+  const MAP = world && world.size > 0 ? +world.size : 240, MARGIN = 36, BUDGET = MAP > 300 ? 130 : 70;
   // time a few calls and choose a grid step that keeps the bake short on any implementation
   const now = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
   let t0 = now(), acc = 0;
   for (let i = 0; i < 400; i++) acc += hAt((i * 37.31) % MAP, (i * 91.7) % MAP);
   const per = Math.max(1e-5, (now() - t0) / 400);            // ms per call
   const span = MAP + MARGIN * 2;
-  let step = 1; while (step < 4 && per * ((span / step + 1) ** 2) > 70) step *= 2;
+  let step = 1; while (step < 4 && per * ((span / step + 1) ** 2) > BUDGET) step *= 2;
   const n = Math.floor(span / step) + 1, x0 = -MARGIN, z0 = -MARGIN;
   const data = new Float32Array(n * n);
   let hmin = 1e9, hmax = -1e9;

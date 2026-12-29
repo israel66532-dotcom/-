@@ -1,0 +1,5 @@
+const es=require('/home/user/-/seven-fronts/node_modules/esbuild'),S='/home/user/-/seven-fronts/src',fs=require('fs');
+(async()=>{const o=__dirname+'/../out/tb.cjs';await es.build({stdin:{contents:`export * from '${S}/world-terrain.js';export {MISSIONS} from '${S}/data.js';export {envFor} from '${S}/world-env.js';export {PROPS,PROP_META} from '${S}/world-props.js';`,resolveDir:S},bundle:true,format:'cjs',platform:'node',outfile:o,loader:{'.webp':'empty','.bin':'empty','.jpg':'empty','.hdr':'empty','.png':'empty'},logLevel:'error'});
+const M=require(o),R={};const tris={};for(const k in M.PROPS)try{tris[k]=M.PROPS[k](1).attributes.position.count/3}catch(e){tris[k]=e.message}
+for(const m of M.MISSIONS){const T=M.generateTerrain(m,M.envFor(m).sunDir);const r=R[m.id]={};for(const k in T.props){const a=T.props[k];r[k]=[];for(let i=0;i<a.length;i+=13)r[k].push([+a[i].toFixed(1),+a[i+2].toFixed(1)])}}
+fs.writeFileSync(__dirname+'/../out/props.json',JSON.stringify(R));for(const k in tris)console.log(k.padEnd(9),'tris',tris[k],Object.keys(R).map(i=>i+':'+(R[i][k]||[]).length).join(' '))})()

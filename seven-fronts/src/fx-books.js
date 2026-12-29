@@ -19,8 +19,6 @@ import sm0a from '../assets/fx/sm0_a.webp';
 import sm0b from '../assets/fx/sm0_b.webp';
 import sm1a from '../assets/fx/sm1_a.webp';
 import sm1b from '../assets/fx/sm1_b.webp';
-import cl0a from '../assets/fx/cl0_a.webp';
-import cl0b from '../assets/fx/cl0_b.webp';
 import mz0a from '../assets/fx/mz0_a.webp';
 import mz0b from '../assets/fx/mz0_b.webp';
 import dt0a from '../assets/fx/dt0_a.webp';
@@ -38,7 +36,6 @@ const FILES = [
   { name: 'fl1', a: fl1a, b: fl1b, n: 32, cols: 8, rows: 4, flow: 0.09591, aspect: 2 },
   { name: 'sm0', a: sm0a, b: sm0b, n: 32, cols: 8, rows: 4, flow: 0.05267, aspect: 1 },
   { name: 'sm1', a: sm1a, b: sm1b, n: 32, cols: 8, rows: 4, flow: 0.0493, aspect: 1 },
-  { name: 'cl0', a: cl0a, b: cl0b, n: 24, cols: 8, rows: 3, flow: 0.02702, aspect: 1 },
   { name: 'mz0', a: mz0a, b: mz0b, n: 5, cols: 5, rows: 1, flow: 0, aspect: 1 },
   { name: 'dt0', a: dt0a, b: dt0b, n: 3, cols: 3, rows: 1, flow: 0, aspect: 1 },
   { name: 'sc0', a: sc0a, b: sc0b, n: 3, cols: 3, rows: 1, flow: 0, aspect: 1 },

@@ -24,13 +24,13 @@ const VERT_BEGIN = /* glsl */`
 	vBUv = uv;
 #endif
 #if defined( W_PROP ) && defined( USE_INSTANCING )
-	if ( surf > 10.5 ) {
+	if ( surf > 10.5 && surf < 11.5 ) {
 		// rotor: turns around the hub (axis z, 9 u up), phase from the instance position
 		float wA = wTimeV.x * 1.6 + dot( instanceMatrix[ 3 ].xz, vec2( 0.31, 0.17 ) );
 		float wc = cos( wA ), ws = sin( wA ); vec2 wq = transformed.xy - vec2( 0.0, 9.0 );
 		transformed.xy = vec2( wc * wq.x - ws * wq.y, ws * wq.x + wc * wq.y ) + vec2( 0.0, 9.0 );
 		vSurf = 0.0;
-	} else if ( surf > 9.5 ) {
+	} else if ( surf > 9.5 && surf < 10.5 ) {
 		// open flame: licks and flickers
 		float wf = sin( wTimeV.x * 13.0 + position.y * 5.0 ) * 0.5 + sin( wTimeV.x * 7.3 + position.y * 3.0 );
 		transformed.xz += ( position.y - 6.6 ) * 0.08 * vec2( wf, cos( wTimeV.x * 9.0 + position.y * 4.0 ) );
@@ -85,7 +85,7 @@ uniform vec4 wRockInv;              // 1 / mean colour, 1 / mean luminance
 #endif
 float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 #ifdef W_LIT
-uniform vec4 wLitP;             // share of dark rooms, tube light instead of bulbs, brightness, windows painted on the walls
+uniform vec4 wLitP;             // share of dark rooms, tube light instead of bulbs, brightness
 // rooms are cells of world space: dark, or lit at their own strength, most by a warm bulb, some by a white tube, a few by a screen
 vec3 wRoomLight( vec3 p ) {
 	float r = wH3( floor( p * vec3( 0.55, 0.42, 0.55 ) + vec3( 0.37, 0.11, 0.59 ) ) );
@@ -118,7 +118,12 @@ const FRAG_COLOR = /* glsl */`
 		float bl = float( wS - 32 );
 		if ( bl < wBldP.x ) { bA = textureGrad( wBA0, vec3( vBUv, bl ), wBdx, wBdy ); bN = textureGrad( wBN0, vec3( vBUv, bl ), wBdx, wBdy ); }
 		else { bl -= wBldP.x; bA = textureGrad( wBA1, vec3( vBUv, bl ), wBdx, wBdy ); bN = textureGrad( wBN1, vec3( vBUv, bl ), wBdx, wBdy ); }
+#ifdef W_PRP
+		// wire mesh thinner than a pixel: keep its share of the pixels instead of losing it to the mip levels
+		if ( bA.a < 0.09 + 0.86 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+#else
 		if ( bA.a < 0.5 ) discard;
+#endif
 		wBldK = 1.0;
 	}
 #else
@@ -176,9 +181,6 @@ const FRAG_COLOR = /* glsl */`
 		{
 			// window glass in a library texture: mirror-smooth and bluish. Rooms (cells of world space) have the light on or off.
 			float wGl = ( 1.0 - smoothstep( 0.03, 0.1, bN.r ) ) * smoothstep( 0.0, 0.04, bA.b - bA.r ) * step( oan.y, 0.6 );
-			// scanned houses have their panes in the picture only: dark and bluish, where stains and soot are brown
-			float wGp = wLitP.w * step( oan.y, 0.5 ) * ( 1.0 - smoothstep( 0.09, 0.15, bA.g ) ) * smoothstep( 1.0, 1.16, bA.b / max( bA.r, 0.004 ) );
-			wGl = max( wGl, wGp );
 			wLitC = wRoomLight( vWPos ) * ( wGl * clamp( 0.45 + 1.6 * dot( bA.rgb, vec3( 0.3333 ) ), 0.6, 1.15 ) );
 		}
 #endif
@@ -433,19 +435,22 @@ export function createUnitMaterials(U, UU, envMap, envI) {
   const keyed = eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
   if (UU && UU.wUnitP && env.lights !== undefined) UU.wUnitP.value.w = lights;
   // lit windows by who is inside: makeUnitMat({ lit: 'base' (or true) | 'home' | 'foe' }); one shader, three sets of numbers
-  const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 1], foe: [0.68, 0, 0.75, 0] };
+  const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 0], foe: [0.68, 0, 0.75, 0] };
   // textured library building parts (surf >= 32), when the buildings agent's loader has delivered its arrays
   const A = getAssets(), bld = A && A.bld && A.bld.big && A.bld.big.texA && A.bld.small && A.bld.small.texA ? A.bld : null;
   let BU = UU;
-  if (bld) {
-    const metal = new Float32Array(64), nb = bld.big.layers | 0, ns = bld.small.layers | 0;
+  const partSet = (set) => {
+    const metal = new Float32Array(64), nb = set.big.layers | 0, ns = set.small.layers | 0;
     const ml = (g, o) => { const L = g.meta && g.meta.layers || []; for (let i = 0; i < L.length && o + i < 64; i++) metal[o + i] = +L[i].metal || 0; };
-    ml(bld.big, 0); ml(bld.small, nb);
-    BU = Object.assign({}, UU, {
-      wBA0: { value: bld.big.texA }, wBN0: { value: bld.big.texN }, wBA1: { value: bld.small.texA }, wBN1: { value: bld.small.texN },
+    ml(set.big, 0); ml(set.small, nb);
+    return Object.assign({}, UU, {
+      wBA0: { value: set.big.texA }, wBN0: { value: set.big.texN }, wBA1: { value: set.small.texA }, wBN1: { value: set.small.texN },
       wBldP: { value: new THREE.Vector4(nb, ns, 0, 0) }, wBldMetal: { value: metal },
     });
-  }
+  };
+  if (bld) BU = partSet(bld);
+  // the scenery parts (props-data.js) have arrays of their own: make({ set: 'prp' }, 'prop' | 'prophug')
+  const prp = A && A.prp && A.prp.big && A.prp.big.texA && A.prp.small && A.prp.small.texA ? A.prp : null, PU = prp ? partSet(prp) : null;
   // boulders wear the scanned rock layer of the ground set
   let RU = null;
   if (A && A.ground && A.ground.texA && A.ground.meta) {
@@ -502,8 +507,9 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (variant === 'decor') m.defines = Object.assign(m.defines || {}, { W_DECOR: 1 });
     if (variant === 'prop' || hug) m.defines = Object.assign(m.defines || {}, { W_PROP: 1 });
     if (variant === 'rock') m.defines = Object.assign(m.defines || {}, { W_ROCK: 1 });
-    const tex = bld && (variant === '' || variant === 'prop' || variant === 'prophug'), rtex = RU && variant === 'rock';
+    const pset = PU && opts.set === 'prp', tex = (bld || pset) && (variant === '' || variant === 'prop' || variant === 'prophug'), rtex = RU && variant === 'rock';
     if (tex) m.defines = Object.assign(m.defines || {}, { W_BLD: 1 });
+    if (pset) m.defines = Object.assign(m.defines || {}, { W_PRP: 1 });
     if (rtex) m.defines = Object.assign(m.defines || {}, { W_ROCKTEX: 1 });
     const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');
     if (stex) m.defines = Object.assign(m.defines || {}, { W_SURF: 1 });
@@ -512,12 +518,12 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (key) m.defines = Object.assign(m.defines || {}, { W_KEY: 1 });
     if (lit) m.defines = Object.assign(m.defines || {}, { W_LIT: 1 });
     patchMaterial(m, U, {
-      key: 'unit' + variant + (tex ? 'B' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : ''), uniforms: Object.assign({}, tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null, lit ? { wLitP: { value: new THREE.Vector4(...(LIT[opts.lit] || LIT.base)) } } : null),
+      key: 'unit' + variant + (tex ? 'B' : '') + (pset ? 'P' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : ''), uniforms: Object.assign({}, pset ? PU : tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null, lit ? { wLitP: { value: new THREE.Vector4(...(LIT[opts.lit] || LIT.base)) } } : null),
       vertPars: VERT_PARS + (hug ? HUG_PARS : ''), vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : hug ? HUG_HOOK : '',
       fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragSurface: FRAG_SURFACE, fragEmissive: FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: FRAG_AFTER, noIBLDiffuse: true,
     });
-    all.add(m); m.userData.wU = U; m.userData.wUU = UU; m.userData.wK = KU;     // world-decor.js builds its impostor materials from these
+    all.add(m); m.userData.wU = U; m.userData.wUU = UU; m.userData.wK = KU; m.userData.wMake = make;     // world-decor.js builds its impostor materials from these
     const d = m.dispose.bind(m); m.dispose = () => { all.delete(m); d(); };
     return m;
   }

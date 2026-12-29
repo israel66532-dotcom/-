@@ -1,0 +1,4 @@
+const R='/home/user/-/seven-fronts',es=require(R+'/node_modules/esbuild'),fs=require('fs'),D='/tmp/claude-0/s/259554362446/scratchpad/news';
+fs.writeFileSync(D+'/tools/life-stub.js',"export function createLife(scene,world,sim,q){window.__life={n:0,q,ok:!!(scene&&world&&sim)};return{update(dt,cam){window.__life.n++;if(window.__life.n===5)throw new Error('stub failure');},dispose(){window.__life.off=1;}}}");
+fs.rmSync(D+'/out4',{recursive:true,force:true});fs.cpSync(R+'/public',D+'/out4',{recursive:true});
+es.build({entryPoints:{game:R+'/src/main.js',style:R+'/src/style.css'},bundle:true,outdir:D+'/out4',format:'iife',loader:{'.woff2':'file','.json':'json','.webp':'dataurl','.bin':'binary','.hdr':'binary'},logLevel:'error',plugins:[{name:'l',setup(b){b.onResolve({filter:/life\.js$/},()=>({path:D+'/tools/life-stub.js'}))}}]});

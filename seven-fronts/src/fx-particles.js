@@ -224,6 +224,7 @@ void main() {
     vec2 mv = (m.zw * 2.0 - 1.0) * vA.y;
     vec4 a = mix(texture(uBookA, vec3(st - mv * vD.z, vD.x)), texture(uBookA, vec3(st + mv * (1.0 - vD.z), vD.y)), vD.z);
     float heat = a.r * 1.6 * vB.x, shade = a.g * 1.1, d = a.b;
+    if (vB.x <= 0.0 && vA.z < 1.5) d *= mix(d, 1.0, 0.7) * (1.0 - smoothstep(0.5, 1.0, sqrt(r2)));   // plain smoke and dust: no hard outline
     float g = clamp(vGnd, 0.0, 1.0); g *= g * (3.0 - 2.0 * g);
     float cover = d * env * g;
     if (cover < 0.004) discard;

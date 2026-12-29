@@ -1,0 +1,10 @@
+// all wordings, both numbers; interaction and DOM-write checks on the static page
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1600,height:900}});p.on('pageerror',e=>console.log('ERR',e.stack));
+await p.goto('file:///tmp/claude-0/s/259554362446/scratchpad/news/pg/index.html');
+console.log(await p.evaluate(()=>{boot('isr',{still:1});const T=G.news.test,o=[];const S=[{f:'לבנון',w:'בגזרת לבנון',b:'בסיס הצפון',at:'בחיפה',n:1,night:true,ship:'אוניית מכולות',to:'לנמל חיפה'}, {n:2},{n:7},{n:43}];
+for(const k of T.keys){const d=T.D[k];for(const L of [...d.lines,...(d.sub||[]).map(s=>'   · '+s)]){if(typeof L==='function'){if(/site/.test(k))for(const[n,kk]of[['נמל חיפה','cport'],['אסדת הגז','crig'],['משקי העמק','cfarm'],['השוק בירושלים','cmarket']])o.push(k+': '+L({n,k:kk,at:'ב'+n}));else for(const e of k==='shipin'?[{}]:S)o.push(k+': '+L({...S[0],...e}));}else o.push(k+': '+L.replace(/\{(\w+)\}/g,(_,q)=>k==='from'?'מעיראק':k==='goal'?'השמד את מערכי הרקטות':k==='sitehit'&&q==='n'?'אסדת הגז':S[0][q]));}}return o.join('\n');}));
+// simulate a 10 minute barrage night: headlines in order, repeats, DOM work
+await p.reload();console.log(await p.evaluate(()=>{boot('home',{still:1});const T=G.news.test,s=G.sim,seen=[];const put=T.desk.put.bind(T.desk);T.desk.put=o=>{seen.push([Math.round(s.t),o.prio,o.t]);put(o)};let mut=0,cost=0,mx=0,calls=0;const mo=new MutationObserver(r=>{mut+=r.length});mo.observe(document.querySelector('.al'),{subtree:true,childList:true,characterData:true,attributes:true});
+for(let i=0;i<15000&&!s.ended;i++){s.step(.04);const a=performance.now();G.news.update(.04);const d=performance.now()-a;cost+=d;mx=Math.max(mx,d);calls++;}
+mut+=mo.takeRecords().length;const r=seen.map(x=>x[2]);let near=1e9;r.forEach((t,i)=>{const j=r.indexOf(t,i+1);if(j>0)near=Math.min(near,j-i)});return JSON.stringify({t:s.t,avgMs:cost/calls,maxMs:mx,mutPerSec:mut/s.t,n:seen.length,nearestRepeat:near})+'\n'+seen.map(x=>x.join(' | ')).join('\n')}));
+await b.close();})();
