@@ -1007,6 +1007,9 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
     } else { needMeasure = true; layoutDirty = true; }
   }
 
+  /** Gives the graphics memory of the pictures back (about 170 MB) while a battle runs; they are uploaded again when the globe is next drawn. */
+  function free() { for (const d of disposables) if (d.isTexture) d.dispose(); }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -1026,7 +1029,7 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
 
   applyCamera();
   return {
-    setMissions, select, update, render, resize, setActive, dispose,
+    setMissions, select, update, render, resize, setActive, free, dispose,
     /** width in CSS px of the UI panel covering the right side; the globe is centred in what is left (ignored below 900px) */
     get offsetX() { return offsetX; },
     set offsetX(v) { offsetX = Math.max(0, +v || 0); computeOverview(); layoutDirty = true; },
