@@ -46,7 +46,7 @@ const BIOME = {
   // "Land of Israel in miniature" (mission.geo): relief, cover and coast come from world-geo.js, these are the shared constants
   isr:     { base: 1.9, low: 0.16, lowWL: 80, cover: 0.3, mAmp: 0.9, mWLx: 80, mWLz: 80, mW: 0.3, rWL: 34, edge: 0.1, mesa: 0,
              er: [7, 0.06, 0.7, 3.0], wadi: [80, 0.4], micro: 0.07, crag: 0.5, ridges: 0, dune: [1.0, 11, 12], terrace: 0.8,
-             asphalt: 1, farm: 1, forest: 0.06, slopeTrees: 0.4, bush: 0.18, rocks: 0.08, boulder: 0.008,
+             asphalt: 1, farm: 1, forest: 0.12, slopeTrees: 0.5, bush: 0.22, rocks: 0.08, boulder: 0.008,
              trees: [0.3, 0.2, 0.35, 0.15], veg: 0.5 },
   mount:   { base: 2.7, low: 0.085, lowWL: 72, cover: 0.46, mAmp: 0.9, mWLx: 88, mWLz: 88, mW: 0.27, rWL: 38, edge: 0.28, mesa: 0,
              er: [10, 0.085, 0.8, 5.2], wadi: [64, 0.5], micro: 0.08, crag: 0.8, ridges: 0, dune: [0, 10, 0], terrace: 0,
@@ -333,11 +333,11 @@ export function generateTerrain(mission, sunDir) {
   const sites = [];
   const addSite = (kind, x, z, r0, r1, key) => sites.push({ kind, x, z, r0, r1, key: key || '', h: 0 });
   // (the country map is small for its number of sites: tighter pads and blends there)
-  addSite('player', mission.player[0], mission.player[1], geo ? 35 : 17, geo ? 44 : 46);
-  for (const t of mission.towns || []) addSite('town', t[0], t[1], geo ? 16 : 21, geo ? 24 : 35);
-  for (const t of mission.vill || []) addSite('vill', t[0], t[1], geo ? 15 : 18, geo ? 23 : 30);
-  for (const t of mission.piles || []) addSite('pile', t[0], t[1], 6.5, geo ? 12 : 15);
-  for (const f of mission.foes || []) { const s = (BLDS[f.k] || { s: [8, 8] }).s; const r0 = Math.hypot(s[0], s[1]) / 2 + 3.2; addSite('foe', f.x, f.z, r0, r0 + (geo ? 7 : 9.5), f.k); }
+  addSite('player', mission.player[0], mission.player[1], geo ? 35 : 17, geo ? 41 : 46);
+  for (const t of mission.towns || []) { const r0 = geo ? geo.townR(t[0], t[1]) : 21; addSite('town', t[0], t[1], r0, geo ? r0 + 6 : 35); }
+  for (const t of mission.vill || []) addSite('vill', t[0], t[1], geo ? 14 : 18, geo ? 20 : 30);
+  for (const t of mission.piles || []) addSite('pile', t[0], t[1], 6.5, geo ? 11 : 15);
+  for (const f of mission.foes || []) { const s = (BLDS[f.k] || { s: [8, 8] }).s; const r0 = Math.hypot(s[0], s[1]) / 2 + 3.2; addSite('foe', f.x, f.z, r0, r0 + (geo ? 6 : 9.5), f.k); }
   for (const t of mission.edge || []) if (!geo || (t[0] > 8 && t[1] > 8 && t[0] < MAP - 8 && t[1] < MAP - 8 && !geo.foreign(t[0], t[1]))) addSite('edge', t[0], t[1], 7, 17);
   if (geo) for (const s of geo.extraSites(sites)) sites.push(s);      // bases, cities and fronts the mission does not list itself
   const seaPts = [].concat(mission.ships || [], mission.boats ? [mission.boats] : []);
@@ -356,14 +356,15 @@ export function generateTerrain(mission, sunDir) {
     if (!sea) return 999;
     let d = coastRaw(x, z);
     let mx = 0;
-    for (let i = 0; i < coastFix.length; i++) { const f = coastFix[i]; const q = Math.hypot(x - f[0], z - f[1]); if (q < f[3]) { const v = f[2] * (1 - smoothstep(f[3] * 0.35, f[3], q)); if (geo && v > 0) { if (v > mx) mx = v; } else d += v; } }
+    for (let i = 0; i < coastFix.length; i++) { const f = coastFix[i]; const q = Math.hypot(x - f[0], z - f[1]); if (q < f[3]) { const v = f[2] * (1 - smoothstep(f.length > 4 ? f[4] : f[3] * 0.35, f[3], q)); if (geo && v > 0) { if (v > mx) mx = v; } else d += v; } }
     return d + mx;
   }
   if (sea) {
     for (const p of seaPts) { const d = coastRaw(p[0], p[1]); if (d > -15) coastFix.push([p[0], p[1], -15 - d, 46]); }
-    if (geo) for (const s of sites) {   // shores give way to the pads, a little; the Red Sea gulf keeps its head
-      const d = coastRaw(s.x, s.z), body = geo.body, need = s.kind === 'town' || s.kind === 'vill' ? Math.min(s.r0, 12) + 2 : s.kind === 'pile' || s.kind === 'edge' ? 8 : s.r0 + 1.5;
-      if (d < need) coastFix.push([s.x, s.z, Math.min(need - d, body === 1 ? 3 : 16), need + 22]);
+    if (geo) for (const s of sites) {   // the sea gives way to bases and fronts; towns stand on the shore; lakes and the gulf keep their shape
+      const d = coastRaw(s.x, s.z), body = geo.body; if (body >= 2) continue;
+      const civ = s.kind === 'town' || s.kind === 'vill', need = civ ? 6 : s.kind === 'pile' || s.kind === 'edge' ? 8 : s.r0 + 1.5, inner = civ ? need : s.r0 + 1;
+      if (d < need) coastFix.push([s.x, s.z, Math.min(need - d, body === 1 ? 3 : 16), inner + 24, inner]);
     }
     else for (const s of sites) { const d = coastRaw(s.x, s.z), need = s.r1 + 6; if (d < need) coastFix.push([s.x, s.z, need - d, s.r1 + 34]); }
   }
@@ -376,7 +377,7 @@ export function generateTerrain(mission, sunDir) {
   const dCoast = new Float32Array(CN2), sPad = new Float32Array(CN2), padSumW = new Float32Array(CN2), padSumH = new Float32Array(CN2);
   const sSup = new Float32Array(CN2), mraw = new Float32Array(CN2), outF = new Float32Array(CN2), mN = new Float32Array(CN2), bodyC = new Uint8Array(CN2);
   for (let si = 0; si < sites.length; si++) {
-    const s = sites[si], rr = geo ? s.r0 + 12 : s.r1 + 18;
+    const s = sites[si], rr = geo ? s.r0 + (s.kind === 'town' || s.kind === 'vill' ? 5 : 9) : s.r1 + 18;
     const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS));
     const j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -649,6 +650,7 @@ export function generateTerrain(mission, sunDir) {
   mark('erosion');
 
   // ---------------- pad heights (unify overlapping pads), blend on coarse
+  const padClip = geo ? (s, dc) => s.kind === 'player' || s.kind === 'base' || s.kind === 'foe' ? smoothstep(0.2, 1.6, dc) : smoothstep(1.5, 6.5, dc) : null;
   for (const s of sites) {
     const rr = Math.max(5, s.r0 * 0.8); let sum = 0, n = 0;
     const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
@@ -660,7 +662,7 @@ export function generateTerrain(mission, sunDir) {
   }
   for (const s of sites) {
     const rr = s.r1; const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z); const w = 1 - smoothstep(s.r0, s.r1, d); if (w <= 0) continue; const c = j * CN + i, ww = w / (1.00001 - w); padSumW[c] += ww; padSumH[c] += ww * s.h; if (w > sPad[c]) sPad[c] = w; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z), c = j * CN + i; let w = 1 - smoothstep(s.r0, s.r1, d); if (padClip) w *= padClip(s, dCoast[c]); if (w <= 0) continue; const ww = w / (1.00001 - w); padSumW[c] += ww; padSumH[c] += ww * s.h; if (w > sPad[c]) sPad[c] = w; }
   }
   for (let c = 0; c < CN2; c++) if (sPad[c] > 0 && hC[c] > 0) hC[c] = lerp(hC[c], padSumH[c] / padSumW[c], sPad[c]);
 
@@ -748,7 +750,7 @@ export function generateTerrain(mission, sunDir) {
   { const sw = new Float32Array(WN2);
     for (const s of sites) {
       const rr = s.r1; const i0 = Math.max(0, Math.floor((s.x - rr - WX0) / HS)), i1 = Math.min(WN - 1, Math.ceil((s.x + rr - WX0) / HS)), j0 = Math.max(0, Math.floor((s.z - rr - WX0) / HS)), j1 = Math.min(WN - 1, Math.ceil((s.z + rr - WX0) / HS));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(WX0 + i * HS - s.x, WX0 + j * HS - s.z); const w = 1 - smoothstep(s.r0, s.r1, d); if (w <= 0) continue; const c = j * WN + i, ww = w / (1.00001 - w); sw[c] += ww; padT[c] += ww * s.h; if (w > padW[c]) padW[c] = w; }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = WX0 + i * HS, pz = WX0 + j * HS, d = Math.hypot(px - s.x, pz - s.z); let w = 1 - smoothstep(s.r0, s.r1, d); if (w <= 0) continue; if (padClip) { w *= padClip(s, bilin(dCoast, CN, (px - C0) / CS, (pz - C0) / CS)); if (w <= 0) continue; } const c = j * WN + i, ww = w / (1.00001 - w); sw[c] += ww; padT[c] += ww * s.h; if (w > padW[c]) padW[c] = w; }
     }
     for (let c = 0; c < WN2; c++) if (sw[c] > 0) padT[c] /= sw[c];
   }
@@ -806,8 +808,8 @@ export function generateTerrain(mission, sunDir) {
   const farmAng = (R(9) - 0.5) * 0.9 + (seaSide ? 0 : 0.3);
   const parcel = { ox: 120, oz: 120, cos: Math.cos(farmAng), sin: Math.sin(farmAng), rowH: 17 + R(10) * 5, wMin: 13, wMax: 30, salt: (seed >>> 3) & 63, tab: hashTab };
   for (const s of sites) if (s.kind === 'town' || s.kind === 'vill' || s.kind === 'player' || s.kind === 'base') {
-    const rr = s.r0 + 8; const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z); const w = (1 - smoothstep(s.r0 - 3, rr, d)) * (s.kind === 'player' || s.kind === 'base' ? 0.55 : 1); const c = j * CN + i; if (w > townC[c]) townC[c] = w; }
+    const mil = s.kind === 'player' || s.kind === 'base', rr = geo ? (mil ? 26 : s.r0 + 5) : s.r0 + 8; const i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(C0 + i * CS - s.x, C0 + j * CS - s.z); const w = (1 - smoothstep(geo ? (mil ? 12 : s.r0 - 4) : s.r0 - 3, rr, d)) * (mil ? 0.55 : 1); const c = j * CN + i; if (w > townC[c]) townC[c] = w; }
   }
   const civSites = sites.filter((s) => s.kind === 'town' || s.kind === 'vill' || s.kind === 'player');
   for (let j = 0; j < CN; j++) {
@@ -824,7 +826,7 @@ export function generateTerrain(mission, sunDir) {
       if (B.farm > 0 && M < 0.05 && sl < 0.16 && sandC[c] < 0.2) {
         let near = 0; for (const s of civSites) { const d = Math.hypot(x - s.x, z - s.z); near = Math.max(near, 1 - smoothstep(30, 95, d)); }
         const fm = (geo ? geo.farm(x, z, dCoast[c]) : B.farm * (0.35 + 0.65 * near)) + 0.3 * fbm(x / 60, z / 60, 2, seed + 44) * (geo ? 0.5 : 1) - 0.25;
-        farmC[c] = clamp(fm * 2.2, 0, 1) * (1 - smoothstep(0.3, 0.7, sPad[c])) * (geo ? smoothstep(4, 10, dCoast[c]) : sea ? smoothstep(10, 22, dCoast[c]) : 1);
+        farmC[c] = clamp(fm * 2.2, 0, 1) * (geo ? 1 - smoothstep(0.45, 0.9, townC[c]) : 1 - smoothstep(0.3, 0.7, sPad[c])) * (geo ? smoothstep(4, 10, dCoast[c]) : sea ? smoothstep(10, 22, dCoast[c]) : 1);
       }
     }
   }
@@ -848,11 +850,12 @@ export function generateTerrain(mission, sunDir) {
   Object.assign(G, { land, protect, blockedByDecor, parcel, farmAt, vegC, slopeN, hN, put });
   placeFeatures(G, F);
   mark('featPlace');
+  const keepP = geo ? sites[0].r0 + 3 : 50;             // nothing that blocks near the base
   { // forest clumps on walkable land: threshold calibrated to the allowed blocked share
     const cand = [];
     for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
       const c = cz * NAV + cx; if (!land[c] || protect[c] || F.resv[c] || blockedByDecor[c]) continue;
-      const x = cx * 2 + 1, z = cz * 2 + 1; if (Math.hypot(x - sites[0].x, z - sites[0].z) < 50) continue;
+      const x = cx * 2 + 1, z = cz * 2 + 1; if (Math.hypot(x - sites[0].x, z - sites[0].z) < keepP) continue;
       if (farmAt(x, z) > 0.5) continue;
       const f = bilin(forC, CN, (x - C0) / CS, (z - C0) / CS) + 0.35 * (bilin(vegC, CN, (x - C0) / CS, (z - C0) / CS) - 0.5);
       cand.push(f, c);
@@ -867,13 +870,13 @@ export function generateTerrain(mission, sunDir) {
     const c = cz * NAV + cx; if (!land[c] || protect[c] || F.resv[c] || blockedByDecor[c]) continue;
     const x = cx * 2 + 1, z = cz * 2 + 1; parcelAt(x, z, parcel, pc);
     if (pc.type !== 3 || pc.edge < 2.6 || farmAt(pc.cx, pc.cz) <= 0.5) continue;
-    if (Math.hypot(x - sites[0].x, z - sites[0].z) < 50) continue;
+    if (Math.hypot(x - sites[0].x, z - sites[0].z) < keepP) continue;
     blockedByDecor[c] = 2;
   }
   // boulder fields
   if (B.boulder > 0) for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
     const c = cz * NAV + cx; if (!land[c] || protect[c] || blockedByDecor[c]) continue;
-    const x = cx * 2 + 1, z = cz * 2 + 1; if (Math.hypot(x - sites[0].x, z - sites[0].z) < 46) continue;
+    const x = cx * 2 + 1, z = cz * 2 + 1; if (Math.hypot(x - sites[0].x, z - sites[0].z) < keepP - 4) continue;
     const f = 0.5 + 0.5 * gnoise(x / 19, z / 19, seed + 54);
     if (hash2f(cx, cz, seed + 55) < B.boulder * (0.2 + 3.2 * f * f * f)) blockedByDecor[c] = 3;
   }
@@ -929,9 +932,9 @@ export function generateTerrain(mission, sunDir) {
         }
         if (hash2f(cx, cz, seed + 64) < B.rocks * 2.2 * (0.4 + M)) put(5, x0 + hash2f(kk, 22, seed) * 2, z0 + hash2f(kk, 23, seed) * 2, 0.8 + hash2f(kk, 24, seed) * 1.3, hash2f(kk, 25, seed) * 6.283, tintOf(kk + 1, 0.85, 1.1), hash2f(kk, 26, seed) * 0.7, 0);
       }
-      if (inPad || nearRoad || F.resv[c]) continue;
+      if ((inPad && !geo) || nearRoad || F.resv[c]) continue;
       const wd = wad[wi];
-      let bushP = B.bush * (0.25 + 1.3 * veg) * (1 + 0.8 * Math.max(0, f)) + (wd > 0.05 ? 0.22 : 0);
+      let bushP = (B.bush * (0.25 + 1.3 * veg) * (1 + 0.8 * Math.max(0, f)) + (wd > 0.05 ? 0.22 : 0)) * (inPad ? 0.4 : 1);
       if (farmAt(xm, zm) > 0.5) { parcelAt(xm, zm, parcel, pc); bushP = pc.edge < 1.3 ? 0.3 : 0; }
       if (hash2f(cx, cz, seed + 65) < bushP) put(4, x0 + hash2f(kk, 27, seed) * 2, z0 + hash2f(kk, 28, seed) * 2, 0.45 + hash2f(kk, 29, seed) * 0.75, hash2f(kk, 30, seed) * 6.283, tintOf(kk + 2, 0.8, 1.12), hash2f(kk, 31, seed), 0);
       if (hash2f(cx, cz, seed + 66) < B.rocks * (0.5 + 1.6 * M + (wd > 0.05 ? 0.8 : 0))) put(5, x0 + hash2f(kk, 32, seed) * 2, z0 + hash2f(kk, 33, seed) * 2, 0.28 + hash2f(kk, 34, seed) * 0.42, hash2f(kk, 35, seed) * 6.283, tintOf(kk + 4, 0.85, 1.1), hash2f(kk, 36, seed), 0);

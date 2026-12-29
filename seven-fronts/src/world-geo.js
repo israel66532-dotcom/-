@@ -82,14 +82,15 @@ export function makeGeo(mission, seed) {
   const galil = hill(0), hermon = hill(1), carmel = hill(2), golan = hill(3), shomron = hill(4), yehuda = hill(5), negev = hill(6);
   const eilat = g.cities[g.cities.length - 1];
   const blobs = [
-    [galil[0] - 7, galil[1] - 2.5, 21, 7.5, 0.05, 0.85], [galil[0] + 6, galil[1] + 11, 6, 5, 0.3, 0.55],      // upper and lower Galilee
-    [carmel[0] - 2.8, carmel[1] + 16.5, 10, 4, 1.2, 0.72],                                                     // the Carmel ridge, along the shore
-    [shomron[0] + 11, shomron[1] + 1, 8.5, 17, 0.05, 0.8],                                                     // Samaria spine
-    [yehuda[0] + 9, yehuda[1] + 11, 13, 10, 0.2, 0.85], [yehuda[0] + 26, yehuda[1] - 2, 7, 16, 0.1, 0.55],     // Judean hills, desert plateau
-    [negev[0] + 2, negev[1] + 5, 15, 8, 0.6, 0.7], [eilat[1] - 13, eilat[2] - 9, 5, 8, 0.4, 0.62],             // Negev highlands, southern mountains
+    [galil[0] - 8, galil[1] - 4, 21, 6.5, 0.05, 1.3],                                                          // Galilee: a ridge along the northern frontier
+    [carmel[0] - 8.5, carmel[1] + 8, 3.6, 7, 0.43, 1.4],                                                       // Carmel: a headland ridge that falls into the sea
+    [shomron[0] + 12.6, shomron[1] + 5.6, 8, 11, 0.05, 1.15],                                                  // Samaria, between the plain and the rift
+    [yehuda[0] + 30.6, yehuda[1] - 2.8, 4.2, 19, 0.24, 1.05], [yehuda[0] + 8, yehuda[1] + 14.2, 15, 7.5, 0.15, 1.1],   // desert scarp above the Dead Sea, Judean hills
+    [negev[0] - 3.8, negev[1] + 4, 14, 8, 0.6, 0.9],                                                           // Negev highlands
+    [eilat[1] - 14.5, eilat[2] - 11.4, 6, 8, 0.6, 0.9], [eilat[1] + 11.5, eilat[2] - 15.4, 4, 6, -0.6, 0.8],   // the southern mountains, either side of the road to the gulf
     [golan[0] + 3, golan[1] - 13, 4.2, 4.2, 0, 0.5], [golan[0] + 6, golan[1] + 6, 4.5, 4.5, 0, 0.46], [golan[0] - 3, golan[1] - 2, 3.4, 3.4, 0, 0.42],   // volcanic cones
     [hermon[0], hermon[1], 14, 12, 0.5, 1.3],
-    [150, 22, 40, 16, 0.1, 0.62], [120, -34, 60, 30, 0.2, 0.8], [236, 26, 18, 30, 0, 0.34],                    // neighbours: scenery and the fronts
+    [150, 22, 40, 16, 0.1, 0.8], [120, -34, 60, 30, 0.2, 0.8], [236, 26, 18, 30, 0, 0.34],                     // neighbours: scenery and the fronts
     [202, 108, 17, 30, 0, 0.9], [196, 168, 16, 34, -0.2, 0.88], [168, 226, 24, 20, -0.6, 0.85], [34, 218, 30, 22, 0.5, 0.5],
   ];
   const amp = (x, z) => {
@@ -97,7 +98,7 @@ export function makeGeo(mission, seed) {
     for (const b of blobs) { const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx) + Math.abs(dz) > 4 * Math.max(b[2], b[3])) continue; const c = Math.cos(b[4]), s = Math.sin(b[4]), u = (dx * c + dz * s) / b[2], v = (-dx * s + dz * c) / b[3]; a += b[5] * Math.exp(-(u * u + v * v)); }
     return a * (0.8 + 0.4 * (0.5 + 0.5 * fbm(x / 34, z / 34, 2, seed + 601))) + 0.1 * fbm(x / 21, z / 21, 2, seed + 602);
   };
-  const craters = [[negev[0] + 5, negev[1] + 10, 12, 4.6, 0.55], [negev[0] + 16, negev[1] - 3, 5.5, 3.6, 0.3]];
+  const craters = [[negev[0] + 5, negev[1] + 10, 12, 4.6, 0.55], [negev[0] + 42, negev[1] + 7, 5, 3.4, 0.5]];
   const plateau = (x, z) => smoothstep(golan[0] - 14, golan[0] - 8, x + 2.5 * gnoise(z / 14, 1.5, seed + 604)) * (1 - smoothstep(golan[1] + 16, golan[1] + 24, z + 0.25 * (x - golan[0])));
   // post-composition shaping: rift valley floor, Golan / Hauran plateau, Hermon massif, erosion craters of the Negev
   const shape = (x, z, h, hills) => {
@@ -140,7 +141,8 @@ export function makeGeo(mission, seed) {
   };
 
   // ---- sites: bases, cities, fronts that the mission does not already list
-  const clearOf = (x, z) => Math.min(coastRaw(x, z), borderRawD(x, z), distPoly(river, x, z, false) + 1);
+  const clearOf = (x, z) => Math.min(coastRaw(x, z) + 6, borderRawD(x, z), distPoly(river, x, z, false) + 1);     // (towns may stand on the shore)
+  const townR = (x, z) => clamp(Math.min(borderRawD(x, z), distPoly(river, x, z, false) + 1) - 3, 11, 16);
   const relax = (x, z, want, maxMove) => {          // walk towards open ground: away from shores, borders and the river
     const x0 = x, z0 = z;
     for (let it = 0; it < 24; it++) { const c = clearOf(x, z); if (c >= want) break; const gx = clearOf(x + 1, z) - clearOf(x - 1, z), gz = clearOf(x, z + 1) - clearOf(x, z - 1), l = Math.hypot(gx, gz); if (l < 1e-4) break; const nx = x + gx / l * 0.7, nz = z + gz / l * 0.7; if (Math.hypot(nx - x0, nz - z0) > maxMove) break; x = nx; z = nz; }
@@ -148,14 +150,14 @@ export function makeGeo(mission, seed) {
   };
   const extraSites = (sites) => {
     const out = [], near = (x, z, r, kinds) => sites.concat(out).some((s) => kinds.indexOf(s.kind) >= 0 && Math.hypot(s.x - x, s.z - z) < r);
-    for (const b of g.bases) if (!near(b[1], b[2], 14, ['player', 'base'])) out.push({ kind: 'base', key: 'base', x: b[1], z: b[2], r0: 23, r1: 31, h: 0, civ: true });
-    for (const c of g.cities) if (!near(c[1], c[2], 12, ['town', 'vill'])) { const p = relax(c[1], c[2], 17, 7.5), r0 = clamp(p[2] - 1, 12, 16); out.push({ kind: 'town', key: 'city', x: +p[0].toFixed(1), z: +p[1].toFixed(1), r0, r1: r0 + 8, h: 0, civ: true, gx: c[1], gz: c[2] }); }
+    for (const b of g.bases) if (!near(b[1], b[2], 14, ['player', 'base'])) out.push({ kind: 'base', key: 'base', x: b[1], z: b[2], r0: 23, r1: 29, h: 0, civ: true });
+    for (const c of g.cities) if (!near(c[1], c[2], 12, ['town', 'vill'])) { const p = relax(c[1], c[2], 13.5, 7.5), r0 = clamp(p[2] - 1, 10, 12.5); out.push({ kind: 'town', key: 'city', x: +p[0].toFixed(1), z: +p[1].toFixed(1), r0, r1: r0 + 6, h: 0, civ: true, gx: c[1], gz: c[2] }); }
     for (const f of g.fronts) {
       const d = coastRaw(f[1], f[2]);
-      if (d > 14) { out.push({ kind: 'front', key: 'front', x: f[1], z: f[2], r0: 20, r1: 28, h: 0 }); continue; }
+      if (d > 14) { out.push({ kind: 'front', key: 'front', x: f[1], z: f[2], r0: 19, r1: 25, h: 0 }); continue; }
       // a front on the shore: a pocket of three discs along the strip, so that several buildings fit
       const cx = (f[1] + gazaC[0]) / 2, cz = (f[2] + gazaC[1]) / 2;
-      for (const k of [0, -10, 10]) out.push({ kind: 'front', key: 'front', x: +(cx + gAx[0] * k).toFixed(1), z: +(cz + gAx[1] * k).toFixed(1), r0: 12, r1: 19, h: 0, sub: k !== 0 });
+      for (const k of [0, -10, 10]) out.push({ kind: 'front', key: 'front', x: +(cx + gAx[0] * k).toFixed(1), z: +(cz + gAx[1] * k).toFixed(1), r0: 12, r1: 18, h: 0, sub: k !== 0 });
     }
     return out;
   };
@@ -190,5 +192,5 @@ export function makeGeo(mission, seed) {
   };
   const borderD = (x, z) => { let d = 1e9; for (const p of geo.lines) d = Math.min(d, distPoly(p, x, z, false)); return d; };
   return Object.assign(geo, { coastRaw, river, riverD: (x, z) => distPoly(river, x, z, false), amp, shape, arid, veg, sand, farm, forest, terrace, trees, flavour, beachW, biome4,
-    country, foreign, extraSites, setSites, fences: {}, quiet: {}, lines: [], sides, offset, borderD, deadC, kinC, golan, hermon, craters, plateau });
+    country, foreign, extraSites, setSites, townR, clearOf, fences: {}, quiet: {}, lines: [], sides, offset, borderD, deadC, kinC, golan, hermon, craters, plateau });
 }

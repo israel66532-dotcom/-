@@ -112,6 +112,9 @@ void main() {
 }
 `;
 
+// three's own view transforms (AgX: Blender's filmic successor); the exposure uniform is renamed because the pass sets its own
+const TONE_GLSL = (THREE.ShaderChunk.tonemapping_pars_fragment || '').replace(/toneMappingExposure/g, 'wTME') + (/AgXToneMapping/.test(THREE.ShaderChunk.tonemapping_pars_fragment || '')
+  ? '\nvec3 wToneMap( vec3 c ) { return AgXToneMapping( c ); }\n' : '\nvec3 wToneMap( vec3 c ) { return ACESFilmicToneMapping( c ); }\n');
 const FINAL_FRAG = /* glsl */`
 varying vec2 vUv;
 uniform sampler2D tScene;
@@ -122,14 +125,7 @@ uniform vec4 uB;                // saturation, contrast, flash, time
 uniform vec3 uLift;
 uniform vec3 uGain;
 uniform vec4 uTint;             // weather tint rgb, amount
-// ACES filmic fit (RRT + ODT), computed in linear sRGB
-vec3 wRRT( vec3 v ) { vec3 a = v * ( v + 0.0245786 ) - 0.000090537; vec3 b = v * ( 0.983729 * v + 0.4329510 ) + 0.238081; return a / b; }
-vec3 wACES( vec3 c ) {
-	const mat3 mi = mat3( 0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777 );
-	const mat3 mo = mat3( 1.60475, - 0.10208, - 0.00327, - 0.53108, 1.10813, - 0.07276, - 0.07367, - 0.00605, 1.07602 );
-	c = mi * ( c / 0.6 ); c = wRRT( c ); c = mo * c;
-	return clamp( c, 0.0, 1.0 );
-}
+${TONE_GLSL}
 void main() {
 	vec3 c = texture2D( tScene, vUv ).rgb;
 #ifdef W_AO
@@ -141,11 +137,13 @@ void main() {
 	c += texture2D( tBloom, vUv ).rgb * uA.x;
 #endif
 	c *= uA.y * ( 1.0 + uB.z * 0.6 );
-	c = wACES( c );
-	c = c * uGain + uLift * ( 1.0 - c );
+	// filmic view transform: highlights roll off and lose saturation the way they do on film, hues stay put
+	c = wToneMap( c );
+	// restrained look on top: saturation, contrast around mid grey, lift / gain
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = mix( vec3( l ), c, uB.x );
 	c = pow( max( c, 0.0 ) / 0.18, vec3( uB.y ) ) * 0.18;
+	c = c * uGain + uLift * ( 1.0 - c );
 	c = mix( c, c * uTint.rgb, uTint.a );
 	vec2 q = vUv - 0.5; q.x *= 0.82;
 	c *= mix( 1.0, smoothstep( 0.92, 0.2, length( q ) * 1.25 ), uA.z );
@@ -204,7 +202,7 @@ export function createPost(renderer, tier, env) {
     uA: { value: new THREE.Vector4(env.bloom !== undefined ? env.bloom : 0.07, env.exposure, g.vig, 1.0) },
     uB: { value: new THREE.Vector4(g.sat, g.contrast, 0, 0) },
     uLift: { value: new THREE.Vector3().fromArray(g.lift) }, uGain: { value: new THREE.Vector3().fromArray(g.gain) },
-    uTint: { value: new THREE.Vector4(1, 1, 1, 0) },
+    uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, wTME: { value: 1 },
   };
   const fdef = {}; if (LEVELS) fdef.W_BLOOM = 1; if (useAO) fdef.W_AO = 1; if (useFXAA) fdef.W_LUMA = 1;
   const mFinal = mk(FINAL_FRAG, fu, fdef);

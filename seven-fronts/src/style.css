@@ -71,3 +71,5 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .load{position:absolute;inset:0;background:linear-gradient(90deg,#12150f,#2c2a1a);display:grid;align-content:center;padding:0 9vw;gap:14px;z-index:40}.load h1{font-size:150px;color:var(--sand)}.load p{font-size:20px;max-width:60ch;margin:0}
 @media(max-width:1280px){.cards,.eco{width:420px}.cards img{height:66px}.goals{width:235px}}
 @media(max-height:760px){.pow button{width:54px;height:54px}.side h1{font-size:78px}}
+
+.cred{max-height:50vh;overflow:auto;white-space:pre-wrap;font:14px/1.6 Rubik,sans-serif;text-align:start}

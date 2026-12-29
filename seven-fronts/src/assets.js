@@ -3,7 +3,7 @@
 // Everything is bundled by esbuild (dataurl / binary loaders, see build.mjs) because WebGL refuses file:// images; pictures are
 // decoded with createImageBitmap from a Blob, resized for the quality tier, packed on the CPU and uploaded as texture arrays.
 import * as THREE from 'three';
-import { getAssets, setAssets } from './assets-state.js';
+import { getAssets, setAssets, assetLoaders } from './assets-state.js';
 import { GROUND_FILES, SURF_FILES, PLANT_FILES, ROCK_FILES, SKY_FILES } from './assets-manifest.js';
 import { GROUND_META, SURF_META, PLANT_META, ROCK_META, SKY_META } from './assets-meta.js';
 
@@ -96,10 +96,14 @@ export function loadAssets(renderer, quality = 'high', onProgress) {
     if (SURF_FILES) total += SURF_FILES.length;
     const tick = () => { done++; if (onProgress) { try { onProgress(Math.min(1, done / Math.max(1, total))); } catch (e) { /* ignore */ } } };
     const out = { quality: q, renderer, tier, ground: null, surf: null, plants: null, rocks: null, sky: null, errors: [] };
-    const part = async (name, fn) => { try { out[name] = await fn(); } catch (e) { out.errors.push(name + ': ' + (e && e.message || e)); console.warn('assets: ' + name + ' failed', e); } };
+    const owned = ['ground', 'surf', 'plants', 'rocks', 'sky'];
+    const part = async (name, fn) => { try { out[name] = await fn(); } catch (e) { out[name] = null; out.errors.push(name + ': ' + (e && e.message || e)); console.warn('assets: ' + name + ' failed', e); } };
     if (GROUND_FILES && GROUND_META) await part('ground', () => loadLayers(renderer, GROUND_FILES, GROUND_META, tier.ground, aniso, tick));
     if (SURF_FILES && SURF_META) await part('surf', () => loadLayers(renderer, SURF_FILES, SURF_META, tier.surf, aniso, tick));
-    out.dispose = () => { for (const k of ['ground', 'surf', 'plants', 'rocks', 'sky']) if (out[k] && out[k].dispose) out[k].dispose(); };
+    // loaders registered by the other asset owners (vehicle models, building parts)
+    const ctx = { tier, aniso, tick: () => {}, loadLayers: (files, meta, size) => loadLayers(renderer, files, meta, size, aniso, () => {}) };
+    for (const l of assetLoaders()) { if (owned.indexOf(l.name) >= 0 || l.name in { quality: 1, renderer: 1, tier: 1, errors: 1, dispose: 1 }) continue; owned.push(l.name); await part(l.name, () => l.fn(renderer, q, ctx)); }
+    out.dispose = () => { for (const k of owned) { try { if (out[k] && out[k].dispose) out[k].dispose(); } catch (e) { /* keep going */ } } };
     scratch = null;
     setAssets(out);
     if (onProgress) { try { onProgress(1); } catch (e) { /* ignore */ } }

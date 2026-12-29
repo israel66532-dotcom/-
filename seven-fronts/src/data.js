@@ -1,3 +1,4 @@
+import { ISRAEL } from './israel.js';
 // All balance numbers and Hebrew texts. No rendering code here.
 
 // damage multiplier per warhead against each armour class
@@ -133,10 +134,12 @@ export const PALS = {
   syr: { main: 0x8f7a52, dark: 0x4a4233, light: 0xb8a274, accent: 0xc0392b },
   irq: { main: 0xa08a5e, dark: 0x51462f, light: 0xc9b17f, accent: 0xb5651d },
   yem: { main: 0x967452, dark: 0x4b3a2b, light: 0xc09a70, accent: 0xb3362b },
+  cells: { main: 0x77755f, dark: 0x3c3b33, light: 0xa39d84, accent: 0x8c8c84 },
   irn: { main: 0x9a8a66, dark: 0x484436, light: 0xc4b48b, accent: 0x2a9d74 },
 };
 
-const E = (k, x, z) => ({ k, x, z });
+const E = (k, x, z, f) => ({ k, x, z, f });
+const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases.find(b => b[0] === n)[i];
 // ---------- the seven theatres ---------- map is 240x240, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
@@ -181,6 +184,19 @@ export const MISSIONS = [
     mix: { t72: 4, bmp: 3, militant: 4, kornet: 3, grad: 2 }, inc: 21, wave: [170, 80, 8], ban: [],
     brief: 'המערכה האחרונה. שני מתקנים תת-קרקעיים בלב ההרים, מוגנים בנ"מ ובמשגרים בליסטיים. דכא את ההגנה האווירית, והשתמש בפצצות כבדות או במפציץ B-2.',
     goals: [{ t: 'kill', k: 'ebunker', n: 'השמד את המתקנים התת-קרקעיים' }, { t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'base', n: 'שמור על המפקדה' }] },
+  { id: 'isr', n: 8, lvl: 3, grand: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 12000,
+    player: [hub('המפקדה', 1), hub('המפקדה', 2)], towns: [...at(G.cities).map(p => [...p, 4]), ...at(G.yosh.towns).map(p => [...p, 3])], vill: G.yosh.villages.map(p => [...p, 3]), labels: [...G.cities, ...G.yosh.towns],
+    piles: [[128, 112], [92, 142], [120, 94], [134, 72], [150, 66], [96, 200], [118, 176]],
+    foes: [E('ehq', 150, 16, 'leb'), E('erocket', 172, 20, 'leb'), E('erocket', 132, 34, 'leb'), E('edrone', 194, 12, 'leb'), E('ecamp', 160, 30, 'leb'), E('esam', 176, 8, 'leb'), E('etower', 146, 36, 'leb'), E('etower', 178, 34, 'leb'),
+      E('eworkshop', 224, 44, 'syr'), E('ecamp', 222, 70, 'syr'), E('esam', 226, 22, 'syr'), E('ehq', 226, 58, 'syr'), E('eworkshop', 208, 30, 'syr'), E('etower', 208, 56, 'syr'), E('etower', 212, 74, 'syr'),
+      E('erocket', 38, 158, 'gaza'), E('tunnel', 50, 152, 'gaza'), E('ecamp', 28, 164, 'gaza'),
+      ...G.yosh.cells.map(([x, z]) => E('tunnel', x, z, 'cells'))],
+    start: [['power', 122, 138], ['irondome', 112, 104], ['irondome', 126, 60], ['irondome', 88, 150], ['rifle', 154, 64], ['spike', 158, 66], ['rifle', 90, 150], ['rifle', 124, 122], ['rifle', 118, 146]],
+    mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, inc: 15, wave: [270, 105, 6], ban: [],
+    outposts: [{ t: 150, x: hub('בסיס הצפון', 1), z: hub('בסיס הצפון', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'rifle', 'rifle'], n: 'בסיס הצפון הצטרף ללחימה' }, { t: 330, x: hub('בסיס הדרום', 1), z: hub('בסיס הדרום', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'spike', 'rifle'], n: 'בסיס הדרום הצטרף ללחימה' }],
+    barrage: [[240, 'drone', 3, 'irq'], [360, 'ballistic', 1, 'yem'], [480, 'drone', 5, 'irq'], [600, 'ballistic', 3, 'irn'], [720, 'ballistic', 2, 'yem'], [840, 'drone', 8, 'irn'], [960, 'ballistic', 5, 'irn'], [1140, 'drone', 8, 'irq'], [1260, 'ballistic', 4, 'yem'], [1440, 'ballistic', 8, 'irn']], repeat: 300,
+    brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',
+    goals: [{ t: 'front', f: 'leb', n: 'הכרע את חזית לבנון' }, { t: 'front', f: 'syr', n: 'הכרע את חזית סוריה' }, { t: 'front', f: 'gaza', n: 'הכרע את חזית עזה' }, { t: 'front', f: 'cells', n: 'נטרל את התאים ביהודה ושומרון' }, { t: 'town', n: 'שמור על הערים' }] },
 ];
 
 export const DIFF = {
@@ -188,3 +204,4 @@ export const DIFF = {
   normal: { n: 'רגיל', dmg: 1, inc: 1, wave: 1, money: 1 },
   hard: { n: 'קשה', dmg: 1.2, inc: 1.45, wave: .8, money: .85 },
 };
+export const FROM = { irq: 'שיגור מעיראק', yem: 'שיגור מתימן', irn: 'שיגור מאיראן' };

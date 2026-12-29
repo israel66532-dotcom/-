@@ -59,8 +59,8 @@ export function buildTerrainMeshes(T, tier, material) {
 // colour of the land, the scan supplies everything smaller than a few metres. Scans are tapped twice at offsets picked by a
 // low-frequency index (so the repeat never lines up) and all slots are blended by scan height: grass grows out of the cracks,
 // stones stand proud of the dust, asphalt breaks up along its edges.
-// Cost per pixel on high: ~17 map / noise fetches + (3 per candidate slot, 2 more per slot that survives the height blend),
-// typically 2 candidates and 1-2 survivors, so ~27 fetches; low uses one tap per slot (~21).
+// Cost per pixel on high: ~17 map / noise fetches + 2 per candidate slot + 1 per slot that survives the height blend,
+// typically 2 candidates and 1-2 survivors, so ~23 fetches (the same as the procedural version it replaces); low taps once.
 const NS = 10;
 const META = GROUND_META || { size: 1, layers: [] };
 const NL = Math.max(1, META.layers.length);
@@ -325,29 +325,29 @@ const TERRAIN_COLOR = /* glsl */`
 		wetS = 1.0 - smoothstep( 0.04, 0.3, wHgt + swash );
 	}
 
-	// --- sample the candidate slots (two taps at offsets picked by a low-frequency index, mixed by height) ...
-	float P[ NS ]; vec4 SA[ NS ]; vec4 SO[ NS ]; float SW[ NS ];
-	float pMax = 0.0;
+	// --- sample the candidate slots: two taps of each scan at offsets picked by a low-frequency index, mixed by height ...
+	float P[ NS ]; vec4 SA[ NS ]; vec2 SO[ NS ];
+	float pMax = 0.0, kBase = ( nA.g * 0.8 + nB.b * 0.2 ) * 6.0;
 	for ( int i = 0; i < NS; i ++ ) {
 		P[ i ] = 0.0;
-		if ( L[ i ] > 0.012 ) {
+		if ( L[ i ] > 0.02 ) {
 			float sc = SP[ i ].y, ly = SP[ i ].x;
 			vec2 uv = ( i == 9 ? R9 * wxz : wxz ) * sc, gx = ( i == 9 ? R9 * gX : gX ) * sc, gy = ( i == 9 ? R9 * gY : gY ) * sc;
 #ifdef W_LOW
 			vec4 s = textureGrad( wGA, vec3( uv, ly ), gx, gy );
+			SO[ i ] = vec2( 0.0 );
 #else
-			float k = textureGrad( wNoiseTex, uv * 0.09 + ly * 0.137, gx * 0.09, gy * 0.09 ).g * 6.0 + ly;
-			float ki = floor( k ), kf = k - ki;
+			float k = kBase + ly * 1.618, ki = floor( k ), kf = k - ki;
 			vec2 o1 = fract( vec2( 0.7548777, 0.5698403 ) * ki ), o2 = fract( vec2( 0.7548777, 0.5698403 ) * ( ki + 1.0 ) );
 			vec4 s1 = textureGrad( wGA, vec3( uv + o1, ly ), gx, gy ), s2 = textureGrad( wGA, vec3( uv + o2, ly ), gx, gy );
-			float w = smoothstep( 0.32, 0.68, kf + ( s2.a - s1.a ) * 0.35 );
+			float w = smoothstep( 0.3, 0.7, kf + ( s2.a - s1.a ) * 0.4 );
 			vec4 s = mix( s1, s2, w );
-			SO[ i ] = vec4( o1, o2 ); SW[ i ] = w;
+			SO[ i ] = w > 0.5 ? o2 : o1;
 #endif
 			SA[ i ] = s; P[ i ] = L[ i ] + s.a * wDetP.w; pMax = max( pMax, P[ i ] );
 		}
 	}
-	// --- ... and blend the ones that survive the height test
+	// --- ... and blend the ones that survive the height test (their normals come from the dominant tap)
 	pMax -= wDetP.z;
 	vec3 col = vec3( 0.0 ); float wSum = 0.0, dAO = 0.0, rgh = 0.0, kAsph = 0.0, kRock = 0.0; vec2 dnT = vec2( 0.0 );
 	for ( int i = 0; i < NS; i ++ ) {
@@ -361,11 +361,7 @@ const TERRAIN_COLOR = /* glsl */`
 			if ( i == 6 ) kAsph = b;
 			if ( i == 5 ) kRock = b;
 			vec2 uv = ( i == 9 ? R9 * wxz : wxz ) * sc, gx = ( i == 9 ? R9 * gX : gX ) * sc, gy = ( i == 9 ? R9 * gY : gY ) * sc;
-#ifdef W_LOW
-			vec4 n = textureGrad( wGN, vec3( uv, ly ), gx, gy );
-#else
-			vec4 n = mix( textureGrad( wGN, vec3( uv + SO[ i ].xy, ly ), gx, gy ), textureGrad( wGN, vec3( uv + SO[ i ].zw, ly ), gx, gy ), SW[ i ] );
-#endif
+			vec4 n = textureGrad( wGN, vec3( uv + SO[ i ], ly ), gx, gy );
 			vec2 t = ( n.ga * 2.0 - 1.0 ) * SP[ i ].z;
 			if ( i == 9 ) t = t * R9;
 			dnT += t * b; dAO += n.b * b; rgh += n.r * b;

@@ -1,6 +1,7 @@
 // Headless balance / crash test: a simple scripted commander plays every mission.
 import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS } from '../src/data.js';
-export function flatWorld(m) { const N = 120, land = new Uint8Array(N * N), sea = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const x = (i % N) * 2; if (m.sea && x < m.sea.w - 6) sea[i] = 1; else if (!m.sea || x > m.sea.w) land[i] = 1; } return { land, sea, waterY: -.6, heightAt: (x) => m.sea && x < m.sea.w - 2 ? -3 : 0 }; }
+const inP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [e, f] = P[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) c = !c; } return c; };
+export function flatWorld(m) { if (m.geo) { const N = 120, land = new Uint8Array(N * N), sea = new Uint8Array(N * N), g = m.geo, S = [[-9, -9], ...g.coast, [-9, 175]]; for (let i = 0; i < N * N; i++) { const x = (i % N) * 2 + 1, z = (i / N | 0) * 2 + 1; if (inP(S, x, z)) sea[i] = 1; else if (!inP(g.kinneret, x, z) && !inP(g.deadSea, x, z)) land[i] = 1; } return { land, sea, waterY: -.6, heightAt: () => 0 }; } const N = 120, land = new Uint8Array(N * N), sea = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const x = (i % N) * 2; if (m.sea && x < m.sea.w - 6) sea[i] = 1; else if (!m.sea || x > m.sea.w) land[i] = 1; } return { land, sea, waterY: -.6, heightAt: (x) => m.sea && x < m.sea.w - 2 ? -3 : 0 }; }
 export function bot(s) {
   let next = 0; const plan = ['power', 'supply', 'irondome', 'barracks', 'tower', 'power', 'factory', 'supply', 'irondome', 'dronebase', 'tower', 'power', 'airbase', 'tech', 'power', 'sling', 'irondome', 'arrow', 'power', 'beam', 'tower']; let pi = 0;
   return () => {
@@ -9,11 +10,11 @@ export function bot(s) {
     const q = (b, k, max) => { for (const e of s.mine(b)) if (e.q.length < 1 && s.ents.filter(u => u.team === 0 && u.k === k).length < max) s.enqueue(e, k); };
     q('hq', 'd9', 2); q('supply', 'truck', 5); const rich = s.money > 1500 || pi > 8; if (rich) { q('factory', 'merkava', 10); q('barracks', 'spike', 6); q('barracks', 'rifle', 6); q('factory', 'roem', 3); q('dronebase', 'hermes', 2); q('airbase', 'f15', 4); q('factory', 'namer', 3); if (s.up.x === undefined) q('tech', 'ammo', 1); }
     const army = s.ents.filter(u => u.team === 0 && !u.isB && u.def.w && u.kind !== 'jet' && u.kind !== 'ship');
-    const goal = () => { let b = null, bd = 1e9; for (const g of s.m.goals) if (g.t === 'kill') for (const e of s.ents) if (e.team === 1 && e.k === g.k) { const d = Math.hypot(e.x - px, e.z - pz); if (d < bd) { bd = d; b = e; } } return b; };
+    const goal = () => { let b = null, bd = 1e9; for (const g of s.m.goals) if (g.t === 'kill' || g.t === 'front') for (const e of s.ents) if (e.team === 1 && e.isB && (g.f ? e.front === g.f : e.k === g.k)) { const d = Math.hypot(e.x - px, e.z - pz); if (d < bd) { bd = d; b = e; } } return b; };
     if (army.length >= 14 && !s.m.survive) { const g = goal(); if (g && !(s.botGo > s.t)) { s.botGo = s.t + 25; s.move(army, g.x, g.z, 'amove'); for (const j of s.ents) if (j.kind === 'jet' && j.st === 'park') s.attack([j], g); for (const p of ['sat', 'strike', 'cyber', 'tlam', 'b2', 'para']) if (s.powerState(p) === 0) s.power(p, g.x, g.z); if (s.powerState('abrams') === 0) s.power('abrams', 0, 0); } }
   };
 }
-if (process.argv[1].endsWith('sim.mjs')) for (const diff of (process.argv[2] || 'easy,normal,hard').split(',')) for (const m of MISSIONS) {
+if (process.argv[1].endsWith('sim.mjs')) for (const diff of (process.argv[2] || 'easy,normal,hard').split(',')) for (const m of MISSIONS.filter(m => !process.argv[4] || process.argv[4].includes(m.id))) {
   const s = new Sim({ mission: m, diff, world: flatWorld(m), seed: +(process.argv[3] || 1) }), b = bot(s); const t0 = Date.now(); let mx = 0;
   while (!s.ended && s.t < 2700) { const a = performance.now(); s.step(1 / 20); b(); mx = Math.max(mx, performance.now() - a); for (const e of s.ents) if (!(e.x > -500 && e.x < 800) || Number.isNaN(e.hp) || Number.isNaN(e.y)) throw new Error('NaN ' + e.k + ' ' + e.o); if (Number.isNaN(s.money)) throw new Error('money'); }
   console.log(diff.padEnd(7), m.id.padEnd(5), s.ended ? (s.ended.win ? 'WIN ' : 'LOSE') + ' ' + s.ended.stars : 'time', 't=' + (s.t / 60).toFixed(1) + 'm', 'town', s.town.toFixed(2), 'rank', s.rank, 'ents', s.ents.length, JSON.stringify(s.stats), s.gs.map(g => g.s).join(' '), 'ms/step', ((Date.now() - t0) / (s.t * 20)).toFixed(2), 'max', mx.toFixed(0), s.ended?.why || '');

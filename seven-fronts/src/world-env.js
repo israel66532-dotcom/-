@@ -8,45 +8,48 @@ export function dirFromAzEl(azDeg, elDeg) {
   return [Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)];
 }
 
-// All colours are LINEAR rgb triplets (scene-referred). Light intensities are tuned for ACES with exposure 1.
+// All colours are LINEAR rgb triplets (scene-referred). Intensities follow daylight ratios: on clear noon ground the sun delivers
+// about five times the light of the sky, so shadows are deep and blue and lit surfaces carry the picture; hemiGround (the light
+// bounced back up by the land) is derived from the biome palette in envFor. The view transform is AgX (world-post.js) with a
+// natural exposure: sunlit mid-albedo ground lands about a stop above mid grey.
 const TIMES = {
   day: {
     az: 228, el: 47,
-    sun: [1.0, 0.925, 0.80], sunI: 3.25,
-    skyTop: [0.20, 0.42, 0.80], skyHorizon: [0.62, 0.76, 0.90], ground: [0.42, 0.36, 0.28],
-    hemiSky: [0.52, 0.70, 1.0], hemiGround: [0.52, 0.44, 0.33], hemiI: 1.05,
-    haze: [0.62, 0.74, 0.88], hazeSun: [1.0, 0.86, 0.66],
-    fogDensity: 0.0016, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
+    sun: [1.0, 0.94, 0.83], sunI: 4.6,
+    skyTop: [0.17, 0.37, 0.78], skyHorizon: [0.58, 0.72, 0.88], ground: [0.42, 0.36, 0.28],
+    hemiSky: [0.50, 0.68, 1.0], hemiGround: [0.9, 0.75, 0.45], hemiI: 0.95,
+    haze: [0.62, 0.73, 0.87], hazeSun: [1.0, 0.88, 0.70],
+    fogDensity: 0.0015, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
     cloud: 0.42, cloudCover: 0.47, stars: 0, glow: 1.25,
-    shadowI: 0.92, exposure: 1.1,
-    grade: { lift: [0.0, 0.0, 0.004], gain: [1.02, 1.0, 0.975], sat: 1.1, contrast: 1.05, vig: 0.24 },
+    shadowI: 0.95, exposure: 1.12, bounce: 0.85,
+    grade: { lift: [0.0, 0.0, 0.002], gain: [1.01, 1.0, 0.985], sat: 1.14, contrast: 1.1, vig: 0.13 },
     water: { deep: [0.012, 0.105, 0.20], shallow: [0.07, 0.42, 0.44], foam: [0.95, 0.97, 1.0] },
     envI: 0.85,
   },
   dusk: {
     az: 264, el: 13.5,
-    sun: [1.0, 0.58, 0.28], sunI: 4.3,
+    sun: [1.0, 0.60, 0.30], sunI: 4.8,
     skyTop: [0.13, 0.20, 0.46], skyHorizon: [0.98, 0.52, 0.30], ground: [0.26, 0.20, 0.18],
-    hemiSky: [0.46, 0.52, 0.90], hemiGround: [0.52, 0.36, 0.30], hemiI: 1.3,
-    haze: [0.72, 0.52, 0.48], hazeSun: [1.0, 0.56, 0.24],
-    fogDensity: 0.0021, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
+    hemiSky: [0.44, 0.52, 0.90], hemiGround: [0.5, 0.36, 0.3], hemiI: 0.9,
+    haze: [0.72, 0.53, 0.48], hazeSun: [1.0, 0.58, 0.26],
+    fogDensity: 0.002, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.36, cloudCover: 0.5, stars: 0.12, glow: 1.9,
-    shadowI: 0.9, exposure: 1.0,
-    grade: { lift: [0.006, 0.0, 0.012], gain: [1.05, 0.99, 0.93], sat: 1.1, contrast: 1.06, vig: 0.3 },
+    shadowI: 0.93, exposure: 1.18, bounce: 0.9,
+    grade: { lift: [0.004, 0.0, 0.008], gain: [1.03, 0.995, 0.95], sat: 1.12, contrast: 1.1, vig: 0.18 },
     water: { deep: [0.02, 0.07, 0.16], shallow: [0.10, 0.30, 0.36], foam: [1.0, 0.86, 0.78] },
     envI: 0.9,
   },
   night: {
     az: 152, el: 50,
-    sun: [0.56, 0.72, 1.0], sunI: 2.5,   // the moon: readable, clearly blue
-    skyTop: [0.012, 0.022, 0.058], skyHorizon: [0.045, 0.075, 0.15], ground: [0.02, 0.028, 0.045],
-    hemiSky: [0.22, 0.36, 0.72], hemiGround: [0.11, 0.15, 0.26], hemiI: 1.4,
-    haze: [0.05, 0.085, 0.165], hazeSun: [0.14, 0.2, 0.34],
+    sun: [0.62, 0.76, 1.0], sunI: 1.05,   // the moon: dim, cool, soft shadows; lamps and windows carry the colour
+    skyTop: [0.006, 0.011, 0.03], skyHorizon: [0.022, 0.036, 0.075], ground: [0.01, 0.014, 0.022],
+    hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.8,
+    haze: [0.024, 0.04, 0.08], hazeSun: [0.07, 0.10, 0.17],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
-    shadowI: 0.85, exposure: 1.0,
-    grade: { lift: [0.0, 0.004, 0.016], gain: [0.95, 1.0, 1.1], sat: 0.98, contrast: 1.03, vig: 0.36 },
-    water: { deep: [0.006, 0.018, 0.045], shallow: [0.02, 0.07, 0.11], foam: [0.6, 0.72, 0.9] },
+    shadowI: 0.88, exposure: 1.0, bounce: 0.6,
+    grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.86, contrast: 1.06, vig: 0.22 },
+    water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.04, 0.065], foam: [0.45, 0.55, 0.7] },
     envI: 0.8,
   },
 };
@@ -54,18 +57,18 @@ const TIMES = {
 // multiplicative / override tweaks by weather
 const WEATHER = {
   rain: {
-    sunMul: 0.8, sunTint: [0.92, 0.95, 1.0], hemiMul: 2.0, hemiTint: [0.86, 0.92, 1.0],
+    sunMul: 0.2, sunTint: [0.95, 0.97, 1.0], hemiMul: 2.0, hemiTint: [1.4, 1.12, 0.86],
     haze: [0.47, 0.53, 0.60], hazeSun: [0.60, 0.64, 0.68], fogDensityMul: 2.0, fogHeightMul: 1.5,
     skyTop: [0.28, 0.32, 0.38], skyHorizon: [0.50, 0.55, 0.60],
-    cloud: 0.25, cloudCover: 0.8, shadowI: 0.62, wet: 1.0,
-    grade: { lift: [0.0, 0.004, 0.01], gain: [0.96, 1.0, 1.04], sat: 0.84, contrast: 1.04, vig: 0.32 },
+    cloud: 0.25, cloudCover: 0.8, shadowI: 0.7, wet: 1.0, exposureMul: 1.25,
+    grade: { lift: [0.0, 0.002, 0.006], gain: [0.97, 1.0, 1.03], sat: 0.92, contrast: 1.08, vig: 0.18 },
   },
   sand: {
-    sunMul: 0.74, sunTint: [1.0, 0.86, 0.64], hemiMul: 1.08, hemiTint: [1.0, 0.88, 0.70],
+    sunMul: 0.62, sunTint: [1.0, 0.86, 0.64], hemiMul: 1.5, hemiTint: [1.0, 0.86, 0.66],
     haze: [0.80, 0.63, 0.41], hazeSun: [1.0, 0.80, 0.50], fogDensityMul: 1.9, fogHeightMul: 1.6,
     skyTop: [0.60, 0.52, 0.38], skyHorizon: [0.84, 0.68, 0.45],
-    cloud: 0.07, cloudCover: 0.3, shadowI: 0.72, wet: 0,
-    grade: { lift: [0.012, 0.006, 0.0], gain: [1.06, 0.99, 0.88], sat: 0.9, contrast: 0.98, vig: 0.3 },
+    cloud: 0.07, cloudCover: 0.3, shadowI: 0.8, wet: 0, exposureMul: 1.0,
+    grade: { lift: [0.008, 0.004, 0.0], gain: [1.04, 0.995, 0.9], sat: 0.95, contrast: 1.04, vig: 0.16 },
   },
 };
 
@@ -162,7 +165,7 @@ export function envFor(mission) {
     e.haze = w.haze; e.hazeSun = w.hazeSun; e.fogDensity *= w.fogDensityMul; e.fogHeight *= w.fogHeightMul;
     e.skyTop = w.skyTop; e.skyHorizon = w.skyHorizon;
     e.cloud = w.cloud; e.cloudCover = w.cloudCover; e.shadowI = w.shadowI; e.wet = w.wet;
-    e.grade = w.grade;
+    e.grade = w.grade; e.exposure *= w.exposureMul || 1;
   }
   const tw = MISSION_TWEAK[mission.id];
   if (tw) for (const k in tw) e[k] = tw[k];
@@ -170,6 +173,11 @@ export function envFor(mission) {
   const bk = mission.geo ? 'isr' : mission.biome;
   e.look = BIOME_LOOK[bk] || BIOME_LOOK.steppe;
   e.biome = BIOME_LOOK[bk] ? bk : 'steppe';
+  // light bounced back up by the land: mean ground albedo x everything that reaches the ground
+  {
+    const L = e.look, sinEl = Math.sin(e.el * D2R), k = (e.bounce || 0.8) / e.hemiI;
+    e.hemiGround = [0, 1, 2].map((i) => (L.dry[i] * 1.2 + L.soil[i] + L.track[i] + L.lush[i] * 0.6) / 3.8 * (e.sunI * e.sun[i] * sinEl * (1 - 0.5 * e.cloud * e.cloudCover) + e.hemiI * e.hemiSky[i]) * k);
+  }
   last = e;
   return e;
 }
