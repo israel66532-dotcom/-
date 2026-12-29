@@ -64,3 +64,10 @@ buildModel / DECOR geometry gains a 5th attribute `surf` (float, constant per pa
 7 foliage, 8 bark/wood. Normals are now authored: smooth across curved surfaces, hard at real edges, with small bevels that catch light. world.js `unitMat` reads `surf` (missing attribute = 0) and derives
 roughness, metalness and object-space procedural detail from it in the shader (no uv): fine grain, panel lines, dust near the ground, edge wear, streaks, concrete mottling, glass reflection from the environment map.
 Detail must be anchored in OBJECT space of each mesh so that it does not swim when units move or turrets turn.
+
+## Photoreal direction (overrides "stylised")
+The look is realistic: scanned CC0 materials, physically plausible light, natural muted colour, no toy saturation. All third-party assets are CC0 (Poly Haven / ambientCG), listed in `public/CREDITS.txt`.
+Ownership: photoreal agent = src/world-ground.js, world-glsl.js, world-detail.js, world-unit.js, world-decor.js, world-post.js, world-env.js, world-sky.js, new src/assets*.js and assets/.
+World agent = src/world.js, world-terrain.js, world-props.js, world-noise.js. Models agent = src/models*.js. Effects agent = src/fx*.js. Need a change in someone else's file: message the owner (agent ids are given in the briefs), do not edit it.
+Assets must work from file:// (Electron) with no network: WebGL refuses file:// images, so textures are bundled by esbuild (binary / dataurl loader) and decoded with createImageBitmap from a Blob. Total added size at most 70 MB.
+`export async function loadAssets(renderer, quality, onProgress)` in src/assets.js is awaited once by main.js before the first createWorld; createWorld itself stays synchronous.
