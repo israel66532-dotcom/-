@@ -96,3 +96,14 @@ kinds: alert, war, econ, sea, home, sport-like colour items; prio 3 = breaking. 
 news.js: `createNews(root, game)` -> { event(name, ...args), update(dt), dispose() }.
 life.js: `createLife(scene, world, sim, quality)` -> { update(dt, cam), dispose() }: commuters, buses, trucks, farm machines, small craft; instanced, never blocks units or picks clicks.
 Everything must also work in missions without `econ` (older theatres): then sim.econ is null and nothing of this shows, except alerts and news.
+
+## Larger map and real cities (user request, binding)
+- Map size becomes per mission: `mission.size` (default 240), always a multiple of 120; 'isr' goes to 480 x 480, four times the area. Cell size stays 2, so nav is size/2 cells a side.
+  Every module reads it: sim.size and sim.nav.N, world.size, never a literal 240, 120 or 14400. `cellOf` and fog arrays depend on it. Older theatres stay at 240 and must look and play as before.
+- Order: 1) every module supports `mission.size` while all missions are still 240; 2) each owner reports ready to the economy agent; 3) the economy agent switches 'isr' to 480, with all coordinates, in one step.
+- Unit, building and road sizes do not grow: the added space is for bases, streets and manoeuvre.
+- Cities on 'isr': about 30 buildings in a large city (Tel Aviv, Jerusalem, Haifa, Be'er Sheva), about 25 in the others, along real streets. Streets are at least 6 units wide and passable for tanks; every city has two or more ways through.
+  City layout is one deterministic function, `cityPlan(mission, i)` in src/cities.js (economy agent), returning { streets: [{ pts, w }], lots: [{ k, x, z, rot }] }. The sim places the buildings from it, the world paves the same streets, traffic uses them.
+  City buildings are sim entities (`def.civ`): they block movement, can be hit, and count for the city's health. The view must draw them instanced: 250 of them must not mean 250 draw calls.
+- Around the headquarters and the two other bases: a free, level building area of about 70 x 70 each, airfield included.
+- Camera: maximum height and pan speed grow with the map; the minimap shows all of it.
