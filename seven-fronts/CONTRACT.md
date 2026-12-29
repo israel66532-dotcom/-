@@ -111,3 +111,11 @@ Everything must also work in missions without `econ` (older theatres): then sim.
   City centres [x, z], size about 98 x 52: Kiryat Shmona 455,140; Haifa 352,214 (rot 15); Tel Aviv 306,316 (rot 25); Ariel 408,316; Jerusalem 430,404; Ashkelon 222,436 (rot 46); Kiryat Arba 388,484; Be'er Sheva 262,528; Eilat 316,660.
   Bases, 70 x 70: north 434,244; headquarters 352,386; south 352,582. Known flaws: headquarters touches Tel Aviv's corner, Haifa's northern corner is in the sea, Kiryat Shmona touches the border.
 - Budget at 720: nav 360 x 360; start-up at most twice today's; world GPU memory at most 1.5 times today's on each tier.
+
+## Telling buildings apart (user request, binding)
+At normal play height, by day and by night, a player must know at a glance which of three groups a building belongs to:
+- IDF bases: olive, sand and grey concrete, flat roofs, antennas and equipment, on a paved or gravel yard with a perimeter (fence, blast walls), a team-blue mark on the roof, cool white floodlights at night. No gardens, no tiled roofs.
+- Homes and civil buildings: light plaster and stone, tiled roofs or solar heaters, gardens, trees, private cars, warm windows at night. No team colour, no military props.
+- Enemy buildings: their own darker look, with the enemy's team colour.
+The interface repeats it: different minimap marks (shape as well as colour), and a hover label with the name and kind. Civil buildings never look like something the player can command.
+Models that their authors declare as AI-made are not used (user decision): replace the ones already in, and list them in public/CREDITS.txt no longer.
