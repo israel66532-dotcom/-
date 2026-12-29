@@ -53,8 +53,8 @@ export function createFx(scene, world, quality) {
   const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.085, 0.068, 0.05);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
-  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9;
-  const st = new Float64Array(10); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[LOAD] = 1; st[CAM_X] = 120; st[CAM_Y] = 60; st[CAM_Z] = 160;
+  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10;
+  const st = new Float64Array(11); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[LOAD] = 1; st[CAM_X] = 120; st[CAM_Y] = 60; st[CAM_Z] = 160;
   const D = new Float64Array(3); D[1] = 1;       // scratch direction written by dirSphere / dirHemi / dirCone
   const lastTotals = new Float64Array(4);
   let disposed = false;
@@ -75,6 +75,9 @@ export function createFx(scene, world, quality) {
   function dirHemi(minY) { const u = minY + rnd() * (1 - minY), a = rnd() * TAU, s = Math.sqrt(1 - u * u); D[0] = s * Math.cos(a); D[1] = u; D[2] = s * Math.sin(a); }
   function dirCone(elMin, elMax) { const el = (elMin + rnd() * (elMax - elMin)) * 0.0174533, a = rnd() * TAU, c = Math.cos(el); D[0] = c * Math.cos(a); D[1] = Math.sin(el); D[2] = c * Math.sin(a); }
   const ok = (x, y, z) => x === x && y === y && z === z && Math.abs(x) < 1e5 && Math.abs(y) < 1e5 && Math.abs(z) < 1e5;
+  // argument hygiene: a positive number capped at hi (anything else -> def), and a finite number within +-lim
+  const pos = (v, hi, def) => { v = +v; return v > 0 ? (v < hi ? v : hi) : def; };
+  const fin = (v, lim, def) => { v = +v; return v > -lim && v < lim ? v : def; };
 
   // sharp > 0: flash profile (burnt-out core, long skirt; pass ~40), 0: broad soft blob
   function glow(x, y, z, radius, r, g, b, intensity, life, decay, delay, sharp) {
@@ -89,7 +92,7 @@ export function createFx(scene, world, quality) {
   function addShake(x, y, z, amount) {
     const dx = x - st[CAM_X], dy = y - st[CAM_Y], dz = z - st[CAM_Z], d2 = dx * dx + dy * dy + dz * dz;
     const a = amount / (1 + d2 / 8100);
-    st[SHAKE] = Math.min(1.8, st[SHAKE] + a);
+    if (a > 0) st[SHAKE] = Math.min(1.8, st[SHAKE] + a);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -335,9 +338,11 @@ export function createFx(scene, world, quality) {
 
     // --- flash, heat glow, light -------------------------------------------------------
     const Rf = R / (1 + R * 0.07);                 // the flash does not scale all the way up with the blast
-    glow(x, cy, z, Rf * 5.5, 1, 0.76, 0.44, 3 + size * 0.1, Math.min(0.18, 0.1 + 0.008 * size), 2.4, 0, 30);
-    glow(x, cy, z, Rf * 3.2, 1, 0.9, 0.7, 22 + size * 0.5, Math.min(0.11, 0.05 + 0.005 * size), 2.5, 0, 50);
-    if (size >= 1.5) flare(x, cy, z, Rf * (4.6 + size * 0.1), 1, 0.82, 0.6, 1.3 + size * 0.1, 0.09 + 0.004 * size, 0);
+    // a salvo landing within a few frames: every further flash is dimmer, the sum must not bleach the screen
+    const fk = 1 / (1 + 0.3 * Math.max(0, st[FLASH_E] - 2)); st[FLASH_E] += 1;
+    glow(x, cy, z, Rf * 5.5, 1, 0.76, 0.44, (3 + size * 0.1) * fk, Math.min(0.18, 0.1 + 0.008 * size), 2.4, 0, 30);
+    glow(x, cy, z, Rf * 3.2, 1, 0.9, 0.7, (22 + size * 0.5) * fk, Math.min(0.11, 0.05 + 0.005 * size), 2.5, 0, 50);
+    if (size >= 1.5) flare(x, cy, z, Rf * (4.6 + size * 0.1), 1, 0.82, 0.6, (1.3 + size * 0.1) * fk, 0.09 + 0.004 * size, 0);
     glow(x, cy + R * 0.3, z, R * 2.3, 1, 0.42, 0.11, 0.4, 1.0 * tau, 1.6, 0.03);
     flash(x, cy + R * 0.55 + 0.4, z, 1, 0.62, 0.3, 3.2 * sq + 1, 8 + R * 9, 0.02, 0.18 * tau + 0.04, 30 * R * R, 0);
     flash(x, cy + R * 0.8, z, 1, 0.45, 0.15, 1.1 * sq, 5 + R * 6, 0.08, 0.8 * tau, 6 * R * R, 0.05);
@@ -498,14 +503,15 @@ export function createFx(scene, world, quality) {
     // lens: the flash is sized by that distance so that it dazzles without blanking the whole view
     const cdx = x - st[CAM_X], cdy = y - st[CAM_Y], cdz = z - st[CAM_Z];
     const F = S * Math.min(1, Math.max(0.42, Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) / 62));
-    glow(x, y, z, 10 * F, 0.78, 0.87, 1.0, 3.2, 0.11, 2.4, 0, 30);
-    glow(x, y, z, 5.5 * F, 1.0, 0.97, 0.92, 40, 0.07, 2.2, 0, 60);
+    const fk = 1 / (1 + 0.3 * Math.max(0, st[FLASH_E] - 2)); st[FLASH_E] += 1;      // see explode(): salvos
+    glow(x, y, z, 10 * F, 0.78, 0.87, 1.0, 3.2 * fk, 0.11, 2.4, 0, 30);
+    glow(x, y, z, 5.5 * F, 1.0, 0.97, 0.92, 40 * fk, 0.07, 2.2, 0, 60);
     glow(x, y, z, 6 * S, 1.0, 0.58, 0.26, 1.5, 0.65, 1.8, 0.03);
-    flare(x, y, z, 15 * F, 0.84, 0.91, 1.0, 4.5, 0.18, 0);
+    flare(x, y, z, 15 * F, 0.84, 0.91, 1.0, 4.5 * fk, 0.18, 0);
     halo(x, y, z, 2.5 * S, 17 * S, 0.8, 0.9, 1.0, 0.09, 0.3, 0.035, 0.02);
     // the real light is strong enough to sweep over the ground far below a burst high in the sky
-    flash(x, y, z, 0.86, 0.92, 1.0, 5, 60 * S, 0.015, 0.15, 3400 * S * S * (0.3 + 0.7 * ka) * st[ADAPT], 0);
-    flash(x, y, z, 1.0, 0.6, 0.3, 1.6, 34 * S, 0.05, 0.6, 520 * S * S * ka * st[ADAPT], 0.04);
+    flash(x, y, z, 0.86, 0.92, 1.0, 5, 60 * S, 0.015, 0.14, 1800 * S * S * (0.3 + 0.7 * ka) * st[ADAPT], 0);
+    flash(x, y, z, 1.0, 0.6, 0.3, 1.6, 34 * S, 0.05, 0.6, 380 * S * S * ka * st[ADAPT], 0.04);
     addShake(x, y, z, 0.16 * S);
 
     // fireball: burns out in a third of a second and leaves a knot of grey-brown smoke hanging in the sky
@@ -554,7 +560,7 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   function muzzle(x, y, z, yaw, scale, pitch) {
     if (disposed || !ok(x, y, z)) return;
-    scale = +scale > 0 ? +scale : 1; yaw = +yaw || 0; pitch = +pitch || 0;
+    scale = pos(scale, 8, 1); yaw = fin(yaw, 1e6, 0); pitch = fin(pitch, 1e6, 0);
     const cp = Math.cos(pitch), fx_ = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw), ss = Math.sqrt(scale);
     if (scale < 0.85) {
@@ -708,8 +714,8 @@ export function createFx(scene, world, quality) {
   function smokePuff(x, y, z, size, darkness, life, rise) {
     if (disposed || !ok(x, y, z)) return;
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
-    size = +size > 0 ? +size : 1; darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
-    life = (+life > 0 ? +life : 2) * (1.15 + 0.45 * rnd()); rise = rise === undefined ? 1 : +rise || 0;
+    size = pos(size, 30, 1); darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
+    life = pos(life, 30, 2) * (1.15 + 0.45 * rnd()); rise = rise === undefined ? 1 : fin(rise, 50, 0);
     // size is the radius the puff visibly reaches (the billows eat about a third of the sprite)
     const a = 0.62 - 0.57 * darkness, k = 1.1, tint = 0.85 + 0.3 * rnd(), R = size * 1.5;
     parts.spawn(P_SMOKE, x + (rnd() - 0.5) * size * 0.3, y + size * 0.1, z + (rnd() - 0.5) * size * 0.3, (rnd() - 0.5) * 0.5 * size, rise * 0.7, (rnd() - 0.5) * 0.5 * size, 0, life,
@@ -719,7 +725,7 @@ export function createFx(scene, world, quality) {
 
   function fire(x, y, z, size) {
     if (disposed || !ok(x, y, z)) return;
-    size = +size > 0 ? +size : 1;
+    size = pos(size, 12, 1);
     const ss = Math.sqrt(size), n = cnt(2.6);
     for (let i = 0; i < n; i++) {
       // tongues of flame: born wide at the base, stretched upwards, torn off as they cool
@@ -735,7 +741,7 @@ export function createFx(scene, world, quality) {
   function dust(x, y, z, size, colorHex) {
     if (disposed || !ok(x, y, z)) return;
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
-    size = +size > 0 ? +size : 1;
+    size = pos(size, 20, 1);
     let r = dustCol.r, g = dustCol.g, b = dustCol.b;
     if (colorHex !== undefined && colorHex !== null) { _c.setHex(colorHex); r = _c.r; g = _c.g; b = _c.b; }
     const gh = groundAt(x, z); if (gh < waterY - 0.05) return; if (y < gh) y = gh;
@@ -751,7 +757,7 @@ export function createFx(scene, world, quality) {
 
   function debrisBurst(x, y, z, n, colorHex, power) {
     if (disposed || !ok(x, y, z)) return;
-    n = Math.max(0, Math.min(60, n | 0)); power = +power > 0 ? +power : 8;
+    n = Math.max(0, Math.min(60, n | 0)); power = pos(power, 40, 8);
     _c.setHex(colorHex === undefined || colorHex === null ? 0x4a4a44 : colorHex);
     const k = Math.min(1, 0.45 + 0.55 * dens()), m = Math.max(1, Math.round(n * k));
     let smoking = Math.min(6, 2 + (m >> 2));
@@ -763,15 +769,15 @@ export function createFx(scene, world, quality) {
 
   function ring(x, y, z, r, colorHex, life) {
     if (disposed || !ok(x, y, z)) return;
-    r = +r > 0 ? +r : 2; life = +life > 0 ? +life : 0.8;
+    r = pos(r, 500, 2); life = pos(life, 30, 0.8);
     _c.setHex(colorHex === undefined || colorHex === null ? 0x8ccbe8 : colorHex);
     const surf = Math.max(groundAt(x, z), waterY), flat = y - surf > 2.2 ? y : (surf <= waterY ? waterY + 0.03 : DRAPE);
     decals.spawn(D_PULSE, false, x, z, r * 0.1, r, 0, life, 0, _c.r, _c.g, _c.b, 3.0, flat, Math.min(0.42, 0.09 + r * 0.02), 0);
   }
 
   function wake(x, z, yaw, size) {
-    if (disposed || !(x === x && z === z)) return;
-    size = +size > 0 ? +size : 2; yaw = +yaw || 0;
+    if (disposed || !ok(x, 0, z)) return;
+    size = pos(size, 40, 2); yaw = fin(yaw, 1e6, 0);
     const sx = Math.sin(yaw), cz = Math.cos(yaw), bx = x - sx * size * 0.85, bz = z - cz * size * 0.85;
     decals.spawn(D_FOAM, false, bx + (rnd() - 0.5) * size * 0.2, bz + (rnd() - 0.5) * size * 0.2, size * 0.3, size * (0.7 + 0.25 * rnd()), 0, 3.2 + rnd() * 1.6, rnd() * TAU, 0.9, 0.94, 0.97, 0.34, waterY + 0.02, 0, 0);
     if (rnd() < 0.55 * st[LOAD]) {
@@ -796,9 +802,10 @@ export function createFx(scene, world, quality) {
     if (st[TIME] > 1500) rebase(1000);
     common.uTime.value = st[TIME]; common.uGain.value = config.emissive;
     parts.time = streaks.time = ribbons.time = decals.time = st[TIME];
-    if (camera) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; }
+    if (camera && camera.matrixWorld) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; }
     if ((st[PROBE_T] -= dt) <= 0 || lightsScanned < 0) { st[PROBE_T] = 0.25; probeScene(); }
     st[SHAKE] *= Math.exp(-dt * 4.2); if (st[SHAKE] < 0.002) st[SHAKE] = 0;
+    st[FLASH_E] *= Math.exp(-dt * 7);
 
     // pool pressure -> emission density
     if ((st[LOAD_T] += dt) >= 0.5) {
@@ -859,9 +866,9 @@ export function createFx(scene, world, quality) {
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
-    flash: (x, y, z, colorHex, intensity, radius, seconds) => { if (disposed || !ok(x, y, z)) return; _c.setHex(colorHex === undefined ? 0xffffff : colorHex); const i = +intensity > 0 ? +intensity : 4, r = +radius > 0 ? +radius : 20; glow(x, y, z, r * 0.25, _c.r, _c.g, _c.b, i * 4, Math.max(0.08, (+seconds || 0.3) * 0.5), 2, 0); flash(x, y, z, _c.r, _c.g, _c.b, i, r, 0.02, +seconds > 0 ? +seconds : 0.3, i * r * r * 0.5, 0); },
+    flash: (x, y, z, colorHex, intensity, radius, seconds) => { if (disposed || !ok(x, y, z)) return; _c.setHex(colorHex === undefined ? 0xffffff : colorHex); const i = pos(intensity, 100, 4), r = pos(radius, 400, 20), sec = pos(seconds, 10, 0.3); glow(x, y, z, r * 0.25, _c.r, _c.g, _c.b, i * 4, Math.max(0.08, sec * 0.5), 2, 0); flash(x, y, z, _c.r, _c.g, _c.b, i, r, 0.02, sec, i * r * r * 0.5, 0); },
     paraFlash: (x, y, z) => { if (disposed || !ok(x, y, z)) return; glow(x, y, z, 1.2, 0.8, 0.9, 1, 6, 0.25, 2, 0); },
-    setWind: (wx, wz) => { common.uWind.value.set(+wx || 0, 0, +wz || 0); },
+    setWind: (wx, wz) => { common.uWind.value.set(fin(wx, 100, 0), 0, fin(wz, 100, 0)); },
     config,
     stats: () => ({
       quality: TIERS[quality] ? quality : 'high', time: st[TIME], load: st[LOAD], sceneLum: st[SCENE_L], lightAdapt: st[ADAPT], drawCalls: 6, lights: lights.length,

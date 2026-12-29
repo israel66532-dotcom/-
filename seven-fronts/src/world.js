@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { generateTerrain, MAP, NAV, CELL, EXT, HN } from './world-terrain.js';
 import { envFor } from './world-env.js';
-import { makeNoiseTexture } from './world-glsl.js';
+import { makeNoiseTexture, patchMaterial } from './world-glsl.js';
 import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
@@ -59,6 +59,9 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const roadDirTex = dataTex(T.roadDir, 641, 641, THREE.RGFormat);
   const hashTex = dataTex(T.hashTab, 256, 1, THREE.RedFormat, { nearest: true });
   const markTex = T.markTex ? dataTex(T.markTex, 641, 641, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const biomeTex = T.biomeTex ? dataTex(T.biomeTex, 225, 225, THREE.RGBAFormat) : dataTex(new Uint8Array([0, 0, 0, 128]), 1, 1, THREE.RGBAFormat);
+  const lampTex = T.lampTex ? dataTex(T.lampTex, 321, 321, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const nightK = env.time === 'night' ? 1 : env.time === 'dusk' ? 0.5 : 0;
   const noiseTex = keep(makeNoiseTexture(T.seed)); noiseTex.anisotropy = maxAniso;
   const fogData = new Uint8Array(NN * 2);
   const fogTex = new THREE.DataTexture(fogData, NAV, NAV, THREE.RGFormat, THREE.UnsignedByteType);
@@ -80,6 +83,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wFowTint: { value: env.time === 'night' ? new THREE.Color(0.8, 0.95, 1.3) : new THREE.Color(0.86, 0.95, 1.12) },
     wVeilP: { value: new THREE.Vector4(sand ? 0.9 : 0, 1 / 170, 6, 0) },
     wWindV: { value: new THREE.Vector4(windDir.x, windDir.y, sand ? 0.05 : rain ? 0.04 : 0.022, 0.012) },
+    wLampTex: { value: lampTex }, wLampP: { value: new THREE.Vector4(T.lampTex ? 7.5 * nightK : 0, 0, 0, 0) },
   };
 
   // ---------------------------------------------------------------- scene + lights
@@ -112,6 +116,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
     wSkyRef: { value: new THREE.Color() },
     wMarkTex: { value: markTex },
+    wBiomeTex: { value: biomeTex }, wBiomeP: { value: new THREE.Vector4(T.biomeTex ? 1 : 0, 0, 0, 0) },   // geo maps: per-pixel biome weights for the ground shader (see world-terrain.js)
   };
   // ground detail layers (GPU generated); the low tier runs the same blend on plain noise
   let detail = null;
@@ -126,19 +131,37 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wSunCol: { value: new THREE.Color() }, wSkyCol: { value: new THREE.Color() },
     wSkyTop: { value: C3(env.skyTop) }, wSkyHor: { value: C3(env.skyHorizon) },
     wWaterP: { value: new THREE.Vector4(rain ? 0.34 : 0.24, env.time === 'night' ? 260 : 520, 1, env.time === 'night' ? 0.8 : 1.4) },
+    wLakeP: { value: T.geo ? new THREE.Vector4(T.geo.deadC[0], T.geo.deadC[1], 24, 1) : new THREE.Vector4(0, 0, 0, 0) },   // salt lake: centre xz, radius, on
   };
   const water = createWater(T, U, WU); if (water) { keep(water); scene.add(water.mesh); }
 
   // ---------------------------------------------------------------- unit material + decor
   const UU = {
     wDustCol: { value: C3(look.track) },
-    wUnitP: { value: new THREE.Vector4(env.glow, tier.detail, 1, 0) },
+    wUnitP: { value: new THREE.Vector4(env.glow, tier.detail, 1, nightK) },
   };
   const umats = keep(createUnitMaterials(U, UU, envMap, env.envI));
   const unitMat = umats.make(); unitMat.name = 'unitMat';
   const makeUnitMat = (opts) => umats.make(opts || {});
-  const decorMats = { decor: umats.make({}, 'decor'), rock: umats.make({}, 'rock'), depthWind: umats.makeDepth() };
+  const decorMats = { decor: umats.make({}, 'decor'), rock: umats.make({}, 'rock'), depthWind: umats.makeDepth(), prop: umats.make({}, 'prop'), prophug: umats.make({}, 'prophug'), depthHug: umats.makeDepth(true) };
   const decor = keep(createDecor(T, tier, decorMats, look, MODELS.DECOR)); scene.add(decor.group);
+
+  // ---------------------------------------------------------------- canal water (irrigation canal ribbon + pool)
+  let canal = null;
+  if (T.canal) {
+    const p = T.canal.pts, n = p.length / 3, pos = [], idx = [], lv = T.canal.level, hw = 3.0;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), tx = p[b * 3] - p[a * 3], tz = p[b * 3 + 1] - p[a * 3 + 1], l = Math.hypot(tx, tz) || 1, y = p[i * 3 + 2] - lv;
+      pos.push(p[i * 3] - tz / l * hw, y, p[i * 3 + 1] + tx / l * hw, p[i * 3] + tz / l * hw, y, p[i * 3 + 1] - tx / l * hw);
+      if (i < n - 1 && T.canal.wet[i] && T.canal.wet[i + 1]) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const c0 = pos.length / 3; pos.push(p[0], p[2] - lv, p[1]);
+    for (let k = 0; k <= 20; k++) { const a = k / 20 * Math.PI * 2; pos.push(p[0] + Math.cos(a) * 6.2, p[2] - lv, p[1] + Math.sin(a) * 6.2); if (k) idx.push(c0, c0 + k + 1, c0 + k); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(env.water.shallow[0] * 0.55, env.water.shallow[1] * 0.6, env.water.shallow[2] * 0.55), roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9, envMap, envMapIntensity: env.envI * 1.6 });
+    patchMaterial(m, U, { key: 'canal' });
+    canal = new THREE.Mesh(g, m); canal.name = 'canal'; canal.receiveShadow = true; canal.renderOrder = 1; scene.add(canal); keep(g); keep(m);
+  }
 
   // ---------------------------------------------------------------- post
   const post = keep(createPost(renderer, tier, env));
@@ -204,9 +227,10 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   // ---------------------------------------------------------------- decor clearing (new buildings)
   function clearDecor(x, z, r) {
     if (!(r > 0)) return 0;
-    return decor.clear(x, z, r, Math.max(0, r - 2), (bx, bz) => {
-      const c = Math.min(NAV - 1, Math.max(0, bz / CELL | 0)) * NAV + Math.min(NAV - 1, Math.max(0, bx / CELL | 0));
-      if (T.blockedByDecor[c] && T.terrainLand[c]) { T.blockedByDecor[c] = 0; T.land[c] = 1; }
+    return decor.clear(x, z, r, Math.max(0, r - 2), (bx, bz, br) => {
+      const open = (c) => { if (T.blockedByDecor[c] && T.terrainLand[c]) { T.blockedByDecor[c] = 0; T.land[c] = 1; } };
+      if (!(br > 1.2)) { open(Math.min(NAV - 1, Math.max(0, bz / CELL | 0)) * NAV + Math.min(NAV - 1, Math.max(0, bx / CELL | 0))); return; }
+      for (let j = Math.max(0, (bz - br) / CELL | 0); j <= Math.min(NAV - 1, (bz + br) / CELL | 0); j++) for (let i = Math.max(0, (bx - br) / CELL | 0); i <= Math.min(NAV - 1, (bx + br) / CELL | 0); i++) if (Math.hypot(i * 2 + 1 - bx, j * 2 + 1 - bz) <= br + 0.01 && T.blockedByDecor[j * NAV + i] === 4) open(j * NAV + i);
     });
   }
 
@@ -288,7 +312,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   let dead = false;
   function dispose() {
     if (dead) return; dead = true;
-    scene.remove(terrain.group, decor.group, sky.mesh); if (water) scene.remove(water.mesh);
+    scene.remove(terrain.group, decor.group, sky.mesh); if (water) scene.remove(water.mesh); if (canal) scene.remove(canal);
     for (const d of disposables) d.dispose();
     sky.dispose(); if (sun.shadow.map) sun.shadow.map.dispose(); sun.dispose(); hemi.dispose();
     renderer.shadowMap.enabled = saved.shadow; renderer.shadowMap.type = saved.shadowType; renderer.shadowMap.autoUpdate = saved.shadowAuto;
@@ -300,7 +324,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     unitMat, makeUnitMat, setFog, minimap, update, render, resize, clearDecor, dispose,
     onLightning: null, get flash() { return flash; },
     env, quality: TIERS[quality] ? quality : 'high',
-    stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, walkFrac: T.stats.walkFrac },
+    stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },
     _debug: { T, U, TU, UU, post, tier, terrain, decor, sky, get shadowR() { return shadowR; } },
   };
   api.stats.totalMs = now() - t0;

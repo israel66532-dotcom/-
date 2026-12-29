@@ -689,6 +689,16 @@ const WX = [
   [0.16, 0.0, 1.1],   // 7 foliage
   [0.12, 0.6, 1.0],   // 8 wood
 ];
+// optional ids of the photoreal material set (anything else falls back to paint)
+WX[12] = [0.12, 0.7, 1.0];   // painted plaster / stucco
+WX[13] = [0.10, 0.9, 1.0];   // corrugated sheet
+WX[14] = [0.14, 0.5, 1.0];   // clay roof tiles
+WX[15] = [0.10, 0.5, 0.9];   // roof felt / bitumen
+WX[16] = [0.12, 0.8, 1.0];   // rusty steel
+WX[17] = [0.10, 0.8, 0.9];   // sandbags / hessian
+WX[18] = [0.14, 0.7, 1.0];   // stone / masonry
+WX[19] = [0.12, 0.5, 0.8];   // camo net
+WX[20] = [0.12, 0.3, 0.9];   // bare earth / compacted soil
 const DUST = C(0x9c8c6a);
 
 const _aoCache = new Map();

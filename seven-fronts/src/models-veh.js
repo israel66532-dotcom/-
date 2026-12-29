@@ -196,7 +196,7 @@ VEH.namer = p => {
   g.box(0.02, 1.0, -2.8, 0.03, 0.14, 0.03, P.gun);
   g.box(0, 0.4, -2.74, 0.16, 0.1, 0.14, P.gun);
   g.keep(() => g.box(0.46, 1.3, -2.77, 0.3, 0.2, 0.012, P.acc, { b: 0 }));
-  g.keep(() => g.box(-0.2, TOP, -1.86, 0.7, 0.012, 0.44, P.acc, { b: 0, nb: true }));
+  g.keep(() => g.box(-0.2, TOP, -1.86, 0.5, 0.012, 0.36, P.acc, { b: 0, nb: true }));
   }, [KX, 1, KZ]);
   // commander's cupola with vision blocks (right), turret ring
   g.lathe([[0.34, 0], [0.34, 0.1], [0.29, 0.14]], P.mid, { at: [-0.68, TOP, 0.26], n: 10 });
@@ -281,7 +281,7 @@ VEH.d9 = p => {
   antenna(g, -0.62, 2.53, -1.16, 1.0, P, { lean: [0, -0.1] });
   g.tube([0.3, 2.53, -0.3], [0.3, 2.68, -0.3], 0.03, P.gun, { n: 5, caps: false });
   mgun(g, 0.3, 2.72, -0.24, P, { L: 0.5 });
-  g.keep(() => { g.sym(() => g.box(0.81, 1.8, -1.0, 0.012, 0.12, 0.4, P.acc, { b: 0 })); g.box(0.36, 2.53, -0.86, 0.5, 0.012, 0.5, P.acc, { b: 0, nb: true }); });
+  g.keep(() => { g.sym(() => g.box(0.81, 1.8, -1.0, 0.012, 0.12, 0.4, P.acc, { b: 0 })); g.box(0.36, 2.53, -0.86, 0.44, 0.012, 0.34, P.acc, { b: 0, nb: true }); });
   // ── blade: curved mouldboard with side wings, cutting edge and rear ribs ──
   const bl = x => [[2.16, 0.02, x], [2.04, 0.24, x], [1.98, 0.56, x], [2.0, 0.9, x], [2.1, 1.16, x], [2.2, 1.3, x], [2.12, 1.32, x], [1.98, 1.16, x], [1.9, 0.9, x], [1.9, 0.56, x], [1.96, 0.24, x], [2.08, 0.02, x]].map(([z, y, xx]) => [xx, y, z]);
   const wear = [P.worn, mix(body, P.worn, 0.6), mix(body, P.worn, 0.35), mix(body, P.worn, 0.2), body, body, bodyD, bodyD, bodyD, bodyD, bodyD, P.worn];

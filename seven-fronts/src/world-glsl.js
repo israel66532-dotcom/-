@@ -20,6 +20,9 @@ uniform vec4 wCloudQ;           // coverage threshold, softness, shadow strength
 uniform vec4 wFowP;             // brightness explored, brightness hidden, desaturation, on/off
 uniform vec3 wFowTint;
 uniform vec4 wVeilP;            // sandstorm veils: strength, scale, speed, unused
+uniform sampler2D wLampTex;     // baked pools of lamp light (rgb, 1 u texels over the detail window)
+uniform vec4 wLampP;            // irradiance scale, unused
+vec3 wLamps( vec2 xz ) { return texture2D( wLampTex, ( xz + 40.0 ) * ( 1.0 / 321.0 ) + 0.5 / 321.0 ).rgb * wLampP.x; }
 
 float wCloud( vec3 p ) {
 	vec2 q = ( p.xz + wSunDir.xz * ( ( 46.0 - p.y ) / max( wSunDir.y, 0.2 ) ) ) * wCloudP.z + wCloudP.xy;

@@ -7,8 +7,13 @@ import { VEH } from './models-veh.js';
 import { INF } from './models-inf.js';
 import { BLD } from './models-bld.js';
 import { AIR } from './models-air.js';
+import { EVEH } from './models-eveh.js';
+import { WVEH } from './models-wveh.js';
+import { SEA } from './models-sea.js';
+import { EBLD } from './models-ebld.js';
+import { EBLD2 } from './models-ebld2.js';
 
-const V2 = Object.assign({}, VEH, INF, BLD, AIR);
+const V2 = Object.assign({}, VEH, INF, BLD, AIR, EVEH, WVEH, SEA, EBLD, EBLD2);
 const V2_DECOR = {};
 
 export const MODEL_KEYS = LEGACY_KEYS;

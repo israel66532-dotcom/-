@@ -202,7 +202,7 @@ void main() {
 
 class TrailHandle {
   constructor(sys, id, gen) { this.s = sys; this.i = id; this.g = gen; }
-  add(x, y, z) { const s = this.s; if (s.gen[this.i] === this.g && x === x && y === y && z === z) { const q = s.q; q[17] = x; q[18] = y; q[19] = z; s._add(this.i); } }
+  add(x, y, z) { const s = this.s; if (s.gen[this.i] === this.g && x - x === 0 && y - y === 0 && z - z === 0) { const q = s.q; q[17] = x; q[18] = y; q[19] = z; s._add(this.i); } }
   end() { const s = this.s; if (s.gen[this.i] === this.g) s.end(this.i); }
 }
 const NULL_HANDLE = { add() {}, end() {} };
@@ -299,7 +299,7 @@ export class Ribbons {
   _touch(slot) { if (slot < this.liveLo) this.liveLo = slot; if (slot > this.liveHi) this.liveHi = slot; this.liveVer++; }
 
   add(id, x, y, z) {
-    if (!(x === x && y === y && z === z)) return;
+    if (!(x - x === 0 && y - y === 0 && z - z === 0)) return;
     const q = this.q; q[17] = x; q[18] = y; q[19] = z;
     this._add(id);
   }

@@ -6,7 +6,7 @@ import { T, bpal, slab, stripe, dashes, wins, wall, block, gable, acUnit, vent, 
 export const BLD = {};
 const BAKE = { dust: { h: 0.7, a: 0.22, top: 0.03 } };
 // plinth band + team stripe under the parapet
-const bands = (B, h, o = {}) => [{ v0: 0, v1: o.pl ?? 0.42, m: o.plm || B.concD }, ...(o.stripe === false ? [] : [{ v0: h - 0.62, v1: h - 0.5, m: B.acc }])];
+const bands = (B, h, o = {}) => [{ v0: 0, v1: o.pl ?? 0.42, m: o.plm || B.concD }, ...(o.stripe === false ? [] : [{ v0: h - 0.62, v1: h - 0.5, m: B.cladD }])];
 const tintR = (R, m, a = 0.05) => sh(m, 1 + (R() - 0.5) * 2 * a);
 
 // small static forklift
@@ -62,7 +62,7 @@ BLD.hq = p => {
   block(g, B, -1.6, 0.9, 3.6, 1.8, T, hE, B.concL, { bands: [{ v0: 0, v1: 0.3, m: B.concD }], roof: { t: 'slab', over: 0.25, th: 0.16, m: B.concD },
     F: [{ c: 0, v: 0, w: 1.5, h: 2.0, t: 'door', dbl: true, glass: true, m: B.door }, { c: -1.2, v: 0.5, w: 0.7, h: 1.7, t: 'glass', nx: 1, ny: 2, lit: true }, { c: 1.2, v: 0.5, w: 0.7, h: 1.7, t: 'glass', nx: 1, ny: 2 }],
     L: [{ c: 0, v: 0.5, w: 1.1, h: 1.7, t: 'glass', nx: 1, ny: 2 }], R: [{ c: 0, v: 0.5, w: 1.1, h: 1.7, t: 'glass', nx: 1, ny: 2, lit: true }] });
-  canopy(g, B, -1.6, T + 2.32, 1.8, 0, 2.6, 1.5, B.acc, { h: 2.32 });
+  canopy(g, B, -1.6, T + 2.32, 1.8, 0, 2.6, 1.5, B.cladD, { h: 2.32 });
   g.keep(() => g.box(-1.6, T + 2.96, 1.82, 1.5, 0.34, 0.05, B.acc, { b: 0 }));
   g.box(-1.6, T, 2.2, 2.2, 0.08, 0.8, B.concD, { b: 0.02, nb: true });
   // roofs: plant, dishes, solar, access hut
@@ -79,7 +79,7 @@ BLD.hq = p => {
   flood(g, B, 0.4, yT + 0.4, -1.3, 0, 0.6); flood(g, B, 3.6, T + hC + 0.1, -2.42, 0, 0.7);
   // forecourt: flag, guard post with boom gate, blast walls, lamps, sandbagged corner
   flag(g, B, 1.3, T, 2.9, 4.6, B.acc, { ry: 0.35, w: 1.25, h: 0.8, cf: (i, j) => (i === 1 || i === 2 ? B.white : B.acc) });
-  block(g, B, 4.7, 4.3, 1.4, 1.4, T, 2.3, B.concL, { cb: 0.03, roof: { t: 'slab', over: 0.18, th: 0.1, m: B.concD }, bands: [{ v0: 0, v1: 0.9, m: B.acc }],
+  block(g, B, 4.7, 4.3, 1.4, 1.4, T, 2.3, B.concL, { cb: 0.03, roof: { t: 'slab', over: 0.18, th: 0.1, m: B.concD }, bands: [{ v0: 0, v1: 0.9, m: B.concD }],
     F: [{ c: 0, v: 1.0, w: 0.9, h: 0.9 }], L: [{ c: 0.15, v: 1.0, w: 0.8, h: 0.9 }, ], B: [{ c: 0, v: 0, w: 0.7, h: 1.85, t: 'door' }] });
   g.box(3.85, T, 5.3, 0.18, 1.0, 0.18, B.steelD);
   g.at([3.85, T + 0.95, 5.3], [0, 0, 0.12], () => { for (let i = 0; i < 6; i++) g.box(-0.3 - i * 0.5, 0, 0, 0.5, 0.09, 0.07, i % 2 ? B.white : B.red, { b: 0 }); g.box(0.3, -0.03, 0, 0.36, 0.16, 0.16, B.steelD); });
@@ -118,7 +118,7 @@ BLD.factory = p => {
   for (const cx of [-3.55, 0.55]) { for (let i = 0; i < 6; i++) stripe(g, cx - 1.4 + i * 0.56, 2.3, cx - 1.1 + i * 0.56, 2.75, 0.14, B.lineY); stripe(g, cx - 1.6, 2.9, cx - 1.6, 4.9, 0.07, B.lineY); stripe(g, cx + 1.6, 2.9, cx + 1.6, 4.9, 0.07, B.lineY); }
   // main hall: concrete base course, cladding above
   const hH = 3.9, hall = { x: -1.5, z: -1.2, w: 8.2, d: 6.8 };
-  block(g, B, hall.x, hall.z, hall.w, hall.d, T, hH, B.clad, { bands: [{ v0: 0, v1: 1.0, m: B.conc }, { v0: hH - 0.3, v1: hH - 0.18, m: B.acc }], roof: { t: 'flat', m: B.roof },
+  block(g, B, hall.x, hall.z, hall.w, hall.d, T, hH, B.clad, { bands: [{ v0: 0, v1: 1.0, m: B.conc }, { v0: hH - 0.3, v1: hH - 0.18, m: B.cladD }], roof: { t: 'flat', m: B.roof },
     F: [{ c: -2.05, v: 0, w: 3.2, h: 3.1, t: 'roll', m: B.shutter, rd: 0.2 }, { c: 2.05, v: 0, w: 3.2, h: 3.1, t: 'bay', depth: 2.6, floor: B.slabD }],
     L: [{ c: -1.6, v: 1.5, w: 1.6, h: 1.3, t: 'vent' }, { c: 1.6, v: 1.5, w: 1.6, h: 1.3, t: 'vent' }, { c: 0, v: 0, w: 0.9, h: 1.9, t: 'door' }],
     B: [...wins(4, -3.0, 3.0, 2.2, 1.1, 0.8, i => ({ lit: R() < 0.3 }))] });
@@ -179,7 +179,7 @@ BLD.barracks = p => {
   for (const x of [-2.7, 2.7]) { canopy(g, B, x, T + 2.12, 0.4, 0, 1.7, 1.0, B.cladD, { h: 2.12 }); g.box(x, T, 0.75, 1.3, 0.1, 0.7, B.concD, { b: 0.02, nb: true }); }
   acUnit(g, B, -1.0, T, -3.72, Math.PI, 0.8); acUnit(g, B, 1.6, T, -3.72, Math.PI, 0.8);
   // blast shelter: precast concrete box with a baffle wall
-  block(g, B, 3.4, 2.7, 2.3, 1.7, T, 1.75, B.conc, { cb: 0.06, roof: { t: 'slab', over: 0.06, th: 0.14, m: B.concD }, bands: [{ v0: 1.2, v1: 1.36, m: B.acc }], L: [{ c: 0.25, v: 0, w: 0.8, h: 1.5, t: 'bay', depth: 0.9 }] });
+  block(g, B, 3.4, 2.7, 2.3, 1.7, T, 1.75, B.conc, { cb: 0.06, roof: { t: 'slab', over: 0.06, th: 0.14, m: B.concD }, bands: [{ v0: 1.2, v1: 1.36, m: B.concD }], L: [{ c: 0.25, v: 0, w: 0.8, h: 1.5, t: 'bay', depth: 0.9 }] });
   g.box(1.75, T, 2.45, 0.2, 1.6, 1.3, B.conc, { b: 0.03, nb: true });
   sandbags(g, B, 3.4, T + 1.9, 2.7, 0, 2.0, 1, { seed: 31 }); sandbags(g, B, 3.4, T + 1.9, 2.2, 0, 2.0, 1, { seed: 32 }); sandbags(g, B, 3.4, T + 1.9, 3.2, 0, 2.0, 1, { seed: 33 });
   // yard: flag, benches, pull-up bars, kit bags, lamp
@@ -202,7 +202,7 @@ BLD.power = p => {
   g.quad([1.0, T + 0.012, -3.8], [1.0, T + 0.012, 0.9], [3.85, T + 0.012, 0.9], [3.85, T + 0.012, -3.8], B.gravel);
   // generator hall
   const hH = 3.1;
-  block(g, B, -1.5, -1.6, 4.6, 4.0, T, hH, B.clad, { bands: [{ v0: 0, v1: 0.9, m: B.conc }, { v0: hH - 0.3, v1: hH - 0.18, m: B.acc }], roof: { t: 'slab', over: 0.15, th: 0.14, m: B.roof },
+  block(g, B, -1.5, -1.6, 4.6, 4.0, T, hH, B.clad, { bands: [{ v0: 0, v1: 0.9, m: B.conc }, { v0: hH - 0.3, v1: hH - 0.18, m: B.cladD }], roof: { t: 'slab', over: 0.15, th: 0.14, m: B.roof },
     F: [{ c: -0.9, v: 0, w: 1.9, h: 2.2, t: 'roll', m: B.shutter }, { c: 1.4, v: 0, w: 0.9, h: 1.9, t: 'door' }],
     L: [{ c: -0.9, v: 1.2, w: 1.4, h: 1.2, t: 'vent' }, { c: 0.9, v: 1.2, w: 1.4, h: 1.2, t: 'vent' }], B: [{ c: 0, v: 1.3, w: 2.6, h: 1.0, t: 'vent' }], R: [{ c: 0.8, v: 1.9, w: 1.2, h: 0.7, lit: true }] });
   const yR = T + hH + 0.14;

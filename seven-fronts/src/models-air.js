@@ -60,7 +60,7 @@ function nozzle(g, x, y, z, r, L, m, o = {}) {
 
 // ═════════════════════════════ F-35 style stealth fighter ═════════════════════════════
 AIR.f35 = p => {
-  const g = new G(), acc = M(p.accent, 0);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0);
   const c = M(0x71787f, 0), cd = M(0x596067, 0), cl = M(0x848b91, 0), rad = M(0x5b6066, 0), glass = M(0x54431f, 3), duct = M(0x1c1d20, 0);
   const CH = [1, 1.75], RT = [0.95, 0.9];
   const K = [
@@ -127,7 +127,7 @@ function prop(g, x, y, z, r, n, m, o = {}) {
 
 // ═════════════════════════════ F-15 style twin-tail strike fighter (desert camouflage) ═════════════════════════════
 AIR.f15 = p => {
-  const g = new G(), acc = M(p.accent, 0);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0);
   const tan = M(mix(C(p.light), C(0xc8b98c), 0.5), 0), grn = M(mix(C(p.main), C(0x6f7a52), 0.5), 0), brn = M(0x8a6a48, 0), belly = M(0xaeb3b6, 0), rad = M(0x7d8187, 0), duct = M(0x1c1d20, 0), glass = M(0x2c4654, 3);
   const camo = (q, sx = 1) => { const k = fbm3(q[0] * sx * 0.62 + 7.3, 3.3, q[2] * 0.62 + 1.7); return k < 0.44 ? grn : k > 0.56 ? brn : tan; };
   const rat = m => [m.c[0] / tan.c[0], m.c[1] / tan.c[1], m.c[2] / tan.c[2]], KB = rat(belly), KR = rat(rad), KM = new Map([[tan, 1], [grn, rat(grn)], [brn, rat(brn)]]);
@@ -182,7 +182,7 @@ AIR.f15 = p => {
 
 // ═════════════════════════════ Apache style attack helicopter (rotor, trotor nodes) ═════════════════════════════
 AIR.apache = p => {
-  const g = new G(), rot = new G(), tr = new G(), acc = M(p.accent, 0), r6 = (z, wb, y0, wm, ym, wt, y1) => [[-wb / 2, y0, z], [wb / 2, y0, z], [wm / 2, ym, z], [wt / 2, y1, z], [-wt / 2, y1, z], [-wm / 2, ym, z]];
+  const g = new G(), rot = new G(), tr = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), r6 = (z, wb, y0, wm, ym, wt, y1) => [[-wb / 2, y0, z], [wb / 2, y0, z], [wm / 2, ym, z], [wt / 2, y1, z], [-wt / 2, y1, z], [-wm / 2, ym, z]];
   const body = M(mix(C(p.main), C(0x5a5f48), 0.6), 0), bd = sh(body, 0.76), bl = sh(body, 1.1), glass = M(0x1f2c33, 3), blade = M(0x2c2e31, 0), gun = M(0x27292c, 1), lens = M(0x10161c, 3);
   const BX = [0.5, 0.62];
   // fuselage and tail boom
@@ -252,7 +252,7 @@ AIR.apache = p => {
 
 // ═════════════════════════════ long-endurance UAV (Hermes class): bulged nose, long straight wing, V-tail, pusher ═════════════════════════════
 AIR.hermes = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(0xb6babc, 0), cd = M(0x8e9396, 0), dk = M(0x2a2c2f, 0), lens = M(0x10161c, 3);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(0xb6babc, 0), cd = M(0x8e9396, 0), dk = M(0x2a2c2f, 0), lens = M(0x10161c, 3);
   const RF = spline([fsec(2.33, 0.04, 0.62, 0.66), fsec(2.05, 0.36, 0.48, 0.9), fsec(1.45, 0.52, 0.4, 1.03), fsec(0.6, 0.46, 0.42, 0.94), fsec(-0.6, 0.4, 0.46, 0.88), fsec(-1.45, 0.32, 0.5, 0.84), fsec(-1.78, 0.22, 0.56, 0.8)], 3);
   g.loft(RF, c, { crease: 45, c1: dk, cf: (i, j) => (RF[i][0][2] > 2.02 ? cd : null) });
   g.sym(s => {
@@ -281,7 +281,7 @@ AIR.hermes = p => {
 
 // ═════════════════════════════ loitering munition (Harop class): canard delta, wing fins, pusher propeller ═════════════════════════════
 AIR.harop = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(0xc3c6c6, 0), cd = M(0x94989a, 0), dk = M(0x2a2c2f, 0), lens = M(0x10161c, 3);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(0xc3c6c6, 0), cd = M(0x94989a, 0), dk = M(0x2a2c2f, 0), lens = M(0x10161c, 3);
   const RF = spline([fsec(1.41, 0.03, 0.28, 0.32), fsec(1.26, 0.18, 0.21, 0.39), fsec(0.8, 0.3, 0.15, 0.45), fsec(-0.55, 0.3, 0.15, 0.45), fsec(-0.98, 0.22, 0.19, 0.41)], 3);
   g.loft(RF, c, { crease: 45, c1: dk, cf: (i, j) => (RF[i][0][2] > 1.2 ? lens : null) });
   g.sym(() => {
@@ -295,7 +295,7 @@ AIR.harop = p => {
 
 // ═════════════════════════════ enemy one-way attack drone: blended delta, tip fins, rear engine ═════════════════════════════
 AIR.shahed = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(mix(C(p.light), C(0xb5b3a8), 0.6), 0), cd = sh(c, 0.78), dk = M(0x2a2b2c, 1), nose = M(mix(C(p.dark), C(0x3a3a38), 0.6), 0);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(mix(C(p.light), C(0xb5b3a8), 0.6), 0), cd = sh(c, 0.78), dk = M(0x2a2b2c, 1), nose = M(mix(C(p.dark), C(0x3a3a38), 0.6), 0);
   const RF = spline([fsec(1.5, 0.03, 0.28, 0.32), fsec(1.22, 0.2, 0.2, 0.4), fsec(0.6, 0.34, 0.13, 0.47), fsec(-0.6, 0.36, 0.13, 0.48), fsec(-1.08, 0.26, 0.18, 0.43)], 3);
   g.loft(RF, c, { crease: 45, c1: dk, cf: (i, j) => (RF[i][0][2] > 1.1 ? nose : null) });
   g.sym(() => {
@@ -316,7 +316,7 @@ function miniRotor(g, x, y, z, r, m, bm, ph) {
 }
 // ═════════════════════════════ small reconnaissance / grenade quadcopter ═════════════════════════════
 AIR.quad = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(0x4a4d50, 0), cd = M(0x26282a, 0), bm = M(0x1c1d1f, 0), lens = M(0x10161c, 3);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(0x4a4d50, 0), cd = M(0x26282a, 0), bm = M(0x1c1d1f, 0), lens = M(0x10161c, 3);
   g.box(0, 0.1, 0, 0.2, 0.09, 0.34, c, { b: 0.025, ct: acc });
   g.box(0, 0.05, -0.02, 0.14, 0.05, 0.2, cd, { b: 0 });
   g.thin(() => {
@@ -334,7 +334,7 @@ AIR.quad = p => {
 };
 // ═════════════════════════════ enemy FPV attack drone with a strapped warhead ═════════════════════════════
 AIR.fpv = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(0x2c2d2f, 0), bm = M(0x1c1d1f, 0), wh = M(mix(C(p.main), C(0x55583c), 0.6), 0), cu = M(0x8a5a2e, 1);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(0x2c2d2f, 0), bm = M(0x1c1d1f, 0), wh = M(mix(C(p.main), C(0x55583c), 0.6), 0), cu = M(0x8a5a2e, 1);
   g.box(0, 0.1, 0, 0.13, 0.03, 0.4, c, { b: 0 });
   g.box(0, 0.13, -0.05, 0.1, 0.07, 0.2, acc, { b: 0.015 });
   g.thin(() => { for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.tube([sx * 0.04, 0.11, sz * 0.08], [sx * 0.28, 0.12, sz * 0.28], 0.016, c, { n: 3, caps: false }); g.tube([0, 0.2, -0.16], [0, 0.42, -0.22], 0.008, c, { n: 3 }); });
@@ -348,7 +348,7 @@ AIR.fpv = p => {
 
 // ═════════════════════════════ four-engine turboprop transport (C-130 class) ═════════════════════════════
 AIR.c130 = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(0x8a9095, 0), cd = sh(c, 0.8), cl = sh(c, 1.1), rad = M(0x26282b, 0), glass = M(0x1b2830, 3), dk = M(0x2c2e31, 0), yel = M(0xc9a42e, 0);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(0x8a9095, 0), cd = sh(c, 0.8), cl = sh(c, 1.1), rad = M(0x26282b, 0), glass = M(0x1b2830, 3), dk = M(0x2c2e31, 0), yel = M(0xc9a42e, 0);
   const EB = [0.7, 0.75], ET = [0.9, 0.9];
   const RF = spline([fsec(6.2, 0.06, 1.28, 1.36, 1.32, EB, ET), fsec(5.9, 0.52, 1.0, 1.62, 1.3, EB, ET), fsec(5.4, 1.02, 0.72, 1.97, 1.3, EB, ET), fsec(4.7, 1.52, 0.5, 2.3, 1.35, EB, ET), fsec(3.8, 1.82, 0.44, 2.42, 1.4, EB, ET),
     fsec(1.5, 1.88, 0.42, 2.44, 1.4, EB, ET), fsec(-1.0, 1.88, 0.42, 2.44, 1.4, EB, ET), fsec(-2.6, 1.72, 0.78, 2.44, 1.62, EB, ET), fsec(-4.2, 1.2, 1.52, 2.46, 2.0, EB, ET), fsec(-5.4, 0.6, 2.04, 2.5, 2.28, EB, ET), fsec(-6.12, 0.14, 2.3, 2.52, 2.42, EB, ET)], 3);
@@ -396,7 +396,7 @@ AIR.c130 = p => {
 
 // ═════════════════════════════ flying-wing stealth bomber (B-2 class): saw-tooth trailing edge ═════════════════════════════
 AIR.b2 = p => {
-  const g = new G(), acc = M(p.accent, 0), c = M(0x3e4247, 0), cd = M(0x2f3236, 0), cl = M(0x4c5156, 0), duct = M(0x101112, 0), glass = M(0x1a2228, 3);
+  const g = new G(), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0), c = M(0x3e4247, 0), cd = M(0x2f3236, 0), cl = M(0x4c5156, 0), duct = M(0x101112, 0), glass = M(0x1a2228, 3);
   const YC = 0.64, le = x => 3.4 - 0.65 * x, TE = [[0, -2.0], [1.6, -0.9], [3.0, -1.86], [4.6, -0.76], [7.2, -2.5], [8.0, -1.82]];
   const te = x => { for (let i = 0; i < TE.length - 1; i++) if (x <= TE[i + 1][0]) { const a = TE[i], b = TE[i + 1]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return TE[TE.length - 1][1]; };
   const thick = x => 0.64 * Math.exp(-x * x / 3.2) + 0.2 * Math.exp(-x * x / 30) + 0.05;

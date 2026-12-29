@@ -130,13 +130,13 @@ export const PROPS = {
     return k.build();
   },
   sign(seed) {            // road sign: pole and a blank coloured plate (no text)
-    const k = new Kit(), r = rnd(seed), cols = [0x2f6fb5, 0xd9b22e, 0x2e8b57, 0xc9c9c4]; k.cyl(0, 0, 0, 0.035, 0.035, 1.5, STEEL, 1, 0, 5);
+    const k = new Kit(), r = rnd(seed), cols = [0x3f6591, 0xbfa24a, 0x3f7a5a, 0xc4c4be]; k.cyl(0, 0, 0, 0.035, 0.035, 1.5, STEEL, 1, 0, 5);
     const c = cols[(r() * 4) | 0]; if (seed % 2) k.box(0, 1.1, 0.04, 0.6, 0.42, 0.03, c, 0); else k.cyl(0, 1.3, 0.03, 0.24, 0.24, 0.03, c, 0, 0, 3, 2);
     k.box(0, 1.14, 0.057, 0.5, 0.06, 0.01, WHITE, 0);
     return k.build();
   },
   board(seed) {           // roadside billboard: abstract colour blocks only
-    const k = new Kit(), r = rnd(seed), pal = [0xc9503a, 0x2f6fb5, 0xe0b43a, 0x3f9c6b, 0xe8e6df, 0x35414f];
+    const k = new Kit(), r = rnd(seed), pal = [0xa85a48, 0x44688f, 0xc2a556, 0x56876a, 0xdedcd3, 0x3a444f];
     for (const x of [-1.0, 1.0]) k.cyl(x, 0, 0, 0.07, 0.06, 2.2, STEEL, 0, 0, 5);
     k.box(0, 2.0, 0, 3.0, 1.35, 0.1, 0x3a3d40, 0); const bg = pal[(r() * 6) | 0]; k.box(0, 2.07, 0.055, 2.86, 1.21, 0.012, bg, 0);
     for (let i = 0; i < 3; i++) { const w = 0.5 + r() * 0.9, h = 0.25 + r() * 0.6; k.box(-1.1 + r() * 2.2, 2.2 + r() * 0.5, 0.064, w, h, 0.01, pal[(r() * 6) | 0], 0); }
@@ -259,7 +259,7 @@ export const PROPS = {
     return k.build();
   },
   umbrella(seed) {        // beach umbrella with a lounger
-    const k = new Kit(), cols = [0xd9483b, 0x2f7fd0, 0xf0c341, 0x39a37a, 0xf2f0e8]; k.cyl(0, 0, 0, 0.02, 0.02, 0.8, WHITE, 1, 0, 4); k.cyl(0, 0.72, 0, 0.62, 0.03, 0.2, cols[seed % 5], 5, 0, 8);
+    const k = new Kit(), cols = [0xb5564a, 0x4a7396, 0xcdb36a, 0x5c8f78, 0xe6e2d6]; k.cyl(0, 0, 0, 0.02, 0.02, 0.8, WHITE, 1, 0, 4); k.cyl(0, 0.72, 0, 0.62, 0.03, 0.2, cols[seed % 5], 5, 0, 8);
     k.box(0.5, 0.08, 0.1, 0.24, 0.05, 0.66, WHITE, 5, 0, 0.3);
     return k.build();
   },
@@ -312,7 +312,7 @@ export const PROPS = {
     return k.build();
   },
   cont(seed) {            // shipping containers, stacked
-    const k = new Kit(), r = rnd(seed), cols = [0x9a3b2e, 0x2f6fb5, 0x3f8a5a, 0xc9a23a, 0x8a8f94, 0x7a4a6a];
+    const k = new Kit(), r = rnd(seed), cols = [0x8a4536, 0x3d6088, 0x4c7a5c, 0xa8904e, 0x868b8f, 0x6d5466];
     const n = 2 + (seed % 3);
     for (let i = 0; i < n; i++) { const lv = i >= 2 ? 1 : 0, z = (i % 2 ? 0.45 : -0.45) + (lv ? (r() - 0.5) * 0.3 : 0); k.box((r() - 0.5) * 0.2, lv * 0.86, z, 4.0, 0.85, 0.8, cols[(r() * 6) | 0], 0); }
     return k.build();
@@ -398,6 +398,55 @@ export const PROPS = {
       k._v([bx + px, 0, bz + pz], up, lo, 7, 0); k._v([bx - px, 0, bz - pz], up, lo, 7, 0); k._v([tx, h, tz], up, hi, 7, 0); }
     return k.build();
   },
+  // ---- town and country buildings of the country map (scenery; generic, no real landmarks)
+  block(seed) {           // apartment block: plaster walls, window rows, balconies, flat roof with tanks and solar collectors
+    const k = new Kit(), r = rnd(seed), st = 2 + (seed % 4), W = 5.0, D = 3.8, H = st + 0.25;
+    const walls = [0xd8d2c4, 0xcfc8b8, 0xdcd8cf, 0xc9c2b2, 0xd4cdbb, 0xbfbab0][seed % 6], trim = 0xa8a294;
+    k.box(0, 0, 0, W, H, D, walls, 2); k.box(0, 0, 0, W + 0.06, 0.28, D + 0.06, trim, 2); k.box(0, H, 0, W + 0.12, 0.14, D + 0.12, 0xb9b3a5, 2);
+    const win = (x, y, z, w, ry) => { const lit = r() < 0.3; k.push(x, y, z, ry); k.quad([-w / 2, 0, 0], [w / 2, 0, 0], [w / 2, 0.5, 0], [-w / 2, 0.5, 0], lit ? 0xffd9a0 : 0x3b4650, 3, lit ? -1.6 : 0); k.pop(); };
+    for (let q = 0; q < st; q++) {
+      const y = 0.45 + q;
+      for (let i = 0; i < 4; i++) { const x = -W / 2 + 0.65 + i * (W - 1.3) / 3; win(x, y, D / 2 + 0.006, 0.5, 0); win(x, y, -D / 2 - 0.006, 0.5, Math.PI); }
+      for (let i = 0; i < 2; i++) { const z = -D / 2 + 0.9 + i * (D - 1.8); win(W / 2 + 0.006, y, z, 0.45, Math.PI / 2); win(-W / 2 - 0.006, y, z, 0.45, -Math.PI / 2); }
+      if (q > 0) for (const x of [-W / 4, W / 4]) { k.box(x, y - 0.3, D / 2 + 0.28, 1.1, 0.07, 0.56, trim, 2); k.box(x, y - 0.23, D / 2 + 0.54, 1.1, 0.34, 0.04, 0xc4bdad, 2); }
+    }
+    k.box(-W / 4, 0, D / 2 + 0.01, 0.5, 0.8, 0.03, 0x4a4036, 8);
+    k.box(W / 2 - 0.9, H + 0.14, -D / 2 + 0.8, 1.2, 0.7, 1.1, walls, 2);       // stair bulkhead, then tanks and collectors
+    for (let i = 0; i < 2 + (seed % 2); i++) { const x = -W / 2 + 0.7 + i * 1.05, z = -0.5 + (i % 2) * 0.9; k.cyl(x, H + 0.3, z, 0.2, 0.2, 0.5, 0xe9e7e1, 0, 0, 6); k.box(x, H + 0.14, z, 0.3, 0.16, 0.3, STEEL, 1);
+      k.quad([x - 0.4, H + 0.2, z + 0.75], [x + 0.4, H + 0.2, z + 0.75], [x + 0.4, H + 0.5, z + 0.35], [x - 0.4, H + 0.5, z + 0.35], 0x1c2733, 3); k.quad([x - 0.4, H + 0.5, z + 0.35], [x + 0.4, H + 0.5, z + 0.35], [x + 0.4, H + 0.2, z + 0.75], [x - 0.4, H + 0.2, z + 0.75], 0x6f7478, 1); }
+    return k.build();
+  },
+  tower(seed) {           // taller seafront block: glazed bands, podium, service core on the roof
+    const k = new Kit(), r = rnd(seed), st = 7 + (seed % 3) * 2, W = 3.6, H = st * 0.95, walls = [0xd9d6cf, 0xc8cdd0, 0xd3cbbb][seed % 3];
+    k.box(0, 0, 0, W + 1.2, 0.9, W + 1.2, 0xb4afa3, 2); k.box(0, 0.9, 0, W, H, W, walls, 2);
+    for (let q = 0; q < st; q++) for (let f = 0; f < 4; f++) { const lit = r() < 0.35, a = W / 2 - 0.25, z = W / 2 + 0.008; k.push(0, 1.15 + q * 0.95, 0, f * Math.PI / 2); k.quad([-a, 0, z], [a, 0, z], [a, 0.5, z], [-a, 0.5, z], lit ? 0xffe0b0 : 0x34424e, 3, lit ? -1.2 : 0); k.pop(); }
+    k.box(0, 0.9 + H, 0, W + 0.1, 0.16, W + 0.1, 0xaaa69b, 2); k.box(0.5, 1.06 + H, -0.4, 1.4, 0.8, 1.3, walls, 2); k.cyl(-0.9, 1.06 + H, 0.8, 0.03, 0.03, 1.6, STEEL, 1, 0, 4); k.box(-0.9, 2.62 + H, 0.8, 0.09, 0.09, 0.09, RED_L, 3, -3);
+    return k.build();
+  },
+  villa(seed) {           // small house with a tiled roof and a solar tank
+    const k = new Kit(), W = 3.0, D = 2.6, walls = [0xe2dccd, 0xd9cfba, 0xe6e2d8, 0xd2c8b4][seed % 4], roofC = [0x9c4a34, 0x8e4633, 0xa3553a, 0x7d4a3c][seed % 4];
+    k.box(0, 0, 0, W, 1.15, D, walls, 2); k.roof(0, 1.15, 0, W + 0.4, 0.75, D + 0.4, roofC, 2);
+    for (const sg of [1, -1]) { k.push(0, 0, 0, sg > 0 ? Math.PI / 2 : -Math.PI / 2); for (const x of [-0.6, 0.6]) k.quad([x - 0.22, 0.45, W / 2 + 0.006], [x + 0.22, 0.45, W / 2 + 0.006], [x + 0.22, 0.9, W / 2 + 0.006], [x - 0.22, 0.9, W / 2 + 0.006], seed % 3 === 0 && x > 0 ? 0xffd9a0 : 0x3b4650, 3, seed % 3 === 0 && x > 0 ? -1.5 : 0); k.pop(); }
+    k.box(0.5, 0, D / 2 + 0.01, 0.42, 0.8, 0.03, 0x54483a, 8); k.box(-0.6, 0, D / 2 + 0.5, 1.5, 0.06, 1.0, CONC, 2);
+    k.cyl(-0.5, 1.62, 0.1, 0.13, 0.13, 0.5, 0xe9e7e1, 0, 0, 6, 0); k.quad([0.1, 1.38, 0.95], [0.9, 1.38, 0.95], [0.9, 1.7, 0.42], [0.1, 1.7, 0.42], 0x1c2733, 3);
+    return k.build();
+  },
+  rail() {                // steel guardrail on posts (4 u along x)
+    const k = new Kit(); for (let i = 0; i < 5; i++) k.box(-2 + i, 0, 0, 0.06, 0.34, 0.06, STEEL, 1); k.box(0, 0.2, 0.04, 4, 0.14, 0.03, 0xb9bdc0, 1);
+    return k.build();
+  },
+  solar() {               // row of photovoltaic panels on a steel frame (4 u along x, faces +z)
+    const k = new Kit(); for (const x of [-1.5, 0, 1.5]) { k.box(x, 0, -0.3, 0.05, 0.75, 0.05, STEEL, 1); k.box(x, 0, 0.35, 0.05, 0.3, 0.05, STEEL, 1); }
+    k.quad([-1.95, 0.28, 0.5], [1.95, 0.28, 0.5], [1.95, 0.82, -0.45], [-1.95, 0.82, -0.45], 0x18222e, 3); k.quad([-1.95, 0.82, -0.45], [1.95, 0.82, -0.45], [1.95, 0.28, 0.5], [-1.95, 0.28, 0.5], 0x6f7478, 1);
+    for (let i = 1; i < 4; i++) { const x = -1.95 + i * 0.975; k.quad([x - 0.012, 0.284, 0.5], [x + 0.012, 0.284, 0.5], [x + 0.012, 0.824, -0.45], [x - 0.012, 0.824, -0.45], 0x9aa2a8, 1); }
+    return k.build();
+  },
+  radome() {              // radar dome on a concrete plinth with a service hut
+    const k = new Kit(), R = 1.35, ys = [-0.55, -0.1, 0.4, 0.85, 1.15, 1.33]; k.box(0, 0, 0, 2.2, 1.6, 2.2, CONC, 2, 0, 0, 0.92);
+    for (let i = 0; i + 1 < ys.length; i++) k.cyl(0, 2.15 + ys[i], 0, Math.sqrt(R * R - ys[i] * ys[i]), Math.sqrt(Math.max(0.01, R * R - ys[i + 1] * ys[i + 1])), ys[i + 1] - ys[i], 0xe6e4dc, 0, 0, 10, 1, i === ys.length - 2);
+    k.box(1.9, 0, 0.4, 1.4, 0.9, 1.1, 0xb8b4a8, 2); k.cyl(-1.3, 0, -1.2, 0.03, 0.03, 3.2, STEEL, 1, 0, 4); k.box(-1.3, 3.2, -1.2, 0.08, 0.08, 0.08, RED_L, 3, -3);
+    return k.build();
+  },
 };
 
 // hug: vertices follow the terrain; shadow: casts into the sun shadow map; v: geometry variants; wind: sways; tint: instance colour is free
@@ -410,5 +459,6 @@ export const PROP_META = {
   crane: { v: 2, shadow: 1 }, cont: { v: 6, shadow: 1 }, whouse: { v: 2, shadow: 1 }, boat: { v: 3, shadow: 1 }, lhouse: { v: 1, shadow: 1 },
   portal: { v: 1, shadow: 1 }, vent: { v: 1, shadow: 1 }, pylon: { v: 1, shadow: 1 }, hwire: { v: 1, span: 1 }, mast: { v: 1, shadow: 1 }, turbine: { v: 1, shadow: 1 },
   tuft: { v: 4, wind: 1, minTier: 0.5 }, reed: { v: 3, wind: 1 },
+  block: { v: 6, shadow: 1 }, tower: { v: 3, shadow: 1 }, villa: { v: 4, shadow: 1 }, rail: { v: 1, hug: 1 }, solar: { v: 1, hug: 1, shadow: 1 }, radome: { v: 1, shadow: 1 },
 };
 export const PROP_NAMES = Object.keys(PROP_META);

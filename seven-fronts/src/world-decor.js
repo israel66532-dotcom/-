@@ -2,6 +2,8 @@
 // swap-remove for clearDecor. Geometry comes from models.js DECOR when present, else from small built-in fallbacks.
 import * as THREE from 'three';
 import { DSTRIDE, DECOR_TYPES } from './world-terrain.js';
+import { PSTRIDE } from './world-features.js';
+import { PROPS, PROP_META } from './world-props.js';
 
 const VARIANTS = [3, 3, 3, 3, 3, 4];
 const REGION = 80;
@@ -118,6 +120,45 @@ export function createDecor(T, tier, mats, look, LIB) {
     }
   }
 
+  // ---- props (world-props.js models placed by world-features.js): one InstancedMesh per (model variant, 120 u region)
+  let propCount = 0, propTris = 0;
+  const regP = (v) => Math.max(-1, Math.min(2, Math.floor(v / 120)));
+  const lushRef = [0.37, 0.43, 0.15];
+  for (const name in (T.props || {})) {
+    const a = T.props[name], meta = PROP_META[name], n = a.length / PSTRIDE; if (!n || !meta || !PROPS[name]) continue;
+    if (meta.minTier && tier.decor < meta.minTier) continue;
+    const nv = meta.v || 1, list = [];
+    for (let v = 0; v < nv; v++) { const g = PROPS[name](T.seed * 17 + v * 13 + 3); geos.push(g); list.push(g); }
+    const buckets = new Map();
+    for (let i = 0; i < n; i++) { const o = i * PSTRIDE; if (a[o + 11] > tier.decor) continue; const v = ((i * 5 + Math.abs(a[o] * 2.3 | 0)) >>> 0) % nv, key = v * 100 + (regP(a[o + 2]) + 1) * 5 + regP(a[o]) + 1; let b = buckets.get(key); if (!b) buckets.set(key, b = []); b.push(i); }
+    const mat = meta.wind ? mats.decor : meta.hug ? mats.prophug : mats.prop;
+    for (const [key, items] of buckets) {
+      const geo = list[(key / 100) | 0], gr = geo.boundingSphere.radius + geo.boundingSphere.center.length();
+      const mesh = new THREE.InstancedMesh(geo, mat, items.length); mesh.name = 'prop-' + name;
+      const ix = new Float32Array(items.length), iz = new Float32Array(items.length), ifl = new Uint8Array(items.length), ibr = new Float32Array(items.length);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
+      items.forEach((i, k) => {
+        const o = i * PSTRIDE, x = a[o], y = a[o + 1], z = a[o + 2], yaw = a[o + 3], sx = a[o + 4], sy = a[o + 5], sz = a[o + 6];
+        if (meta.span) { const c = Math.cos(yaw), sn = Math.sin(yaw); m4.set(c * sx, 0, sn * sz, x, a[o + 7], sy, 0, y, -sn * sx, 0, c * sz, z, 0, 0, 0, 1); rad = Math.max(rad, sx + 10); }
+        else { e.set(a[o + 7], yaw, 0, 'YXZ'); q.setFromEuler(e); p.set(x, y, z); sc.set(sx, sy, sz); m4.compose(p, q, sc); rad = Math.max(rad, gr * Math.max(sx, sy, sz)); }
+        mesh.setMatrixAt(k, m4);
+        if (meta.wind) { const vg = a[o + 8], br = a[o + 9]; col.setRGB((look.dry[0] + (look.lush[0] - look.dry[0]) * vg) / lushRef[0] * br, (look.dry[1] + (look.lush[1] - look.dry[1]) * vg) / lushRef[1] * br, (look.dry[2] + (look.lush[2] - look.dry[2]) * vg) / lushRef[2] * br); }
+        else col.setRGB(a[o + 8], a[o + 9], a[o + 10]);
+        mesh.setColorAt(k, col);
+        ix[k] = x; iz[k] = z; ibr[k] = a[o + 12]; ifl[k] = a[o + 12] > 0 ? 1 : 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      });
+      e.set(0, 0, 0, 'XYZ');
+      mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+      mesh.castShadow = !!(tier.decorShadow && meta.shadow); mesh.receiveShadow = true;
+      if (meta.hug && mats.depthHug) mesh.customDepthMaterial = mats.depthHug;
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad + 1);
+      mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad, y0 - rad, z0 - rad), new THREE.Vector3(x1 + rad, y1 + rad, z1 + rad));
+      mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, ibr, big: false };
+      group.add(mesh); meshes.push(mesh); propCount += items.length; propTris += items.length * geo.attributes.position.count / 3;
+    }
+  }
+
   const tmpA = new THREE.Matrix4(), tmpC = new THREE.Color();
   // remove instances within r of (x,z); blockers (flag 1) only inside rBlock. Returns removed blocker cells via callback.
   function clear(x, z, r, rBlock, onBlocker) {
@@ -128,13 +169,13 @@ export function createDecor(T, tier, mats, look, LIB) {
       for (let i = n - 1; i >= 0; i--) {
         const dx = w.ix[i] - x, dz = w.iz[i] - z, d2 = dx * dx + dz * dz;
         if (d2 > r2 || (w.ifl[i] && d2 > rb2)) continue;
-        if (w.ifl[i] && onBlocker) onBlocker(w.ix[i], w.iz[i]);
+        if (w.ifl[i] && onBlocker) onBlocker(w.ix[i], w.iz[i], w.ibr ? w.ibr[i] : 0);
         n--; removed++; ch = true;
-        if (i !== n) { mesh.getMatrixAt(n, tmpA); mesh.setMatrixAt(i, tmpA); mesh.getColorAt(n, tmpC); mesh.setColorAt(i, tmpC); w.ix[i] = w.ix[n]; w.iz[i] = w.iz[n]; w.ifl[i] = w.ifl[n]; }
+        if (i !== n) { mesh.getMatrixAt(n, tmpA); mesh.setMatrixAt(i, tmpA); mesh.getColorAt(n, tmpC); mesh.setColorAt(i, tmpC); w.ix[i] = w.ix[n]; w.iz[i] = w.iz[n]; w.ifl[i] = w.ifl[n]; if (w.ibr) w.ibr[i] = w.ibr[n]; }
       }
       if (ch) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.visible = n > 0; }
     }
     return removed;
   }
-  return { group, meshes, total, tris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); } };
+  return { group, meshes, total, tris, propCount, propTris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); } };
 }

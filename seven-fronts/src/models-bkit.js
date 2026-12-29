@@ -7,20 +7,20 @@ const tintR = (R, m, a = 0.05) => sh(m, 1 + (R() - 0.5) * 2 * a);
 
 // building materials derived from a faction palette
 export function bpal(p) {
-  const main = M(p.main, 0), dark = M(p.dark, 0), light = M(p.light, 0), acc = M(p.accent, 0);
+  const main = M(p.main, 0), dark = M(p.dark, 0), light = M(p.light, 0), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0);
   return {
     main, dark, light, acc, mid: mix(main, dark, 0.35), deep: mix(main, dark, 0.7),
-    conc: M(0xa7a393, 2), concD: M(0x86837a, 2), concL: M(0xc2bead, 2), plaster: M(mix(C(p.light), C(0xd8d2c0), 0.55), 2), plasterD: M(mix(C(p.light), C(0x9d9884), 0.6), 2),
+    conc: M(0xa7a393, 2), concD: M(0x86837a, 2), concL: M(0xc2bead, 2), plaster: M(mix(C(p.light), C(0xd8d2c0), 0.55), 12), plasterD: M(mix(C(p.light), C(0x9d9884), 0.6), 12),
     clad: M(mix(C(p.main), C(0x8d9086), 0.25), 0), cladD: M(mix(C(p.main), C(p.dark), 0.5), 0), cladL: M(mix(C(p.main), C(p.light), 0.6), 0),
-    roof: M(0x5b5d57, 2), roofL: M(0x8b8c84, 2), gravel: M(0x77746a, 6), metalRoof: M(0x7d858a, 0), rustRoof: M(0x7a5238, 0),
-    asphalt: M(0x48484a, 6), slab: M(0x8e8b80, 6), slabD: M(0x6f6d66, 6), earth: M(0x8a7550, 6), lineW: M(0xd6d2c2, 0), lineY: M(0xc9a42e, 0),
+    roof: M(0x5b5d57, 15), roofL: M(0x8b8c84, 15), gravel: M(0x77746a, 6), metalRoof: M(0x7d858a, 13), rustRoof: M(0x7a5238, 13),
+    asphalt: M(0x48484a, 6), slab: M(0x8e8b80, 6), slabD: M(0x6f6d66, 6), earth: M(0x95866f, 20), lineW: M(0xd6d2c2, 0), lineY: M(0xc9a42e, 0),
     glass: M(0x1b2e39, 3), glassL: M(0x2a4656, 3), lit: glow(M(0xcfa468, 3), 0.5), dark0: M(0x0d0e0f, 0), shadow: M(0x1a1b1c, 2),
-    steel: M(0x6d7175, 1), steelD: M(0x3d4043, 1), iron: M(0x2c2e30, 1), chrome: M(0xb9bcc0, 1), rust: M(0x7b4b2f, 1), alu: M(0x9aa0a4, 1),
-    door: M(mix(C(p.accent), C(0x39434c), 0.45), 0), shutter: M(mix(C(p.main), C(0x7c8078), 0.5), 0), white: M(0xd9d6cb, 0), red: M(0xa83226, 0), yellow: M(0xc9a227, 0), black: M(0x161718, 0),
-    sand: M(0xab9c74, 5), hesco: M(0x938a68, 5), canvas: M(mix(C(p.dark), C(0x6f6a50), 0.55), 5), tarp: M(mix(C(p.main), C(0x5c6046), 0.5), 5), net: M(mix(C(p.dark), C(0x5b6138), 0.5), 5),
+    steel: M(0x6d7175, 1), steelD: M(0x3d4043, 1), iron: M(0x2c2e30, 1), chrome: M(0xb9bcc0, 1), rust: M(0x7b4b2f, 16), alu: M(0x9aa0a4, 1),
+    door: M(mix(C(p.accent), C(0x474d50), 0.8), 0), shutter: M(mix(C(p.main), C(0x7c8078), 0.5), 0), white: M(0xd9d6cb, 0), red: M(0xa83226, 0), yellow: M(0xc9a227, 0), black: M(0x161718, 0),
+    sand: M(0xab9c74, 17), hesco: M(0x938a68, 17), canvas: M(mix(C(p.dark), C(0x6f6a50), 0.55), 5), tarp: M(mix(C(p.main), C(0x5c6046), 0.5), 5), net: M(mix(C(p.dark), C(0x5b6138), 0.5), 19),
     wood: M(0x80653f, 8), woodD: M(0x5d4a30, 8), rubber: M(0x1b1b1c, 4),
     lampW: glow(M(0xfff1cc, 3), 0.9), lampR: glow(M(0xff3b28, 3), 0.8), lampG: glow(M(0x58ff86, 3), 0.7), lampA: glow(M(0xffa41e, 3), 0.8), lampB: glow(M(0x6ab8ff, 3), 0.8),
-    accG: glow(M(p.accent, 0), 0.35),
+    accG: glow(M(mix(C(p.accent), C(0x6b6a60), 0.15), 5), 0.1),
   };
 }
 
@@ -321,23 +321,35 @@ export function container(g, B, x, y, z, ry, m, o = {}) {
     void R;
   });
 }
-// camouflage net sagging between four corner posts; p = [[x,z] x4] in order, h post height
+// camouflage net slung between four corner poles; p = [[x,z] x4] in order, h pole height.
+// Edges are pulled in and sag between the poles, the cloth is blotched in three tones; o.mid adds a centre pole.
 export function camoNet(g, B, p, y, h, o = {}) {
-  const n = o.n ?? 5, R = rng(o.seed ?? 12), sd = R() * 30, m = o.m || B.net, sag = o.sag ?? 0.35;
+  const n = o.n ?? 6, R = rng(o.seed ?? 12), sd = R() * 30, m = o.m || B.net, sag = o.sag ?? 0.35, sc = o.scallop ?? 0.14;
+  const hs = p.map(() => h * (0.93 + R() * 0.14)), s19 = m.s;
+  const tones = [m, sh(m, 0.7), M(mix(m.c, C(0x6a5a3e), 0.6), s19), M(mix(m.c, C(0x8d8a62), 0.55), s19)];
+  const cxm = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, czm = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4;
   const rows = [];
   for (let i = 0; i <= n; i++) {
     const row = [], u = i / n;
     for (let j = 0; j <= n; j++) {
-      const v = j / n, ax = p[0][0] + (p[1][0] - p[0][0]) * v, az = p[0][1] + (p[1][1] - p[0][1]) * v, bx = p[3][0] + (p[2][0] - p[3][0]) * v, bz = p[3][1] + (p[2][1] - p[3][1]) * v;
-      const e = Math.min(u, 1 - u, v, 1 - v) * 2, dip = sag * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) + (fbm3(u * 3 + sd, v * 3, 1.3) - 0.5) * 0.3 * Math.min(1, e * 3);
-      row.push([ax + (bx - ax) * u, y + h - dip, az + (bz - az) * u]);
+      const v = j / n, wu = Math.pow(Math.abs(u * 2 - 1), 2.5), wv = Math.pow(Math.abs(v * 2 - 1), 2.5);
+      const uu = u + sc * Math.sin(Math.PI * v) * wu * (u < 0.5 ? 1 : -1), vv = v + sc * Math.sin(Math.PI * u) * wv * (v < 0.5 ? 1 : -1);
+      const ax = p[0][0] + (p[1][0] - p[0][0]) * vv, az = p[0][1] + (p[1][1] - p[0][1]) * vv, bx = p[3][0] + (p[2][0] - p[3][0]) * vv, bz = p[3][1] + (p[2][1] - p[3][1]) * vv;
+      const h0 = hs[0] + (hs[1] - hs[0]) * vv, h1 = hs[3] + (hs[2] - hs[3]) * vv, H = h0 + (h1 - h0) * uu;
+      const e = Math.min(u, 1 - u, v, 1 - v);
+      const dip = sag * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * (o.mid ? -0.7 : 1) + sag * 0.6 * (Math.sin(Math.PI * v) * wu + Math.sin(Math.PI * u) * wv)
+        + (fbm3(u * 3.3 + sd, v * 3.3, 1.3) - 0.5) * 0.26 * Math.min(1, e * 6);
+      row.push([ax + (bx - ax) * uu, y + H - dip, az + (bz - az) * uu]);
     }
     rows.push(row);
   }
-  const cf = (i, j) => { const k = fbm3(i * 0.9 + sd, j * 0.9, 4.4); return k > 0.56 ? sh(m, 1.25) : k < 0.42 ? sh(m, 0.75) : m; };
-  g.thin(() => { g.surface(rows, m, { cf, crease: 80 }); g.surface(rows, sh(m, 0.6), { flip: true, crease: 80 }); });
-  for (const q of p) g.tube([q[0], y, q[1]], [q[0], y + h + 0.05, q[1]], 0.04, B.woodD, { n: 4 });
-  if (o.mid) g.tube([(p[0][0] + p[2][0]) / 2, y, (p[0][1] + p[2][1]) / 2], [(p[0][0] + p[2][0]) / 2, y + h - sag * 0.5, (p[0][1] + p[2][1]) / 2], 0.04, B.woodD, { n: 4 });
+  const cf = (i, j) => { const k = fbm3(i * 0.85 + sd, j * 0.85, 4.4), k2 = fbm3(i * 0.85 + 7.7, j * 0.85 + sd, 9.1); return k > 0.57 ? tones[2] : k2 > 0.58 ? tones[3] : k < 0.41 ? tones[1] : tones[0]; };
+  g.thin(() => { g.surface(rows, m, { cf, crease: 80 }); g.surface(rows, sh(m, 0.55), { flip: true, crease: 80 }); });
+  p.forEach((q, k) => {
+    g.tube([q[0], y, q[1]], [q[0], y + hs[k] + 0.06, q[1]], 0.035, B.woodD, { n: 4 });
+    if (o.guys !== false) { const dx = q[0] - cxm, dz = q[1] - czm, l = Math.hypot(dx, dz) || 1, r = o.guy ?? 0.45; g.thin(() => g.tube([q[0], y + hs[k], q[1]], [q[0] + dx / l * r, y, q[1] + dz / l * r], 0.008, B.iron, { n: 3, caps: false })); }
+  });
+  if (o.mid) g.tube([cxm, y, czm], [cxm, y + h + sag * 0.62, czm], 0.04, B.woodD, { n: 4 });
   return g;
 }
 export function stairs(g, B, x, y, z, ry, w, n, rise, run, m) {

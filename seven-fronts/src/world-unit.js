@@ -11,9 +11,35 @@ varying float vGlow;
 varying float vSurf;
 varying vec3 vOPos;
 varying vec3 vONrm;
+uniform vec4 wUnitP;
 `;
 const VERT_BEGIN = /* glsl */`
-	vGlow = glow; vSurf = surf; vOPos = position; vONrm = normal;
+	vGlow = glow < 0.0 ? - glow * wUnitP.w : glow; vSurf = surf; vOPos = position; vONrm = normal;
+#if defined( W_PROP ) && defined( USE_INSTANCING )
+	if ( surf > 10.5 ) {
+		// rotor: turns around the hub (axis z, 9 u up), phase from the instance position
+		float wA = wTimeV.x * 1.6 + dot( instanceMatrix[ 3 ].xz, vec2( 0.31, 0.17 ) );
+		float wc = cos( wA ), ws = sin( wA ); vec2 wq = transformed.xy - vec2( 0.0, 9.0 );
+		transformed.xy = vec2( wc * wq.x - ws * wq.y, ws * wq.x + wc * wq.y ) + vec2( 0.0, 9.0 );
+		vSurf = 0.0;
+	} else if ( surf > 9.5 ) {
+		// open flame: licks and flickers
+		float wf = sin( wTimeV.x * 13.0 + position.y * 5.0 ) * 0.5 + sin( wTimeV.x * 7.3 + position.y * 3.0 );
+		transformed.xz += ( position.y - 6.6 ) * 0.08 * vec2( wf, cos( wTimeV.x * 9.0 + position.y * 4.0 ) );
+		vGlow *= 0.82 + 0.22 * sin( wTimeV.x * 17.0 ); vSurf = 0.0;
+	}
+#endif
+`;
+// props that follow the ground (walls, fences, pipes): every vertex is lifted by the terrain height difference to the instance origin
+const HUG_PARS = /* glsl */`
+uniform sampler2D wHeightTex;
+#define W_UVH(xz) ( ( (xz) + 104.0 ) * ( 2.0 / 897.0 ) + 0.5 / 897.0 )
+`;
+const HUG_HOOK = /* glsl */`
+#ifdef USE_INSTANCING
+	vec3 wIP = ( modelMatrix * instanceMatrix[ 3 ] ).xyz;
+	wWorld.y += textureLod( wHeightTex, W_UVH( wWorld.xz ), 0.0 ).r - textureLod( wHeightTex, W_UVH( wIP.xz ), 0.0 ).r;
+#endif
 `;
 
 const FRAG_PARS = /* glsl */`
@@ -22,7 +48,7 @@ varying float vSurf;
 varying vec3 vOPos;
 varying vec3 vONrm;
 uniform vec3 wDustCol;
-uniform vec4 wUnitP;            // glow gain, detail amount, reflection gain, unused
+uniform vec4 wUnitP;            // glow gain, detail amount, reflection gain, night lights (0 day .. 1 night)
 float wRoughS; float wMetalS; float wBumpHt; vec3 wBaseCol; float wFoliage;
 float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 float wN3( vec3 x ) {
@@ -153,6 +179,7 @@ const FRAG_SUN = /* glsl */`
 
 // leaves glow when the sun is behind them
 const FRAG_AFTER = /* glsl */`
+	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
 #if NUM_DIR_LIGHTS > 0
 	{
 		float wBack = max( dot( - normal, directionalLights[ 0 ].direction ), 0.0 ) * wFoliage * wSunK;
@@ -174,12 +201,13 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (opts.side !== undefined) m.side = opts.side;
     if (opts.roughness !== undefined) m.roughness = opts.roughness;
     if (opts.metalness !== undefined) m.metalness = opts.metalness;
-    const wind = variant === 'decor';
+    const wind = variant === 'decor', hug = variant === 'prophug';
     if (variant === 'decor') m.defines = Object.assign(m.defines || {}, { W_DECOR: 1 });
+    if (variant === 'prop' || hug) m.defines = Object.assign(m.defines || {}, { W_PROP: 1 });
     if (variant === 'rock') m.defines = Object.assign(m.defines || {}, { W_ROCK: 1 });
     patchMaterial(m, U, {
       key: 'unit' + variant, uniforms: UU,
-      vertPars: VERT_PARS, vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : '',
+      vertPars: VERT_PARS + (hug ? HUG_PARS : ''), vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : hug ? HUG_HOOK : '',
       fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragSurface: FRAG_SURFACE, fragEmissive: FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: FRAG_AFTER, noIBLDiffuse: true,
     });
@@ -188,9 +216,9 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     return m;
   }
   // depth material that follows the same wind (so swaying trees cast swaying shadows)
-  function makeDepth() {
+  function makeDepth(hug) {
     const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking });
-    patchMaterial(m, U, { key: 'depthwind', vertWorld: WIND_HOOK });
+    patchMaterial(m, U, hug ? { key: 'depthhug', vertPars: HUG_PARS, vertWorld: HUG_HOOK } : { key: 'depthwind', vertWorld: WIND_HOOK });
     all.add(m);
     return m;
   }

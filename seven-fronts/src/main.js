@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MISSIONS, UNITS, BLDS, POWERS, UPGRADES, DIFF, RANK_NAMES } from './data.js';
-import { Sim } from './sim.js'; import { View, renderIcons } from './view.js'; import { createWorld } from './world.js'; import { createFx } from './fx.js'; import { createGlobe } from './globe.js'; import * as audio from './audio.js'; import { Hud, $, el } from './ui.js';
+import { Sim } from './sim.js'; import { View, renderIcons } from './view.js'; import { createWorld } from './world.js'; import { loadAssets } from './assets.js'; import { createFx } from './fx.js'; import { createGlobe } from './globe.js'; import * as audio from './audio.js'; import { Hud, $, el } from './ui.js';
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('sf-' + k) || '{}') }; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sf-' + k, JSON.stringify(v)); } catch {} } };
 const cfg = store.get('cfg', { q: 'high', master: .8, sfx: .8, music: .55, siren: .4, scroll: 1, edge: true, shake: true, voice: true, flip: false }), prog = store.get('prog', { stars: {}, diff: 'normal' });
@@ -42,7 +42,7 @@ const TIPS = ['כיפת ברזל לא מבזבזת מיירטים על רקטו�
 function start(id) {
   const m = MISSIONS.find(x => x.id === id); screen = 'load'; globe.setActive(false); ui.onclick = null;
   ui.innerHTML = `<div class="load"><h1>${m.name}</h1><p>${m.brief}</p><p style="color:var(--sand)">${TIPS[Math.random() * TIPS.length | 0]}</p></div>`;
-  setTimeout(() => { try { game = new Game(m, prog.diff); globeEl.hidden = true; screen = 'game'; } catch (e) { console.error(e); game = null; title(); dialog(`<h2>משהו השתבש</h2><p>הזירה לא נטענה. נסה להוריד את איכות הגרפיקה בהגדרות.</p><button class="btn" data-x="ok">סגור</button>`); } }, 60);
+  setTimeout(async () => { try { await loadAssets(renderer, cfg.q); game = new Game(m, prog.diff); globeEl.hidden = true; screen = 'game'; } catch (e) { console.error(e); game = null; title(); dialog(`<h2>משהו השתבש</h2><p>הזירה לא נטענה. נסה להוריד את איכות הגרפיקה בהגדרות.</p><button class="btn" data-x="ok">סגור</button>`); } }, 60);
 }
 const CUR = (c, p) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='${p}' stroke='#000' stroke-width='5'/><path d='${p}' stroke='${c}' stroke-width='2.4'/></svg>`)}")`;
 const CURS = { n: `${CUR('#f1ead2', 'M5 4l19 9-8 3-3 8z')} 5 4,default`, atk: `${CUR('#ff5a45', 'M16 3v8M16 21v8M3 16h8M21 16h8M16 9a7 7 0 100 14 7 7 0 000-14')} 16 16,crosshair`, tgt: `${CUR('#ff7a2f', 'M4 10V4h6M22 4h6v6M28 22v6h-6M10 28H4v-6M16 13v6M13 16h6')} 16 16,crosshair`, sel: `${CUR('#8fcf7a', 'M4 10V4h6M22 4h6v6M28 22v6h-6M10 28H4v-6')} 16 16,pointer` };

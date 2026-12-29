@@ -3,7 +3,7 @@ import { G, M, C, mix, sh, S, glow } from './models-core.js';
 
 // ───────────────────────────── palette materials ─────────────────────────────
 export function pal(p) {
-  const main = M(p.main, 0), dark = M(p.dark, 0), light = M(p.light, 0), acc = M(p.accent, 0);
+  const main = M(p.main, 0), dark = M(p.dark, 0), light = M(p.light, 0), acc = M(mix(C(p.accent), C(0x6b6a60), 0.22), 0);
   return {
     main, dark, light, acc,
     mid: mix(main, dark, 0.3), deep: mix(main, dark, 0.68), hi: mix(main, light, 0.45),
@@ -14,7 +14,7 @@ export function pal(p) {
     canvas: M(mix(C(p.dark), C(0x6e654a), 0.55), 5), tarp: M(mix(C(p.main), C(0x55583f), 0.6), 5), strap: M(0x3a3528, 5), sand: M(0xa8966c, 5),
     wood: M(0x6a5236, 8), black: M(0x121314, 0), white: M(0xd8d6cc, 0), red: M(0xa02a22, 0), yellow: M(0xc9a227, 0),
     lampW: glow(M(0xfff2cf, 3), 0.9), lampR: glow(M(0xff3a26, 3), 0.75), lampA: glow(M(0xffa01e, 3), 0.75), lampG: glow(M(0x4dff7a, 3), 0.7),
-    accG: glow(M(p.accent, 0), 0.32),
+    accG: glow(M(mix(C(p.accent), C(0x6b6a60), 0.15), 5), 0.1),
   };
 }
 export const tint = (R, m, a = 0.06) => sh(m, 1 + (R() - 0.5) * 2 * a);
