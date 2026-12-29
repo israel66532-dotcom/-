@@ -64,6 +64,9 @@ const agree = (n, k, f) => f[{ m: 0, f: 1, p: 2 }[WORD_G[String(n).replace(/^ה/
 const TOWNS = { gaza: [['שדרות', 'עוטף עזה'], ['אופקים', 'עוטף עזה']], leb: [['שלומי', 'קו העימות'], ['מטולה', 'קו העימות']], syr: [['קצרין', 'רמת הגולן'], ['חיספין', 'רמת הגולן']], home: [['הרצליה', 'השרון'], ['ראשון לציון', 'השפלה'], ['כפר סבא', 'השרון'], ['מודיעין', 'השפלה']] };
 const HILLS = 'ירושלים ויו"ש', AREA = { 'קריית שמונה': 'צפון', חיפה: 'צפון', 'תל אביב': 'מרכז', ירושלים: HILLS, אריאל: HILLS, 'קריית ארבע': HILLS, אשקלון: 'דרום', 'באר שבע': 'דרום', אילת: 'דרום' };
 for (const k in TOWNS) for (const [n, a] of TOWNS[k]) AREA[n] ||= a;
+/** Seconds from the siren to the shelter, by place. None is given where no source was found. */
+export const SHELTER = { 'קריית שמונה': 15, אשקלון: 30, 'באר שבע': 60, חיפה: 90, 'תל אביב': 90, ירושלים: 90, אריאל: 90, אילת: 90, שדרות: 15, מטולה: 15, שלומי: 15, אופקים: 45, קצרין: 45, הרצליה: 90, 'כפר סבא': 90, מודיעין: 90, 'ראשון לציון': 90 };
+const PRE = { irn: 'מאיראן', irq: 'מעיראק', yem: 'מתימן' };
 const FRONT = { leb: 'לבנון', syr: 'סוריה', gaza: 'עזה' };
 const band = z => z < 104 ? 'צפון' : z < 142 ? 'מרכז' : 'דרום';
 function placesOf(m) {
@@ -105,8 +108,13 @@ class AlertPanel {
   nameOf(a) { return /^יישוב \d/.test(a.area) && near(this.P, a.x, a.z, 40)?.n || a.area; }
   areaOf(a) { const n = this.nameOf(a); return a.region || AREA[n] || this.P.find(p => p.n === n)?.area || (this.g.sim.m.geo ? band(a.z * 240 / (this.g.S || 240)) : this.g.sim.m.place); }
   room() { return innerHeight / (this.g.uiZ || 1) - (this.top || 240) - (this.g.hud?.rise?.() || 300); }
-  update(list, dt) {
+  update(list, dt, pre) {
     const c = this.g.cfg || {}, op = c.alertA ?? .92; if (this._op !== op) this.el.style.setProperty('--al-a', this._op = op); const low = !!c.alertSmall || innerHeight <= 760; if (this._sm !== low) this.el.classList.toggle('low', this._sm = low); if (this._nr !== !!c.alertSmall) this.el.classList.toggle('small', this._nr = !!c.alertSmall);
+    if (pre && !list.length) {   // yellow: a salvo is on its long way, no siren yet
+      this.quiet = 0; if (this.early) return; if (!this.on) this.show(); this.early = true; this.el.classList.add('early'); this.el.classList.remove('air'); this._air = false; this.text(this.h, 'הנחיה מקדימה'); this.text(this.sub, 'זוהה שיגור ' + (PRE[pre.from] || 'מרחוק')); this.icon.innerHTML = ico('warn'); this.out.hidden = true; this.cells = [];
+      this.body.innerHTML = '<p>בדקות הקרובות צפויות להתקבל התרעות באזורך</p><p><b>שהו בקרבת מרחב מוגן</b></p>'; return;
+    }
+    if (this.early && list.length) { this.early = false; this.el.classList.remove('early'); this.icon.innerHTML = ico('urgent'); this.sig = ''; }
     if (!list.length) { if (this.on && (this.quiet += dt) > .8) this.over(); else if (this.end && (this.end -= dt) <= 0) this.hide(); return; }
     this.quiet = 0; if (!this.on) this.show();
     const G = new Map(); let min = 1e9; for (const a of list) { const k = this.areaOf(a); let g = G.get(k); if (!g) G.set(k, g = { n: k, list: [], min: 1e9 }); g.list.push(a); if (a.eta > 0) { g.min = Math.min(g.min, a.eta); min = Math.min(min, a.eta); } }
@@ -123,13 +131,13 @@ class AlertPanel {
     for (const g of G.values()) {
       if (this.level >= 2) { const a = g.list.reduce((p, q) => q.eta > 0 && !(p.eta > 0 && p.eta <= q.eta) ? q : p); h += `<button type="button" class="al-r${g.list.map(cls).some(Boolean) ? ' new' : ''}" ${at(a)}><span>${esc(g.n)}<em>${count(g.list.length, 'מוקד', 'מוקדים')}</em></span><i data-g="${esc(g.n)}"></i></button>`; continue; }
       h += `<h3>${esc(g.n)}${this.level ? `<i data-g="${esc(g.n)}"></i>` : ''}</h3>`;
-      h += this.level ? `<div class="al-c">${g.list.map(a => `<button type="button" class="${cls(a)}" ${at(a)}>${esc(this.nameOf(a))}</button>`).join('')}</div>` : g.list.map(a => `<button type="button" class="al-r${cls(a)}" ${at(a)}><span>${esc(this.nameOf(a))}</span><i data-id="${esc(a.id)}"></i></button>`).join('');
+      h += this.level ? `<div class="al-c">${g.list.map(a => `<button type="button" class="${cls(a)}" ${at(a)}>${esc(this.nameOf(a))}</button>`).join('')}</div>` : g.list.map(a => `<button type="button" class="al-r${cls(a)}" ${at(a)}><span>${esc(this.nameOf(a))}${SHELTER[this.nameOf(a)] ? `<em>${SHELTER[this.nameOf(a)]} שנ׳ למיגון</em>` : ''}</span><i data-id="${esc(a.id)}"></i></button>`).join('');
     }
     if (this.level === 3) h = `<div class="al-c">${h}</div>`;
     this.body.innerHTML = h; this.known = now; this.cells = [...this.body.querySelectorAll('i')].map(el => ({ el, g: el.dataset.g, id: el.dataset.id, t: null, n: null }));
   }
   show() { this.on = true; this.end = 0; this.level = 0; this.sig = ''; this.known = new Set(); clearTimeout(this.to); this.el.hidden = false; this.el.classList.remove('over'); this.icon.innerHTML = ico('urgent'); void this.el.offsetWidth; this.el.classList.add('in'); }
-  over() { this.on = false; this.end = 3.6; this.el.classList.add('over'); this.text(this.h, 'האירוע הסתיים'); this.text(this.sub, 'ניתן לצאת מהמרחב המוגן'); this.icon.innerHTML = ico('clear'); this.out.hidden = true; this.body.innerHTML = ''; this.cells = []; }
+  over() { this.on = this.early = false; this.end = 3.6; this.el.classList.remove('early'); this.el.classList.add('over'); this.text(this.h, 'האירוע הסתיים'); this.text(this.sub, 'ניתן לצאת מהמרחב המוגן'); this.icon.innerHTML = ico('clear'); this.out.hidden = true; this.body.innerHTML = ''; this.cells = []; }
   hide() { this.end = 0; this.el.classList.remove('in'); this.to = setTimeout(() => { if (!this.on) this.el.hidden = true; }, 420); }
   dispose() { clearTimeout(this.to); this.ro?.disconnect(); this.el.remove(); }
 }
@@ -166,7 +174,13 @@ const D = {
   sea_attack: { prio: 3, gap: 60, lines: ['אוניית סחר הותקפה בים', 'דיווח על תקיפת אוניית סחר', 'תקיפה בנתיב השיט: אוניית סחר דיווחה על ירי'], sub: ['{text}', 'חיל הים בדרך למקום'] },
   reserve: { prio: 3, gap: 0, lines: ['גיוס מילואים נרחב יצא לדרך', 'אלפי אנשי מילואים מתייצבים ביחידות', 'צו 8: היחידות מתמלאות'], sub: ['במקומות העבודה נערכים למחסור בידיים', 'מעסיקים מתבקשים לגלות התחשבות'] },
   aid: { prio: 3, gap: 0, lines: ['חבילת סיוע אמריקאית אושרה', 'סיוע כספי אמריקאי לישראל אושר'], sub: ['התקציב הועבר לקופת המלחמה'] },
-  aidm: { prio: 3, gap: 0, lines: ['חבילת סיוע אמריקאית אושרה', 'רכבת אווירית בדרך: מיירטים אמריקאיים לישראל'], sub: ['המיירטים יחולקו לסוללות', 'המטוסים הראשונים כבר נחתו'] },
+  aidm: { prio: 3, gap: 0, lines: ['חבילת סיוע אמריקאית אושרה', 'רכבת אווירית בדרך: מיירטים אמריקאיים לישראל', 'שלושה מטוסי תובלה עם מיירטים בדרך לישראל'], sub: ['שלושה מטוסי תובלה בדרך לנגב', 'המיירטים יחולקו לסוללות עם פריקתם'] },
+  airlift: { prio: 2, gap: 60, lines: ['הרכבת האווירית: המטוס הראשון נחת ופורק', 'מטוסי הסיוע נוחתים בנגב, המיירטים בדרך לסוללות'] },
+  prealert: { prio: 2, gap: 60, lines: ['הנחיה מקדימה: שהו בקרבת מרחב מוגן', 'התרעות צפויות בדקות הקרובות, הישארו ליד מרחב מוגן'] },
+  stricter: { prio: 2, gap: 0, lines: ['הנחיה חדשה: התקהלות מותרת רק סמוך למרחב מוגן', 'הלימודים היום בזום, הגנים פתוחים רק ליד מרחב מוגן'] },
+  eased: { prio: 2, gap: 0, lines: ['ההגבלות הוקלו, החנויות נפתחות בהדרגה', 'הקלה בהנחיות: חוזרים לשגרה בהדרגה'] },
+  rigstop: { prio: 2, gap: 0, lines: ['אסדת הגז הושבתה כאמצעי זהירות, אספקת החשמל נמשכת'] },
+  rigstart: { prio: 2, gap: 0, lines: ['אסדת הגז חזרה להפיק'] },
   raid: { prio: 2, gap: 60, lines: ['סירות תקיפה יצאו {w} לעבר נתיבי השיט', 'חיל הים בכוננות: סירות תקיפה {w}'] },
   assault: { prio: 3, gap: 0, lines: ['המודיעין: מתקפה גדולה צפויה בדקה הקרובה', 'אזהרת מודיעין: כוחות אויב מתרכזים למתקפה משני כיוונים'], sub: ['הכוחות נערכים להגנה סביב הבסיסים'] },
   act: { prio: 3, gap: 0, lines: ['{t}'], sub: ['{x}'] },
@@ -179,6 +193,15 @@ const COLOUR = ['עומס תנועה בכביש החוף לכיוון צפון',
     ['מפלס הכינרת עלה בסנטימטר אחד', 'פריחה מוקדמת: הנרקיסים הקדימו השנה', 'ילדי הגן שתלו חורשה חדשה ליד מודיעין'],
     ['מכירת הדובדבנים בגולן נפתחה מוקדם מהצפוי', 'שחייני מים פתוחים חצו את הכינרת', 'חידון התנ"ך: הגמר ישודר ביום חמישי', 'הדבוראים מדווחים על יבול דבש גדול', 'שבוע הספר יתקיים השנה גם במקלטים']];
 
+// Small news of the home front. Each comes at most once in a battle, and only while its moment is there.
+// c: reserve, night, after = seconds since the last sirens, level of the restrictions, hurt = homes were hit, north = quiet in Lebanon, calm = seconds without sirens, shut = sites that stand still
+const WAR = [
+  [c => c.reserve, 'צו 8: אלפי משרתי מילואים בדרך ליחידות'], [c => c.reserve, 'מעסיקים נערכים: חלק גדול מהצוות במילואים'], [c => c.reserve, 'בעלי מוסכים מתקנים בחינם רכבים של משרתי מילואים'], [c => c.reserve, 'מתנדבים יצאו לקטיף: "העגבניות לא מחכות"'], [c => c.reserve || c.level > 1, 'מחסור בידיים עובדות: אתרי בנייה עומדים'],
+  [c => c.far, 'שדה התעופה נסגר זמנית, הנחיתות נדחות'], [c => c.far && c.after > 30, 'טיסות חילוץ: ההרשמה לשבים מחו"ל נפתחה'], [c => c.far, 'עלייה במכירת מים, סוללות ומטענים ניידים'], [c => c.yem, 'אוניות שהיו בדרך לאילת הופנו לנמלי הים התיכון'],
+  [c => c.after < 90 || c.level > 0, 'הרכבת פועלת בתדירות מצומצמת, בדקו לפני היציאה'], [c => c.night && c.after < 300, 'התחנות התת-קרקעיות פתוחות הלילה ללינה'], [c => c.port || c.level > 2, 'הנמל עובד במתכונת חירום, המזון והדלק בעדיפות ראשונה'], [c => c.level > 0, 'האוצר: כל שבוע של הגבלות עולה למשק מיליארדים'],
+  [c => c.hurt, 'בתי המלון פותחים חדרים למפונים מהצפון ומהדרום'], [c => c.hurt || c.far, 'בתי חולים העבירו מחלקות לחניונים ממוגנים'], [c => c.after < 60, 'שברי יירוט אותרו בשטח פתוח. לא להתקרב, לדווח למשטרה'], [c => c.after < 90 && !c.night, 'קריסת מיירט גרמה לשרפת קוצים, הכבאים השתלטו עליה'],
+  [c => c.night && c.after < 400, 'חתונה עברה לחניון תת-קרקעי, והאורחים רקדו עד הבוקר'], [c => c.after < 200, 'תינוקת נולדה בין שתי אזעקות, האם והבת בטוב'], [c => c.after < 120, 'שכנים בחדר המדרגות: ועד הבית ארגן קפה ועוגה'], [c => c.north, 'ההגבלות בצפון הוקלו, החנויות נפתחות בהדרגה'], [c => c.night && c.calm > 240, 'לילה שקט ראשון זה שבוע: בתי הקפה מלאים'],
+];
 const SPEED = 74, GAP = 46, KEEP = 14;   // ticker: pixels a second, space between items, headlines remembered against repeats
 class Newsroom {
   constructor(root, game) {
@@ -225,12 +248,13 @@ class Newsroom {
 const GOAL = { erocket: 'מערכי הרקטות', tunnel: 'פירי המנהרות', ehq: 'מפקדות האויב', eworkshop: 'סדנאות השריון', edrone: 'אתרי הכטב"מים', eballistic: 'המשגרים הבליסטיים', ebunker: 'המתקנים התת-קרקעיים' };
 const FROM_N = { irq: 'מעיראק', yem: 'מתימן', irn: 'מאיראן' }, LAUNCHERS = ['erocket', 'edrone', 'eballistic'];
 export function createNews(root, game) {
-  const sim = game.sim, P = placesOf(sim.m), panel = new AlertPanel(root, game, P), desk = new Newsroom(root, game), old = new Map(); let acc = 0, slow = 0, was = null, inter = sim.stats?.inter || 0, leak = sim.stats?.leaked || 0, busy = false, tally = 0, list = [], fake = null;
+  const sim = game.sim, P = placesOf(sim.m), panel = new AlertPanel(root, game, P), desk = new Newsroom(root, game), old = new Map(); let acc = 0, slow = 0, was = null, inter = sim.stats?.inter || 0, leak = sim.stats?.leaked || 0, busy = false, tally = 0, list = [], fake = null, warT = 40, sirens = 0, farT = -1e9, farF = ''; const war = [...WAR];
   const place = e => { const p = near(P, e.x, e.z, game.S > 240 ? 62 : 40); return p ? pre('ב', p.n) : 'בשטח פתוח'; }, xz = e => e && isFinite(e.x) ? [e.x, e.z] : null, night = () => { const h = sim.econ?.hour; return h === undefined ? sim.m.time === 'night' : h < 6 || h >= 19; };
   const where = f => f === 'cells' ? 'ביהודה ושומרון' : FRONT[f] ? 'בגזרת ' + FRONT[f] : 'בזירה', siteAt = s => sim.econ?.sites?.find(q => q.n === s || q.e === s) || null;
   const site = (s, st) => { if (!s?.n) return; const d = { n: s.n, k: s.k, at: pre('ב', s.n), to: pre('ל', s.n) }, at = xz(s.e || s), prev = seen.get(s.n); seen.set(s.n, st); if (st === 'hit') desk.say('sitehit', d, at); else if (st === 'blocked') desk.say('blocked', d, at); else if (st === 'closed') desk.say('siteclosed', d, at); else if (st === 'open') { if (prev === 'shelter') desk.say('sitework', d, at); else if (prev && prev !== 'open') desk.say('siteopen', d, at); } }, seen = new Map();
   const on = {
     outpost: o => desk.say('base', { b: near((sim.m.geo?.bases || []).map(b => ({ n: b[0], x: b[1], z: b[2] })), o.x, o.z, 30)?.n || String(o.n || 'בסיס חדש').replace(/ הצטרף.*/, '') }, xz(o)),
+    prealert: f => { farT = sim.t; farF = f; desk.say('prealert'); },
     from: f => FROM_N[f] && desk.say('from', { f: FROM_N[f] }),
     wave: (n, size, f) => desk.say('wave', { w: where(f) }),
     raid: r => desk.say('raid', { w: where(r.f) }, xz(r)), assault: () => desk.say('assault'), act: (a, F) => desk.say('act', { t: a.title, x: a.text }, xz(F[0])),
@@ -243,6 +267,10 @@ export function createNews(root, game) {
     news: o => { if (!o) return; const s = o.site && siteAt(o.site), at = xz(o); if (D[o.key]) return desk.say(o.key, { text: o.text || '', at: o.site ? pre('ב', o.site) : 'בשטח', to: o.site ? pre('ל', o.site) : 'לשטח' }, at); if (s && seen.has(s.n) && desk.recent.some(t => t.includes(s.n))) return; const t = o.title || o.text; if (t) desk.put({ t, sub: o.title ? o.text : '', prio: o.prio || 1, at }); },
   };
   const watch = () => {   // once a second: goals, end of a barrage, power
+    if (list.length) sirens = sim.t; const E = sim.econ; if (E && !list.length && (warT -= 1) <= 0 && desk.q.length < 2) {
+      const c = { reserve: E.reserveT > sim.t, night: night(), after: sirens ? sim.t - sirens : 1e9, calm: sim.t - sirens, level: E.level, hurt: sim.town < .97, north: !sim.ents.some(e => e.front === 'leb' && e.isB && !e.dead), far: sim.t - farT < 260, yem: farF === 'yem' && sim.t - farT < 260, port: E.sites.some(q => q.k === 'cport' && q.state !== 'open') };
+      const L = war.filter(w => w[0](c)), w = L[Math.random() * L.length | 0]; if (w) { war.splice(war.indexOf(w), 1); warT = 34; desk.put({ t: w[1], sub: '', prio: 1, at: null }); } else warT = 6;
+    }
     const G = sim.gs || [], g = sim.m.goals || []; if (was) G.forEach((q, i) => { if (q.ok && !was[i] && !q.keep) { const f = g[i]?.t === 'front' && g[i].f; if (f === 'cells') desk.say('cells'); else if (f) desk.say('front', { f: FRONT[f] || '' }); else if (GOAL[g[i]?.k]) desk.say('goal', { n: GOAL[g[i].k] }); } }); if (G.length) was = G.map(q => q.ok || q.keep);
     const S = sim.stats || {}; if (busy && !list.length) { const n = S.inter - inter; if (n > 0) desk.say('save', { n }); if (n > 0 && S.leaked === leak) desk.say('clean'); busy = false; } if (list.length && !busy) { busy = true; inter = S.inter; leak = S.leaked; }
     if (!list.length && S.inter >= tally + 25) { tally = S.inter; desk.say('tally', { n: S.inter, night: night() }); } if (sim.lowPower) desk.say('power');
@@ -250,7 +278,7 @@ export function createNews(root, game) {
   return {
     event(n, ...a) { if (game.cfg?.news === false) return; on[n]?.(...a); },
     update(dt) {
-      if ((acc += dt) < .1 && dt > 0) return; const d = dt > 0 ? acc : 0; acc = 0; if (d > 0) { list = fake || sim.alerts || trackThreats(sim, P, old); panel.update(list, d); if ((slow += d) >= 1) { slow = 0; watch(); } }
+      if ((acc += dt) < .1 && dt > 0) return; const d = dt > 0 ? acc : 0; acc = 0; if (d > 0) { list = fake || sim.alerts || trackThreats(sim, P, old); panel.update(list, d, sim.pre); if ((slow += d) >= 1) { slow = 0; watch(); } }
       const show = game.cfg?.news !== false; desk.show(show); if (show) desk.update(d, list.length > 0);
     },
     /** screen rectangle of the open alert panel [x0, y0, x1, y1], without touching layout */

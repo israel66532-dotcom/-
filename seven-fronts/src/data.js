@@ -207,6 +207,8 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   fields: G.airfields,
   start: [['power', 345, 451], ['irondome', 322, 392], ['irondome', 405, 239], ['irondome', 273, 471], ['irondome', 379, 415], ['rifle', 398, 244], ['spike', 402, 246], ['rifle', 280, 474], ['rifle', 368, 424], ['rifle', 344, 426], ['patrol', 322, 140], ['patrol', 130, 372]],
   mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, ban: [],
+  // every front fights with what it has: tanks only come from Syria
+  mixBy: { gaza: { militant: 6, kornet: 3, technical: 3 }, leb: { militant: 4, kornet: 5, technical: 2, grad: 2 }, syr: { t72: 3, bmp: 3, militant: 3, technical: 2, kornet: 2 } },
   outposts: [{ t: 150, x: hub('בסיס הצפון', 1), z: hub('בסיס הצפון', 2), b: ['power', 'irondome', 'barracks', 'tower', 'tower', 'tower'], u: ['d9', 'merkava', 'merkava', 'merkava', 'merkava', 'merkava', 'rifle', 'rifle', 'spike', 'spike', 'spike', 'spike'], n: 'בסיס הצפון הצטרף ללחימה' }, { t: 330, x: hub('בסיס הדרום', 1), z: hub('בסיס הדרום', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'spike', 'rifle'], n: 'בסיס הדרום הצטרף ללחימה' }],
   barrage: [[250, 'drone', 4, 'irq'], [260, 'ballistic', 1, 'yem'], [885, 'drone', 6, 'irq'], [890, 'drone', 6, 'irn'], [895, 'ballistic', 3, 'yem'], [900, 'ballistic', 4, 'irn'], [1525, 'drone', 6, 'irq'], [1530, 'drone', 8, 'irn'], [1540, 'ballistic', 6, 'irn']], repeat: 640,
   brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',

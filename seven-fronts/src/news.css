@@ -25,6 +25,9 @@
 .al.small{width:244px}.al.low header{height:66px;gap:8px;padding-inline:14px}.al.low .al-i{font-size:26px}.al.low h2{font-size:35px}.al.low header p{font-size:13px}.al.low output b{font-size:30px;min-width:36px}.al.low.over h2{font-size:29px}
 .al-c .al-r{height:33px;border:0;font-size:15px}.al-c .al-r em,.al-c .al-r small{display:none}.al-c .al-r i{font-size:15px}.al.small .al-r{font-size:16px}.al.small .al-r em{display:none}
 @keyframes al-i{from{opacity:1}to{opacity:.35}}@keyframes al-n{from{background:#fff;color:#8e0b13}}
+/* the warning before the sirens: amber, black print, a band of its own */
+.al.early header{border-image:none;background:repeating-linear-gradient(-55deg,#17150c 0 12px,#e9b417 12px 24px) bottom/100% 7px no-repeat,linear-gradient(#ffd24a,#e0a50c);color:#17150c;text-shadow:none;margin:0 7px;padding:0 12px}.al.early h2{font-size:34px}.al.early .al-i{animation-duration:2.4s}
+.al.early .al-b{background:rgb(24 20 8/var(--al-a));padding:7px 12px 9px}.al-b p{margin:0;color:#fff;font-size:16px;line-height:1.35}.al-b p b{color:#ffd24a;font-weight:700}.al.low.early h2{font-size:28px}
 /* ---- news: a thin band between the map and the build buttons ---- */
 .nw{position:absolute;left:calc(var(--mw) + 8px);right:calc(var(--sw) + 8px);bottom:5px;height:28px;pointer-events:none!important;z-index:2}.nw[hidden]{display:none}
 .flip .nw{left:calc(var(--sw) + 8px);right:calc(var(--mw) + 8px)}

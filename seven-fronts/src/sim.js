@@ -57,7 +57,7 @@ export class Sim {
       if (l) b.next = this.nextFire(b, l);
       if (b.def.e) b.hp = b.mhp = Math.round(b.def.hp * (m.grand ? m.bhp || 4 : 1.85 + this.lvl * .1) * (this.diff === 'easy' ? .85 : 1));
       const guard = { ehq: ['militant', 'kornet', 'militant', 'technical'], ebunker: ['kornet', 'militant', 'technical', 'militant'], erocket: ['militant'], eballistic: ['militant', 'technical'], eworkshop: ['militant'], esam: ['militant'], edrone: ['militant'] }[f.k] || [];
-      if (f.f === 'cells') guard.push('militant', 'militant'); else for (let i = 0; i < (m.guard || Math.min(8, 3 + this.lvl)); i++) if (!f.k.startsWith('etower')) { const L = Object.keys(m.mix).filter(k => k !== 'boat' && k !== 'grad'); guard.push(L[(i * 3 + b.id) % L.length]); }
+      if (f.f === 'cells') guard.push('militant', 'militant'); else for (let i = 0; i < (m.guard || Math.min(8, 3 + this.lvl)); i++) if (!f.k.startsWith('etower')) { const L = Object.keys(m.mixBy?.[f.f] || m.mix).filter(k => k !== 'boat' && k !== 'grad'); guard.push(L[(i * 3 + b.id) % L.length]); }
       guard.forEach((k, i) => { const a = i * 1.7 + 1, r = b.def.r + 4, u = this.addU(k, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 1); u.home = [u.x, u.z]; });
     }
     this.side = null;
@@ -224,7 +224,7 @@ export class Sim {
     if (t.dead || t.def?.pile) return;
     if (t.isP) { t.hp -= amt * VS[vs].air; if (t.hp <= 0) this.popThreat(t, false); return; }
     let a = amt * VS[vs][t.ar === 'air' && t.kind === 'jet' && t.st === 'park' ? 'light' : t.ar];
-    if (t.team === 0 && this.up.armor) a *= .8; if (t.def.hard && vs !== 'bomb') a *= t.def.hard; if (t.vet) a *= 1 - t.vet * .06;
+    if (t.team === 0 && this.up.armor) a *= .8; if (t.team === 0 && this.econ && (t.def.civ || t.def.econ)) a *= this.econ.soft(t); if (t.def.hard && vs !== 'bomb') a *= t.def.hard; if (t.vet) a *= 1 - t.vet * .06;
     if (a <= 0) return; if (t.def.econ || t.def.trade) { this.econ.hit(t, a, src); return; } t.hp -= a; const first = this.t - t.hitT > 12; t.hitT = this.t; this.heat = Math.min(1, this.heat + (t.team === 1 ? .012 : .02));
     if (t.team === 0 && first) this.on('hit', t);
     if (t.team === 0 && src && src.team === 1 && !src.dead) this.answer(t, src);
@@ -361,21 +361,21 @@ export class Sim {
   missed(p) { p.locks = 9; if (!(this.missT > this.t)) { this.missT = this.t + 60; this.on('msg', 'המיירט החטיא, הטיל ממשיך', 'bad', { x: p.tx ?? p.x, z: p.tz ?? p.z }); } }
   // air-defence battery (also ships): pick the most urgent dangerous threat
   defend(e, ad, dt) {
-    const slow = e.team === 0 && this.lowPower && e.isB ? .4 : 1; if (e.ammo < ad.cap) { e.rl += dt * slow * (this.up.adai ? 1.6 : 1) * (e.team === 0 && this.fastAd > this.t ? 2 : 1); if (e.rl >= ad.reload) { e.rl = 0; e.ammo++; } }
+    const slow = e.team === 0 && this.lowPower && e.isB ? .4 : 1; if (e.ammo < ad.cap) { e.rl += dt * slow * (this.up.adai ? 1.6 : 1) * (e.team === 0 && this.fastAd > this.t ? 2 : 1); if (e.rl >= ad.reload) if (e.team || !e.isB || !this.econ || this.econ.load(e)) { e.rl = 0; e.ammo++; } else e.rl = ad.reload; }
     if ((e.gap -= dt * slow) > 0 || e.ammo < 1) return; let best = null, bt = 1e9;
     for (const p of this.proj) {
       if (!p.cls || p.dead || p.team === e.team || !ad.cls.includes(p.cls) || p.locks >= (p.cls === 'ballistic' ? 2 : 1) || !p.danger) continue; if (ad.minAlt && p.y < ad.minAlt && p.t < p.T * .5) continue;
       const d = hyp(p.x - e.x, p.z - e.z); if (d > ad.range * (e.isB ? this.m.reach || 1 : 1)) continue; const left = p.type === 'arc' ? p.T - p.t : hyp(p.tx - p.x, p.tz - p.z) / p.sp; if (left < .7) continue; if (p.type === 'arc' && p.t < Math.min(1, p.T * .25)) continue; if (left < bt) { bt = left; best = p; }
     }
-    if (!best) return; e.ammo--; e.gap = ad.gap; best.locks++; const a = Math.atan2(best.x - e.x, best.z - e.z); e.th = a; e.fireT = this.t;
+    if (!best) return; e.ammo--; if (!e.team) this.econ?.fired(e); e.gap = ad.gap; best.locks++; const a = Math.atan2(best.x - e.x, best.z - e.z); e.th = a; e.fireT = this.t;
     const v = ad.minAlt ? 1 : .8, h = Math.sqrt(1 - v * v); this.proj.push({ type: 'int', team: e.team, pal: e.pal, tgt: best, x: e.x + Math.sin(a), y: e.y + 3.5, z: e.z + Math.cos(a), vx: Math.sin(a) * h * ad.speed * .7, vy: v * ad.speed * .7, vz: Math.cos(a) * h * ad.speed * .7, sp: ad.speed, pk: best.cls === 'ballistic' ? .8 : .93, model: 'interceptor', t: 0, tr: this.fx.trail('interceptor', e.team) });
     this.fx.muzzle(e.x, e.y + 3.5, e.z, a, 2.4); this.fx.smokePuff(e.x, e.y + 2, e.z, 3, .25, 2.4, 1.4); this.snd('interceptor', e.x, e.z); this.heat = Math.min(1, this.heat + .04);
   }
   laser(e, L, dt) {
-    if (this.lowPower) { e.lt = null; return; } let p = e.lt;
-    if (!p || p.dead || hyp(p.x - e.x, p.z - e.z) > L.range * (this.m.reach || 1) + 4) { p = e.lt = null; e.dw = 0; if ((e.gap = (e.gap || 0) - dt) > 0) return; let bd = L.range * (this.m.reach || 1); for (const q of this.proj) if (q.cls && !q.dead && q.team === 1 && L.cls.includes(q.cls) && q.danger && !q.lz && !q.slip) { const d = hyp(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; p = q; } } if (!p) return; e.lt = p; p.lz = 1; this.snd('laser', e.x, e.z); }
+    if (this.lowPower) { e.lt = null; return; } const wet = this.m.weather ? .65 : 1, R = L.range * wet * (this.m.reach || 1); let p = e.lt;   // rain, cloud and dust weaken the beam
+    if (!p || p.dead || hyp(p.x - e.x, p.z - e.z) > R + 4) { p = e.lt = null; e.dw = 0; if ((e.gap = (e.gap || 0) - dt) > 0) return; let bd = R; for (const q of this.proj) if (q.cls && !q.dead && q.team === 1 && L.cls.includes(q.cls) && q.danger && !q.lz && !q.slip) { const d = hyp(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; p = q; } } if (!p) return; e.lt = p; p.lz = 1; this.snd('laser', e.x, e.z); }
     const a = Math.atan2(p.x - e.x, p.z - e.z); e.th = a; e.dw += dt; this.fx.laser(e.x + Math.sin(a) * .9, e.y + 3.6, e.z + Math.cos(a) * .9, p.x, p.y, p.z);
-    if (e.dw > L.dwell * (p.cls === 'cruise' ? 1.8 : 1)) { this.popThreat(p); e.lt = null; e.gap = .35; }
+    if (e.dw * wet > L.dwell * (p.cls === 'cruise' ? 1.8 : 1)) { this.popThreat(p); e.lt = null; e.gap = .35; }
   }
 
   // ---------- movement ----------
@@ -483,6 +483,16 @@ export class Sim {
     this.on('power', k, x, z); return null;
   }
 
+  /** A transport lands along heading h at x, z, stands while it is unloaded, and leaves again. */
+  landing(model, x, z, h, i, done) { this.flys.push({ model, pal: 'us', land: { x, z, i, done }, s: -230, wait: 8, x: x - Math.sin(h) * 230, z: z - Math.cos(h) * 230, y: 30 + this.H(x, z), h, L: 1, drops: [] }); }
+  lander(f, dt) {
+    const l = f.land, k = Math.abs(f.s);
+    if (f.s < 0) { f.s = Math.min(0, f.s + Math.max(1.5, Math.min(30, Math.sqrt(26 * k))) * dt); if (f.s >= -20 && !f.down) { f.down = 1; for (const q of [-1.5, 1.5]) this.fx.dust(f.x + q, f.y, f.z, 2.4); this.snd('jet', f.x, f.z, .5); } }
+    else if (f.wait > 0) { f.wait -= dt; if (f.wait < 4.5 && !f.out) { f.out = 1; for (let n = 0; n < 4; n++) (this.pallets ||= []).push({ x: l.x - 7 - n * 2.2, z: l.z + 2.5 + l.i * 2.3, until: this.t + 90 }); l.done(); } }
+    else { f.v = Math.min(34, (f.v || 0) + 9 * dt); f.s += f.v * dt; if (f.s > 230) f.dead = true; }
+    f.x = l.x + Math.sin(f.h) * f.s; f.z = l.z + Math.cos(f.h) * f.s; const g = this.H(clamp(f.x, 1, this.size - 1), clamp(f.z, 1, this.size - 1)); f.y = f.s < 0 ? Math.max(g, this.H(l.x, l.z) + Math.max(0, (k - 20) * .13)) : g + Math.max(0, f.s - 26) * .18;
+  }
+
   // ---------- enemy ----------
   // buildings of a base that joins: the first four round the middle, more of them in rings further out; never in a zone, on a
   // road of the army, on an airfield or where they would shut somebody in
@@ -505,13 +515,16 @@ export class Sim {
   enemy(dt) {
     let m = this.m; const A = this.ai; A.pts = Math.max(A.pts, Math.min(A.pts + m.inc * this.D.inc * (1 + this.t / 1100) * dt, 5000));   // no endless savings: a broken front must not refill at once
     for (const b of this.ents) { const l = b.def.launch; if (!l || b.dead || b.team !== 1 || b.off > this.t) continue; if ((b.next -= dt) <= 0) { b.next = this.nextFire(b, l); b.fireT = this.t; this.barrage(l.cls, Math.round(l.n * (m.salvo || 1.5)) + (l.n > 1 ? this.D.salvo || 0 : 0), b.x, b.z, b.y + 3, b.pal); } }
+    // a salvo from far away is seen long before it arrives: first a warning, the sirens later
+    if (this.econ && A.bar < m.barrage?.length && m.barrage[A.bar][3] && !(A.preT > this.t) && this.t >= m.barrage[A.bar][0] - 22) { A.preT = this.t + 90; this.pre = { from: m.barrage[A.bar][3], until: m.barrage[A.bar][0] + 24 }; this.on('prealert', this.pre.from); }
     if (m.barrage) while (A.bar < m.barrage.length && this.t >= m.barrage[A.bar][0]) { const [, c, n, f] = m.barrage[A.bar++], o = f && m.geo.offmap[f]; if (f) { this.on('from', f, c); this.ai.from = f; this.econ?.from(f); } this.barrage(c, Math.max(1, Math.round(n * (this.D.bar || 1))), o?.[0], o?.[1]); if (m.repeat && A.bar === m.barrage.length) { A.bar -= 3; const q = this.t + m.repeat - m.barrage[A.bar][0]; m = this.m = { ...m, barrage: m.barrage.map((e, i) => i < A.bar ? e : [e[0] + q, e[1], e[2] + 1, e[3]]) }; } }
     while (m.outposts && (A.post || 0) < m.outposts.length && this.t >= m.outposts[A.post || 0].t) { this.outpost(m.outposts[A.post || 0]); A.post = (A.post || 0) + 1; }
     if ((A.tick = (A.tick || 0) - dt) > 0) return; A.tick = m.tick || 2.2; if (m.cap) this.fronts(A.tick);
-    const us = this.ents.filter(e => e.team === 1 && !e.dead && !e.isB), mix = Object.keys(m.mix);
+    const us = this.ents.filter(e => e.team === 1 && !e.dead && !e.isB), src = m.mixBy && this.ents.filter(e => e.isB && !e.dead && e.team === 1 && e.off <= this.t && m.mixBy[e.front] && /^(ecamp|eworkshop|tunnel)$/.test(e.k));
+    if (src && !A.want) A.wf = src.length ? this.pick(src).front : null; const mixed = m.mixBy?.[A.wf] || m.mix, mix = Object.keys(mixed);
     if (us.reduce((n, u) => n + !u.home, 0) < (m.cap || this.D.field || 14) * (A.big ? 2 : 1)) {   // guards at their posts do not count
-      let s = 0; for (const k of mix) s += m.mix[k]; let r = this.rnd() * s, k = mix[0]; for (const q of mix) if ((r -= m.mix[q]) <= 0) { k = q; break; } k = A.want || k; const d = UNITS[k];
-      if (A.pts >= d.cost) { let p = null; if (d.sea) p = m.boats; else if (m.edge) p = this.pick(m.edge); else { let o; const S = this.ents.filter(e => !e.dead && e.team === 1 && e.off <= this.t && (e.k === d.from || e.k === 'tunnel' && d.kind === 'inf' && this.rnd() < .5)); if (S.length) { p = this.exitOf(o = this.pick(S)); A.pal = o.front; } } A.want = null; if (p) { A.pts -= d.cost; this.side = A.pal || null; const u = this.addU(k, p[0] + (this.rnd() - .5) * 5, p[1] + (this.rnd() - .5) * 5, 1); this.side = null; u.res = 1; if (m.edge) u.arr = 1; } } else A.want = k; }
+      let s = 0; for (const k of mix) s += mixed[k]; let r = this.rnd() * s, k = mix[0]; for (const q of mix) if ((r -= mixed[q]) <= 0) { k = q; break; } k = A.want || k; const d = UNITS[k];
+      if (A.pts >= d.cost) { let p = null; if (d.sea) p = m.boats; else if (m.edge) p = this.pick(m.edge); else { let o; const S = this.ents.filter(e => !e.dead && e.team === 1 && e.off <= this.t && (!src || e.front === A.wf) && (e.k === d.from || e.k === 'tunnel' && d.kind === 'inf' && this.rnd() < .5)); if (S.length) { p = this.exitOf(o = this.pick(S)); A.pal = o.front; } } A.want = null; if (p) { A.pts -= d.cost; this.side = A.pal || null; const u = this.addU(k, p[0] + (this.rnd() - .5) * 5, p[1] + (this.rnd() - .5) * 5, 1); this.side = null; u.res = 1; if (m.edge) u.arr = 1; } } else A.want = k; }
     // after ten minutes every third wave is a large attack from two sides: announced a minute before, and followed by a longer calm
     if (!A.big && this.t > 600 && !m.survive && m.wave[2] && (A.wave + 1) % 3 === 0 && A.next - this.t < 60) { A.big = 1; A.next = this.t + 60; A.pts += m.inc * this.D.inc * 150; this.on('assault', 60); }
     if (this.t >= A.next) { const big = A.big; A.big = 0; A.wave++; A.next = this.t + m.wave[1] * this.D.wave * (.9 + this.rnd() * .3) * (big ? 1.5 : 1); const size = Math.round((m.wave[2] + A.wave * 1.1) * (this.diff === 'easy' ? .75 : 1) * (big ? 2 : 1)), ready = us.filter(u => u.res), fr = m.grand && ready.length ? this.pick(ready).front : null, pool = ready.filter(u => big || !fr || u.front === fr).sort((a, b) => big ? a.z - b.z : 0).slice(0, size); if (pool.length > 1) { const T = this.waveTarget(pool[0]); if (T) { for (const u of pool) u.res = 0; const land = pool.filter(u => u.lay === 'land'), sea = pool.filter(u => u.lay === 'sea'), half = big ? land.splice(land.length >> 1) : [], T2 = half.length && this.waveTarget(half[half.length - 1]);
@@ -594,8 +607,8 @@ export class Sim {
     for (const e of this.ents) if (!e.dead && !e.isB && e.def.ad) this.defend(e, e.def.ad, dt);
     for (let i = 0; i < this.proj.length; i++) if (!this.proj[i].dead) this.stepProj(this.proj[i], dt);
     let j = 0; for (const p of this.proj) if (!p.dead) this.proj[j++] = p; this.proj.length = j; j = 0; for (const e of this.ents) if (!e.dead) this.ents[j++] = e; this.ents.length = j;
-    for (const f of this.flys) { f.t += dt; f.x += Math.sin(f.h) * f.sp * dt; f.z += Math.cos(f.h) * f.sp * dt; f.tr?.add(f.x, f.y, f.z); while (f.drops.length && f.t * f.sp >= f.drops[0][0]) f.drops.shift()[1](f); if (f.t > f.T) { f.dead = true; f.tr?.end(); } } this.flys = this.flys.filter(f => !f.dead);
-    if (!this.ended) { this.enemy(dt); this.econ?.step(dt); } this.alert.step(dt); this.siren = this.proj.some(p => p.cls && p.danger && p.team === 1 && p.cls !== 'drone') && this.danger > this.t - 6;
+    for (const f of this.flys) { if (f.land) { this.lander(f, dt); continue; } f.t += dt; f.x += Math.sin(f.h) * f.sp * dt; f.z += Math.cos(f.h) * f.sp * dt; f.tr?.add(f.x, f.y, f.z); while (f.drops.length && f.t * f.sp >= f.drops[0][0]) f.drops.shift()[1](f); if (f.t > f.T) { f.dead = true; f.tr?.end(); } } this.flys = this.flys.filter(f => !f.dead); if (this.pallets?.length && this.pallets[0].until < this.t) this.pallets.shift();
+    if (!this.ended) { this.enemy(dt); this.econ?.step(dt); } this.alert.step(dt); this.siren = this.proj.some(p => p.cls && p.danger && p.team === 1 && (p.cls !== 'drone' || p.t < 10)) && this.danger > this.t - 6;
     if ((this.fogT -= dt) <= 0) { this.fogT = .25; this.fog(); this.on('fog'); } if ((this.goalT -= dt) <= 0) { this.goalT = .5; this.goals(); }
   }
 }

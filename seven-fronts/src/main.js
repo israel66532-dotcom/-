@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Governor } from './governor.js';
 import credits from '../public/CREDITS.txt';
 import { MISSIONS, UNITS, BLDS, POWERS, UPGRADES, DIFF, RANK_NAMES, FROM } from './data.js';
-import { Sim } from './sim.js'; import { View, renderIcons } from './view.js'; import { createWorld } from './world.js'; import { loadAssets } from './assets.js'; import { createFx } from './fx.js'; import { createGlobe } from './globe.js'; import * as audio from './audio.js'; import { Hud, $, el, kindOf, kindName, sideOf } from './ui.js'; import { createNews, ico } from './news.js'; import { photoSet } from './ui-set.js'; import { drawMarks, repairs, noPower, hitBox } from './ui-marks.js'; import { Speakers } from './speakers.js'; import { createCues } from './cues.js'; import { film, attract } from './film.js';
+import { Sim } from './sim.js'; import { View, renderIcons } from './view.js'; import { createWorld } from './world.js'; import { loadAssets } from './assets.js'; import { createFx } from './fx.js'; import { createGlobe } from './globe.js'; import * as audio from './audio.js'; import { Hud, $, el, kindOf, kindName, sideOf } from './ui.js'; import { createNews, ico, SHELTER } from './news.js'; import { photoSet } from './ui-set.js'; import { drawMarks, repairs, noPower, hitBox } from './ui-marks.js'; import { Speakers } from './speakers.js'; import { createCues } from './cues.js'; import { film, attract } from './film.js';
 let createLife = null; try { ({ createLife } = require('./life.js')); } catch {}   // optional part
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('sf-' + k) || '{}') }; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sf-' + k, JSON.stringify(v)); } catch {} } };
@@ -107,7 +107,7 @@ class Game {
     this.cues?.event(n, a, b, c); this.news?.event(n, a, b, c, d);
     const h = this.hud; if (n === 'die') { this.view?.die(a); this.sel = this.sel.filter(e => e !== a); return; } if (n === 'gone' || n === 'sold') { this.sel = this.sel.filter(e => e !== a); return; } if (n === 'fog') { this.world.setFog(this.sim.vis); return; } if (!h) return;
     if (n === 'msg') { h.msg(a, b); if (c) this.ping(c.x, c.z); if (b === 'bad') audio.sfx('alert'); } if (n === 'hit' && !a.def.civ) { this.ping(a.x, a.z); if (!(this.hitAt > this.sim.t)) { this.hitAt = this.sim.t + 14; h.msg(a.isB ? 'הבסיס מותקף' : 'הכוחות מותקפים', 'bad'); audio.sfx('alert'); say(a.isB ? 'הבסיס מותקף' : 'הכוחות מותקפים'); } }
-    if (n === 'built') { h.msg(a.def.n + ': הבנייה הושלמה', 'good'); say('הבנייה הושלמה'); } if (n === 'ready') h.msg('הושלם הייצור: ' + a.def.n, 'good'); if (n === 'outpost') { h.msg(a.n, 'good'); say(a.n); this.alert = [a.x, a.z]; } if (n === 'from') h.msg(FROM[a], 'bad'); if (n === 'wave') { const t = (d.big ? 'מתקפה גדולה' : 'גל תקיפה') + ' ' + this.from(c, d); h.msg(t, 'bad'); say(d.big ? 'מתקפה גדולה מתקרבת' : 'גל תקיפה מתקרב'); this.ping(d.x, d.z); this.ping(d.to.x, d.to.z); }
+    if (n === 'built') { h.msg(a.def.n + ': הבנייה הושלמה', 'good'); say('הבנייה הושלמה'); } if (n === 'ready') h.msg('הושלם הייצור: ' + a.def.n, 'good'); if (n === 'outpost') { h.msg(a.n, 'good'); say(a.n); this.alert = [a.x, a.z]; } if (n === 'from') h.msg(FROM[a], 'bad'); if (n === 'prealert') { h.msg('הנחיה מקדימה: התרעות צפויות בדקות הקרובות', 'bad'); audio.sfx('alert'); say('בדקות הקרובות צפויות התרעות. שהו בקרבת מרחב מוגן'); } if (n === 'site' && b === 'open' && a.was) h.msg(a.n + ': חזרה לפעילות', 'good'); if (n === 'wave') { const t = (d.big ? 'מתקפה גדולה' : 'גל תקיפה') + ' ' + this.from(c, d); h.msg(t, 'bad'); say(d.big ? 'מתקפה גדולה מתקרבת' : 'גל תקיפה מתקרב'); this.ping(d.x, d.z); this.ping(d.to.x, d.to.z); }
     if (n === 'raid') { h.msg('סירות תקיפה ' + this.from(a.f, a), 'bad'); this.ping(a.x, a.z); audio.sfx('alert'); } if (n === 'assault') { h.msg('מתקפה גדולה בעוד דקה. היערכו להגנה', 'bad'); say('מתקפה גדולה בעוד דקה'); audio.sfx('alert'); }
     if (n === 'act') { h.msg(a.title + '. ' + a.text, 'bad'); say(a.title); audio.sfx('alert'); for (const f of b) this.ping(f.x, f.z); }
     if (n === 'launch') { h.msg({ rocket: 'שיגור רקטות', drone: 'כטב"מים עוינים בדרך', ballistic: 'שיגור טיל בליסטי' }[a], 'bad'); say({ rocket: 'צבע אדום', drone: 'חדירת כלי טיס עוין', ballistic: 'טיל בליסטי בדרך' }[a]); }
@@ -241,13 +241,14 @@ class Game {
   }
   /** City names, over the centre of each city. They step aside for the red alert panel and never sit on each other. */
   cityNames(c) {
-    const L = this.sim.m.labels; if (!L) return; const px = Math.round(Z * (18 + 4 * Math.min(1, Math.max(0, (this.c.d - 60) / 80)))), A = this.news?.box?.() || null, put = []; c.font = `700 ${px}px Rubik`; c.textAlign = 'center'; c.lineJoin = 'round';
+    const L = this.sim.m.labels; if (!L) return; const px = Math.round(Z * (18 + 4 * Math.min(1, Math.max(0, (this.c.d - 60) / 80)))), A = this.news?.box?.() || null, hot = this.sim.alerts || [], put = []; c.font = `700 ${px}px Rubik`; c.textAlign = 'center'; c.lineJoin = 'round';
     const P = this.cam.position, far = 90 + this.c.d * 2.2;                             // from low down only the near city is named, not the ones beyond the horizon
     for (const [n, x, z] of L) {
       if (Math.hypot(x - P.x, z - P.z) > far) continue;
       const p = this.proj(x, this.world.heightAt(x, z) + 9, z); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; const w = ((this.nameW ||= {})[n + px] ||= c.measureText(n).width) / 2 + 6; let X = p[0]; const y = p[1];
       if (A && y > A[1] - px && y < A[3] + px && X + w > A[0]) { if (X > A[0]) continue; X = A[0] - w; } if (put.some(q => Math.abs(q[0] - X) < q[2] + w && Math.abs(q[1] - y) < px * 1.15)) continue; put.push([X, y, w]);
       c.lineWidth = 5; c.strokeStyle = '#0b0d09d0'; c.strokeText(n, X, y); c.fillStyle = '#fff'; c.fillText(n, X, y);
+      if (SHELTER[n] && hot.some(a => a.area === n)) { const f = c.font, s = SHELTER[n] + ' שניות למיגון'; c.font = `500 ${Math.round(px * .72)}px Rubik`; c.strokeText(s, X, y + px); c.fillStyle = '#ffb3a8'; c.fillText(s, X, y + px); c.font = f; }
     }
   }
   dispose() { this.un.forEach(f => f()); canvas.style.cursor = ''; this.news.dispose(); this.cues.dispose(); this.life.dispose(); this.view.dispose(); this.fx.dispose(); this.world.dispose(); octx.clearRect(0, 0, W, H); }
