@@ -25,6 +25,7 @@ const TIMES = {
     grade: { lift: [0.0, 0.0, 0.002], gain: [1.01, 1.0, 0.985], sat: 1.24, contrast: 1.3, vig: 0.13 },
     water: { deep: [0.007, 0.040, 0.085], shallow: [0.045, 0.21, 0.19], foam: [0.80, 0.82, 0.84] },
     envI: 0.85,
+    unit: { gain: 1.0, rim: [0, 0, 0] }, lights: 0,
   },
   dusk: {
     az: 264, el: 16,
@@ -38,19 +39,21 @@ const TIMES = {
     grade: { lift: [0.002, 0.0, 0.006], gain: [1.02, 0.998, 0.965], sat: 1.14, contrast: 1.22, vig: 0.16 },
     water: { deep: [0.012, 0.034, 0.07], shallow: [0.07, 0.16, 0.16], foam: [0.84, 0.74, 0.68] },
     envI: 0.9,
+    unit: { gain: 1.1, rim: [0.30, 0.40, 0.62] }, lights: 0.5,
   },
   night: {
-    az: 152, el: 50,
-    sun: [0.62, 0.76, 1.0], sunI: 1.3,    // the moon: dim, cool, soft shadows; lamps and windows carry the colour
+    az: 312, el: 44,                       // the moon stands behind the scene: lit tops, shadows thrown towards the eye
+    sun: [0.62, 0.76, 1.0], sunI: 1.5,    // the moon: dim, cool, soft shadows; lamps and windows carry the colour
     skyTop: [0.006, 0.011, 0.03], skyHorizon: [0.022, 0.036, 0.075], ground: [0.01, 0.014, 0.022],
     hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.6,
     haze: [0.024, 0.04, 0.08], hazeSun: [0.07, 0.10, 0.17],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
-    shadowI: 0.88, exposure: 1.0, bounce: 0.6,
+    shadowI: 0.88, exposure: 1.15, bounce: 0.6,
     grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.88, contrast: 1.18, vig: 0.22 },
     water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.035, 0.05], foam: [0.42, 0.5, 0.62] },
     envI: 0.8,
+    unit: { gain: 1.35, rim: [0.20, 0.27, 0.44] }, lights: 1,
   },
 };
 
@@ -60,7 +63,8 @@ const WEATHER = {
     sunMul: 0.2, sunTint: [0.95, 0.97, 1.0], hemiMul: 2.0, hemiTint: [1.4, 1.12, 0.86],
     haze: [0.47, 0.53, 0.60], hazeSun: [0.60, 0.64, 0.68], fogDensityMul: 2.0, fogHeightMul: 1.5,
     skyTop: [0.28, 0.32, 0.38], skyHorizon: [0.50, 0.55, 0.60],
-    cloud: 0.25, cloudCover: 0.8, shadowI: 0.7, wet: 1.0, exposureMul: 1.25,
+    cloud: 0.25, cloudCover: 0.8, shadowI: 0.7, wet: 1.0, exposureMul: 1.45,
+    unitGain: 1.22, unitRim: [0.26, 0.28, 0.31], lights: 0.3,
     grade: { lift: [0.0, 0.002, 0.006], gain: [0.97, 1.0, 1.03], sat: 0.92, contrast: 1.08, vig: 0.18 },
   },
   sand: {
@@ -158,9 +162,9 @@ const MISSION_TWEAK = {
   leb: { az: 262, el: 14.5 },
   syr: { az: 205, el: 44 },
   irq: { az: 236, el: 40 },
-  yem: { az: 268, el: 12.5, sun: [1.0, 0.50, 0.22], hazeSun: [1.0, 0.50, 0.2] },
-  home: { az: 150, el: 52 },
-  irn: { az: 208, el: 46, sunI: 1.12 },
+  yem: { az: 268, el: 15, sun: [1.0, 0.64, 0.38], hazeSun: [1.0, 0.56, 0.26] },
+  home: { az: 318, el: 46 },
+  irn: { az: 38, el: 42, sunI: 1.6 },
 };
 
 function mul3(a, b) { return [a[0] * b[0], a[1] * b[1], a[2] * b[2]]; }
@@ -182,6 +186,8 @@ export function envFor(mission) {
     e.skyTop = w.skyTop; e.skyHorizon = w.skyHorizon;
     e.cloud = w.cloud; e.cloudCover = w.cloudCover; e.shadowI = w.shadowI; e.wet = w.wet;
     e.grade = w.grade; e.exposure *= w.exposureMul || 1;
+    e.unit = { gain: e.unit.gain * (w.unitGain || 1), rim: e.unit.rim.map((v, i) => Math.max(v, (w.unitRim || [0, 0, 0])[i])) };
+    e.lights = Math.max(e.lights, w.lights || 0);
   }
   const tw = MISSION_TWEAK[mission.id];
   if (tw) for (const k in tw) e[k] = tw[k];

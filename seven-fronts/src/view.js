@@ -67,7 +67,7 @@ export class View {
   spawn(rm) {
     const g = new THREE.Group(), parts = [], n = {};
     rm.nodes.forEach((nd, i) => { const o = new THREE.Object3D(), par = nd.parent >= 0 ? parts[nd.parent] : null, pp = par ? rm.nodes[nd.parent].pos : [0, 0, 0]; o.position.set(nd.pos[0] - pp[0], nd.pos[1] - pp[1], nd.pos[2] - pp[2]); o.userData.p = [o.position.x, o.position.y, o.position.z]; (par || g).add(o); parts.push(o); n[nd.name] = o; });
-    return { g, parts, n, rm, lod: 1 };
+    return { g, parts, n, rm, lod: 1, props: parts.filter((o, i) => rm.nodes[i].name.startsWith('prop')) };   // propellers spin about their own Z
   }
   batch(geo, mat) { let b = this.gb.get(geo); if (!b) this.gb.set(geo, b = this.bat.make(geo, mat)); return b; }
   // level of detail from the size on screen (with a little hysteresis so that nothing flickers at the border)
@@ -123,7 +123,7 @@ export class View {
           // a model with its own barrel lets the gun recoil into the turret; otherwise the whole turret nudges back
           if (n.barrel) { n.barrel.position.z = n.barrel.userData.p[2] - o.kick * .9; n.turret.position.set(p[0] - Math.sin(a) * o.kick * .12, p[1], p[2] - Math.cos(a) * o.kick * .12); } else n.turret.position.set(p[0] - Math.sin(a) * o.kick, p[1], p[2] - Math.cos(a) * o.kick);
         }
-        if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; if (n.radar && on) n.radar.rotation.y += dt * 1.1;
+        if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; if (n.radar && on) n.radar.rotation.y += dt * 1.1; const pr = o.body && o.body.props; if (pr && pr.length) for (const q of pr) q.rotation.z = t * 38 % 6.283;
       }
       if (o.inst) this.draw(o, o.rm.tint);
       // damage smoke, dust, wakes
@@ -147,7 +147,7 @@ export class View {
       let m = p.mesh; if (!m) { m = l.find(q => !q.own); if (!m) { m = this.spawn(this.rmodel(p.model, pal)); l.push(m); } m.own = p; p.mesh = m; }
       m.used = true; const g = m.g; g.position.set(p.x, p.y, p.z);
       if (p.L) g.rotation.set(0, p.h, 0); else { V.set(p.vx || 0, p.vy || 0, p.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); } } }
-      const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30;
+      const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;
   }

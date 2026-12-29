@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DSTRIDE, DECOR_TYPES } from './world-terrain.js';
 import { PSTRIDE } from './world-features.js';
 import { PROPS, PROP_META } from './world-props.js';
-import { patchMaterial } from './world-glsl.js';
+import { patchMaterial, lampField, createLampSprites } from './world-glsl.js';
 import { getAssets } from './assets-state.js';
 
 // ---- plant impostors -----------------------------------------------------------------------------------------------------------
@@ -358,5 +358,18 @@ export function createDecor(T, tier, mats, look, LIB) {
     }
     return removed;
   }
-  return { group, meshes, total, tris, propCount, propTris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } } };
+  // the lamps of lit buildings (world-glsl.js setBaseLights): one instanced draw call of small glowing discs
+  let lamps = null;
+  {
+    const F = lampField(), LU = mats.decor && mats.decor.userData ? mats.decor.userData.wU : null;
+    if (F && LU) {
+      const H = T.H, hAt = (x, z) => {
+        const fx = Math.min(895.999, Math.max(0, (x + 104) * 2)), fz = Math.min(895.999, Math.max(0, (z + 104) * 2)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, o = j * 897 + i;
+        return Math.max(T.waterY || 0, (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + 897] * (1 - u) + H[o + 898] * u) * v);
+      };
+      lamps = createLampSprites(LU); F.heightAt = hAt; F.sprites = lamps; group.add(lamps.mesh);
+      if (F.base.length) lamps.set(F.points, F.level);
+    }
+  }
+  return { group, meshes, total, tris, propCount, propTris, clear, dispose() { for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
 }

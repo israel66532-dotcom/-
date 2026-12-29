@@ -121,7 +121,9 @@ export function makeGeo(mission, seed) {
     [150, 22, 40, 16, 0.1, 0.8], [120, -34, 60, 30, 0.2, 0.8], [236, 26, 18, 30, 0, 0.34],                     // neighbours: scenery and the fronts
     [202, 108, 17, 30, 0, 0.9], [196, 168, 16, 34, -0.2, 0.88], [168, 226, 24, 20, -0.6, 0.85], [34, 218, 30, 22, 0.5, 0.5],
   ];
-  const amp = (x, z) => {
+  const amp = (x0, z0) => {
+    // (the masses are ellipses; a slow warp of the plane gives them spurs and bays, so that no massif ends on a ruled outline)
+    const x = x0 + 8 * gnoise(x0 / 39, z0 / 39, seed + 611) + 3 * gnoise(x0 / 15, z0 / 15, seed + 613), z = z0 + 8 * gnoise(x0 / 39, z0 / 39, seed + 612) + 3 * gnoise(x0 / 15, z0 / 15, seed + 614);
     let a = 0;
     for (const b of blobs) { const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx) + Math.abs(dz) > 4 * Math.max(b[2], b[3])) continue; const c = Math.cos(b[4]), s = Math.sin(b[4]), u = (dx * c + dz * s) / b[2], v = (-dx * s + dz * c) / b[3]; a += b[5] * Math.exp(-(u * u + v * v)); }
     return a * (0.8 + 0.4 * (0.5 + 0.5 * fbm(x / 34, z / 34, 2, seed + 601))) + 0.1 * fbm(x / 21, z / 21, 2, seed + 602);

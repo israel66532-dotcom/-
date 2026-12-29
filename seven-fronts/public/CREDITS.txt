@@ -10,6 +10,29 @@ Plant scans (rendered to sprite sheets, some combined with generated trunks): is
 Rock scans (rendered to sprite sheets): namaqualand_boulder_02, namaqualand_boulder_04, rock_07.
 
 [Vehicles, aircraft, soldiers]
+Vehicle, aircraft, drone and soldier models are built from the models listed here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ,
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modified for the game: polygon count reduced, parts removed,
+separated or re-posed, resized, repainted or re-graded, national and unit markings, numbers and lettering removed, textures re-baked into one
+sheet per model; soldier poses were baked from the rig. The names in brackets are the game units that use the model.
+"Abrams M1" by Fri13Day, https://sketchfab.com/3d-models/abrams-m1-34fcc7e772724a1c810652171f1c506d, CC BY 4.0, modified (markings removed, repainted) [abrams]
+"AH-64 Apache" by Thomas Koenders, https://sketchfab.com/3d-models/ah-64-apache-715f96dc3e484a4da943302142abe5d2, CC BY 4.0, modified [apache]
+"Armoured army bulldozer – Ukraine" by renat3846, https://sketchfab.com/3d-models/armoured-army-bulldozer-ukraine-0e96132174d14adcbc3ae28dad793184, CC BY 4.0, modified [d9]
+"BM-21 Grad" by Basic Hsu, https://sketchfab.com/3d-models/21-bm-21-grad-c90559a30e6a414d993a0d3bdf6c5ff8, CC BY 4.0, modified (painted by the pipeline) [grad]
+"BMP-1 (outdated)" by buh, https://sketchfab.com/3d-models/bmp-1-outdated-9b00c6b1da094bb3802af5ca6a3081bf, CC BY 4.0, modified (repainted) [bmp]
+"F-15 Model" by AConnorB, https://sketchfab.com/3d-models/f-15-model-f945dc1fc12e4fd9a3c88a9676ff60a0, CC BY 4.0, modified [f15]
+"Harpy Drone" by Late Nite Game Studios, https://sketchfab.com/3d-models/harpy-drone-84d8d2dc8ca14d64ac05b19e3c88b385, CC BY 4.0, modified (painted by the pipeline) [harop]
+"Iranian Shahed-136 military drone" by Chenzoss, https://sketchfab.com/3d-models/iranian-shahed-136-military-drone-af8ac3d45ade494fb280c99922513ae2, CC BY 4.0, modified (flag decals removed, repainted) [shahed]
+"Lockheed AC-130 "Hercules"" by helijah, https://sketchfab.com/3d-models/lockheed-ac-130-hercules-361991c9874d4680931b3e0d23500e43, CC BY 4.0, modified (geometry only, repainted; guns, interior and landing gear removed) [c130]
+"Lockheed Martin F35 Lightning II" by andertan, https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6, CC BY 4.0, modified (geometry only, repainted) [f35]
+"M109A6 Paladin" by Txy2u, https://sketchfab.com/3d-models/m109a6-paladin-9c64279e743f4c14acf19000edba3ae2, CC BY 4.0, modified (painted by the pipeline) [roem]
+"M142 HIMARS with MGM-140 ATACMS" by xFORTUNAx, https://sketchfab.com/3d-models/m142-himars-with-mgm-140-atacms-55ed3212b3194ef798e4d109f923243a, CC BY 4.0, modified (pictures re-baked and repainted) [lahak]
+"Merkava Mk.4" by Arlassar, https://sketchfab.com/3d-models/5720c5369ea24c71af475aff769ffa8b, CC BY 4.0, modified [merkava]
+"MQ-9 Reaper" by Tyler V Howell, https://sketchfab.com/3d-models/mq-9-reaper-eff549610fee4f20904f7b388a3a0830, CC BY 4.0, modified (markings removed, pictures re-baked) [hermes]
+"Northrop B-2A Spirit" by mgg8, https://sketchfab.com/models/7d1ecaeba484497ba1064950676a2f7b, CC0, modified (landing gear removed, repainted) [b2]
+"Polish soldier" by buh, https://sketchfab.com/3d-models/fb96a663fc4a4246a57ca85de3228c00, CC BY 4.0, modified [commando, kornet, militant, rifle, spike]
+"Realistic FPV Kamikaze Drone" by loundzzz, https://sketchfab.com/3d-models/realistic-fpv-kamikaze-drone-cd3a5d5aef7041d7a324fe1939cd5e54, CC BY 4.0, modified [quad]
+"T-72M1" by BBDAYLC, https://sketchfab.com/3d-models/t-72m1-673f659618b748c4847c659aadcd2aba, CC BY 4.0, modified (painted by the pipeline) [t72]
+"Ural 4320" by Brout, https://sketchfab.com/3d-models/ural-4320-f953c51a5dbc4a15949f4dcc0905c4e8, CC BY 4.0, modified (repainted) [truck]
 
 [Buildings and props]
 Base buildings and props are assembled from parts of the models listed here (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ,

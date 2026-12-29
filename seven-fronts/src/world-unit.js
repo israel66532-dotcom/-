@@ -3,6 +3,7 @@
 // All detail is procedural and anchored in the OBJECT space of each mesh (no uv), so nothing swims when things move.
 import * as THREE from 'three';
 import { patchMaterial, WIND_HOOK } from './world-glsl.js';
+import { lastEnv } from './world-env.js';
 import { getAssets } from './assets-state.js';
 
 const VERT_PARS = /* glsl */`
@@ -57,6 +58,10 @@ varying vec3 vONrm;
 uniform vec3 wDustCol;
 uniform vec4 wUnitP;            // glow gain, detail amount, reflection gain, night lights (0 day .. 1 night)
 float wRoughS; float wMetalS; float wBumpHt; vec3 wBaseCol; float wFoliage; float wAOS;
+vec3 wLitC;                     // light behind window glass (lit buildings at night)
+#ifdef W_KEY
+uniform vec4 wKeyP;             // what the game draws must read against dark ground: gain on every light, rim colour
+#endif
 #ifdef W_BLD
 // textured library parts: surf = 32 + layer; two arrays (big, small) in the ground-layer packing: A = albedo + opacity, N = rough, nx, ao, ny
 varying vec2 vBUv;
@@ -78,6 +83,16 @@ uniform vec4 wRockP;                // layer, scale, bump, saturation
 uniform vec4 wRockInv;              // 1 / mean colour, 1 / mean luminance
 #endif
 float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+#ifdef W_LIT
+// rooms are cells of world space: dark, or lit at their own strength, most by a warm bulb, some by a white tube, a few by a screen
+vec3 wRoomLight( vec3 p ) {
+	float r = wH3( floor( p * vec3( 0.55, 0.42, 0.55 ) + vec3( 0.37, 0.11, 0.59 ) ) );
+	float t = max( r - 0.44, 0.0 ) * ( 1.0 / 0.56 );
+	vec3 c = mix( vec3( 1.0, 0.55, 0.20 ), vec3( 1.0, 0.80, 0.52 ), fract( t * 13.0 ) );
+	c = mix( c, vec3( 0.50, 0.66, 1.0 ) * 0.6, step( 0.9, t ) );
+	return c * ( step( 0.0001, t ) * ( 0.5 + 0.6 * fract( t * 7.0 ) ) );
+}
+#endif
 float wN3( vec3 x ) {
 	vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
 	return mix( mix( mix( wH3( i ), wH3( i + vec3( 1, 0, 0 ) ), f.x ), mix( wH3( i + vec3( 0, 1, 0 ) ), wH3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
@@ -92,7 +107,7 @@ const FRAG_COLOR = /* glsl */`
 	vec3 onr = normalize( vONrm );
 	vec3 oan = abs( onr );
 	vec3 alb = diffuseColor.rgb;
-	wBaseCol = alb; wFoliage = 0.0; wAOS = 1.0;
+	wBaseCol = alb; wFoliage = 0.0; wAOS = 1.0; wLitC = vec3( 0.0 );
 #ifdef W_BLD
 	wBldK = 0.0; wBldN = vec3( 0.0, 0.0, 1.0 ); wBdx = dFdx( vBUv ); wBdy = dFdy( vBUv );
 	vec4 bA = vec4( 1.0 ), bN = vec4( 0.8, 0.5, 1.0, 0.5 );
@@ -154,6 +169,13 @@ const FRAG_COLOR = /* glsl */`
 		// library part: scanned / authored textures, vertex colour as tint
 		alb *= bA.rgb; wBaseCol = alb; rough = bN.r; metal = wBldMetal[ min( wS - 32, 63 ) ]; wAOS = bN.b;
 		vec2 bt = bN.ga * 2.0 - 1.0; wBldN = vec3( bt, sqrt( max( 1.0 - dot( bt, bt ), 0.0 ) ) ); dustK = 0.7;
+#ifdef W_LIT
+		{
+			// window glass in a library texture: mirror-smooth and bluish. Rooms (cells of world space) have the light on or off.
+			float wGl = ( 1.0 - smoothstep( 0.03, 0.1, bN.r ) ) * smoothstep( 0.0, 0.04, bA.b - bA.r ) * step( oan.y, 0.6 );
+			wLitC = wRoomLight( vWPos ) * ( wGl * clamp( 0.45 + 1.6 * dot( bA.rgb, vec3( 0.3333 ) ), 0.6, 1.15 ) );
+		}
+#endif
 #endif
 	} else if ( wS == 0 ) {
 		// painted armour / painted sheet: mottled paint, panel seams, chipped edges, grime runs
@@ -200,6 +222,12 @@ const FRAG_COLOR = /* glsl */`
 		// glass: dark, glossy, mirrors the sky
 		metal = 0.88; rough = 0.05 + 0.06 * gB;
 		alb = mix( alb, vec3( 0.30, 0.38, 0.47 ), 0.55 ) * ( 0.9 + 0.2 * gC ); dustK = 0.35;
+#ifdef W_LIT
+		{
+			// upright panes of a building: rooms (cells of world space) have the light on or off, tungsten or tube light
+			wLitC = wRoomLight( vWPos ) * ( step( oan.y, 0.6 ) * ( 0.72 + 0.56 * gB ) );
+		}
+#endif
 	} else if ( wS == 4 ) {
 		// rubber / tracks: matte, tread bars, always dusty
 		rough = 0.93; alb *= 0.82 + 0.3 * gA;
@@ -274,7 +302,7 @@ const FRAG_EMISSIVE = /* glsl */`
 		if ( wBldK > 0.5 ) normal = normalize( wT * ( wBldN.x * wts ) + wB * ( wBldN.y * wts ) + normal * wBldN.z );
 #endif
 	}
-	totalEmissiveRadiance += wBaseCol * ( vGlow * wUnitP.x );
+	totalEmissiveRadiance += wBaseCol * ( vGlow * wUnitP.x ) + wLitC * ( wUnitP.w * 1.25 );
 `;
 
 const FRAG_SUN = /* glsl */`
@@ -284,6 +312,14 @@ const FRAG_SUN = /* glsl */`
 
 // leaves glow when the sun is behind them
 const FRAG_AFTER = /* glsl */`
+#ifdef W_KEY
+	// what the game draws must read against dark ground: a little more of every light, and a sky-coloured rim on what turns from the eye
+	reflectedLight.directDiffuse *= wKeyP.x; reflectedLight.directSpecular *= wKeyP.x; reflectedLight.indirectDiffuse *= wKeyP.x;
+	{
+		float wRim = 1.0 - max( dot( normal, geometryViewDir ), 0.0 ); wRim *= wRim;
+		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.03 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
+	}
+#endif
 	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
 	reflectedLight.indirectDiffuse *= wAOS; reflectedLight.indirectSpecular *= 0.5 + 0.5 * wAOS;
 #if NUM_DIR_LIGHTS > 0
@@ -328,6 +364,9 @@ varying vec3 vOPos;
 varying vec3 vWNrm;
 uniform vec3 wDustCol;
 uniform vec4 wUnitP;
+#ifdef W_KEY
+uniform vec4 wKeyP;
+#endif
 float wDustS; float wUpS; vec3 wBaseCol;
 float wH3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 float wN3( vec3 x ) {
@@ -364,6 +403,14 @@ const TEX_FRAG_EMISSIVE = /* glsl */`
 	totalEmissiveRadiance += wBaseCol * ( vGlow * wUnitP.x );
 `;
 const TEX_FRAG_AFTER = /* glsl */`
+#ifdef W_KEY
+	// what the game draws must read against dark ground: a little more of every light, and a sky-coloured rim on what turns from the eye
+	reflectedLight.directDiffuse *= wKeyP.x; reflectedLight.directSpecular *= wKeyP.x; reflectedLight.indirectDiffuse *= wKeyP.x;
+	{
+		float wRim = 1.0 - max( dot( normal, geometryViewDir ), 0.0 ); wRim *= wRim;
+		reflectedLight.indirectDiffuse += ( material.diffuseColor + 0.03 ) * wKeyP.yzw * ( wRim * ( 0.45 + 0.55 * max( dot( normal, viewMatrix[ 1 ].xyz ), 0.0 ) ) );
+	}
+#endif
 	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz );
 `;
 function pixel(r, g, b, srgb) {
@@ -374,6 +421,11 @@ function pixel(r, g, b, srgb) {
 
 export function createUnitMaterials(U, UU, envMap, envI) {
   const all = new Set();
+  // dark scenes: units and buildings get a little more light than the land and a sky-coloured rim; night-only lights follow env.lights
+  const env = lastEnv() || {}, eu = env.unit || { gain: 1, rim: [0, 0, 0] }, lights = env.lights !== undefined ? env.lights : 0;
+  const KU = { wKeyP: { value: new THREE.Vector4(eu.gain, eu.rim[0], eu.rim[1], eu.rim[2]) } };
+  const keyed = eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
+  if (UU && UU.wUnitP && env.lights !== undefined) UU.wUnitP.value.w = lights;
   // textured library building parts (surf >= 32), when the buildings agent's loader has delivered its arrays
   const A = getAssets(), bld = A && A.bld && A.bld.big && A.bld.big.texA && A.bld.small && A.bld.small.texA ? A.bld : null;
   let BU = UU;
@@ -415,8 +467,9 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (opts.opacity !== undefined) m.opacity = opts.opacity;
     if (opts.alphaTest !== undefined) m.alphaTest = opts.alphaTest;
     if (opts.side !== undefined) m.side = opts.side;
+    if (keyed) m.defines = Object.assign(m.defines || {}, { W_KEY: 1 });
     patchMaterial(m, U, {
-      key: 'unittex', uniforms: UU,
+      key: 'unittex', uniforms: Object.assign({}, UU, KU),
       vertPars: TEX_VERT_PARS, vertBegin: TEX_VERT_BEGIN, vertWorld: TEX_VERT_WORLD,
       fragPars: TEX_FRAG_PARS, fragColor: TEX_FRAG_COLOR, fragSurface: TEX_FRAG_SURFACE, fragEmissive: TEX_FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: TEX_FRAG_AFTER, noIBLDiffuse: true,
@@ -446,8 +499,12 @@ export function createUnitMaterials(U, UU, envMap, envI) {
     if (rtex) m.defines = Object.assign(m.defines || {}, { W_ROCKTEX: 1 });
     const stex = SU && (variant === '' || variant === 'prop' || variant === 'prophug');
     if (stex) m.defines = Object.assign(m.defines || {}, { W_SURF: 1 });
+    // what the game itself draws (units, buildings) gets the key light; buildings drawn with { lit: true } light their windows when it is dark
+    const key = keyed && variant === '', lit = variant === '' && !!opts.lit && lights > 0;
+    if (key) m.defines = Object.assign(m.defines || {}, { W_KEY: 1 });
+    if (lit) m.defines = Object.assign(m.defines || {}, { W_LIT: 1 });
     patchMaterial(m, U, {
-      key: 'unit' + variant + (tex ? 'B' : '') + (rtex ? 'R' : '') + (stex ? 'S' : ''), uniforms: Object.assign({}, tex ? BU : rtex ? RU : UU, stex ? SU : null),
+      key: 'unit' + variant + (tex ? 'B' : '') + (rtex ? 'R' : '') + (stex ? 'S' : '') + (key ? 'K' : '') + (lit ? 'L' : ''), uniforms: Object.assign({}, tex ? BU : rtex ? RU : UU, stex ? SU : null, key ? KU : null),
       vertPars: VERT_PARS + (hug ? HUG_PARS : ''), vertBegin: VERT_BEGIN, vertWorld: wind ? WIND_HOOK : hug ? HUG_HOOK : '',
       fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragSurface: FRAG_SURFACE, fragEmissive: FRAG_EMISSIVE,
       fragSun: FRAG_SUN, fragAfterLights: FRAG_AFTER, noIBLDiffuse: true,

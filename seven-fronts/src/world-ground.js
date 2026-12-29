@@ -1,7 +1,7 @@
 // Terrain mesh (frustum-culled chunks of one tensor grid) + ground material + sea surface.
 import * as THREE from 'three';
 import { MAP, EXT, HN } from './world-terrain.js';
-import { patchMaterial, GLSL_COMMON } from './world-glsl.js';
+import { patchMaterial, GLSL_COMMON, attachLampField } from './world-glsl.js';
 import { lastEnv } from './world-env.js';
 import { getAssets } from './assets-state.js';
 import { GROUND_META } from './assets-meta.js';
@@ -495,6 +495,7 @@ export function createTerrainMaterial(U, TU, detail, env) {
   });
   mat.addEventListener('dispose', () => { for (const t of neutral) t.dispose(); });
   mat.userData.ground = GU;
+  attachLampField(U, env ? env.lights : 0, mat, low);            // base and vehicle lights go into the pool texture of this world (world-glsl.js)
   return mat;
 }
 
