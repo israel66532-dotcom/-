@@ -73,5 +73,5 @@ Assets must work from file:// (Electron) with no network: WebGL refuses file:// 
 `export async function loadAssets(renderer, quality, onProgress)` in src/assets.js is awaited once by main.js before the first createWorld; createWorld itself stays synchronous.
 
 ## Scanned / authored vehicle models (CC Attribution)
-Vehicles, aircraft, drones and soldiers come from downloaded CC BY models where a good, clean one exists; src/models.js stays as fallback and for buildings. The vehicle-asset agent owns src/view.js, src/models-ext*.js and assets/models/.
+Vehicles, aircraft, drones and soldiers come from downloaded CC BY models where a good, clean one exists; src/models.js stays as fallback. Buildings and props also come from libraries (CC BY / CC0): the buildings agent owns src/models*.js (except models-ext*), src/models-bext*.js and assets/buildings/. The vehicle-asset agent owns src/view.js, src/models-ext*.js and assets/models/.
 Every used model is credited (title, author, source URL, licence, "modified") in `public/CREDITS.txt` and in the in-game credits screen. Anything that looks extracted from a commercial game, or a re-upload of someone else's work, is not used.
