@@ -160,10 +160,16 @@ class EconPanel {
   }
   choose(k, arg) { const G = this.h.g, r = G.sim.econCmd?.(k, arg); if (r) { this.h.msg(r, 'bad'); G.audio.sfx('error'); } else G.audio.sfx('click'); this.refresh(true); return r || undefined; }
   toggle(on = !this.open) { this.open = on && !!this.h.g.sim.econ; this.el.hidden = !this.open; this.btn.setAttribute('aria-expanded', this.open); if (!this.open) this.h.tip(); this.refresh(true); }
+  /** What attacks cost right now (alerts, damage, blocked sea lanes, not the player's own limits): the income turns red with the lost share, and a clear fall is said once with its main reason. */
+  blow(E, L) {
+    const c = [['siren', 'אזעקות, העובדים במרחב המוגן'], ['damage', 'אתרים ובתים שנפגעו'], ['sea', 'נתיבי שיט חסומים']].map(([k, n]) => [L[k] || 0, n]), sum = c.reduce((a, x) => a + x[0], 0), all = sum + Math.max(0, E.perMin), f = all > 0 ? sum / all : 0, t = this.h.g.sim.t, eco = this.btn.parentNode;
+    const p = Math.round(f * 100), on = f > .1; eco.classList.toggle('hurt', on); if (on) { eco.style.setProperty('--lost', p + '%'); if (eco.dataset.lost !== '' + p) eco.dataset.lost = p; this.btn.title = `המשק (M). ההתקפות מורידות עכשיו ${p}% מההכנסה, ${num(sum)} לדקה`; } else if (eco.dataset.lost) { delete eco.dataset.lost; this.btn.title = 'המשק (M)'; }
+    this.low = Math.min(this.low ?? f, f); if (f > this.low + .15 && !(this.saidT > t - 45)) { this.saidT = t; this.low = f; this.h.msg(`ההכנסה ירדה ב־${p}%: ${c.sort((a, b) => b[0] - a[0])[0][1]}`, 'bad'); }
+  }
   put(e, h) { if (e._h === h) return; const f = e.contains(document.activeElement) && document.activeElement.dataset.k; e.innerHTML = e._h = h; if (f) e.querySelector(`[data-k="${f}"]`)?.focus(); }
   refresh(force) {
     const s = this.h.g.sim, E = s.econ; if (this._on !== !!E) { this._on = !!E; this.btn.disabled = !E; $('.mkt', this.h.root).style.display = E ? '' : 'none'; this.rate.hidden = !E; if (!E) this.toggle(false); } if (!E) return;
-    const S = E.sectors || [], full = S.reduce((a, x) => a + (x.full || 0), 0), L = E.loss || { damage: Math.max(0, full - E.perMin) }, down = Object.values(L).reduce((a, v) => a + (v || 0), 0) > E.perMin * .04; this.put(this.rate, `${down ? '<i>▼</i>' : ''}${signed(E.perMin)} <small>לדקה</small>`); this.rate.classList.toggle('down', down);
+    const S = E.sectors || [], full = S.reduce((a, x) => a + (x.full || 0), 0), L = E.loss || { damage: Math.max(0, full - E.perMin) }, down = Object.values(L).reduce((a, v) => a + (v || 0), 0) > E.perMin * .04; this.put(this.rate, `${down ? '<i>▼</i>' : ''}${signed(E.perMin)} <small>לדקה</small>`); this.rate.classList.toggle('down', down); this.blow(E, L);
     if (!this.open || !force && performance.now() - this.last < 240) return; this.last = performance.now();
     this.put(this.t, `<b>${signed(E.perMin)}</b><span>לדקה, מתוך ${num(full)} בשיא היום</span><span>${E.sheltered > .02 ? ico('shelter') : ''}${Math.round((E.work || 0) * 100)}% מהעובדים בעבודה</span>`);
     this.put(this.s, S.map(x => { const f = x.full ? Math.min(1, Math.max(0, x.perMin / x.full)) : 0, off = x.state === 'open' && f < .6, st = off ? ['מעט עובדים', 'clock'] : STATE[x.state] || STATE.open; return `<button type="button" class="st-${off ? 'off' : esc(x.state)}" data-k="${esc(x.k)}">${ico(SEC_ICO[x.k] || 'coins')}<span><b>${esc(x.n)}</b><em>${ico(st[1])}${st[0]}</em></span><span><strong>${num(x.perMin)}</strong><u><i style="width:${Math.round(f * 50) * 2}%"></i></u></span></button>`; }).join(''));

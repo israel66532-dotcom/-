@@ -106,6 +106,7 @@ class Game {
   event(n, a, b, c, d) {
     this.cues?.event(n, a, b, c); this.news?.event(n, a, b, c, d);
     const h = this.hud; if (n === 'die') { if (a.k === 'hq' && a.team === 0 && h) h.msg('המפקדה נפלה. אין דחפורים חדשים, שמור על הקיימים', 'bad'); this.view?.die(a); this.sel = this.sel.filter(e => e !== a); return; } if (n === 'gone' || n === 'sold') { this.sel = this.sel.filter(e => e !== a); return; } if (n === 'fog') { this.world.setFog(this.sim.vis); return; } if (!h) return;
+    if (n === 'econhit' && a) (this.blows ||= []).push({ x: a.x, z: a.z, t: this.t, v: Math.round(a.perMin || 0), n: a.n });
     if (n === 'opgain') h.msg(a === 1 ? 'נקודת מבצע אחת נוספה' : `${a} נקודות מבצע נוספו`, 'good'); if (n === 'msg') { h.msg(a, b); if (c) this.ping(c.x, c.z); if (b === 'bad') audio.sfx('alert'); } if (n === 'hit' && !a.def.civ) { this.ping(a.x, a.z); if (!(this.hitAt > this.sim.t)) { this.hitAt = this.sim.t + 14; h.msg(a.isB ? 'הבסיס מותקף' : 'הכוחות מותקפים', 'bad'); audio.sfx('alert'); say(a.isB ? 'הבסיס מותקף' : 'הכוחות מותקפים'); } }
     if (n === 'built') { h.msg(a.def.n + ': הבנייה הושלמה', 'good'); say('הבנייה הושלמה'); } if (n === 'ready') h.msg('הושלם הייצור: ' + a.def.n, 'good'); if (n === 'outpost') { h.msg(a.n, 'good'); say(a.n); this.alert = [a.x, a.z]; } if (n === 'from') h.msg(FROM[a], 'bad'); if (n === 'prealert') { h.msg('הנחיה מקדימה: התרעות צפויות בדקות הקרובות', 'bad'); audio.sfx('alert'); say('בדקות הקרובות צפויות התרעות. שהו בקרבת מרחב מוגן'); } if (n === 'site' && b === 'open' && a.was) h.msg(a.n + ': חזרה לפעילות', 'good'); if (n === 'wave') { const t = (d.big ? 'מתקפה גדולה' : 'גל תקיפה') + ' ' + this.from(c, d); h.msg(t, 'bad'); say(d.big ? 'מתקפה גדולה מתקרבת' : 'גל תקיפה מתקרב'); this.ping(d.x, d.z); this.ping(d.to.x, d.to.z); }
     if (n === 'raid') { h.msg('סירות תקיפה ' + this.from(a.f, a), 'bad'); this.ping(a.x, a.z); audio.sfx('alert'); } if (n === 'assault') { h.msg('מתקפה גדולה בעוד דקה. היערכו להגנה', 'bad'); say('מתקפה גדולה בעוד דקה'); audio.sfx('alert'); }
@@ -219,7 +220,7 @@ class Game {
     const c = octx; c.clearRect(0, 0, W, H); if (this.drag) { const d = this.drag, m = this.mouse; c.strokeStyle = '#8fcf7a'; c.fillStyle = '#8fcf7a22'; c.lineWidth = 1.5; c.fillRect(d.x, d.y, m.x - d.x, m.y - d.y); c.strokeRect(d.x, d.y, m.x - d.x, m.y - d.y); }
     this.cityNames(c);
     if (this.mode?.t === 'place' && this.sim.zones && this.mouse.over) { const p = this.ground(this.mouse.x, this.mouse.y); if (p && this.sim.zones.some(q => inPoly(q.poly, p[0], p[1]))) { const t = 'אזור מגורים: אין בנייה צבאית'; c.font = `700 ${17 * Z}px Rubik`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#0b0d09d0'; c.strokeText(t, this.mouse.x, this.mouse.y - 26 * Z); c.fillStyle = '#ffb27a'; c.fillText(t, this.mouse.x, this.mouse.y - 26 * Z); } }
-    this.works(c); if (this.sim.op) opOverlay(this, c, Z);
+    this.works(c); this.losses(c); if (this.sim.op) opOverlay(this, c, Z);
     this.nameTag(c);
     if (cfg.fps) { c.font = '700 14px Rubik'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000a'; c.fillStyle = '#ffe08a'; const f = Math.round(gov.fps) + ' FPS · ' + Math.round(gov.scale * 100) + '%'; c.strokeText(f, W / 2, 62); c.fillText(f, W / 2, 62); }
     const S = new Set(this.sel), t = this.sim.t; for (const e of this.sim.ents) { if (e.def.pile || !this.view.visible(e)) continue; const on = S.has(e) || e === this.hover, hurt = t - e.hitT < 4, bu = e.isB && e.built < 1, ad = e.def.ad && e.team === 0 && e.ammo < e.def.ad.cap, mk = e.isB && (bu || e.cap || this.fix?.has(e) || noPower(e, this.sim)); if (!on && !hurt && !mk && !ad && !e.vet) continue; const p = this.proj(e.x, e.y + (e.vh || 2) + (e.isB ? .6 : .9), e.z); if (!p || p[0] < -40 || p[0] > W + 40 || p[1] < -20 && !mk || p[1] > H) continue; const w = Math.min((e.isB ? 130 : 64) * Z, Math.max(24 * Z, e.r * this.px(e) * (e.isB ? 1.1 : 1.6))), x = Math.round(p[0] - w / 2); let y = Math.round(e.isB && p[1] > -120 * Z ? Math.max(p[1], (mk ? 58 : 16) * Z) : p[1]);
@@ -232,6 +233,12 @@ class Game {
       const e = q.e, p = this.proj(e.x, e.y + (e.vh || 6) + 2, e.z); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; const s = E.sectors.find(x => x.k === q.k), n = by[q.k].reduce((a, x) => a + (x.share || 0), 0), v = s && n ? Math.round(s.perMin * (q.share || 0) / n) : 0, off = q.state === 'closed' ? 'מושבת, אין הכנסה' : q.state === 'blocked' ? 'הנתיב חסום' : q.state === 'shelter' ? 'במרחב המוגן' : v < 1 ? '' : null;
       const t = off ?? `‎+${v} לדקה`; if (!t) continue; c.font = `700 ${13 * Z}px Rubik`; c.strokeStyle = '#0b0d09c0'; c.strokeText(t, ...p); c.fillStyle = off ? '#ff9a86' : q.state === 'hit' ? '#ffc27a' : '#ffe08a'; c.fillText(t, ...p);
     }
+  }
+  /** Money lost by a hit, rising in red from the place that was hit. */
+  losses(c) {
+    if (!this.blows?.length) return; this.blows = this.blows.filter(b => this.t - b.t < 5).slice(-6); c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 5 * Z;
+    for (const b of this.blows) { const u = this.t - b.t, p = this.proj(b.x, 7 + u * 1.4, b.z); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; c.globalAlpha = Math.min(1, u * 6, (5 - u) * 1.2); c.font = `700 ${19 * Z}px Rubik`; const s = b.v ? `\u200e−${b.v.toLocaleString('he')} לדקה` : 'ההכנסה נפגעה'; c.strokeStyle = '#1c0503d0'; c.strokeText(s, ...p); c.fillStyle = '#ff6a52'; c.fillText(s, ...p); }
+    c.globalAlpha = 1;
   }
   /** Name and kind of what the pointer rests on, with the same mark as on the minimap. */
   nameTag(c) {
