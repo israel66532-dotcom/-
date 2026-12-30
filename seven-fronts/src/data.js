@@ -244,7 +244,7 @@ export const MISSIONS = [
     brief: 'טורי שריון מתרכזים ממזרח. זו חזית של טנקים: בנה מרכבות וצוותי ספייק, עצור את הגלים, ואז השמד את סדנאות השריון.',
     goals: [{ t: 'kill', k: 'eworkshop', n: 'השמד את סדנאות השריון' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הגולן' }] },
   { id: 'irq', n: 4, name: 'מערב עיראק', place: 'המדבר המערבי', lat: 33.3, lon: 41.5, foe: 'מיליציות בעיראק', pal: 'irq', biome: 'desert', seed: 48, hills: 6, time: 'day', weather: 'sand', money: 7500,
-    lv: { normal: { dmg: 1.08, inc: 1.18, wave: .93, money: 1 }, hard: { dmg: 1.6, inc: 2.05, wave: 0.74, money: 0.815 } },
+    lv: { normal: { dmg: 1.08, inc: 1.18, wave: .93, money: 1 }, hard: { dmg: 1.66, inc: 2.15, wave: 0.74, money: 0.815 } },
     player: [48, 196], towns: [], vill: [[134, 142, 4]], piles: [[84, 208], [44, 154], [104, 160], [150, 200]],
     foes: [E('ehq', 219, 56), E('edrone', 111, 24), E('edrone', 209, 131), E('edrone', 163, 85), E('ecamp', 141, 51), E('ecamp', 202, 91), E('eworkshop', 159, 16), E('esam', 180, 49), E('esam', 103, 63), E('etower', 127, 79), E('etower', 173, 113), E('eballistic', 215, 16)],
     mix: { technical: 5, militant: 4, kornet: 2, bmp: 2, grad: 1 }, inc: 16, salvo: 1.2, xp: .35, load: 230, guard: 9, wave: [190, 130, 9], ban: [],
