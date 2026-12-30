@@ -43,8 +43,8 @@ const HP = { esam: 1500, tunnel: 5000, ebunker: 9600, etower: 520, ehq: 3200, ec
 // every: seconds between two launches of one complex; up: seconds a launcher stands before it fires; eye: how far guards notice a team; pk: battery against our missiles
 const LV = {
   easy: { per: 9, pts: 10, icept: .8, hurt: 2.4, n0: 2, grow: .16, every: 84, up: 21, eye: .85, pk: .42, guard: 2 },
-  normal: { per: 10, pts: 10, icept: .72, hurt: 3.3, n0: 2, grow: .42, every: 66, up: 16, eye: 1, pk: .52, guard: 3 },
-  hard: { per: 10.4, pts: 10, icept: .72, hurt: 3.1, n0: 3, grow: .5, every: 60, up: 14, eye: 1.1, pk: .57, guard: 4 },
+  normal: { per: 8, pts: 8, icept: .72, hurt: 3.3, n0: 2, grow: .42, every: 66, up: 16, eye: 1, pk: .52, guard: 3 },
+  hard: { per: 7.4, pts: 7, icept: .72, hurt: 3.1, n0: 3, grow: .5, every: 60, up: 14, eye: 1.1, pk: .57, guard: 4 },
 };
 const CITY = [['תל אביב', 'מרכז'], ['חיפה', 'צפון'], ['באר שבע', 'דרום'], ['ירושלים', 'ירושלים'], ['אשקלון', 'דרום'], ['קריית שמונה', 'צפון'], ['ראשון לציון', 'מרכז']];
 const count = (n, one, many) => n === 1 ? one : `${n} ${many}`;

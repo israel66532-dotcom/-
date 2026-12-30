@@ -32,6 +32,6 @@ for (const m of MISSIONS) {
     ok(!e1, 'base joins: ' + o.n, e1); }
 }
 { // a building that would shut the last way is refused
-  const m = MISSIONS.find(q => q.id === 'gaza'), w = flatWorld(m), N = 120; for (let z = 0; z < N; z++) if (z < 60 || z > 61) w.land[z * N + 75] = 0; const s = new Sim({ mission: { ...m, id: 'open', towns: [], vill: [], foes: [] }, world: w }); s.seen.fill(1); s.addB('power', 176, 122, 0); ok(s.canPlace('tower', 155, 122) === 'הבנייה כאן תחסום את הדרך', 'the last passage cannot be closed', s.canPlace('tower', 155, 122)); ok(s.canPlace('tower', 170, 104) === null, 'beside it building is allowed', s.canPlace('tower', 170, 104) || '');
+  const m = MISSIONS.find(q => q.id === 'gaza'), w = flatWorld(m), N = m.size / 2; for (let z = 0; z < N; z++) if (z < 60 || z > 61) w.land[z * N + 75] = 0; const s = new Sim({ mission: { ...m, id: 'open', towns: [], vill: [], foes: [] }, world: w }); s.seen.fill(1); s.addB('power', 176, 122, 0); ok(s.canPlace('tower', 155, 122) === 'הבנייה כאן תחסום את הדרך', 'the last passage cannot be closed', s.canPlace('tower', 155, 122)); ok(s.canPlace('tower', 170, 104) === null, 'beside it building is allowed', s.canPlace('tower', 170, 104) || '');
 }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
