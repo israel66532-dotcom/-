@@ -327,11 +327,12 @@ const TERRAIN_COLOR = /* glsl */`
 	// W_YARD_MIX
 
 	// --- shoreline: beach sand
-	float wetS = 0.0;
+	float wetS = 0.0, beachK = 0.0;
 	if ( wTerrP.w > 0.5 ) {
 		float beach = ( 1.0 - smoothstep( 0.45, 1.25, wHgt + ( nB.r - 0.5 ) * 0.5 ) ) * ( 1.0 - L[ 5 ] );
 		C[ 3 ] = mix( C[ 3 ], wPal[ 3 ] * ( 1.0 + 0.12 * nC.r ), beach );
 		W_TO( 3, beach )
+		beachK = max( beach, L[ 3 ] * ( 1.0 - smoothstep( 1.9, 2.7, wHgt ) ) );
 		float swash = 0.07 * sin( wTimeV.x * 0.98 + wxz.y * 0.13 + nB.g * 6.0 );
 		wetS = 1.0 - smoothstep( 0.05, 0.42, wHgt + swash );
 	}

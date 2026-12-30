@@ -17,7 +17,9 @@ export function calmGround(mat, keep, T, env) {
   mat.onBeforeCompile = (sh, r) => {
     base(sh, r); let f = sh.fragmentShader; if (missing(f, 'calm ground')) return; if (px) sh.uniforms.wLandTex = uni;
     f = f.replace(B, `{ float cy = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ) * ${gain.toFixed(3)}, cz = cy < ${knee.toFixed(3)} ? cy : ${knee.toFixed(3)} + ${(top - knee).toFixed(3)} * ( 1.0 - exp( ( ${knee.toFixed(3)} - cy ) / ${(top - knee).toFixed(3)} ) );
+		cz = mix( cz, ( 0.62 + 0.38 * clamp( cy * 8.0, 0.0, 1.0 ) ) * ( ${env.time === 'night' ? '0.16' : T.geo ? '0.46' : '0.3'} ), beachK * 0.9 );      // beach sand stays sand, not asphalt
 		vec3 cc = col * cz / max( dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 ); col = mix( cc, mix( vec3( cz ), cc, 1.08 ), smoothstep( ${knee.toFixed(3)}, ${(top * 1.4).toFixed(3)}, cy ) );
+		col = mix( col, vec3( 1.26, 0.97, 0.52 ) * cz, beachK * 0.85 );
 ${px ? `		if ( min( wxz.x, wxz.y ) > 0.0 && max( wxz.x, wxz.y ) < ${T.size.toFixed(1)} ) { vec4 lt = texture2D( wLandTex, wxz * ${(1 / T.size).toFixed(8)} ); col = mix( col, lt.rgb * 4.0 * cz * 1.06, lt.a * ( 1.0 - 0.55 * kAsph ) * ( 0.8 + 0.4 * nB.g ) ); }      // whose land it is
 ` : ''}	}
 	` + B);
