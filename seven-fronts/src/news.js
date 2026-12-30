@@ -131,7 +131,7 @@ class AlertPanel {
     for (const g of G.values()) {
       if (this.level >= 2) { const a = g.list.reduce((p, q) => q.eta > 0 && !(p.eta > 0 && p.eta <= q.eta) ? q : p); h += `<button type="button" class="al-r${g.list.map(cls).some(Boolean) ? ' new' : ''}" ${at(a)}><span>${esc(g.n)}<em>${count(g.list.length, 'מוקד', 'מוקדים')}</em></span><i data-g="${esc(g.n)}"></i></button>`; continue; }
       h += `<h3>${esc(g.n)}${this.level ? `<i data-g="${esc(g.n)}"></i>` : ''}</h3>`;
-      h += this.level ? `<div class="al-c">${g.list.map(a => `<button type="button" class="${cls(a)}" ${at(a)}>${esc(this.nameOf(a))}</button>`).join('')}</div>` : g.list.map(a => `<button type="button" class="al-r${cls(a)}" ${at(a)}><span>${esc(this.nameOf(a))}${SHELTER[this.nameOf(a)] ? `<em>${SHELTER[this.nameOf(a)]} שנ׳ למיגון</em>` : ''}</span><i data-id="${esc(a.id)}"></i></button>`).join('');
+      h += this.level ? `<div class="al-c">${g.list.map(a => `<button type="button" class="${cls(a)}" ${at(a)}>${esc(this.nameOf(a))}</button>`).join('')}</div>` : g.list.map(a => `<button type="button" class="al-r${cls(a)}" ${at(a)}><span>${esc(this.nameOf(a))}</span><i data-id="${esc(a.id)}"></i></button>`).join('');
     }
     if (this.level === 3) h = `<div class="al-c">${h}</div>`;
     this.body.innerHTML = h; this.known = now; this.cells = [...this.body.querySelectorAll('i')].map(el => ({ el, g: el.dataset.g, id: el.dataset.id, t: null, n: null }));
