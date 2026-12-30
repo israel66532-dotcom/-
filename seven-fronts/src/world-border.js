@@ -60,6 +60,7 @@ export function tintMinimap(T, px, n) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * U, z = (j + 0.5) * U, o = (j * n + i) * 4; if (T.heightAt(x, z) < 0.1) continue;
     const s = B && B.side(x, z); if (s) { const h = PALS[s].accent, d = toBorder(B, x, z).d / U, line = d < 0.75 && !T.gates.some((g) => Math.hypot(g.x - x, g.z - z) < g.w * 0.45); mix(o, line ? [240, 240, 236] : [h >> 16 & 255, h >> 8 & 255, h & 255], line ? 1 : 0.13 + 0.42 * (1 - sstep(1, 9, d))); }
     for (const q of K.towns) if (Math.abs(x - q.x) < q.r && Math.abs(z - q.z) < q.r && q.in(x, z)) mix(o, [236, 220, 184], 0.42);
+    const R = T.air; if (R && R.on(x, z)) mix(o, Math.abs(z - (R.z - R.hz + 3.5)) < 1.2 ? [48, 50, 54] : R.on(x, z, -U) ? [150, 164, 132] : [236, 240, 244], 0.8);
     for (const q of K.bases) { const d = -edgeOf(q, x, z) / U; if (d > 0) mix(o, d < 1.1 ? [120, 184, 255] : [28, 62, 124], d < 1.1 ? 1 : 0.5); } }
 }
 

@@ -14,7 +14,7 @@ export const PSTRIDE = 13;   // x, y, z, yaw, sx, sy, sz, pitch (or rise for spa
 const CELL = 2, FMARG = 40, WX0 = -FMARG, C0 = -104, TAU = 6.2831853;
 export let LN = 321;         // light-pool texture: 1 u texels over the detail window
 let MAP = 240, NAV = 120, NN = NAV * NAV, HN = 897, WN = 641, WN2 = WN * WN, CN = 225, CS = 2, HS = 0.5, W0 = 128;       // sizes of the current world (world-terrain.js setMapSize)
-export function setFeatureSize(size) { MAP = size; NAV = size / 2; NN = NAV * NAV; HS = size > 300 ? 1 : 0.5; W0 = 64 / HS; HN = (size + 208) / HS + 1; WN = (size + 80) / HS + 1; WN2 = WN * WN; CS = HS * 4; CN = (size + 208) / CS + 1; LN = size + 81; }
+export function setFeatureSize(size) { MAP = size; NAV = size / 2; NN = NAV * NAV; HS = size > 400 ? 1 : 0.5; W0 = 64 / HS; HN = (size + 208) / HS + 1; WN = (size + 80) / HS + 1; WN2 = WN * WN; CS = HS * 4; CN = (size + 208) / CS + 1; LN = size + 81; }
 const WH = [1, 1, 1];
 const wIdx = (x, z) => clamp(Math.round((z - WX0) / HS), 0, WN - 1) * WN + clamp(Math.round((x - WX0) / HS), 0, WN - 1);
 const cellOf = (x, z) => clamp(z / CELL | 0, 0, NAV - 1) * NAV + clamp(x / CELL | 0, 0, NAV - 1);
@@ -75,7 +75,7 @@ export function planFeatures(G) {
   const farFromSites = (x, z, m) => { for (const s of sites) if (Math.hypot(x - s.x, z - s.z) < s.r1 + m) return false; return true; };
 
   // shell craters, in loose clusters
-  const nCl = G.geo ? 12 * (MAP / 240) ** 2 : { steppe: 9, green: 5, basalt: 8, desert: 5, redsand: 4, mount: 5 }[biome] || 0;
+  const nCl = G.geo ? 12 * (MAP / 240) ** 2 : { steppe: 9, green: 5, basalt: 8, desert: 5, redsand: 4, mount: 5 }[biome] * (MAP / 240) ** 2 || 0;
   for (let k = 0; k < nCl * 5 && F.craters.length < nCl * 4; k++) {
     const cx = 12 + rng() * (MAP - 24), cz = 12 + rng() * (MAP - 24), n = 2 + (rng() * 4 | 0);
     if (G.geo) { const ct = G.geo.country(cx, cz); if (ct !== 1 && ct !== 2 && ct !== 5) continue; }
@@ -196,7 +196,7 @@ export function placeFeatures(G, F) {
   //        32 ignore existing blockers, 64 town building (may stand on a town pad), 128 may stand on an airfield
   const ok = (x, z, r = 0.6, o = 0) => {
     const ins = inMap(x, z, 1.5); if (!ins && !(o & 4)) return false;
-    if (heightAt(x, z) < 0.3) return false;
+    if (heightAt(x, z) < 0.3 || G.AIR && G.AIR.at(x, z, r + 1.5)) return false;
     if (!(o & 128) && fields.length && onField(x, z, r)) return false;
     const wi = wIdx(x, z); if (rDist[wi] < rHw[wi] + 0.5 + r) return false;
     for (let i = 0; i < KO.length; i += 3) { const d = KO[i + 2] + r, dx = x - KO[i], dz = z - KO[i + 1]; if (dx * dx + dz * dz < d * d) return false; }
@@ -435,7 +435,7 @@ export function placeFeatures(G, F) {
     lamp(pitch.x, pitch.z, 14, COOL, 1.0); reserve(pitch.x, pitch.z, 11);
   }
   if ((biome === 'coast' || geo) && coastDist) {  // beach life
-    for (let k = 0; k < (geo ? 2600 * (MAP / 240) ** 2 : 900); k++) { const x = 4 + rng() * (MAP - 8), z = 4 + rng() * (MAP - 8), d = coastDist(x, z); if (d < 2.2 || d > 6.5 || (geo && geo.adv > 3) || !nearCiv(x, z, geo ? 22 : 60) || (geo && geo.country(x, z) !== 0)) continue; if (ok(x, z, 0.8, 1)) emit('umbrella', x, z, rng() * TAU, { resv: 1 }); }
+    for (let k = 0; k < (geo ? 2600 * (MAP / 240) ** 2 : 900 * (MAP / 240)); k++) { const x = 4 + rng() * (MAP - 8), z = 4 + rng() * (MAP - 8), d = coastDist(x, z); if (d < 2.2 || d > 6.5 || (geo && geo.adv > 3) || !nearCiv(x, z, geo ? 22 : 60) || (geo && geo.country(x, z) !== 0)) continue; if (ok(x, z, 0.8, 1)) emit('umbrella', x, z, rng() * TAU, { resv: 1 }); }
   }
   if (biome === 'coast' || biome === 'mount' || biome === 'green') {   // high-tension line across the map
     const horiz = biome === 'green'; let bx = MAP / 2, bs = -1e9;

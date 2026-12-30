@@ -172,7 +172,7 @@ function roadNet(roads, areas = []) {
 export function createWorld(renderer, mission, quality = 'high', debugOpts = null) {
   const t0 = now();
   const tier = Object.assign({}, TIERS[quality] || TIERS.high, debugOpts || {});
-  if (mission.size > 300) { tier.grid = Math.max(1, tier.grid); tier.outer = tier.grid > 1 ? [[104, 8]] : [[40, 2], [64, 4]]; }      // (heights are one unit apart there)
+  if (mission.size > 400) { tier.grid = Math.max(1, tier.grid); tier.outer = tier.grid > 1 ? [[104, 8]] : [[40, 2], [64, 4]]; }      // (heights are one unit apart there)
   const env = envFor(mission), cyc = mission.cycle ? createDay(mission, env) : null; if (cyc) cyc.at(HOUR0);
   const T = generateTerrain(mission, env.sunDir);
   T.far = farField(T);

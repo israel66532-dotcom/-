@@ -36,3 +36,10 @@ export function townPlans(mission, houses, shut = () => false) {
   }
   return out;
 }
+
+/** the civil airport of the country map (built by src/life-air.js): { x, z, hx, hz } its closed level ground, at(x, z, m) = on it or, for trees and
+ *  masts, below the way in from the sea; null on other maps */
+export function airportOf(mission) {
+  const q = mission.airport || (mission.id === 'isr' ? [256, 342, 393, 421] : null); if (!q) return null; const [x0, x1, z0, z1] = q;
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, gate: [(x0 + x1) / 2 + 1, z1 + 3.4], on: (x, z, m = 0) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m, at: (x, z, m = 0) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m || x > x0 - 51 - m && x < x0 && z > z0 - 3 - m && z < z0 + 11 + m };
+}
