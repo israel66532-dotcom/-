@@ -1,0 +1,21 @@
+// Army and civilians are clearly divided on every map, on both sides: a free strip between every army site and every town.   node test/divide.mjs [real]
+import { Sim } from '../src/sim.js'; import { MISSIONS, BLDS } from '../src/data.js'; import { inZone } from '../src/cities.js'; import { flatWorld } from './sim.mjs';
+const real = process.argv[2] === 'real' ? (await import('./terrain.mjs')).realWorld : null; let bad = 0; const ok = (c, n, v = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, v); };
+const EDGE = 5, HOME = 12, UNIT = 3, BASE = 3;   // from the green belt of a town to an army building, from a house, from the belt to a parked unit, and to the fence round a base
+const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+const box = e => { const [w, d] = e.def.s || [e.r, e.r], h = e.turned ? e.h : 0, c = Math.cos(h), s = Math.sin(h); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [e.x + a * w / 2 * c + b * d / 2 * s, e.z - a * w / 2 * s + b * d / 2 * c]); };
+const over = (A, B) => A.some(p => inZone([{ poly: B }], ...p)) || B.some(p => inZone([{ poly: A }], ...p)), gap = (A, B) => { if (over(A, B)) return 0; let m = 1e9; for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) Q.forEach((q, i) => { m = Math.min(m, seg(...p, q, Q[(i + 1) % Q.length])); }); return m; };
+const hull = P => { P = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = Q => { const h = []; for (const p of Q) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(P), ...half(P.reverse())]; };
+const army = e => !e.def.civ && !e.def.econ && !e.def.trade && !e.def.neutral && !e.def.pile && e.kind !== 'jet', name = e => `${e.k}${e.team} ${e.x.toFixed(0)},${e.z.toFixed(0)}`;
+for (const m of MISSIONS) {
+  const s = new Sim({ mission: { ...m, barrage: null }, world: real ? real(m.id)() : flatWorld(m) }); for (const o of m.outposts || []) s.outpost(o); s.side = null; for (const f of m.act2?.foes || []) for (const p of f.at) s.addB(f.k, ...p, 1);
+  const B = s.ents.filter(e => e.isB && army(e)), U = s.ents.filter(e => !e.isB && army(e) && !e.def.alt && e.lay === 'land'), H = s.ents.filter(e => e.isB && (e.def.civ || e.def.neutral && !e.def.pile)), Z = s.zones, near = (P, l) => l.reduce((a, q) => Math.min(a, gap(P, q.poly || box(q))), 1e9);
+  if (!H.length) { console.log('--  ', m.id, 'no towns'); continue; }
+  const list = (L, f, min) => L.map(e => [name(e), f(e)]).filter(q => q[1] < min).map(q => q[0] + ' ' + q[1].toFixed(1)).join(' | ');
+  let e = list(B, b => near(box(b), Z), EDGE); ok(!e, `${m.id}: a free strip between ${B.length} army buildings and ${Z.length} towns`, e); e = list(B, b => near(box(b), H), HOME); ok(!e, m.id + ': no army building beside a house', e); e = list(U, u => near(box(u), Z), UNIT); ok(!e, `${m.id}: none of ${U.length} units is parked at a town`, e);
+  // the fence round a base: the buildings of one side that stand close together
+  const left = new Set(B); e = ''; let n = 0; while (left.size) { const C = [left.values().next().value]; left.delete(C[0]); for (let i = 0; i < C.length; i++) for (const o of left) if (o.team === C[i].team && gap(box(C[i]), box(o)) < 14) { left.delete(o); C.push(o); } const P = hull(C.flatMap(box)); if (C.length > 1) n++; const g = near(P, Z); if (g < BASE) e += ` | ${C.map(name).join(' ')}: ${g.toFixed(1)}`; if (H.some(h => over(P, box(h)))) e += ' | a house inside ' + C.map(name).join(' '); }
+  ok(!e, `${m.id}: ${n} bases, no town reaches into one`, e);
+  if (m.player) { s.seen.fill(1); const z = Z[0]?.poly; if (z) { const c = z.reduce((a, p) => [a[0] + p[0] / z.length, a[1] + p[1] / z.length], [0, 0]); ok(Object.keys(BLDS).filter(k => !BLDS[k].e && BLDS[k].cost && !BLDS[k].civ && !BLDS[k].econ).every(k => s.canPlace(k, ...c)), m.id + ': the player cannot build in a town'); } }
+}
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

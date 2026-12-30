@@ -88,4 +88,6 @@ export function cityZones(m) {
   for (const [x, z, n] of m.vill || []) l.push({ n: 'כפר', poly: m.cities ? grow(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + z, r = 9 + (i % 2) * 3; return box(x + Math.cos(a) * r, z + Math.sin(a) * r, 7, 7, 0); }).flat(), 5) : grow([[x, z]], 21) });
   zc.set(m, l); return l;
 }
+/** how far x, z lies outside the nearest zone (0 inside) */
+export const zoneGap = (Z, x, z) => { let m = 1e9; for (const q of Z) { if (inside(q.poly, x, z)) return 0; q.poly.forEach((a, i) => { const b = q.poly[(i + 1) % q.poly.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); }); } return m; };
 export const inZone = (Z, x, z) => { for (const q of Z) if (inside(q.poly, x, z)) return q; return null; };

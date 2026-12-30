@@ -214,6 +214,32 @@ export const PROPS = {
     k.box(0, 0, 0, 4, 0.12, 0.16, CONC_D, 2);
     return k.build();
   },
+  border() {              // the border fence: a low concrete wall, close steel mesh above it, leaning top with coiled wire
+    const k = new Kit(); k.box(0, 0, 0, 4, 0.55, 0.3, 0xa39e92, 2, 0, 0, 1); k.box(0, 0.55, 0, 4, 0.05, 0.36, 0xb9b4a7, 2);
+    for (const x of [-2, 0, 2]) { k.cyl(x, 0.5, 0, 0.07, 0.06, 2.15, 0x5a6066, 1, 0, 5); k.box(x, 2.6, 0.13, 0.05, 0.05, 0.34, 0x5a6066, 1); }
+    for (const y of [0.75, 1.35, 1.95, 2.55]) k.box(0, y, 0, 4, 0.035, 0.035, 0x7f868c, 1);
+    for (let i = 0; i < 16; i++) k.box(-1.875 + i * 0.25, 0.6, 0, 0.02, 1.95, 0.02, 0x7f868c, 1);
+    for (let i = 0; i < 12; i++) { const a = i * 1.57; k.box(-1.83 + i / 3, 2.66 + Math.sin(a) * 0.12, 0.2 + Math.cos(a) * 0.12, 0.34, 0.022, 0.022, 0xc2c6c8, 1, 0, 0.5); }
+    return k.build();
+  },
+  bgate() {               // gate in the border fence, opening 10 wide: two towers, a beam with the word 'gate' on both sides, barrier arms standing open, lights
+    const k = new Kit(), RED = 0xb23a2c, WHT = 0xd8d6cf, BLUE = 0x1f4f9c;
+    for (const s of [-1, 1]) {
+      k.box(s * 5.45, 0, 0, 1.0, 4.0, 1.5, 0xa8a397, 2, 0, 0, 0.94); k.box(s * 5.45, 4.0, 0, 1.25, 0.16, 1.75, CONC_D, 2);
+      for (let i = 0; i < 4; i++) k.box(s * 4.93, 0.15 + i * 0.32, 0, 0.04, 0.32, 1.52, i % 2 ? 0x24262a : 0xd9a916, 2);
+      k.box(s * 5.45, 4.16, 0, 0.16, 0.5, 0.16, STEEL, 1); for (const z of [-1, 1]) k.box(s * 5.2, 4.55, z * 0.35, 0.7, 0.26, 0.12, LAMP_COOL, 3, -4);
+      for (let i = 0; i < 9; i++) k.box(s * 4.7 - s * i * 0.085, 1.0 + i * 0.42, s * 1.35, 0.14, 0.43, 0.09, i % 2 ? RED : WHT, 1);      // the arm, up
+      k.box(s * 4.72, 0, s * 1.35, 0.42, 1.05, 0.42, 0xc9a227, 1); k.box(s * 4.72, 1.05, s * 1.35, 0.16, 0.14, 0.16, RED_L, 3, 2);
+    }
+    k.box(0, 3.72, 0, 10, 0.28, 0.42, 0x6d737a, 1); k.box(0, 3.46, 0, 3.4, 1.16, 0.3, BLUE, 1); for (const z of [-1, 1]) for (const y of [3.5, 4.52]) k.box(0, y, z * 0.16, 3.2, 0.05, 0.03, WHT, 0);
+    for (const z of [-1, 1]) {      // the letters, read from right to left on either side
+      const b = (u, y, w, h) => k.box(z * u, y, z * 0.175, w, h, 0.04, 0xf2f1ec, 0, -0.6);
+      b(0.95, 3.66, 0.62, 0.12); b(1.2, 3.7, 0.12, 0.6); b(0.95, 3.7, 0.12, 0.6); b(0.7, 3.7, 0.12, 0.6);                                 // shin
+      b(0.24, 3.82, 0.12, 0.48); b(-0.16, 3.98, 0.12, 0.32); b(-0.1, 3.82, 0.12, 0.2); b(0.02, 3.72, 0.14, 0.18); b(0.18, 3.66, 0.3, 0.12);      // ayin
+      b(-0.86, 4.18, 0.56, 0.12); b(-0.64, 3.66, 0.12, 0.6);                                                                                 // resh
+    }
+    return k.build();
+  },
   twall() {               // precast concrete blast-wall panels
     const k = new Kit();
     for (let i = 0; i < 4; i++) { const x = -1.5 + i; k.box(x, 0, 0, 0.96, 1.5, 0.14, i % 2 ? CONC : 0x9f9b92, 2); k.box(x, 0, 0, 0.96, 0.12, 0.5, CONC_D, 2); }
@@ -464,7 +490,7 @@ export const PROPS = {
 export const PROP_META = {
   pole: { v: 3, shadow: 1 }, wire: { v: 1, span: 1, minTier: 0.4 }, lamp: { v: 1, shadow: 1 }, flood: { v: 1, shadow: 1 }, sign: { v: 4 }, board: { v: 4, shadow: 1 },
   car: { v: 6, shadow: 1, tint: 1 }, wreck: { v: 3, shadow: 1 }, crate: { v: 4, shadow: 1 }, barrel: { v: 4 }, sandbag: { v: 2, shadow: 1, hug: 1 }, tank: { v: 2, shadow: 1 }, wtower: { v: 1, shadow: 1 },
-  wall: { v: 4, hug: 1, shadow: 1 }, fence: { v: 5, hug: 1 }, bfence: { v: 1, hug: 1, shadow: 1 }, twall: { v: 1, hug: 1, shadow: 1 }, hesco: { v: 2, hug: 1, shadow: 1 }, guard: { v: 1, shadow: 1 },
+  wall: { v: 4, hug: 1, shadow: 1 }, fence: { v: 5, hug: 1 }, bfence: { v: 1, hug: 1, shadow: 1 }, border: { v: 1, hug: 1, shadow: 1 }, bgate: { v: 1, shadow: 1 }, twall: { v: 1, hug: 1, shadow: 1 }, hesco: { v: 2, hug: 1, shadow: 1 }, guard: { v: 1, shadow: 1 },
   rubble: { v: 4, hug: 1 }, ruin: { v: 4, shadow: 1 }, ghouse: { v: 1, shadow: 1 }, shed: { v: 3, shadow: 1 }, umbrella: { v: 5 }, goal: { v: 1 },
   pumpjack: { v: 3, shadow: 1 }, otank: { v: 2, shadow: 1 }, pipe: { v: 1, hug: 1, shadow: 1 }, flare: { v: 1, shadow: 1 },
   crane: { v: 2, shadow: 1 }, cont: { v: 6, shadow: 1 }, whouse: { v: 2, shadow: 1 }, boat: { v: 3, shadow: 1 }, lhouse: { v: 1, shadow: 1 },

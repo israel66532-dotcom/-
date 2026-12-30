@@ -62,14 +62,14 @@ export class Nav {
     const h = this.near(home[0], home[1]), s = h && this.cell(h[0], h[1]); if (h && open(s)) flood(s); return ring.filter(i => !mark[i]).map(i => mark[i] ? null : flood(i)).filter(Boolean);
   }
   free(x, z, layer = 'land') { return x >= 0 && z >= 0 && x < this.size && z < this.size && !!this[layer][(z / CELL | 0) * this.N + (x / CELL | 0)]; }
-  // nearest open cell centre
-  near(x, z, layer = 'land', max = 48) {
+  // nearest open cell centre (side: only cells of this side of the border fence, src/fence.js)
+  near(x, z, layer = 'land', max = 48, side = -1) {
     const N = this.N, L = this[layer], a0 = this.clampC(x / CELL | 0), b0 = this.clampC(z / CELL | 0);
-    if (L[b0 * N + a0]) return [x, z];
+    const R = side >= 0 && layer === 'land' ? this.reg : null; if (L[b0 * N + a0] && (!R || R[b0 * N + a0] === side)) return [x, z];
     for (let r = 1; r < max; r++) {
       let best = null, bd = 1e9;
       for (let b = b0 - r; b <= b0 + r; b++) for (let a = a0 - r; a <= a0 + r; a++) {
-        if (Math.max(Math.abs(a - a0), Math.abs(b - b0)) !== r || a < 0 || b < 0 || a >= N || b >= N || !L[b * N + a]) continue;
+        if (Math.max(Math.abs(a - a0), Math.abs(b - b0)) !== r || a < 0 || b < 0 || a >= N || b >= N || !L[b * N + a] || R && R[b * N + a] !== side) continue;
         const X = a * CELL + 1, Z = b * CELL + 1, d = (X - x) ** 2 + (Z - z) ** 2; if (d < bd) { bd = d; best = [X, Z]; }
       }
       if (best) return best;
@@ -84,8 +84,8 @@ export class Nav {
     }
     return true;
   }
-  path(x0, z0, x1, z1, layer = 'land') {
-    const N = this.N, L = this[layer], s0 = this.near(x0, z0, layer), e0 = this.near(x1, z1, layer);
+  path(x0, z0, x1, z1, layer = 'land', r0 = -1, r1 = -1) {
+    const N = this.N, L = this[layer], s0 = this.near(x0, z0, layer, 48, r0), e0 = this.near(x1, z1, layer, 48, r1);
     if (!s0 || !e0) return null;
     if (this.clear(x0, z0, e0[0], e0[1], layer)) return [e0];
     const s = this.cell(...s0), e = this.cell(...e0), ex = e % N, ez = e / N | 0; run++; hn = 0;

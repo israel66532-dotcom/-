@@ -74,7 +74,8 @@ export class Hud {
     }
     if (this.tb) { const c = A[+this.tb.dataset.i]; c && !this.tb.hidden ? this.tip(this.tb, c.tip) : this.tip(); }
   }
-  msg(t, c = '') { const last = this.msgsList[this.msgsList.length - 1]; if (last && last.t === t && performance.now() - last.at < 2500) return; const p = el(`<p class="${c}">${esc(t)}</p>`), o = { t, at: performance.now() }; this.msgsList.push(o); const m = this.q('.msgs'); m.append(p); while (m.children.length > 4) m.firstChild.remove(); setTimeout(() => p.remove(), 5200); }
+  // at: a place on the map; then the message is a button that takes the camera there
+  msg(t, c = '', at) { const last = this.msgsList[this.msgsList.length - 1]; if (last && last.t === t && performance.now() - last.at < 2500) return; const p = el(at ? `<p class="${c} go" role="button" title="קח אותי לשם (רווח)">${esc(t)} ⌖</p>` : `<p class="${c}">${esc(t)}</p>`), o = { t, at: performance.now() }; this.msgsList.push(o); const m = this.q('.msgs'); m.append(p); if (at) p.onpointerdown = e => { e.stopPropagation(); this.g.look(at[0], at[1]); this.g.audio.sfx('click'); }; while (m.children.length > 4) m.firstChild.remove(); setTimeout(() => p.remove(), at ? 9000 : 5200); }
   hint(t) { const h = this.q('.hint'); h.hidden = !t; if (t) h.textContent = t; }
   press(i, alt, shift) { const c = this.cards[i]; if (!c) return; if (c.off) { this.msg(c.off, 'bad'); this.g.audio.sfx('error'); return; } this.g.audio.sfx('click'); if (alt && c.alt) c.alt(); else for (let n = shift && c.multi ? 5 : 1; n--;) { const e = c.fn(); if (typeof e === 'string') { this.msg(e, 'bad'); this.g.audio.sfx('error'); break; } } this.refresh(true); }
   key(code, e) { const i = KEYS.indexOf(code); if (i >= 0 && this.cards[i]) { this.press(i, false, e.shiftKey); return true; } return false; }
@@ -101,6 +102,7 @@ export class Hud {
     if (first.team) return A;
     A.push(act('amove', 'תקיפה בתנועה', 'נעים ליעד ותוקפים כל אויב בדרך. אפשר גם Ctrl + לחיצה ימנית.', () => { G.setMode({ t: 'amove' }); }, G.mode?.t === 'amove'), act('stop', 'עצור', 'עוצר ומבטל פקודות.', () => { s.stop(sel); }), act('hold', 'החזק עמדה', 'נשארים במקום ויורים בטווח בלבד.', () => { s.stop(sel, true); }), act('home', 'חזרה לבסיס', 'חוזרים למפקדה.', () => { const h = s.hq; s.move(sel, h.x + 4, h.z + h.def.s[1] / 2 + 5); }));
     if (s.canCapture && sel.some(u => u.kind === 'inf')) A.push(act('cap', 'השתלט', 'כוחות חי"ר יכולים להשתלט על אתר של האויב. בחר אתר, או לחץ עליו לחיצה ימנית.', () => { G.setMode({ t: 'cap' }); }, G.mode?.t === 'cap'));
+    if (s.sea && sel.some(u => u.kind === 'ship')) A.push(act('cap', 'ליווי ושמירה', 'הספינות מלוות אוניית סוחר או שומרות על אסדת גז ועל נמל, ותוקפות לבד כל אויב שמתקרב. אפשר גם בלחיצה ימנית על האונייה או על האסדה.', () => { G.setMode({ t: 'guard' }); }, G.mode?.t === 'guard'));
     A.push(act('d9', 'תפריט בנייה', 'פותח את תפריט הבנייה (B).', () => { G.sel = []; }));
     return A;
   }
@@ -136,6 +138,7 @@ export class Hud {
     for (const e of s.ents) { if (e.team !== 0 && !this.g.view.visible(e)) continue; const k = kindOf(e); if (e.def.pile) at('#ffd54a', 1.5, e); else if (k === 'idf' || k === 'foe') at(sideOf(e).c, e.isB ? 2.9 : 1.7, e); else if (e.def.econ) at('#e9d3a0', 1.9, e); }
     const A = [...L.values()].sort((a, b) => b.r - a.r); c.fillStyle = '#0b0d09'; for (const l of A) dots(l, (l.r + .7) * z); for (const l of A) { c.fillStyle = l.col; dots(l, l.r * z); }
     if (s.op) opMap(c, s, z); c.fillStyle = (s.t * 4 | 0) % 2 ? '#fff' : '#ff7a2f'; dots({ P: s.proj.filter(p => p.cls && !p.dead) }, 1.7 * z);
+    const sn = s.sea?.now; if (sn && (s.t * 2.5 | 0) % 2) { c.strokeStyle = '#ff5a45'; c.lineWidth = 2 * z; c.beginPath(); c.arc(sn.x, sn.z, 7 * z, 0, 7); if (!sn.go) { c.moveTo(sn.from.x, sn.from.z); c.lineTo(sn.x, sn.z); } c.stroke(); }
     for (const a of this.g.pings) { const k = (performance.now() - a.at) / 2500; if (k < 1) { c.strokeStyle = '#ff5a45'; c.lineWidth = 2 * z; c.beginPath(); c.arc(a.x, a.z, (3 + (k * 3 % 1) * 14) * z, 0, 7); c.stroke(); } }
     if (corners) { c.strokeStyle = '#fff'; c.lineWidth = 1.5 * z; c.beginPath(); corners.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.stroke(); }
   }
@@ -144,11 +147,11 @@ export class Hud {
 // ---------------- the civil economy: income beside the money, and the panel behind it ----------------
 const SEC_ICO = { cport: 'ship', crig: 'flame', cpower: 'bolt', cdesal: 'drop', chitech: 'chip', cindustry: 'factory', cfarm: 'farm', cmarket: 'store', cminerals: 'mine', cairport: 'plane', fishing: 'fish', cities: 'city' };
 const STATE = { open: ['פעיל', 'check'], stopped: ['מושבתת בהוראתך', 'lock'], shelter: ['במרחב המוגן', 'shelter'], hit: ['נפגע', 'flame'], closed: ['סגור', 'lock'], blocked: ['הנתיב חסום', 'ban'] };
-const SHIP = { sail: 'בדרך', wait: 'ממתינה', dock: 'פורקת', leave: 'יוצאת' }, LOSS = [['siren', 'אזעקות', 'shelter'], ['damage', 'נזק', 'flame'], ['sea', 'נתיבי שיט', 'ship'], ['reserve', 'מילואים', 'lock'], ['limits', 'הגבלות', 'lock']];
+const SHIP = { sail: 'בדרך', wait: 'ממתינה', dock: 'פורקת', leave: 'יוצאת' }, LOSS = [['siren', 'אזעקות', 'shelter'], ['damage', 'נזק', 'flame'], ['sea', 'נתיבי שיט', 'ship'], ['reserve', 'מילואים', 'lock'], ['demo', 'הפגנה', 'city'], ['limits', 'הגבלות', 'lock']];
 const num = v => Math.round(v || 0).toLocaleString('he'), signed = v => `<bdi dir="ltr">${v < 0 ? '−' : '+'}${num(Math.abs(v))}</bdi>`;
 /** The rows are redrawn while numbers tick, so a press counts, not a click that needs the same element twice. Keys still arrive as clicks. */
 const press = (box, f) => { box.onpointerdown = e => { if (e.button === 0) f(e); }; box.onclick = e => { if (!e.detail) f(e); }; };
-const COST = { bond: 'מחזירים 6,000', reserve: 'ההכנסה יורדת', rig: 'ההכנסה יורדת', aid: '5,000 לתקציב', aidm: '3 מטוסי תובלה' };
+const COST = { bond: 'מחזירים 6,000', reserve: 'ההכנסה יורדת', rig: 'ההכנסה יורדת', aid: '4,000 לתקציב', aidm: '3 מטוסי תובלה' };
 class EconPanel {
   constructor(hud, root) {
     this.h = hud; this.open = false; this.at = {}; this.btn = $('.mny', root); this.rate = $('.mny em', root);
@@ -160,10 +163,16 @@ class EconPanel {
   }
   choose(k, arg) { const G = this.h.g, r = G.sim.econCmd?.(k, arg); if (r) { this.h.msg(r, 'bad'); G.audio.sfx('error'); } else G.audio.sfx('click'); this.refresh(true); return r || undefined; }
   toggle(on = !this.open) { this.open = on && !!this.h.g.sim.econ; this.el.hidden = !this.open; this.btn.setAttribute('aria-expanded', this.open); if (!this.open) this.h.tip(); this.refresh(true); }
+  /** What attacks cost right now (sim.loss, src/losses.js): the income turns red with the lost share, and a clear fall is said once with its main reason. */
+  blow(o) {
+    const f = o?.now || 0, I = o?.items || [], t = this.h.g.sim.t, eco = this.btn.parentNode, p = Math.round(f * 100), on = f > .08; eco.classList.toggle('hurt', on);
+    if (on) { if (eco.dataset.lost !== '' + p) { eco.dataset.lost = p; eco.style.setProperty('--lost', p + '%'); this.btn.title = `המשק (M). ההתקפות מורידות עכשיו ${p}% מההכנסה: ${I.slice(0, 3).map(x => x.name).join(', ')}`; } } else if (eco.dataset.lost) { delete eco.dataset.lost; this.btn.title = 'המשק (M)'; }
+    this.low = Math.min(this.low ?? f, f); if (f > this.low + .15 && !(this.saidT > t - 45)) { this.saidT = t; this.low = f; this.h.msg(`ההכנסה ירדה ב־${p}%${I[0] ? ': ' + I[0].name : ''}`, 'bad'); }
+  }
   put(e, h) { if (e._h === h) return; const f = e.contains(document.activeElement) && document.activeElement.dataset.k; e.innerHTML = e._h = h; if (f) e.querySelector(`[data-k="${f}"]`)?.focus(); }
   refresh(force) {
-    const s = this.h.g.sim, E = s.econ; if (this._on !== !!E) { this._on = !!E; this.btn.disabled = !E; $('.mkt', this.h.root).style.display = E ? '' : 'none'; this.rate.hidden = !E; if (!E) this.toggle(false); } if (!E) return;
-    const S = E.sectors || [], full = S.reduce((a, x) => a + (x.full || 0), 0), L = E.loss || { damage: Math.max(0, full - E.perMin) }, down = Object.values(L).reduce((a, v) => a + (v || 0), 0) > E.perMin * .04; this.put(this.rate, `${down ? '<i>▼</i>' : ''}${signed(E.perMin)} <small>לדקה</small>`); this.rate.classList.toggle('down', down);
+    const s = this.h.g.sim, E = s.econ; if (this._on !== !!E) { this._on = !!E; this.btn.disabled = !E; $('.mkt', this.h.root).style.display = E ? '' : 'none'; this.rate.hidden = !E; if (!E) this.toggle(false); } if (!E) { this.blow(s.loss); return; }
+    const S = E.sectors || [], full = S.reduce((a, x) => a + (x.full || 0), 0), L = E.loss || { damage: Math.max(0, full - E.perMin) }, down = Object.values(L).reduce((a, v) => a + (v || 0), 0) > E.perMin * .04; this.put(this.rate, `${down ? '<i>▼</i>' : ''}${signed(E.perMin)} <small>לדקה</small>`); this.rate.classList.toggle('down', down); this.blow(E.loss?.items ? E.loss : s.loss);
     if (!this.open || !force && performance.now() - this.last < 240) return; this.last = performance.now();
     this.put(this.t, `<b>${signed(E.perMin)}</b><span>לדקה, מתוך ${num(full)} בשיא היום</span><span>${E.sheltered > .02 ? ico('shelter') : ''}${Math.round((E.work || 0) * 100)}% מהעובדים בעבודה</span>`);
     this.put(this.s, S.map(x => { const f = x.full ? Math.min(1, Math.max(0, x.perMin / x.full)) : 0, off = x.state === 'open' && f < .6, st = off ? ['מעט עובדים', 'clock'] : STATE[x.state] || STATE.open; return `<button type="button" class="st-${off ? 'off' : esc(x.state)}" data-k="${esc(x.k)}">${ico(SEC_ICO[x.k] || 'coins')}<span><b>${esc(x.n)}</b><em>${ico(st[1])}${st[0]}</em></span><span><strong>${num(x.perMin)}</strong><u><i style="width:${Math.round(f * 50) * 2}%"></i></u></span></button>`; }).join(''));

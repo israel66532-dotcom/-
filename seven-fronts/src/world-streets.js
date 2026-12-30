@@ -2,6 +2,7 @@
 // a picture per city that the ground material reads: kerbs, pavements, lane markings, crossings, parking bays, lawns. The materials themselves are
 // the scanned ones of the ground; this file only says where each of them lies. trimStreets and fillBlocks are pure (generator), paintStreets needs a canvas.
 import { BLDS } from './data.js';
+import { borders } from './borders.js';
 // the square that every city's picture covers: its middle goes to city.cx, city.cz; returns the side, one size for all
 export function frameCities(cities) {
   let side = 60;
@@ -81,7 +82,10 @@ export function yardPlan(T, area) {
 /** the building areas [key, x, z, side]: listed by the mission, or one square round the headquarters */
 export function yardAreas(M) {
   if (!M) return []; if (M.areas && M.areas.length) return M.areas; if (!M.player || M.geo || M.op) return [];
-  const N = M.size || 240, s = 72, lim = (v) => Math.max(s / 2 + 4, Math.min(N - s / 2 - 4, v)); return [['hq', lim(M.player[0]), lim(M.player[1]), s]];
+  // the largest square round the headquarters that leaves a free strip to every town (22: half a town with its ring road, 3: the fence)
+  const N = M.size || 240, [px, pz] = M.player, BR = borders(M), civ = (M.towns || []).map((t) => [t[0], t[1], 22]).concat((M.vill || []).map((t) => [t[0], t[1], 20])); let best = null;
+  for (let s = 72; s >= 48 && !best; s -= 4) { const h = s / 2, m = Math.min(h - 20, 14); for (let a = -m; a <= m; a += 2) for (let b = -m; b <= m; b += 2) { const x = Math.max(h + 4, Math.min(N - h - 4, px + a)), z = Math.max(h + 4, Math.min(N - h - 4, pz + b)); if (civ.some((t) => Math.max(Math.abs(t[0] - x), Math.abs(t[1] - z)) < t[2] + h + 3 + 5)) continue; if (BR && [-1, -0.5, 0, 0.5, 1].some((k) => [[k, -1], [k, 1], [-1, k], [1, k]].some(([u, v]) => BR.side(x + u * (h + 9), z + v * (h + 9)) !== 'il'))) continue; const d = Math.hypot(x - px, z - pz); if (!best || d < best[0]) best = [d, x, z, s]; } }
+  return best ? [['hq', best[1], best[2], best[3]]] : [['hq', px, pz, 48]];
 }
 /** the base yards, each with a picture of its own (paintYards) */
 export const yardTiles = (T) => yardAreas(T.mission).map((area) => ({ area, cx: area[1], cz: area[2] }));
@@ -158,19 +162,21 @@ export function paintStreets(T, res) {
   const cities = T.cities, TILE = frameCities(cities), n = Math.ceil(Math.sqrt(cities.length)), cv = document.createElement('canvas'); cv.width = cv.height = n * res;
   const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00', PATCH = '#d40000', LID = '#a80000'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
   cities.forEach((ct, ci) => {
-    const pl = ct.plan, S = ct.streets, LAWN = pl.z > 480 ? '#005400' : '#00c000'; g.save();   // no lawns in Be'er Sheva and Eilat: trodden earth g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
+    const pl = ct.plan, S = ct.streets, LAWN = (pl.small ? ct.bare : pl.z > 480) ? '#005400' : '#00c000'; g.save();   // no lawns in Be'er Sheva, Eilat and the dry small maps: trodden earth
+    g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
     g.translate(ci % n * res + res / 2, (ci / n | 0) * res + res / 2); g.scale(k, k); g.translate(-ct.cx, -ct.cz); g.lineJoin = 'round';
     const line = (pts, w, col, cap = 'butt') => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = cap; g.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? g.lineTo(pts[i], pts[i + 1]) : g.moveTo(pts[0], pts[1]); g.stroke(); };
     const box = (f, u0, v0, u1, v1, col) => { g.fillStyle = col; g.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = local(f, u, v); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.fill(); };
     // a street reaches the far side of the one it ends at; an open end stops square, closed off by the pavement
     const ends = (s, over) => { const p = Array.from(s.pts), m = p.length, e = [0, 1].map((q) => { const i = q ? (m >> 1) - 1 : 0; let j = null; for (const J of ct.meets) for (const r of J.arms) if (r[0] === s && Math.abs(r[1] - i) < 3) j = J.arms.find((o) => o[0] !== s)[0]; return over(j); }), d0 = dir(p, 0), d1 = dir(p, (m >> 1) - 1); p.unshift(p[0] - d0[0] * e[0], p[1] - d0[1] * e[0]); p.push(p[m] + d1[0] * e[1], p[m + 1] + d1[1] * e[1]); return p; };
     // the ground inside the town: trodden, half paved courtyards up to the green belt
-    if (ct.zone) { g.beginPath(); ct.zone.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#005800'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 18; g.stroke(); }
+    if (ct.zone) { g.beginPath(); ct.zone.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#005800'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = pl.small ? 1 : 18; g.stroke(); }
     else if (!ct.dry) for (const s of S) line(ends(s, (j) => 2), halfStreet(s.w) * 2 + 15, '#005400');
     for (const q of ct.low || []) { box(q, -q.w / 2 - 0.9, -q.d / 2 - 0.9, q.w / 2 + 0.9, q.d / 2 + 1.1, SLAB); if (((q.x * 7 + q.z * 3) | 0) % 5 < 2) box(q, -q.w / 2 - 0.9, -q.d / 2 - 2.4, q.w / 2 + 0.9, -q.d / 2 - 0.7, LAWN); }
     // yards: a lawn round every building, a path from its door to the street
     for (const l of pl.lots) { const [w, d] = lotSize(l); box(l, -w / 2 - 1.5, -d / 2 - 1.8, w / 2 + 1.5, d / 2 + 2, LAWN); if (l.k[0] === 'c') box(l, -w / 2 - 0.7, -d / 2 - 0.7, w / 2 + 0.7, d / 2 + 2, SLAB); box(l, -0.7, d / 2 - 0.5, 0.7, d / 2 + 2.6, SLAB); }
     for (const f of ct.fill) { const w = f.w / 2, d = f.d / 2;
+      if (f.t === 'plaza') { for (const [r, c] of [[f.w / 1.7 + 0.24, KERB], [f.w / 1.7, SLAB]]) { g.fillStyle = c; g.beginPath(); g.arc(f.x, f.z, r, 0, 7); g.fill(); } continue; }
       if (f.t === 'cars') { box(f, -w, -d, w, d, KERB); box(f, -w + 0.25, -d + 0.25, w - 0.25, d - 0.25, ROAD); }
       else { box(f, -w, -d, w, d, LAWN); if (f.t !== 'garden') { box(f, -0.6, -d, 0.6, d + 0.3, SLAB); box(f, -w, -0.6, w, 0.6, SLAB); g.fillStyle = SLAB; g.beginPath(); g.arc(f.x, f.z, f.t === 'square' ? 2.6 : 1.7, 0, 7); g.fill(); } else box(f, -0.45, 0, 0.45, d + 0.3, SLAB); } }
     if (ct.prom && ct.prom.length > 3) { line(ct.prom, ct.promW + 0.5, KERB); line(ct.prom, ct.promW, SLAB); }
