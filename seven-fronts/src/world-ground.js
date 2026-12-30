@@ -267,7 +267,7 @@ const TERRAIN_COLOR = /* glsl */`
 	// --- tyre tracks across open ground (distance field in the mark map)
 	float tdist = ( 1.0 - mk.r ) * 2.5 + ( nC.g - 0.5 ) * 0.16;
 	float rutT = ( 1.0 - smoothstep( 0.1, 0.3, abs( tdist - 0.72 ) ) ) * step( 0.004, mk.r ) * ( 0.55 + 0.45 * nB.g ) * ( 1.0 - rockK );
-	W_TO( 7, rutT * 0.7 )
+	W_TO( 7, rutT * 0.38 )
 
 	// --- roads: worn dirt tracks; asphalt with crumbling shoulders, repairs, lane wear and paint
 	float rawD = rd.r * 8.0;

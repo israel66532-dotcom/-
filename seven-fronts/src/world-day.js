@@ -18,9 +18,9 @@ export function createDay(mission, env) {
   // morning light: paler and cooler than the evening
   dawn.sun = [1, 0.8, 0.6]; dawn.skyTop = [0.14, 0.25, 0.55]; dawn.skyHorizon = [0.92, 0.66, 0.50]; dawn.haze = [0.70, 0.62, 0.60]; dawn.hazeSun = [1, 0.74, 0.5]; dawn.lights = 0.35;
   // the evening is golden, with cool but not violet shade
-  Object.assign(dusk, { sun: [1, 0.66, 0.36], sunI: 6.6, hemiSky: [0.44, 0.56, 0.86], hemiI: 0.95, haze: [0.80, 0.60, 0.43], hazeSun: [1, 0.62, 0.27], exposure: 1.42, lights: 0.4 }); dusk.grade.gain = [1.05, 0.995, 0.91]; dusk.grade.sat = 1.3; dusk.grade.contrast = 1.36;
+  dusk.lights = 0.4; dusk.grade.contrast = 1.36;
   // the base must stay readable by night: a clear moonlit night, not a dark one
-  night.sunI *= 1.25; night.hemiI *= 1.12;
+  night.sunI *= 1.2; night.hemiI *= 1.1;
   const over = { rain: envAt({ ...mission, weather: 'rain' }, 'day'), sand: envAt({ ...mission, weather: 'sand' }, 'day') }; for (const k in over) { delete over[k].lights; delete over[k].fow; delete over[k].glow; delete over[k].water; } env.veil = 0;
   over.rain.exposure *= 1.06; const SET_OF = { day, dusk, night, dawn };
   return {

@@ -275,14 +275,16 @@ function carveRiver(H, river, rDist, rHw) {
 // baked sun shadow volume: SH = height of the shadow surface above the ground (0 = lit)
 /** The same for a sun that has moved; H and SH of a finished terrain. */
 export function rebakeShadow(T, sunDir) { setMapSize(T.size); bakeShadow(T.H, T.SH, sunDir); }
-function bakeShadow(H, SH, sunDir) {
+/** In portions, so that no frame notices: call with n = 0, 1, ... of parts; into is a field of the size of T.SH, finished after the last one. */
+export function rebakePart(T, sunDir, into, n, parts) { setMapSize(T.size); bakeShadow(T.H, into, sunDir, Math.floor(HN * n / parts), Math.floor(HN * (n + 1) / parts), n === parts - 1); }
+function bakeShadow(H, SH, sunDir, n0 = 0, n1 = HN, last = true) {
     const sx = sunDir[0], sy = sunDir[1], sz = sunDir[2], hl = Math.hypot(sx, sz) || 1e-6;
     const ax = Math.abs(sx) >= Math.abs(sz);
     if (ax) {
       const dir = sx > 0 ? 1 : -1, sl = sz / Math.abs(sx), drop = HS * Math.sqrt(1 + sl * sl) * sy / hl * (hl / hl);
       const dropH = HS * Math.sqrt(1 + sl * sl) * (sy / hl);
       void drop;
-      for (let n = 0; n < HN; n++) {
+      for (let n = n0; n < n1; n++) {
         const i = dir > 0 ? HN - 1 - n : n, ip = i + dir;
         for (let j = 0; j < HN; j++) {
           const c = j * HN + i; let s = H[c] > 0 ? H[c] : 0;
@@ -292,7 +294,7 @@ function bakeShadow(H, SH, sunDir) {
       }
     } else {
       const dir = sz > 0 ? 1 : -1, sl = sx / Math.abs(sz), dropH = HS * Math.sqrt(1 + sl * sl) * (sy / hl);
-      for (let n = 0; n < HN; n++) {
+      for (let n = n0; n < n1; n++) {
         const j = dir > 0 ? HN - 1 - n : n, jp = j + dir;
         for (let i = 0; i < HN; i++) {
           const c = j * HN + i; let s = H[c] > 0 ? H[c] : 0;
@@ -301,7 +303,7 @@ function bakeShadow(H, SH, sunDir) {
         }
       }
     }
-    for (let c = 0; c < HN * HN; c++) SH[c] -= (H[c] > 0 ? H[c] : 0);
+    if (last) for (let c = 0; c < HN * HN; c++) SH[c] -= (H[c] > 0 ? H[c] : 0);
 }
 
 // normal / cavity map from the 0.5 u heights: RG = normal.xz, B = ambient occlusion, A = convexity

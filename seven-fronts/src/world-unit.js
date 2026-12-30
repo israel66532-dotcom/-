@@ -453,7 +453,7 @@ export function createUnitMaterials(U, UU, envMap, envI, msaa = 0, cycle = false
   const keyed = cycle || eu.gain !== 1 || eu.rim[0] + eu.rim[1] + eu.rim[2] > 0;      // by day the shaders stay without the key light
   if (UU && UU.wUnitP && env.lights !== undefined) UU.wUnitP.value.w = lights;
   // lit windows by who is inside: makeUnitMat({ lit: 'base' (or true) | 'home' | 'foe' }); one shader, three sets of numbers
-  const LIT = { base: [0.5, 1, 0.9, 0], home: [0.32, 0, 1.4, 1], foe: [0.68, 0, 0.75, 0] };
+  const LIT = { base: [0.34, 0.45, 1.15, 0], home: [0.36, 0, 1.5, 1], foe: [0.6, 0, 1.0, 0] };
   // textured library building parts (surf >= 32), when the buildings agent's loader has delivered its arrays
   const A = getAssets(), bld = A && A.bld && A.bld.big && A.bld.big.texA && A.bld.small && A.bld.small.texA ? A.bld : null;
   let BU = UU;

@@ -20,7 +20,7 @@ const TIMES = {
     hemiSky: [0.46, 0.66, 1.0], hemiGround: [0.9, 0.75, 0.45], hemiI: 1.0,
     haze: [0.60, 0.75, 0.93], hazeSun: [1.0, 0.88, 0.70],
     fogDensity: 0.0007, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
-    cloud: 0.2, cloudCover: 0.42, stars: 0, glow: 1.25,
+    cloud: 0.4, cloudCover: 0.46, stars: 0, glow: 1.25, bloom: 0.07,
     shadowI: 0.92, exposure: 1.02, bounce: 0.85,
     grade: { lift: [0.0, 0.0, 0.002], gain: [1.01, 1.0, 0.985], sat: 1.38, contrast: 1.38, vig: 0.05 },
     water: { deep: [0.004, 0.05, 0.135], shallow: [0.02, 0.27, 0.31], foam: [0.92, 0.94, 0.95], bed: 1, amp: 0.42 }, fow: [0.9, 0.64, 0.3],
@@ -29,28 +29,28 @@ const TIMES = {
   },
   dusk: {
     az: 264, el: 16,
-    sun: [1.0, 0.73, 0.47], sunI: 5.0,     // golden hour: the camera opens up, so flat ground stays as bright as at noon
+    sun: [1.0, 0.66, 0.36], sunI: 6.6,     // golden hour: the camera opens up, so flat ground stays as bright as at noon
     skyTop: [0.13, 0.20, 0.46], skyHorizon: [0.98, 0.52, 0.30], ground: [0.26, 0.20, 0.18],
-    hemiSky: [0.44, 0.52, 0.90], hemiGround: [0.5, 0.36, 0.3], hemiI: 1.45,
-    haze: [0.72, 0.53, 0.48], hazeSun: [1.0, 0.58, 0.26],
+    hemiSky: [0.42, 0.55, 0.88], hemiGround: [0.5, 0.36, 0.3], hemiI: 0.98, bloom: 0.1,
+    haze: [0.78, 0.58, 0.44], hazeSun: [1.0, 0.60, 0.26],
     fogDensity: 0.0011, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.36, cloudCover: 0.5, stars: 0.12, glow: 1.9,
-    shadowI: 0.93, exposure: 1.62, bounce: 0.9,
-    grade: { lift: [0.002, 0.0, 0.006], gain: [1.02, 0.998, 0.965], sat: 1.24, contrast: 1.26, vig: 0.08 },
+    shadowI: 0.93, exposure: 1.44, bounce: 0.9,
+    grade: { lift: [0.002, 0.0, 0.006], gain: [1.05, 0.995, 0.92], sat: 1.28, contrast: 1.33, vig: 0.08 },
     water: { deep: [0.010, 0.040, 0.115], shallow: [0.035, 0.17, 0.22], foam: [0.84, 0.74, 0.68], bed: 0.8, amp: 0.34 }, fow: [0.88, 0.62, 0.3],
     envI: 0.9, land: 0.7,
     unit: { gain: 1.2, rim: [0.46, 0.60, 0.92] }, lights: 0.5,
   },
   night: {
     az: 312, el: 44,                       // the moon stands behind the scene: lit tops, shadows thrown towards the eye
-    sun: [0.62, 0.76, 1.0], sunI: 1.5,    // the moon: dim, cool, soft shadows; lamps and windows carry the colour
+    sun: [0.54, 0.72, 1.0], sunI: 1.55,    // the moon: dim, cool, soft shadows; lamps and windows carry the colour
     skyTop: [0.006, 0.011, 0.03], skyHorizon: [0.022, 0.036, 0.075], ground: [0.01, 0.014, 0.022],
-    hemiSky: [0.25, 0.38, 0.75], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.78,
+    hemiSky: [0.17, 0.32, 0.82], hemiGround: [0.05, 0.065, 0.11], hemiI: 0.56, bloom: 0.17,
     haze: [0.024, 0.04, 0.08], hazeSun: [0.07, 0.10, 0.17],
     fogDensity: 0.0017, fogHeight: 0.06, fogBase: 0.0, fogMax: 0.9,
     cloud: 0.3, cloudCover: 0.45, stars: 1.0, glow: 3.2,
     shadowI: 0.88, exposure: 1.35, bounce: 0.6,
-    grade: { lift: [0.0, 0.002, 0.008], gain: [0.96, 1.0, 1.06], sat: 0.94, contrast: 1.1, vig: 0.2 },
+    grade: { lift: [0.0, 0.002, 0.008], gain: [0.97, 1.0, 1.05], sat: 1.12, contrast: 1.14, vig: 0.2 },
     water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.035, 0.05], foam: [0.42, 0.5, 0.62], bed: 0.25, amp: 0.22 }, fow: [0.6, 0.32, 0.6],
     envI: 0.8, land: 0.6,
     unit: { gain: 1.8, rim: [0.40, 0.52, 0.80] }, lights: 1,
@@ -162,7 +162,7 @@ const MISSION_TWEAK = {
     grade: { lift: [0.002, 0.003, 0.007], gain: [1.012, 1.0, 0.985], sat: 1.3, contrast: 1.46, vig: 0.05 } },
   gaza: { az: 232, el: 49, sun: [1.0, 0.875, 0.67], sunI: 6.5, hemiSky: [0.42, 0.63, 1.04], hemiI: 0.8, bounce: 0.7, shadowI: 0.96, land: 0.5, exposure: 1.09,
     grade: { lift: [0.002, 0.003, 0.007], gain: [1.012, 1.0, 0.985], sat: 1.3, contrast: 1.46, vig: 0.05 } },
-  leb: { az: 262, el: 14.5 },
+  leb: { az: 256, el: 21 },
   // the shower is passing: a low warm sun under broken cloud, wet ground, cool shade
   syr: { az: 252, el: 19, sun: [1.0, 0.76, 0.50], sunI: 4.8, hemiSky: [0.50, 0.66, 1.0], hemiI: 1.15, haze: [0.52, 0.57, 0.66], hazeSun: [1.0, 0.76, 0.52], fogDensity: 0.0009,
     skyTop: [0.17, 0.27, 0.46], skyHorizon: [0.80, 0.66, 0.54], cloud: 0.42, cloudCover: 0.5, shadowI: 0.92, exposure: 1.7, land: 1.0,

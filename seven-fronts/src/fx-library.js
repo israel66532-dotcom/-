@@ -71,10 +71,10 @@ export function makeLibraryFx(c) {
     const dur = (fuel ? 1.45 + 0.42 * sq : 0.95 + 0.2 * sq);
 
     // the core: white for a blink, then a small yellow heart that the fire takes over
-    glow(x, cy, z, R * 2.6 / (1 + R * 0.05), 1, 0.8, 0.5, 11 * fk, 0.08 + 0.005 * size, 2.2, 0, 40);
-    glow(x, cy - H * 0.12, z, R * 0.85 / (1 + R * 0.04), 1, 0.84, 0.56, 7 * fk, 0.2 + 0.03 * sq, 1.5, 0.02, 14);
+    glow(x, cy, z, R * 2.6 / (1 + R * 0.05), 1, 0.74, 0.4, 8.6 * fk, 0.08 + 0.005 * size, 2.2, 0, 40);
+    glow(x, cy - H * 0.12, z, R * 0.85 / (1 + R * 0.04), 1, 0.72, 0.36, 5 * fk, 0.2 + 0.03 * sq, 1.5, 0.02, 14);
     flash(x, cy + R * 0.5, z, 1, 0.62, 0.3, (2.2 * sq + 1) * fk, 6 + R * 6, 0.02, 0.17 + 0.04 * sq, 30 * R * R * fk / (1 + size * 0.05), 0);
-    if (fuel) flash(x, cy + R * 0.7, z, 1, 0.45, 0.15, 0.8 * sq * fk, 5 + R * 4, 0.08, 0.35 * dur, 4 * R * R, 0.05);
+    if (fuel) flash(x, cy + R * 0.7, z, 1, 0.42, 0.13, 1.35 * sq * fk, 6 + R * 6.5, 0.08, 0.5 * dur, 7 * R * R, 0.05);
     addShake(x, y, z, 0.1 * Math.pow(size, 1.15) * (air ? 0.5 : 1));
 
     const first = (rnd() * 3) | 0, dark = air ? 0.2 : 0.07;
@@ -91,8 +91,8 @@ export function makeLibraryFx(c) {
     // smoke that stays behind, thin and grey
     const ns = Math.max(fuel ? 2 : 1, cnt((fuel ? 2.4 + 0.3 * size : 1.2) * k));
     for (let i = 0; i < ns; i++) {
-      const w = rnd() * TAU, o = R * 0.6 * rnd(), t = air ? 0.3 : 0.1 + 0.09 * rnd();
-      sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (4.6 + 2.6 * rnd() + 0.9 * sq) * LIFE, R * 0.95, R * (1.9 + 0.8 * rnd()), 0.9, 0.8 + 0.7 * rnd(),
+      const w = rnd() * TAU, o = R * 0.6 * rnd(), t = air ? 0.3 : (fuel ? 0.055 : 0.1) + 0.08 * rnd();
+      sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (fuel && !air ? 1.45 : 1) * (4.6 + 2.6 * rnd() + 0.9 * sq) * LIFE, R * 0.95, R * (fuel ? 2.2 : 1.9) * (1 + 0.42 * rnd()), 0.9, 0.8 + 0.7 * rnd(),
         t, t * 0.97, t * 0.94, 0.95 * k, 0, 0, 0);
     }
     sparks(x, cy, z, Math.min(44, cnt((5 + 3.4 * size) * (solid && !stone ? 1.8 : 1))), (14 + 5 * rnd()) * Math.pow(size, 0.34), ground ? 0.05 : -1, size, S_SPARK, 0.7);

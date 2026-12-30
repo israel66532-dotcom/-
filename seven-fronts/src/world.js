@@ -2,7 +2,7 @@
 // createWorld(renderer, mission, quality) -> the object described in CONTRACT.md. Everything is procedural and seeded.
 import * as THREE from 'three';
 import * as MODELS from './models.js';
-import { generateTerrain, rebakeShadow, CELL, EXT } from './world-terrain.js';
+import { generateTerrain, rebakePart, CELL, EXT } from './world-terrain.js';
 import { envFor } from './world-env.js';
 import { createDay, HOUR0 } from './world-day.js';
 import { tintBytes } from './world-geo.js';
@@ -93,7 +93,7 @@ function yardGround(mat, keep, aniso, T, tier) {
 		if ( d < ${HALO.toFixed(1)} ) { yhalo = max( yhalo, 1.0 - smoothstep( 6.0, ${HALO.toFixed(1)}, d + ( nA.g - 0.5 ) * 40.0 ) ); float yi = 1.0 - smoothstep( 1.0, 14.0, d );
 			if ( yi > 0.0 ) { yin = yi; vec2 u = clamp( q / ${yards.tile.toFixed(1)} + 0.5, 0.004, 0.996 ), k = vec2( 0.5, ${(1 / yards.n).toFixed(6)} ), o = vec2( 0.0, float( i ) ); vec2 yx = gX * k * ${(1 / yards.tile).toFixed(7)}, yy = gY * k * ${(1 / yards.tile).toFixed(7)};
 				yA = textureGrad( wYardTex, ( o + u ) * k, yx, yy ).rgb; yB = textureGrad( wYardTex, ( o + vec2( 1.0, 0.0 ) + u ) * k, yx, yy ).rgb; } } }`)
-      .replace('// W_YARD_LAND', `float gr = 1.0 - ${T.geo ? '0.8 * arid' : DRY.toFixed(2)}; vec3 gG = mix( vec3( ${T.geo ? '0.115, 0.088, 0.052' : '0.078, 0.059, 0.036'} ), vec3( 0.0255, 0.0395, 0.0165 ), gr ), gD = mix( vec3( ${T.geo ? '0.16, 0.122, 0.074' : '0.112, 0.085, 0.052'} ), vec3( 0.051, 0.052, 0.026 ), gr ), gE = mix( vec3( ${T.geo ? '0.125, 0.09, 0.058' : '0.088, 0.064, 0.042'} ), vec3( 0.047, 0.036, 0.026 ), gr );
+      .replace('// W_YARD_LAND', `float gr = 1.0 - ${T.geo ? '0.8 * arid' : DRY.toFixed(2)}; vec3 gG = mix( vec3( ${T.geo ? '0.135, 0.104, 0.062' : '0.105, 0.081, 0.050'} ), vec3( 0.036, 0.052, 0.021 ), gr ), gD = mix( vec3( ${T.geo ? '0.20, 0.155, 0.094' : '0.165, 0.128, 0.080'} ), vec3( 0.098, 0.086, 0.044 ), gr ), gE = mix( vec3( ${T.geo ? '0.125, 0.09, 0.058' : '0.088, 0.064, 0.042'} ), vec3( 0.047, 0.036, 0.026 ), gr );
 	if ( yhalo > 0.0 ) {      // the land round a base: rough dark grass between the fields, dry on the open places
 		float dk = smoothstep( 0.4, 0.75, nA.b * 0.5 + nB.a * 0.36 + nC.r * 0.14 ), k_ = yhalo * 0.8 * ( 1.0 - farmK );
 		SP[ 9 ] = farmK > 0.3 ? SP[ 9 ] : vec4( W_STRAW, 1.0 / 5.3, 0.9, 0.12 ); C[ 9 ] = mix( mix( gG, gD, dk * 0.85 ) * ( 0.88 + 0.24 * nB.g ), C[ 9 ], step( 0.3, farmK ) );
@@ -116,7 +116,7 @@ function yardGround(mat, keep, aniso, T, tier) {
 	}
 	if ( ySite.r + ySite.g + ySite.b > 0.02 ) {      // what stands there now: slabs and spurs of our buildings, the trodden dirt of an enemy camp
 		float wb = ( nC.g - 0.5 ) * 0.34 + ( nD.a - 0.5 ) * 0.22, dirt = smoothstep( 0.22, 0.8, ySite.b + ( nB.r - 0.5 ) * 0.75 + wb * 0.9 ) * step( 0.02, ySite.b ), spur = smoothstep( 0.4, 0.6, ySite.g + wb * 0.5 ), slab = smoothstep( 0.4, 0.58, ySite.r + wb * 0.42 );
-		if ( dirt > 0.01 ) { vec3 eE = mix( gE, vec3( 0.05, 0.038, 0.027 ), 0.4 ), dc = mix( eE * 1.15, eE * 1.9, smoothstep( 0.35, 0.75, nB.b * 0.6 + nC.r * 0.4 ) ); C[ 2 ] = mix( C[ 2 ], dc * ( 0.82 + 0.36 * nC.b ), dirt ); W_TO( 2, dirt * 0.94 ) paintK *= 1.0 - dirt; }
+		if ( dirt > 0.01 ) { vec3 eE = mix( gE, vec3( 0.05, 0.038, 0.027 ), 0.4 ), dc = mix( eE * 1.5, eE * 2.6, smoothstep( 0.35, 0.75, nB.b * 0.6 + nC.r * 0.4 ) ); C[ 2 ] = mix( C[ 2 ], dc * ( 0.82 + 0.36 * nC.b ), dirt ); W_TO( 2, dirt * 0.74 ) paintK *= 1.0 - dirt; }
 		if ( spur > 0.01 ) { C[ 6 ] = mix( vec3( 0.033, 0.0345, 0.038 ) * ( 0.84 + 0.32 * ( nB.r * 0.5 + nC.b * 0.5 ) ), gE * 2.0, ( 1.0 - smoothstep( 0.5, 0.95, ySite.g ) ) * 0.55 ); W_TO( 6, spur ) paintK *= 1.0 - spur; }
 		if ( slab > 0.01 ) { SP[ 4 ] = vec4( W_CONC, 1.0 / 6.0, 0.5, 0.35 ); C[ 4 ] = mix( vec3( 0.185, 0.177, 0.158 ) * ( 0.84 + 0.32 * nB.g ) * ( 0.92 + 0.16 * wHash2( floor( wxz / 2.9 ) ) ), gE * 1.8, ( 1.0 - smoothstep( 0.5, 0.95, ySite.r ) ) * 0.6 ); W_TO( 4, slab ) paintK *= 1.0 - slab; yB *= 1.0 - slab; }
 		yst = max( dirt, max( spur, slab ) );
@@ -245,7 +245,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wSunDir: { value: sunDir },
     wHazeCol: { value: C3(env.haze) }, wHazeSunCol: { value: C3(env.hazeSun) },
     wHazeP: { value: new THREE.Vector4(env.fogDensity, env.fogHeight, env.fogBase, env.fogMax) },
-    wCloudP: { value: new THREE.Vector4(0, 0, 1 / 210, env.cloud) },
+    wCloudP: { value: new THREE.Vector4(0, 0, 1 / 165, env.cloud) },
     wCloudQ: { value: new THREE.Vector4(1 - env.cloudCover, 0.13, env.shadowI, T.far ? 0 : 1) },
     wFowP: { value: new THREE.Vector4(...env.fow, 1) },
     wFowTint: { value: env.time === 'night' ? new THREE.Color(0.8, 0.95, 1.3) : new THREE.Color(0.95, 0.99, 1.06) },
@@ -475,7 +475,13 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   // ---------------------------------------------------------------- the course of the day (theatres with a clock)
   let hourOf = null, dayT = 0, shadeDir = sunDir.clone(), skyNo = -1;
-  let days = 0, lastH = HOUR0;
+  let days = 0, lastH = HOUR0, bake = null, SH2 = null; const PARTS = 24;
+  function bakeStep() {      // a portion a frame: first the shadows, then the texture
+    const d = heightTex.image.data, half = !floatLinear, m = bake.n++; SH2 ||= new Float32Array(T.SH.length);
+    if (m < PARTS) return rebakePart(T, bake.dir, SH2, m, PARTS);
+    const a = Math.floor(HN * HN * (m - PARTS) / 8), b = Math.floor(HN * HN * (m - PARTS + 1) / 8); for (let i = a; i < b; i++) d[i * 2 + 1] = half ? THREE.DataUtils.toHalfFloat(SH2[i]) : SH2[i];
+    if (m === PARTS + 7) { [T.SH, SH2] = [SH2, T.SH]; bake = null; heightTex.needsUpdate = true; }
+  }
   function setHour(h, day) {
     if (day !== undefined) { days = day; lastH = h; } else { if (h < lastH - 12) days++; lastH = h; }
     const n = cyc.at(h + 24 * days), rgb = (c, a, k = 1) => c.setRGB(a[0] * k, a[1] * k, a[2] * k), g = env.grade, P = post.uniforms;
@@ -484,12 +490,12 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     U.wCloudP.value.w = env.cloud; U.wCloudQ.value.x = 1 - env.cloudCover; U.wCloudQ.value.z = env.shadowI; U.wFowP.value.set(env.fow[0], env.fow[1], env.fow[2], U.wFowP.value.w);
     const l = env.lights, N = Math.max(0, l * 2 - 1); U.wFowTint.value.setRGB(0.95 - 0.15 * N, 0.99 - 0.04 * N, 1.06 + 0.24 * N); UU.wUnitP.value.x = env.glow; UU.wUnitP.value.w = l; TU.wTerrQ.value.w = env.land || 0;
     rgb(WU.wWaterDeep.value, env.water.deep); rgb(WU.wWaterShallow.value, env.water.shallow); rgb(WU.wFoamCol.value, env.water.foam); rgb(WU.wSkyTop.value, env.skyTop); rgb(WU.wSkyHor.value, env.skyHorizon); WU.wWaterP.value.set(env.water.amp, 240 + 180 * N, 1.3 - 1.14 * N, env.water.bed);
-    P.uA.value.z = g.vig; P.uB.value.x = g.sat; P.uB.value.y = g.contrast; P.uLift.value.fromArray(g.lift); P.uGain.value.fromArray(g.gain);
+    P.uA.value.z = g.vig; P.uA.value.x = env.bloom ?? 0.07; P.uB.value.x = g.sat; P.uB.value.y = g.contrast; P.uLift.value.fromArray(g.lift); P.uGain.value.fromArray(g.gain);
     P.uRain.value.x = env.wet; U.wTimeV.value.y = env.wet; U.wVeilP.value.x = 0.32 * env.veil; U.wWindV.value.z = 0.022 + 0.03 * Math.max(env.wet, env.veil);
     const F = lampField(); if (F && F.shine) F.shine(l);
     if (skies[n]) { umats.relight(skies[n], env.envI, env.unit); if (n !== skyNo && canal) canal.material.envMap = skies[n]; skyNo = n; }
     // shadows the hills throw far away are worked out anew when the sun has moved on a little
-    if (baseSunI > 0.02 && shadeDir.dot(sunDir) < 0.9985) { shadeDir.copy(sunDir); rebakeShadow(T, env.sunDir); const d = heightTex.image.data, half = !floatLinear; for (let i = 0, k = HN * HN; i < k; i++) d[i * 2 + 1] = half ? THREE.DataUtils.toHalfFloat(T.SH[i]) : T.SH[i]; heightTex.needsUpdate = true; }
+    if (baseSunI > 0.02 && !bake && shadeDir.dot(sunDir) < 0.9985) { shadeDir.copy(sunDir); bake = { n: 0, dir: env.sunDir.slice() }; if (day !== undefined || !hourOf) while (bake) bakeStep(); }
   }
   if (cyc) setHour(HOUR0);
 
@@ -500,6 +506,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     const t = Number.isFinite(time) ? time : lastTime + dt; lastTime = t;
     U.wTimeV.value.x = t;
     U.wCloudP.value.x = t * 0.0042 * windDir.x; U.wCloudP.value.y = t * 0.0042 * windDir.y;
+    if (bake) bakeStep();
     if (cyc && hourOf && (dayT -= dt) <= 0) { dayT = 0.2; setHour(hourOf()); }
     stepFog(dt); stepWeather(dt, t);
     WU.wSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); WU.wSkyCol.value.copy(hemi.color).multiplyScalar(hemi.intensity);

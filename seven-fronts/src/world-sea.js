@@ -110,7 +110,7 @@ void main() {
 	// --- the water column: red goes first, then green; what is left of the sandy bed shines through as turquoise
 	float d = max( depth + crest * 0.12 * calm, 0.0 );
 	vec3 tr = exp( - d * vec3( 1.15, 0.30, 0.22 ) );
-	float off = 1.0 - exp( - d * 0.27 - max( sd - 22.0, 0.0 ) * 0.022 );
+	float off = 1.0 - exp( - d * 0.27 - max( sd - 16.0, 0.0 ) * 0.05 );
 	vec3 body = mix( wWaterShallow, wWaterDeep, off );
 	body = body * ( 1.0 - tr ) + vec3( 0.50, 0.43, 0.31 ) * wWaterP.w * tr * 0.62;
 	body *= 0.88 + 0.3 * nz.a;                                                                      // wide patches: currents, weed, wind lanes

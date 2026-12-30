@@ -247,7 +247,7 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.
 // A value v is stored as v * 127.5; wLampP.x scales it to irradiance (6.6 at full night).
 const LX0 = -40, LAMP_MAX = 640;           // LAMP_MAX: glowing lamp heads drawn at most, those of the bases first
 // who lives there is told by the light: army bases under cool white floodlights, homes under warm lamps, the enemy under dim amber ones
-const LAMP_BASE = [0.80, 0.93, 1.0], LAMP_FOE = [1.0, 0.44, 0.17], LAMP_CIV = [1.0, 0.60, 0.26], LAMP_HEAD = [1.0, 0.92, 0.74];
+const LAMP_BASE = [0.92, 0.95, 0.92], LAMP_FOE = [1.0, 0.44, 0.17], LAMP_CIV = [1.0, 0.60, 0.26], LAMP_HEAD = [1.0, 0.92, 0.74];
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 let FIELD = null;
 const hash01 = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663) ^ 0x9e3779b9, 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
@@ -300,11 +300,11 @@ export function attachLampField(U, level, owner, low) {
 export const lampField = () => FIELD;
 // what one entry of setBaseLights lights: pools [x, z, radius, strength] and lamp heads (7 numbers each)
 function lampsFor(F, b) {
-  const civ = (b.team !== 0 && b.team !== 1) || !!(b.def && (b.def.civ || b.def.neutral)), r = Math.min(14, Math.max(1.5, fin(b.r, 3))), k = Math.max(0, fin(b.light, 1)) * (civ ? 0.75 : b.team ? 0.8 : 0.52);
+  const civ = (b.team !== 0 && b.team !== 1) || !!(b.def && (b.def.civ || b.def.neutral)), r = Math.min(14, Math.max(1.5, fin(b.r, 3))), k = Math.max(0, fin(b.light, 1)) * (civ ? 0.75 : b.team ? 1.0 : 0.95);
   const lc = b.lightColor, col = Array.isArray(lc) && lc.length >= 3 && Number.isFinite(lc[0] + lc[1] + lc[2]) ? lc : civ ? LAMP_CIV : b.team ? LAMP_FOE : LAMP_BASE;
   const pools = [], pts = []; if (!(k > 0)) return { civ, col, pools, pts };
   // a wide soft pool around the building (floodlights fill the whole yard of a base), and a brighter one under each lamp
-  pools.push(civ ? [b.x, b.z, r + 5, 0.42 * k] : b.team ? [b.x, b.z, r + 6.5, 0.15 * k] : [b.x, b.z, r + 5, 0.34 * k]);
+  pools.push(civ ? [b.x, b.z, r + 5, 0.42 * k] : b.team ? [b.x, b.z, r + 6.5, 0.15 * k] : [b.x, b.z, r + 7.5, 0.3 * k]);
   const own = Array.isArray(b.lamps) ? b.lamps.filter((q) => q && Number.isFinite(q[0] + q[1] + q[2])).slice(0, civ ? 1 : 6) : [];
   if (own.length) {
     // the lamps the model has: pools under them, halos on them
@@ -424,10 +424,10 @@ ${GLSL_COMMON}
 uniform float wLampLevel;
 void main() {
 	float r = length( vQ ); if ( r >= 1.0 ) discard;
-	float core = 1.0 - smoothstep( 0.0, 0.13, r ), halo = ( 1.0 - r ) * ( 1.0 - r ); halo *= halo;
+	float core = 1.0 - smoothstep( 0.0, 0.06, r ), halo = ( 1.0 - r ) * ( 1.0 - r ); halo *= halo * ( 1.0 - r );
 	vec2 fw = texture2D( wFogTex, vWPos.xz / wGrid.w ).rg;                  // full where we see now, a glimmer where we have been
 	float see = mix( 1.0, max( smoothstep( 0.25, 0.75, fw.r ), fw.g * 0.22 ), wFowP.w );
-	vec3 col = vC.rgb * ( ( core * 7.0 + halo * 0.7 ) * vC.a * wLampLevel * see );
+	vec3 col = vC.rgb * ( ( core * 6.0 + halo * 0.95 ) * vC.a * wLampLevel * see );
 	gl_FragColor = vec4( col, 0.0 );
 }
 `;
@@ -445,7 +445,7 @@ export function createLampSprites(U, max = LAMP_MAX) {
     mesh,
     set(points, level) {
       const n = Math.min(max, Math.floor(points.length / 7));
-      for (let i = 0; i < n; i++) { const o = i * 7; aL.setXYZW(i, points[o], points[o + 1], points[o + 2], 0.8); aC.setXYZW(i, points[o + 3], points[o + 4], points[o + 5], points[o + 6]); }
+      for (let i = 0; i < n; i++) { const o = i * 7; aL.setXYZW(i, points[o], points[o + 1], points[o + 2], 2.3); aC.setXYZW(i, points[o + 3], points[o + 4], points[o + 5], points[o + 6]); }
       aL.needsUpdate = aC.needsUpdate = true; geo.instanceCount = n; uniforms.wLampLevel.value = level; mesh.visible = n > 0 && level > 0;
     },
     level(l) { uniforms.wLampLevel.value = l; mesh.visible = geo.instanceCount > 0 && l > 0; },

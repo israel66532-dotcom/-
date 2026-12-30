@@ -243,7 +243,7 @@ export function createPost(renderer, tier, env) {
     for (let i = 0; i < LEVELS; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); down.push(new THREE.WebGLRenderTarget(bw, bh, o2)); if (i < LEVELS - 1) up.push(new THREE.WebGLRenderTarget(bw, bh, o2)); }
     if (useFXAA) rtLDR = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
     if (useAO) {
-      const aw = tier.ao > 1 ? w : Math.max(2, w >> 1), ah = tier.ao > 1 ? h : Math.max(2, h >> 1);
+      const aw = Math.max(2, w >> 1), ah = Math.max(2, h >> 1);
       const o3 = { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false };
       rtAO = new THREE.WebGLRenderTarget(aw, ah, o3); rtAO2 = new THREE.WebGLRenderTarget(aw, ah, o3);
     }
