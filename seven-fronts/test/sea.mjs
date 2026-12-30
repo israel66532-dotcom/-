@@ -10,7 +10,9 @@ for (const id of ids) {
     if (how === 'none') for (const e of [...s.ents]) if (e.team === 0 && e.kind === 'ship' && !e.def.trade) s.remove(e);
     while (s.t < T && !s.ended) {
       s.step(.05); b?.(); if (how !== 'bot') for (const e of s.ents) if (e === s.hq || e.def.civ) e.hp = e.mhp;
-      if (how === 'guard') { const A = s.sea.now; if (A && A !== r.A) { r.A = A; const h = s.econ ? s.econ.berth(s.econ.sites.find(q => q.n === (A.e.z > 330 ? 'נמל אשדוד' : 'נמל חיפה')).e) : M.naval.home; let L = s.ents.filter(u => u.team === 0 && u.k === 'patrol'); while (L.length < 3 + (s.sea.n > 5 ? 2 : 0)) L.push(s.addU('patrol', h[0], h[1], 0)); s.escort(L, A.e); } }
+      if (how === 'guard') { const A = s.sea.now;
+        if (A && A !== r.A) { r.A = A; r.go = 0; const h = s.econ ? s.econ.berth(s.econ.sites.find(q => q.n === (A.z > 330 ? 'נמל אשדוד' : 'נמל חיפה')).e) : M.naval.home; r.L = s.ents.filter(u => u.team === 0 && u.k === 'patrol'); while (r.L.length < 3 + (s.sea.n > 5 ? 2 : 0)) r.L.push(s.addU('patrol', h[0], h[1], 0)); if (A.e) s.escort(r.L, A.e); else s.move(r.L, A.x, A.z, 'amove'); }
+        if (A?.go && !r.go && A.e) { r.go = 1; s.escort(r.L.filter(u => !u.dead), A.e); } }
       if (N++ % 10) continue; const B = s.ents.filter(e => e.kind === 'ship' && !e.dead); if (s.sea.now?.go && s.ai.big) r.both++;
       for (const e of B) { if (e.x < 2 || e.z < 2 || e.x > s.size - 2 || e.z > s.size - 2) continue; const L = (e.def.len || e.r * 2) * .42; for (const k of [-L, 0, L]) { const x = e.x + Math.sin(e.h) * k, z = e.z + Math.cos(e.h) * k; if (x > 0 && z > 0 && x < s.size && z < s.size && s.world.land[s.nav.cell(x, z)]) { r.dry++; r.at ||= `${e.k} ${e.x | 0},${e.z | 0}`; } } if (!e.def.trade) for (const o of B) if (o.id > e.id && !o.def.trade && hyp(o.x - e.x, o.z - e.z) < (o.r + e.r) * .5) r.lap++; }
     }

@@ -36,7 +36,7 @@ export class Sea {
   // the lane to a port that is nearest to where the attack starts, while its port is open
   near(f) { const L = this.s.econ.lanes.filter(l => !l.astern && !l.off && !l.bad).map(l => { const p = at(l.in, l.in.len / 2); return [hyp(p[0] - f.x, p[1] - f.z), l]; }).sort((a, b) => a[0] - b[0]); return L[0]?.[1]; }
   plan() {
-    const s = this.s, R = this.sources(); if (!R.length || this.ground()) { this.next = s.t + 12; return; } const kind = ORDER[this.n % ORDER.length], from = R[this.n % R.length], own = this.lanes[0], ln = own || this.n % 2 && this.near(from), lane = ln && (ln.c || ln.in), t = lane ? { x: lane.p[lane.p.length >> 1][0], z: lane.p[lane.p.length >> 1][1], name: own ? 'נתיב השיט' : 'נתיב השיט אל ' + ln.site.n } : this.aimAt(kind); if (!t) { this.next = s.t + 10; return; }
+    const s = this.s, R = this.sources(); if (!R.length || this.ground()) { this.next = s.t + 12; return; } const kind = ORDER[this.n % ORDER.length], from = R[this.n % R.length], own = this.lanes[0], ln = own || s.econ && this.n % 2 && this.near(from), lane = ln && (ln.c || ln.in), t = lane ? { x: lane.p[lane.p.length >> 1][0], z: lane.p[lane.p.length >> 1][1], name: own ? 'נתיב השיט' : 'נתיב השיט אל ' + ln.site.n } : this.aimAt(kind); if (!t) { this.next = s.t + 10; return; }
     const hard = { easy: .7, normal: 1, hard: 1.3 }[s.diff] || 1, k = this.v.k || 1, n = Math.max(1, Math.round((({ boats: 3, missiles: 3, drones: 2, air: 3, ship: 1 })[kind] + this.n * .45) * hard * k)), A = this.now = { n: kind === 'ship' ? 1 : Math.min(n, 8), kind, name: NAME[kind], e: t, tn: this.nameOf(t), x: t.x, z: t.z, from: { x: from.x, z: from.z }, f: from.f || null, eta: WARN, at: s.t + WARN, units: [], left: 0, hurt: 0, go: 0, hits: new Set() };
     if (this.n >= 4 && kind !== 'boats') A.extra = Math.min(4, 1 + ((this.n - 4) / 3 | 0)); if (kind === 'ship') A.left = 3 + Math.round(this.n / 3); this.n++;
     // passing ships cross a small map in a minute and a half: a convoy is on its way when the attack begins
@@ -54,7 +54,7 @@ export class Sea {
   // from a site of the enemy nearest to the target, or from the missile ship
   shoot(A) {
     const s = this.s, t = A.e, c = A.kind === 'air' ? DRONE : CRUISE; let o = null, bd = 1e9; if (A.kind === 'ship') { o = A.units.find(u => u.k === 'mship' && !u.dead); if (!o) A.left = 0; if (!o || hyp(o.x - t.x, o.z - t.z) > 130) return false; } else for (const e of s.ents) if (e.team === 1 && e.isB && !e.dead && !(e.off > s.t) && (!A.f || e.front === A.f)) { const d = hyp(e.x - t.x, e.z - t.z); if (d < bd) { bd = d; o = e; } } if (!o) { A.left = 0; return false; }
-    const p = s.launch(c, o.x, o.y + 3, o.z, t.x, t.z, o.pal); p.tgtE = t; p.hitE = t; p.boom = 3.4; if (c.cls === 'cruise') { p.hp = 60; p.low = 1; p.alt = 4; } o.fireT = s.t; s.fx.smokePuff(o.x, o.y + 2, o.z, 3, .3, 2.6, 1.6); s.fx.muzzle(o.x, o.y + 3, o.z, p.h, 2.4); s.snd('missile', o.x, o.z); s.scans.push({ x: o.x, z: o.z, r: 6, until: s.t + 4 }); s.fogT = 0; return true;
+    const p = s.launch(c, o.x, o.y + 3, o.z, t.x, t.z, o.pal); p.tgtE = t; p.hitE = t; p.boom = 3.4; if (c.cls === 'cruise') { p.hp = 42; p.low = 1; p.alt = 4; } o.fireT = s.t; s.fx.smokePuff(o.x, o.y + 2, o.z, 3, .3, 2.6, 1.6); s.fx.muzzle(o.x, o.y + 3, o.z, p.h, 2.4); s.snd('missile', o.x, o.z); s.scans.push({ x: o.x, z: o.z, r: 6, until: s.t + 4 }); s.fogT = 0; return true;
   }
   run(A, dt) {
     const s = this.s; if (!A.go) { if (A.e && this.fair(A.e)) { A.x = A.e.x; A.z = A.e.z; } if (s.t >= A.at) this.start(A); return; }
@@ -112,9 +112,9 @@ export class Sea {
   }
   // hulls keep clear of the shore and of the long civil ships
   keepOff(u, dt) {
-    const s = this.s, N = s.nav, R = u.r * .95 + 1; let px = 0, pz = 0; for (let i = 0; i < 8; i++) { const a = i * .785, x = u.x + Math.sin(a) * R, z = u.z + Math.cos(a) * R; if (x > 0 && z > 0 && x < s.size && z < s.size && !N.free(x, z, 'sea')) { px -= Math.sin(a); pz -= Math.cos(a); } }
+    const s = this.s, N = s.nav, R = u.r * .95 + 1.6; let px = 0, pz = 0; for (let i = 0; i < 8; i++) { const a = i * .785, x = u.x + Math.sin(a) * R, z = u.z + Math.cos(a) * R; if (x > 0 && z > 0 && x < s.size && z < s.size && !N.free(x, z, 'sea')) { px -= Math.sin(a); pz -= Math.cos(a); } }
     if (u.k !== 'dboat') for (const t of this.hulls) { const S = Math.sin(t.h), C = Math.cos(t.h), L = t.def.len / 2, X = u.x - t.x, Z = u.z - t.z, f = X * S + Z * C, w = X * C - Z * S, W = 2.6 + u.r; if (Math.abs(f) < L + u.r && Math.abs(w) < W) { const q = (w < 0 ? -1 : 1) * 1.6; px += C * q; pz -= S * q; } }
-    if (!px && !pz) return; const k = 3.4 * dt / Math.max(1, hyp(px, pz)), x = u.x + px * k, z = u.z + pz * k; if (N.free(x, z, 'sea') || !N.free(u.x, u.z, 'sea')) { u.x = x; u.z = z; }
+    if (!px && !pz) return; const k = 9 * dt / Math.max(1, hyp(px, pz)), x = u.x + px * k, z = u.z + pz * k; if (N.free(x, z, 'sea') || !N.free(u.x, u.z, 'sea')) { u.x = x; u.z = z; }
   }
 
   // ---------- small theatres: a platform that pays, and merchant ships that pass ----------
