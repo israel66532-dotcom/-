@@ -13,3 +13,4 @@
 - 30 Dec, final: 19 shots at `--w 1600 --q ultra` (ultra draws 1.25 times larger, so the pictures are 2000x837), cut at 1920x1080, 45.45 s, 19.4 MB. About 7 to 19 s a picture with two processes on 4 cores. Title from picture 66 on at `--w 640` (it is blurred behind the letters), cross-faded over 12 pictures.
 - New: shot fields `foe: 1` (enemies stay; everywhere else on the country map they are removed), `hide` (props by name: bathers, umbrellas, lamp discs), `cloud`, `moon`; `render.cjs --part 0-57` shares one shot between two processes.
 - Known: a dark mark lies in the water near (134, 372); the dawn camera starts behind it.
+- 30 Dec, new music: 'Goliath' by Scott Buckley instead of the synthesised score (`goliath.py`: which bars lie under which shots). The picture was not touched: `resound.py` subtracted the old score from the finished sound and laid the new piece under the effects.

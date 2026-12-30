@@ -379,7 +379,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OU
 IN THE SOFTWARE.
 
 [Opening film]
-Filmed inside the game itself with its own models, maps, effects and sounds, all credited above. The music of the film is an original composition, synthesised for this game. No other footage or recording is used. The scenes are fictional.
+Filmed inside the game itself with its own models, maps, effects and sounds, all credited above. No other footage is used. The scenes are fictional.
+Music: 'Goliath' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/goliath/, taken on 2026-12-30). Licence: https://creativecommons.org/licenses/by/4.0/ . Changed: shortened and cut to the picture, played 1.1 % faster, mixed with the sounds of the film.
 
 [Speakers in the side window]
 The people, names, ranks, offices and emblems are invented. The pictures are computer renderings and the voices are machine generated; nobody real is shown or imitated.

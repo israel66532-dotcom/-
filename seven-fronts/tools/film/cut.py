@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """cut.py <film dir> <out.webm> [--width 1920] [--fps 24] [--rate kbit/s] [--draft] [--sound-only]
-Cuts the film: pictures of <film dir>/<shot>/NNNNN.jpg, cards and score of <film dir>/cut (cards.cjs, music.cjs), sound from the
+Cuts the film: pictures of <film dir>/<shot>/NNNNN.jpg, cards and music of <film dir>/cut (cards.cjs; goliath.mp3, cut to the picture by goliath.py), sound from the
 game's own recordings at the moments the battle asked for them (sound.json of every shot). 2.39:1 picture inside 16:9.
 --draft: H.264-free quick VP9 pass. Final: VP9 in two passes with Opus 160k."""
 import argparse, glob, json, math, os, subprocess, sys
 import numpy as np, cv2
+from goliath import piece
 P = argparse.ArgumentParser(); P.add_argument('dir'); P.add_argument('out'); P.add_argument('--width', type=int, default=1920); P.add_argument('--fps', type=int, default=24); P.add_argument('--rate', type=int, default=3300); P.add_argument('--draft', action='store_true'); P.add_argument('--sound-only', action='store_true')
 A = P.parse_args(); HERE = os.path.dirname(os.path.abspath(__file__)); CUT = os.path.join(A.dir, 'cut'); SR = 48000; BAR = 240 / 104; W = A.width; H = round(W / 2.39 / 2) * 2; FH = round(W * 9 / 16 / 2) * 2
 SHOTS = json.loads(subprocess.check_output(['node', '-e', "eval(require('fs').readFileSync(process.argv[1],'utf8')+';console.log(JSON.stringify(SHOTS.map(s=>({id:s.id,bars:s.bars,tail:s.tail}))))')", os.path.join(HERE, 'shots.js')]))
@@ -66,16 +67,9 @@ def sound():
     loop('amb_night', S('dome1')[0], S('inter')[1], .25); loop('amb_wind', S('refuel')[0], S('mount')[1], .45); loop('amb_desert', S('drones')[0], S('laser')[1], .3); loop('uav', *S('drones'), .5, .15, .25); loop('uav', *S('laser'), .25, .1, .3); loop('tank', *S('tanks'), .55, .05, .2); loop('amb_sea', *S('sea'), .5, .1, .3); loop('heli', *S('helis'), .7, .05, .3); loop('amb_sea', TITLE, END, .25, 1.5, 1)
     b = bank('battle_far'); [put(amb, b[i % len(b)], S('battle')[0] + i * .8, .5, (-1) ** i * .4) for i in range(6)]
     put(fx, bank('explosion_l')[0], at['inter']['t'], .75); put(fx, bank('explosion_l')[1], TITLE, 1.0); put(fx, rate(bank('explosion_l')[2], .6), TITLE, .9)
-    # the score: bars of the game's "Watch" (0 to 6 and its last), all of "Siege", the last two of "Advance", and the theme again for the title
-    M = np.fromfile(f'{CUT}/music.f32', np.float32).reshape(-1, 2).astype(np.float64); info = json.load(open(f'{CUT}/music.json')); r = info['rate']; k = np.arange(int(len(M) * SR / r)) * r / SR; M = np.stack([np.interp(k, np.arange(len(M)), M[:, i]) for i in (0, 1)], 1)
-    B = lambda b: int((.05 + b * BAR) * SR); X = int(.012 * SR); pos = 0
-    for a, c in ((0, 6), (7, 8), (40, 48), (14, 16), (16, 18.6)):
-        x = M[max(0, B(a) - X):B(c) + X].copy(); w = np.linspace(0, 1, 2 * X)[:, None]
-        if a: x[:2 * X] *= np.sqrt(w)
-        x[-2 * X:] *= np.sqrt(1 - w); i = int(pos * BAR * SR) - (X if a else 0); x = x[:n - i]; mus[i:i + len(x)] += x; pos += c - a
-    e = np.arange(n) / SR; mus *= np.clip((END - e) / 2.6, 0, 1)[:, None] ** 1.3
+    mus += piece(f'{CUT}/goliath.mp3', n, SR); e = np.arange(n) / SR     # goliath.py
     if os.environ.get('STEMS'): print({k: [round(float(np.sqrt((b[int(s['t'] * SR):int(s['e'] * SR)] ** 2).mean())), 3) for s in SHOTS] for k, b in (('fx', fx), ('amb', amb), ('mus', mus))})
-    mus *= .14 / np.sqrt((mus ** 2).mean()); amb *= .5; f = np.abs(fx).max(1); m = int(.03 * SR); env = np.convolve(f, np.ones(m) / m, 'same'); mus *= (1 - .38 * np.clip(env / .35, 0, 1))[:, None]   # the score makes room for loud effects
+    mus *= .12 / np.sqrt((mus ** 2).mean()); amb *= .5; f = np.abs(fx).max(1); m = int(.03 * SR); env = np.convolve(f, np.ones(m) / m, 'same'); mus *= (1 - .38 * np.clip(env / .35, 0, 1))[:, None]   # the score makes room for loud effects
     mix = mus + fx * .62 + amb; mix = np.tanh(mix * 1.25) * .89; mix *= np.clip((END - e) / .9, 0, 1)[:, None]; mix[:int(.02 * SR)] *= np.linspace(0, 1, int(.02 * SR))[:, None]
     import wave; w = wave.open(f'{CUT}/film.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(mix, -1, 1) * 32767).astype('<i2').tobytes()); w.close(); print('sound', round(END, 2), 's, peak', round(np.abs(mix).max(), 2))
 sound()
