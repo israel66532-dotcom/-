@@ -12,7 +12,7 @@ export function archive(root, { volume = .8, onOpen, onEnd, click } = {}) {
   const q = s => box.querySelector(s), v = q('video'), cap = q('.arc-c'), info = q('.arc-i'); v.volume = Math.min(1, Math.max(0, volume));
   const play = i => {
     const c = CLIPS[i], e = EVENTS[c.ev]; at = i; box.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === i)); cap.textContent = ''; v.src = 'film/' + c.f + '.webm'; v.play().catch(() => {});
-    info.innerHTML = `<b>${esc(c.who)}, ${esc(e.role[c.who])}</b><span>${esc(e.n)}, ${esc(e.date)}</span><span>מקור: ${esc(e.src)}. התמונה קורבה אל הדובר, הדברים לא נחתכו. תרגום: המשחק.</span>`;
+    info.innerHTML = `<b>${esc(c.who)}, ${esc(e.role[c.who])}</b><span>${esc(e.n)}, ${esc(e.date)}</span><span>מקור: ${esc(e.src)}. ${c.near ? 'התמונה קורבה אל הדובר. ' : ''}הדברים לא נחתכו. תרגום: המשחק.</span>`;
   };
   v.ontimeupdate = () => { const c = CLIPS[at], l = c?.t.findLast(x => x[0] <= v.currentTime + .05); const t = l ? l[1] : ''; if (cap.textContent !== t) cap.textContent = t; };
   v.onclick = () => (v.paused ? v.play() : v.pause()); v.onerror = () => { if (at >= 0) cap.textContent = 'הקטע לא נמצא. עדכון של המשחק יוריד אותו.'; };
