@@ -110,7 +110,7 @@ export class Op {
   }
   /** Batteries that can fire at a package on its way from the west to a target. */
   cover(k, T) { const r = k === 'lrm' ? 38 : k === 'f35' ? 23 : k === 'b2' ? 19 : 50, x1 = T.x - (k === 'f35' ? 27 : 0); return this.sams().filter(b => { const x = clamp(b.x, -60, x1), z = this.lane(T.z) + (T.z - this.lane(T.z)) * (x + 70) / (x1 + 70); return hyp(b.x - x, b.z - z) < r && !(b === T && k === 'f35'); }).length; }
-  lane(z) { return z * .6 + 120 * .4; }
+  lane(z) { return z * .6 + this.s.size / 2 * .4; }
   /** May a team or a cache come down here? */
   place(x, z) { const s = this.s; if (x < 4 || z < 4 || x > s.size - 4 || z > s.size - 4 || !s.nav.near(x, z) || hyp(s.nav.near(x, z)[0] - x, s.nav.near(x, z)[1] - z) > 5) return 'שטח לא עביר'; if (s.ents.some(e => e.team === 1 && !e.dead && (e.isB || s.see(e.x, e.z)) && e.k !== 'tel' && hyp(e.x - x, e.z - z) < 25 + e.r)) return 'קרוב מדי לשומרים'; return null; }
   /** Sends a package. Returns a reason when it cannot. T: the site, if the caller knows it. */
@@ -121,7 +121,7 @@ export class Op {
     if (T) { x = T.x; z = T.z; } this.pts -= P.cost; if (P.cd) this.ready[k] = s.t + P.cd; this.used = { ...this.used, [k]: 1 };
     if (this.sq[k]) { const n = Math.min(2, this.free(k)); for (let i = 0; i < n; i++) this.takeoff(k, x, z, T, i, n); }
     if (k === 'b2') { this.b2--; this.takeoff('b2', x, z, T, 0, 1); }
-    if (k === 'hermes') this.takeoff('herm', x, z, null, 0, 1); if (k === 'tanker') this.takeoff('tanker', 15, 118, null, 0, 1);
+    if (k === 'hermes') this.takeoff('herm', x, z, null, 0, 1); if (k === 'tanker') this.takeoff('tanker', 15, this.s.size * .49, null, 0, 1);
     if (k === 'lrm') this.missiles(x, z, T);
     if (k === 'team') { this.spare--; this.drop(x, z, () => { const u = this.addTeam(x, z); u.drop = 26; u.chute = 1; this.say('הצוות נחת', 'good', u); }); }
     if (k === 'cache') s.later(12, () => { const u = this.addCache(x, z); s.fx.dust(u.x, u.y, u.z, 4); this.say('מחסן הרחפנים במקום. שלח אליו צוות', 'good', u); });
@@ -284,7 +284,7 @@ export class Op {
     for (const p of this.patrols) { p.us = p.us.filter(u => !u.dead); if (!p.us.length || p.us.some(u => u.tgt || u.o !== 'idle')) continue; if (p.wait-- > 0) continue; p.i = (p.i + 1) % p.pts.length; p.wait = 3; s.move(p.us, ...p.pts[p.i], 'amove'); }
     for (const e of s.ents) if (e.home && e.team === 1 && !e.dead && e.o === 'idle' && !e.tgt && hyp(e.x - e.home[0], e.z - e.home[1]) > 9) s.go(e, ...e.home, 'amove');
     for (const q of this.late) if (!q.done && s.t >= q.late * (s.diff === 'easy' ? 1.4 : 1)) { q.done = 1; const b = this.site(q); this.shun(); s.fx.dust(b.x, b.y, b.z, 6); this.say('סוללת נ"מ חדשה נפרסה', 'bad', b); }
-    if (t && !t.job.away && t.x > -20 && s.t > this.nextFight) { this.nextFight = s.t + (s.diff === 'hard' ? 115 : 150); for (let i = 0; i < 2; i++) s.later(i * 1.2, () => { const u = s.addU('efight', 300, 90 + i * 16, 1); Object.assign(u, { st: 'out', ctl: 'air', h: -Math.PI / 2, sp: 27, job: { st: 'go', T: t, gap: 1 } }); u.tr = s.fx.trail('jet', 1); }); this.say('מיירטי אויב בדרך למתדלק. שלח F-35 או הסג אותו', 'bad', t); this.cue('tanker_threat', t); }
+    if (t && !t.job.away && t.x > -20 && s.t > this.nextFight) { this.nextFight = s.t + (s.diff === 'hard' ? 115 : 150); for (let i = 0; i < 2; i++) s.later(i * 1.2, () => { const u = s.addU('efight', s.size + 60, s.size * .375 + i * 16, 1); Object.assign(u, { st: 'out', ctl: 'air', h: -Math.PI / 2, sp: 27, job: { st: 'go', T: t, gap: 1 } }); u.tr = s.fx.trail('jet', 1); }); this.say('מיירטי אויב בדרך למתדלק. שלח F-35 או הסג אותו', 'bad', t); this.cue('tanker_threat', t); }
     if (s.t >= this.fresh) { this.fresh += 240; this.spare++; this.once('fresh', 'צוות מוסד נוסף מוכן לצניחה', 'good'); const q = this.sq.f35; if (q.all < 2) { q.all++; this.say('מטוס F-35 נוסף הועבר למבצע', 'good'); } }
     if ((this.hintT -= 1) <= 0) { this.hintT = 2; this.hint = this.next(); }
   }
