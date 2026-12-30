@@ -44,7 +44,7 @@ export class Sim {
   // ---------- setup ----------
   setup() {
     const m = this.m, [px, pz] = m.player; this.loss = new Losses(this); if (m.op) return void new Op(this);
-    this.nav.batch = true; const hq = this.addB('hq', px, pz, 0); this.hq = hq;
+    this.nav.batch = true; const hq = this.addB('hq', px, pz, 0); this.hq = hq; if (this.D.hq && !m.grand) hq.hp = hq.mhp = Math.round(hq.mhp * this.D.hq);
     for (const [x, z] of m.piles) this.addB('pile', x, z, 2).amount = m.pile || 14000;
     this.econ = m.econ ? new Econ(this) : null; this.alert = new Alerts(this); this.alerts = this.alert.list;
     this.sea = m.naval ? new Sea(this) : null;

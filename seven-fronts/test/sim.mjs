@@ -27,8 +27,8 @@ export function bot(s, who) {
       s.ents.filter(u => u.team === 0 && u.kind === 'ship' && u.def.w && !u.guard).forEach((u, i) => { const T = s.sea.now?.e, R = s.sea.rigs[0]?.e, C = s.sea.civil(), g = T || ((u.id % 2 || !C.length) && R) || C.find(e => s.sea.fair(e)); if (g) s.escort([u], g); }); }
     const army = s.ents.filter(u => u.team === 0 && !u.isB && u.def.w && u.kind !== 'jet' && u.kind !== 'ship');
     const goal = () => { let b = null, bd = 1e9; for (const g of s.m.goals) if (g.t === 'kill' || g.t === 'front') for (const e of s.ents) if (e.team === 1 && e.isB && (g.f ? e.front === g.f : e.k === g.k)) { const d = Math.hypot(e.x - px, e.z - pz); if (d < bd) { bd = d; b = e; } } return b; };
-    // large map: when a base is under attack the army turns back first
-    if (s.econ && !(s.botGo > s.t + 12)) { const T = s.ents.find(b => b.team === 0 && b.isB && !b.def.civ && !b.def.econ && s.ents.filter(e => e.team === 1 && !e.isB && Math.hypot(e.x - b.x, e.z - b.z) < 45).length > 2); if (T) { s.botGo = s.t + 15; s.move(army, T.x, T.z + 10, 'amove'); return; } }
+    // when a base is under attack the army turns back first
+    if (!(s.botGo > s.t + 12)) { const T = s.ents.find(b => b.team === 0 && b.isB && !b.def.civ && !b.def.econ && s.ents.filter(e => e.team === 1 && !e.isB && e.kind !== 'ship' && Math.hypot(e.x - b.x, e.z - b.z) < (s.econ ? 45 : 32)).length > 2); if (T) { s.botGo = s.t + 15; s.move(army, T.x, T.z + 10, 'amove'); return; } }
     if (army.length >= (slow ? 18 : 14) && !s.m.survive) { const g = goal(); if (g && !(s.botGo > s.t)) { s.botGo = s.t + 25; s.move(army, g.x, g.z, 'amove'); for (const j of s.ents) if (j.kind === 'jet' && j.st === 'park') s.attack([j], g); if (!slow) for (const p of ['sat', 'strike', 'cyber', 'tlam', 'b2', 'para']) if (s.powerState(p) === 0) s.power(p, g.x, g.z); if (!slow && s.powerState('abrams') === 0) s.power('abrams', 0, 0); } }
   };
 }
