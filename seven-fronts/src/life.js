@@ -124,7 +124,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   }
 
   // ---------- road traffic ----------
-  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1 : 0.76) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
+  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1.15 : 0.92) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
   const along = (e, s) => { const D = e.D, n = D.length; let a = 0, b = n - 1; s = clamp(s, 0, e.len); while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= s) a = m; else b = m; } const p = e.pts[a], q = e.pts[b], l = D[b] - D[a] || 1, f = (s - D[a]) / l; P[0] = p[0] + (q[0] - p[0]) * f; P[1] = p[1] + (q[1] - p[1]) * f; P[2] = (q[0] - p[0]) / l; P[3] = (q[1] - p[1]) / l; return P; };
   // point of a traveller: s runs in his own direction, he keeps to the right (seen along +dir the right side is (-dz, dx))
   const spot = (c, s, o) => { const e = c.e, p = along(e, c.f ? s : e.len - s), k = c.f ? 1 : -1, dx = p[2] * k, dz = p[3] * k; c.tx = p[0] - dz * o; c.tz = p[1] + dx * o; c.dx = dx; c.dz = dz; };
@@ -138,13 +138,32 @@ export function createLife(scene, world, sim, quality = 'high') {
       if (c.g) { const D = c.g.D, A = D[e.a], B = D[e.b]; c.f = B < A; c.s = c.f ? s : e.len - s; } spot(c, c.s, c.o); c.x = c.tx; c.z = c.tz; c.h = Math.atan2(c.dx, c.dz); if (touching(c, 0, .5)) { c.on = false; continue; } leave(c); c.v = 3; c.stop = c.jam = 0; c.wide = kinds[c.k].wide; c.big = c.k === 'bus' || c.k === 'refuse'; c.man = null; return true; }
     return false;
   }
-  function turn(c) {   // the next road at a crossing: mostly the way to the goal
-    const n = c.f ? c.e.b : c.e.a, N = G.nodes[n]; let L = N.out.filter(e => e !== c.e && !e.dead && !e.cut && !e.hot); if (!L.length) L = N.out.filter(e => e !== c.e && !e.dead && !e.cut); if (!L.length || c.g && c.g.D[n] < 1) { if (!L.length && !seen(c.x, c.z, 4)) { c.on = false; return; } aim(c); if (!L.length) { c.f = !c.f; c.s = 0; return; } }
+  function turn(c) {   // the next road at a crossing: mostly the way to the goal; chosen before he drives in (see drive)
+    const n = c.f ? c.e.b : c.e.a, N = G.nodes[n], q = c.next; c.next = null; if (q && q.at === c.e && !q.e.dead && !q.e.cut) { c.s = Math.max(0, c.s - c.e.len); c.e = q.e; c.f = q.f; return; } choose(c, n, N); }
+  function choose(c, n, N, no) {
+    let L = N.out.filter(e => e !== c.e && !e.dead && !e.cut && !e.hot); if (!L.length) L = N.out.filter(e => e !== c.e && !e.dead && !e.cut); if (!L.length || c.g && c.g.D[n] < 1) { if (!L.length && !seen(c.x, c.z, 4)) { c.on = false; return; } aim(c); if (!L.length) { c.f = !c.f; c.s = 0; return; } }
     if (c.big || c.k === 'flat') { const W = L.filter(e => !narrow(e)); if (W.length) L = W; }
+    if (no && L.length > 1) L = L.filter(e => e !== no);
     let b = L[R() * L.length | 0]; if (c.g && R() < 0.85) { const v = e => c.g.D[e.a === n ? e.b : e.a] + e.len + (full.has(e.i * 2 + (e.a === n ? 1 : 0)) ? 40 : 0) + (e.block ? 60 : 0); for (const e of L) if (v(e) < v(b)) b = e; } c.s = 0; c.f = b.a === n; c.e = b;
   }
   // two vehicles as three circles each: does c, moved on by `ahead` and with its middle at (x, z), touch a?
   const meets = (x, z, h, K, ahead, a, H2, W2, pad) => { const s = Math.sin(h), t = Math.cos(h), u = Math.sin(a.h), w = Math.cos(a.h), m = K.wide + W2 + pad, g = Math.max(0, K.half - K.wide), G = Math.max(0, H2 - W2); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const dx = x + s * (ahead + i * g) - a.x - u * j * G, dz = z + t * (ahead + i * g) - a.z - w * j * G; if (dx * dx + dz * dz < m * m) return true; } return false; };
+  // how deep a vehicle at (x, z, h) would lie in another one (0: free)
+  const deep = (x, z, h, K, a, A) => { const s = Math.sin(h), t = Math.cos(h), u = Math.sin(a.h), w = Math.cos(a.h), m = K.wide + A.wide + .04, g = Math.max(0, K.half - K.wide), G = Math.max(0, A.half - A.wide); let p = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) p = Math.max(p, m - hyp(x + s * i * g - a.x - u * j * G, z + t * i * g - a.z - w * j * G)); return p; };
+  // is there room for him behind the crossing? (otherwise he would stand on it and block everybody)
+  const room = (c, q, K, N) => { for (const a of cars) if (a.on && a !== c) { const A = kinds[a.k]; if (a.e === q.e && a.f === q.f && a.s - A.half < K.half * 2 + 1.2) return false; if (hyp(a.x - N.x, a.z - N.z) < 2.1 + A.wide && a.node === N) return false; } return true; };
+  const ahead = (c, n, N, no) => { const e = c.e, f = c.f, s = c.s; choose(c, n, N, no); const q = c.on && c.e !== e ? { e: c.e, f: c.f, at: e } : null; c.e = e; c.f = f; c.s = s; return q; };
+  const passing = (c, a) => a.e === c.e && a.f !== c.f && Math.cos(a.h - c.h) < -0.8 && Math.abs((a.x - c.x) * Math.cos(c.h) - (a.z - c.z) * Math.sin(c.h)) > 1.3;
+  /** A step of a vehicle: only forwards, the way it points, and never into the place of another one. It steers for a point of its lane a little ahead. */
+  function roll(c, K, dt) {
+    const L = Math.max(1.6, K.half * 1.1) + c.v * .18, over = c.s + L - c.e.len, q = c.next;
+    if (over > 0 && q && q.at === c.e && !q.e.cut) { const e = c.e, f = c.f; c.e = q.e; c.f = q.f; spot(c, Math.min(over, q.e.len), lane(q.e)); c.e = e; c.f = f; }      // round the corner within his own lane
+    else { spot(c, Math.min(c.s + L, c.e.len), c.o); if (over > 0) { c.tx += c.dx * over; c.tz += c.dz * over; } }
+    const dx = c.tx - c.x, dz = c.tz - c.z, d = hyp(dx, dz), off = angd(c.h, Math.atan2(dx, dz)), sharp = Math.abs(off), v = Math.min(c.v, sharp > 1 ? 1.6 : sharp > .5 ? 2.8 : 99), dh = d > .3 ? clamp(off * 4, -1, 1) * Math.min(3.2, v * 1.5) * dt : 0;
+    let h = c.h + dh, st = v * dt; if (d < .5) st *= .5; const x = c.x + Math.sin(h) * st, z = c.z + Math.cos(h) * st;
+    for (const a of cars) if (a !== c && a.on && Math.abs(a.x - x) < 8 && Math.abs(a.z - z) < 8 && !passing(c, a)) { const A = kinds[a.k], n = deep(x, z, h, K, a, A); if (n > 0 && n > deep(c.x, c.z, c.h, K, a, A) - 1e-4) { c.v = 0; return; } }
+    c.h = h; c.x = x; c.z = z; c.v = Math.min(c.v, v + 1); c.s += st * clamp(1 + (L - d) * .7, 0, 1.5);      // the place on the road follows the vehicle, not the other way round
+  }
   // streets with a house close to the kerb are no way for a bus or a lorry
   const narrow = e => e.k === 'street' && (e.slim ??= (() => { for (let s = 0; s <= e.len; s += 2) { const p = along(e, s); if (town.hit(p[0], p[1], 2.9)) return true; } return false; })());
   let clock = 0; const leave = c => { if (c.node) { if (c.node.hold === c) c.node.hold = null; c.node = null; } };      // crossings: one vehicle at a time, the others wait at the line
@@ -159,26 +178,30 @@ export function createLife(scene, world, sim, quality = 'high') {
       if (!c.on) { if (n < want && (warm < 3 || R() < dt * 2.5)) spawn(c, warm < 3); if (c.on) n++; continue; }
       n++; const far = hyp(c.x - C.x, c.z - C.z) > C.r * 1.25; if (far && !seen(c.x, c.z, 4) || n > want && !seen(c.x, c.z, 4) || (c.e.hot || c.jam > 3.5) && !seen(c.x, c.z, 4)) { c.on = false; c.jam = 0; continue; }
       const e = c.e, K = kinds[c.k], l = by.get(e.i * 2 + (c.f ? 1 : 0)), big = c.k === 'bus' || c.k === 'flat' || c.k === 'refuse'; let v = (e.k === 'highway' ? 11 : e.k === 'road' ? 6.5 : 5.5) * c.top * (big ? 0.8 : 1), o = lane(e);
-      if (e.cut) { const a = c.f ? e.cut[0] : e.len - e.cut[1]; if (c.s < a + 1 && a - c.s < 5) { c.f = !c.f; c.s = e.len - c.s; aim(c); spot(c, c.s, c.o); continue; } }   // road closed: turn round
+      if (e.cut) { const a = c.f ? e.cut[0] : e.len - e.cut[1]; if (c.s < a + 1 && a - c.s < 5) { c.f = !c.f; c.s = e.len - c.s; aim(c); continue; } }   // road closed: turn round
       const i = l.indexOf(c), q = i >= 0 && l[i + 1]; if (q) { const gap = q.s - c.s - K.half - kinds[q.k].half - 1; if (gap < v * 1.1) v = Math.max(0, Math.min(v, gap * 0.9)); }
       else { const left = e.len - c.s; if (left < 7) v = Math.min(v, 4.5 + left * 0.4); }
       if (e.block) { const a = c.f ? e.block[0] : e.len - e.block[1], b = c.f ? e.block[1] : e.len - e.block[0]; if (c.s < a && a - c.s < 7 + K.half) v = Math.max(0, Math.min(v, a - c.s - K.half - 0.8)); else if (c.s >= a && c.s <= b && !seen(c.x, c.z, 4)) { c.on = false; continue; } }   // the demonstration: a queue forms before it
-      { const n = c.f ? e.b : e.a, N = G.nodes[n], left = e.len - c.s; if (c.node && c.node !== N && c.s > K.half + 2.4) leave(c);
-        if (N.out.length > 2 && !e.calm && left < K.half + 8 && N.hold !== c) { const h = N.hold; if (!h || !h.on || h.node !== N || clock - N.since > 7) { if (left < K.half + 3.6) { leave(c); N.hold = c; N.since = clock; c.node = N; } } else if (left > K.half + 1.2) v = Math.min(v, Math.max(0, (left - K.half - 2.9) * 1.1)); } }
+      { const n = c.f ? e.b : e.a, N = G.nodes[n], left = e.len - c.s; if (c.node && c.node !== N && c.s > K.half + 2.2) leave(c);
+        if (N.out.length === 2 && left < K.half + 6 && (!c.next || c.next.at !== e || c.next.e.cut)) { c.next = ahead(c, n, N); if (!c.on) continue; }
+        if (N.out.length > 2 && !e.calm && left < K.half + 8 && N.hold !== c) {
+          if (!c.next || c.next.at !== e || c.next.e.cut) c.next = ahead(c, n, N); if (!c.on) continue;
+          const h = N.hold, free = !h || !h.on || h.node !== N || hyp(h.x - N.x, h.z - N.z) > kinds[h.k].half + 7; let go = false;
+          if (free && left < K.half + 5) { go = !c.next || room(c, c.next, K, N); if (!go && c.v < .3 && (c.pick = (c.pick || 0) + dt) > 3) { c.pick = 0; c.next = ahead(c, n, N, c.next && c.next.e); } }
+          if (go) { leave(c); N.hold = c; N.since = clock; c.node = N; } else if (left > K.half + 1.2) v = Math.min(v, Math.max(0, (left - K.half - 3.8) * 1.1)); } }
       // units have the right of way: slow down for them and give them room
       c.hold = false; for (const u of mob) { const dx = u.x - c.x, dz = u.z - c.z, f = dx * c.dx + dz * c.dz, r = Math.abs(-dx * c.dz + dz * c.dx); if (f > -2 && f < 9 && r < 3.2) { o += 0.9; v = Math.min(v, f < 5 ? 0 : 2); if (f < 3.4 && r < 2.2) c.hold = true; } }
       // at crossings: whoever has somebody close in front of him waits, but not for ever
-      if (v > 0.3 && c.jam < 3 + (c.n % 5) * 0.5) for (const a of cars) if (a.on && a !== c) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 170) continue; const s = Math.sin(c.h), t = Math.cos(c.h), A = kinds[a.k]; if (dx * s + dz * t < 0.4 || a.e === e && a.f !== c.f && Math.abs(dx * t - dz * s) > 1.2) continue; const go = 0.7 + c.v * 0.4; if (!meets(c.x, c.z, c.h, K, go, a, A.half, A.wide, 0.12) && !meets(c.x, c.z, c.h, K, go / 2, a, A.half, A.wide, 0.12)) continue;
+      if (v > 0.3) for (const a of cars) if (a.on && a !== c) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 170) continue; const s = Math.sin(c.h), t = Math.cos(c.h), A = kinds[a.k]; if (dx * s + dz * t < 0.4 || passing(c, a)) continue; const go = 0.7 + c.v * 0.4; const pad = Math.cos(a.h - c.h) < -0.5 ? 0.03 : 0.12; if (!meets(c.x, c.z, c.h, K, go, a, A.half, A.wide, pad) && !meets(c.x, c.z, c.h, K, go / 2, a, A.half, A.wide, pad)) continue;
         if (c.v < 0.5 && a.v < 0.5 && c.n < a.n && meets(a.x, a.z, a.h, A, 1, c, K.half, K.wide, 0.12) && !meets(c.x, c.z, c.h, K, 0.5, a, A.half, A.wide, -0.05)) continue; v = 0; break; }      // both wait for each other: the first of the two goes
       // people on the crossing go first
-      if (v > 0.5 && c.jam < 2.2) for (const a of town.all) if (a.st !== 'in' && !a.car) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.22) { v = 0; break; } }
+      if (c.jam > 1.2) c.go = clock + 3; if (v > 0.5) for (const a of town.all) if (a.st !== 'in' && !a.car) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.22) { if (clock < c.go) { const k = (dx * t - dz * s < 0 ? -1 : 1) * 1.6 * dt; a.x += t * k; a.z -= s * k; v = Math.min(v, 1.2); continue; } v = 0; break; } }
       c.jam = clamp((c.jam || 0) + (c.v < 0.4 && !e.calm ? dt : -dt * 0.8), 0, 6);
       if (c.hold && !seen(c.x, c.z, 4)) { c.on = false; continue; }
+      if ((c.held = c.v < .3 && !e.calm && !c.hold && !e.block ? (c.held || 0) + dt : 0) > 9 + c.n % 7) { c.held = 0; leave(c); c.f = !c.f; c.s = clamp(e.len - c.s, 0, e.len); aim(c); }      // a long jam: out of it the other way
       if (e.calm) { o = e.k === 'street' ? e.hr - (big ? 0.9 : 0.3) : e.w / 2 + (big ? 0 : 0.35); for (const p of town.parked) if (!p.hide && Math.abs(p.x - c.x) < 8 && Math.abs(p.z - c.z) < 8 && kinds[p.k] && meets(c.x - c.dz * (o - c.o), c.z + c.dx * (o - c.o), Math.atan2(c.dx, c.dz), K, 0.5, p, kinds[p.k].half, kinds[p.k].wide, 0.1)) { o = lane(e); break; } const mid = e.len < 14 || c.s > 6 && e.len - c.s > 6; v = c.stop > 0.8 && mid ? 0 : Math.min(v, 3); if (c.stop < 0.8 || mid) c.stop += dt * (0.6 + c.top * 0.4); } else if (c.stop > 0) { c.stop = c.man ? 1 : c.stop > 1 ? 1 : c.stop - dt * 0.5 * c.top; v = 0; }
-      c.v += clamp(v - c.v, -9 * dt, 3.2 * dt); if (c.v < 0) c.v = 0; c.o += clamp(o - c.o, -1.2 * dt, 1.2 * dt); c.s += c.v * dt; if (c.s >= e.len) { turn(c); if (!c.on) continue; }
-      spot(c, c.s, c.o); const k = 1 - Math.exp(-dt * (2.5 + c.v * 0.55)), ox = c.x, oz = c.z; c.x += (c.tx - c.x) * k; c.z += (c.tz - c.z) * k; const mx = c.x - ox, mz = c.z - oz;
+      c.v += clamp(v - c.v, -9 * dt, 3.2 * dt); if (c.v < 0) c.v = 0; c.o += clamp(o - c.o, -1.2 * dt, 1.2 * dt); roll(c, K, dt); if (c.s >= e.len) { turn(c); if (!c.on) continue; }
       for (const u of mob) { const dx = c.x - u.x, dz = c.z - u.z, d = hyp(dx, dz), m = (u.def.r || 1.4) + (u.kind === 'inf' ? 0.4 : 0.95); if (d < m) { const k = (m - d) / (d || 1); c.x += (dx || 0.01) * k; c.z += dz * k; c.v = Math.min(c.v, 1); } }
-      if (mx * mx + mz * mz > 1e-7) { const w = mx * c.dx + mz * c.dz < 0 ? Math.atan2(c.dx, c.dz) : Math.atan2(mx, mz); c.h += clamp(angd(c.h, w), -3.4 * dt, 3.4 * dt); }
     }
     C.cars = n;
   }

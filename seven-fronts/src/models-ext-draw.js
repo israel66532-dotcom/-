@@ -10,6 +10,13 @@ const PAINT_V = 'attribute vec4 aSide;\nattribute vec3 aTrim;\nvarying vec4 vSid
 const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\nuniform vec4 uLift;\nfloat sBand = 0.0;\n', PAINT_FM = /* glsl */`
 #ifdef USE_MAP
 	{
+		// from far a vehicle is a few dozen pixels: the picture is read one level finer and its light and dark are spread, so that hatches, wheels, belts and rifles stay readable
+		float sFar = smoothstep( 45.0, 105.0, length( vViewPosition ) );
+		if ( sFar > 0.0 ) {
+			vec3 sP = texture2D( map, vMapUv, -1.1 ).rgb, sQ = texture2D( map, vMapUv, 2.6 ).rgb; float sN = dot( sP, vec3( 0.2126, 0.7152, 0.0722 ) ), sO = dot( sQ, vec3( 0.2126, 0.7152, 0.0722 ) );
+			vec3 sX = sP * clamp( pow( ( sN + 0.012 ) / ( sO + 0.012 ), 0.45 ), 0.55, 1.7 ); diffuseColor.rgb *= mix( vec3( 1.0 ), ( sX + 0.004 ) / ( sampledDiffuseColor.rgb + 0.004 ), sFar );
+		}
+		
 		// dark paint of every side a little lighter; tyres, gun bores and what is light already stay
 		float sD = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
 		float sG = uLift.x;
@@ -43,9 +50,9 @@ const LIFT_FM = /* glsl */`
 		sE /= wKeyP.x;      // the map lifts its units already
 	#endif
 		vec3 sL = mix( vec3( 1.0 ), sK / sY, 0.12 ) * ( sE * ( 1.0 - 0.75 * sBand ) );
-		float sU = dot( normal, viewMatrix[ 1 ].xyz ), sR = 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ); sR *= sR * sqrt( sR );
-		reflectedLight.indirectDiffuse += material.diffuseColor * sL * ( uLift.z * ( 0.6 + 0.4 * sU ) );
-		reflectedLight.indirectDiffuse += ( material.diffuseColor * 0.8 + uLift.w ) * sL * ( uLift.y * sR * ( 0.55 + 0.45 * sU ) );
+		float sU = dot( normal, viewMatrix[ 1 ].xyz ), sR = 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ); sR *= sR * sqrt( sR ); float sF = smoothstep( 45.0, 105.0, length( vViewPosition ) );
+		reflectedLight.indirectDiffuse += material.diffuseColor * sL * ( uLift.z * ( 0.6 + 0.4 * sU ) * ( 1.0 + 1.1 * sF ) );
+		reflectedLight.indirectDiffuse += ( material.diffuseColor * 0.8 + uLift.w ) * sL * ( uLift.y * ( 1.0 + 1.3 * sF ) * sR * ( 0.55 + 0.45 * sU ) );
 	}
 #endif
 `;

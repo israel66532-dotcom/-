@@ -51,6 +51,7 @@ sheet per model; soldier poses were baked from the rig. The names in brackets ar
 "M142 HIMARS with MGM-140 ATACMS" by xFORTUNAx, https://sketchfab.com/3d-models/m142-himars-with-mgm-140-atacms-55ed3212b3194ef798e4d109f923243a, CC BY 4.0, modified (cab and chassis of the launcher truck, cabin and aerials on it, enlarged, repainted) [ew, lahak, truck]
 "M153 CROWS (untextured)" by Krisdian Hristov, https://sketchfab.com/3d-models/m153-crows-untextured-7e3e7713876749ed97c24866776e1019, CC BY 4.0, modified (enlarged, painted, gun thickened) [namer, patrol]
 "M2 Browning" by buh, https://sketchfab.com/3d-models/m2-browning-ccf212e16b6748419cea6d7b14b30b48, CC BY 4.0, modified (repainted) [boat, merkava, namer, roem, t72, technical]
+"Human skeleton asset" by JoseGP3D, https://sketchfab.com/3d-models/human-skeleton-asset-9bf40875ede942a9b990099b3489f683, CC BY 4.0, modified (laid down, simplified, picture re-baked) [skeleton]
 "Merkava Mk.4" by Arlassar, https://sketchfab.com/3d-models/5720c5369ea24c71af475aff769ffa8b, CC BY 4.0, modified (turret and gun enlarged, repainted, stowage added) [merkava, namer]
 "Military Duffel bag" by Sousinho, https://sketchfab.com/3d-models/d69478f0c5334e189e98f99e84bbe3e6, CC BY 4.0, modified (repainted) [abrams, bmp, merkava, namer, roem, t72, technical]
 "MQ-9 Reaper" by Tyler V Howell, https://sketchfab.com/3d-models/mq-9-reaper-eff549610fee4f20904f7b388a3a0830, CC BY 4.0, modified (markings removed, pictures re-baked; fuselage widened, repainted) [hermes]

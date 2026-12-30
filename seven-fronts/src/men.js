@@ -16,7 +16,7 @@ const WALK = 2.9, RUN = 4.1;                                                    
 /** what a squad model can do: { rig, own, rest, act } (rest and act: a pose for each of the three places) or, for the built-in models, whole shapes { stand, walk } */
 export function squadPose(nodes, rig) {
   if (!rig) return null;
-  return { rig: readRig(rig), nodes, own: true, rest: ['stand', 'kneel', 'guard'], act: ['fire', 'kneel', 'guard'] };   // a man at rest and a man in a fight: the second one kneels, the third covers
+  return { rig: readRig(rig), names: rig.b, nodes, own: true, rest: ['stand', 'kneel', 'guard'], act: ['fire', 'kneel', 'guard'] };   // a man at rest and a man in a fight: the second one kneels, the third covers
 }
 
 // ---- the bones of all men on screen, two texels each: turn, then what to add and the size
@@ -105,7 +105,7 @@ export function drill(q, e, P, dt, ground, frame) {
 }
 // turn about the heading, then lean and roll, size: straight into the matrix
 function place(m) {
-  const s = Math.sin(m.h), c = Math.cos(m.h), a = Math.sin(m.lean), b = Math.cos(m.lean), p = Math.sin(m.roll), o = Math.cos(m.roll), k = m.s, M = m.matrixWorld.elements;
+  const s = Math.sin(m.h), c = Math.cos(m.h), a = Math.sin(m.lean), b = Math.cos(m.lean), p = Math.sin(m.roll), o = Math.cos(m.roll), k = m.s * (m.big || 1), M = m.matrixWorld.elements;
   M[0] = (c * o + s * a * p) * k; M[1] = b * p * k; M[2] = (c * a * p - s * o) * k; M[3] = 0; M[4] = (s * a * o - c * p) * k; M[5] = b * o * k; M[6] = (s * p + c * a * o) * k; M[7] = 0; M[8] = s * b * k; M[9] = -a * k; M[10] = c * b * k; M[11] = 0; M[12] = m.x; M[13] = m.y; M[14] = m.z; M[15] = 1;
 }
 
@@ -120,6 +120,14 @@ export function pose(B, P, m, time) {
   if (g > 0) { if (m.run <= 0) clipPose(R, QA, TA, R.walk, m.ph); else if (m.run >= 1) clipPose(R, QA, TA, R.run, m.ph); else { clipPose(R, QA, TA, R.walk, m.ph); clipPose(R, QB, TB, R.run, m.ph); mixPose(QA, TA, QA, TA, 0, QB, TB, 0, m.run, R.nq); } }
   if (g < 1) { const mid = still(R, m, QC, TC), q = mid ? QC : R.q, t = mid ? TC : R.t, f = mid ? 0 : m.to; mixPose(QA, TA, q, t, f, g > 0 ? QA : q, g > 0 ? TA : t, g > 0 ? 0 : f, g, R.nq); }
   solve(R, Q, T, m.size, m.size, (1 - g) * Math.sin(time * (1.3 + m.seed * .4) + m.seed * 40) * .009, B.a, o); return n;
+}
+/** the limp body of a man who falls: from the pose he was hit in (keepsake) into loose limbs, k 0..1. Writes his bones, returns his number in the texture */
+export function keepsake(P, m) { const R = P.rig, s = { q: new Float32Array(R.nq), t: new Float32Array(9) }, g = m.g * m.g * (3 - 2 * m.g); if (g > .5) clipPose(R, s.q, s.t, m.run > .5 ? R.run : R.walk, m.ph); else if (m.to >= 0) mixPose(s.q, s.t, R.q, R.t, m.to, R.q, R.t, m.to, 0, R.nq); s.set = m.set; return s; }
+const JOINT = { lUpperarm: 1, rUpperarm: 1, lForearm: 1, rForearm: 1, lThigh: 1, rThigh: 1, lCalf: 1, rCalf: 1, head: 1 };
+export function limp(B, P, s, k, names) {
+  const R = P.rig, n = B.take(), o = B.at(n), u = k * k * (3 - 2 * k), q = QB, t = TB; q.fill(0); for (let b = 0; b < R.nb; b++) q[b * 4 + 3] = 1; t.set(s.t); for (let i = 0; i < 3; i++) t[i] = R.r[i];
+  names.forEach((b, i) => { if (!JOINT[b]) return; const r = s.seed * (i * 7.13 + 1), v = (r - Math.floor(r)) * 2 - 1, a = (b === 'head' ? .5 : /arm/i.test(b) ? .45 : .22) * v, l = b[0] === 'l' ? 1 : -1, z = /Upperarm/.test(b) ? -l * (.25 + .5 * Math.abs(v)) : a * .5; q[i * 4] = Math.sin(a / 2); q[i * 4 + 2] = Math.sin(z / 2); q[i * 4 + 3] = Math.sqrt(Math.max(0, 1 - q[i * 4] ** 2 - q[i * 4 + 2] ** 2)); });
+  mixPose(QA, TA, s.q, s.t, 0, q, t, 0, u * .85, R.nq); solve(R, QA, TA, 1, 1, 0, B.a, o); return n;
 }
 /** a plain shape of one pose, for pictures */
 export function statue(P, name) {

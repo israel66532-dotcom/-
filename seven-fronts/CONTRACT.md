@@ -205,3 +205,9 @@ No: 16 radar off without power, 20 constant pressure between waves, 23 build but
 - A power that becomes available is offered in a banner for eight seconds; a click uses it.
 - One bulldozer to a site, the nearest free one; the idle ones stay where they are unless a site has nobody. He works 1.7 times as fast as `t` says (`CREW`).
 - Work goes by samples: one small piece, the user corrects, only what he approved is rolled out.
+
+## Round 0.10.2 (30 December)
+- Vehicles have a place of their own, also while driving: rather a jam than two in one place. Own vehicles: `traffic()`, `giveWay()`, `separate()` in `src/sim.js`; civil cars: `src/life.js`, only forwards, a car enters a crossing only when there is room behind it. `node test/traffic.mjs`.
+- Enemies who are hit from afar come at once for whoever shot, with those near them (`rouse`), also through a gate; they also notice from further away. What they merely see beyond the fence they leave alone: nobody runs over a border because he was just made.
+- Dead soldiers stay (`src/fallen.js`): fall at once, body, skeleton, then they sink into the ground, about 40 seconds. No blood, no wounds.
+- From far, units keep their detail: finer picture and more light and dark from 45 units of distance (`models-ext-draw.js`), men up to 30 % and vehicles up to 8 % larger (`grow`), finer models (`lodOf`).
