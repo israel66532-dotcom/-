@@ -98,7 +98,7 @@ export class View {
   }
   // site models are put together ahead of time, one per idle moment
   stage(key, pal) { const L = this.stg || (this.stg = []); if (this.rms.has('B|' + key + '|' + pal) || L.some(q => q[0] === key && q[1] === pal)) return; L.push([key, pal]); if (L.length > 1) return;
-    const idle = f => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 60)), next = () => { const q = L[0]; if (q && !this.gone) this.bmodel(q[0], q[1]); L.shift(); if (L.length) idle(next); }; idle(next); }
+    const idle = f => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 60)), next = () => { if (this.gone) return; const q = L[0]; if (q) this.bmodel(q[0], q[1]); L.shift(); if (L.length) idle(next); }; idle(next); }
   // ---- models ----
   // what the instanced path draws for (key, side): { nodes:[{ name, pos, parent, lods:[geo x3] }], mat, radius, height, pose, tint }
   rmodel(key, pal) {
