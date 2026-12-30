@@ -33,7 +33,7 @@ const CMD = {
   reserve: { n: 'גיוס מילואים', d: 'כוח מילואים מתייצב מיד במפקדה: טנקים, נגמ"ש וחי"ר. בארבע הדקות הבאות חסרים עובדים וההכנסה יורדת ברבע.', cost: 0, cd: 480, first: 60 },
   bond: { n: 'מלווה מלחמה', d: '5,000 לתקציב מיד. מוחזרים 6,000 בתשלומים במשך חמש דקות.', cost: 0, cd: 420, first: 0 },
   repair: { n: 'תיקון דחוף', d: 'צוותים נשלחים לאתר הפגוע ביותר, או לאתר שבחרת, ומתקנים אותו במהירות.', cost: 600, cd: 25, first: 0 },
-  rig: { n: 'השבתת אסדת הגז', d: 'אסדה מושבתת כמעט אינה נפגעת, אבל אינה מכניסה דבר. אסדה פועלת היא יעד מועדף לאויב.', cost: 0, cd: 20, first: 0 },
+  rig: { n: 'השבתת אסדה', d: 'אסדה מושבתת כמעט אינה נפגעת, אבל אינה מכניסה דבר. אסדה פועלת היא יעד מועדף לאויב.', cost: 0, cd: 20, first: 0 },
 };
 // how much of the country is open, by the player's order. work: share of the income that needs people at their place; safe: damage to homes and sites
 export const LEVELS = [
@@ -41,8 +41,8 @@ export const LEVELS = [
   { n: 'מצומצמת', work: .7, safe: .66, d: 'בלי לימודים ובלי התקהלות, העבודה בחלקה מהבית.' }, { n: 'הכרחית', work: .45, safe: .45, d: 'רק מפעלים חיוניים פועלים. פחות ממחצית ההכנסה, והרבה פחות נזק.' },
 ];
 // national stock of the two dear interceptors: at the start, most, seconds in which industry delivers one more
-const STOCK = { arrow: { n: 8, max: 20, every: 55 }, sling: { n: 14, max: 32, every: 28 } };
-const PRICE = { arrow: 150, sling: 70, irondome: 10 };   // of one interceptor; the laser costs nothing
+const STOCK = { arrow: { n: 6, max: 16, every: 80 }, sling: { n: 10, max: 24, every: 45 } };
+const PRICE = { arrow: 200, sling: 90, irondome: 12 };   // of one interceptor; the laser costs nothing
 
 export class Econ {
   constructor(sim) {
@@ -68,7 +68,7 @@ export class Econ {
   }
   /** Three transports land at the airport one after another; what each of them brings is in the batteries once it is unloaded. */
   airlift() {
-    const s = this.s, a = this.sites.find(q => q.k === 'cairport')?.e, at = a ? [a.x, a.z + 11] : [s.hq.x, s.hq.z + 24];
+    const s = this.s, a = this.sites.find(q => q.k === 'cairport')?.e, at = a ? [a.x + 2, a.z + 18] : [s.hq.x, s.hq.z + 24];
     for (let i = 0; i < 3; i++) s.later(2 + i * 15, () => s.landing('c130', at[0], at[1], Math.PI / 2, i, () => {
       for (const e of s.ents) if (e.team === 0 && !e.dead && e.def.ad) e.ammo = Math.min(e.def.ad.cap, e.ammo + Math.ceil(e.def.ad.cap / 3)); this.stock.arrow.n = Math.min(this.stock.arrow.max, this.stock.arrow.n + 3); this.stock.sling.n = Math.min(this.stock.sling.max, this.stock.sling.n + 5);
       s.on('msg', ['המטוס הראשון', 'המטוס השני', 'המטוס השלישי'][i] + ' פרק מיירטים', 'good'); if (!i) this.news('airlift', 'econ', 'הרכבת האווירית נחתה', '', { x: at[0], z: at[1] }, 2);
@@ -169,13 +169,13 @@ export class Econ {
     let work = 0, wn = 0, shut = 0;
     for (const c of this.sectors) S[c.k] = { v: 0, f: 0, st: 'open', rank: 0 };
     const RANK = { open: 0, stopped: 1, shelter: 1, hit: 2, blocked: 3, closed: 4 }, near = (x, z) => A.some(a => hyp(a.x - x, a.z - z) < 62), ramp = (o, on) => { o.wrk = clamp((o.wrk ?? 1) + (on ? -d / 3 : d / 12), 0, 1); return o.wrk; };
-    const add = (k, w, f, people, hurt, st, n) => { const rate = w.rate * this.k, sh = share(w, h), full = rate * sh, o = w.auto ? 1 : open, r = (w.auto ? 1 : res) * o, v = full * people * hurt * r * bonus, c = S[k]; c.v += v; c.f += rate; if (RANK[st] > c.rank) { c.rank = RANK[st]; c.st = st; } L.damage += full * (1 - hurt); L.siren += full * hurt * (1 - people); L.reserve += full * hurt * people * (o - r); L.limits += full * hurt * people * (1 - o); if (!w.auto) { work += sh * people * r * n; wn += n; shut += (1 - people) * n; } return v; };
+    const add = (k, w, f, people, hurt, st, n, idle) => { const rate = w.rate * this.k, sh = share(w, h), full = rate * sh, o = idle ? 0 : w.auto ? 1 : open, r = (w.auto ? 1 : res) * o, v = full * people * hurt * r * bonus, c = S[k]; c.v += v; c.f += rate; if (RANK[st] > c.rank) { c.rank = RANK[st]; c.st = st; } L.damage += full * (1 - hurt); L.siren += full * hurt * (1 - people); L.reserve += full * hurt * people * (o - r); L.limits += full * hurt * people * (1 - o); if (!w.auto) { work += sh * people * r * n; wn += n; shut += (1 - people) * n; } return v; };
     for (const q of this.sites) {
       const e = q.e, w = WORK[q.k], under = near(e.x, e.z), p = ramp(e, under), f = e.hp / e.mhp, hurt = f < .3 ? 0 : clamp((f - .1) / .8, 0, 1), l = this.lanes.find(l => l.site === q); if (f < .3) q.down = 1; else if (f > .55) q.down = 0;
       // repair crews: slowly by themselves once it is quiet, fast when the player sends them
       if (e.hp < e.mhp && s.t - e.hitT > (q.fix ? 4 : 20)) { e.hp = Math.min(e.mhp, e.hp + e.mhp * (q.fix ? .035 : .004) * d); if (e.hp >= e.mhp) q.fix = 0; }
       const idle = q.k === 'crig' && this.rigOff, st = q.down ? 'closed' : idle ? 'stopped' : l?.bad ? 'blocked' : p < .5 && !w.auto ? 'shelter' : f < .75 ? 'hit' : 'open'; this.set(q, st); q.share = Math.round(share(w, h) * (w.auto ? 1 : p) * (q.down || idle ? 0 : hurt) * 100) / 100;
-      const v = add(q.k, w, 1, w.auto ? 1 : p, q.down ? 0 : idle ? 1e-9 : hurt, st, 1); if (v > .01) this.earn(q.k, v * d / 60);
+      const v = add(q.k, w, 1, w.auto ? 1 : p, q.down ? 0 : hurt, st, 1, idle); if (v) this.earn(q.k, v * d / 60);
     }
     // people at work in the cities: one share for every home that still stands
     if (S.cities) { const C = this.cities ||= s.m.cities.map((c, i) => ({ c, max: s.ents.reduce((a, e) => a + (e.def.civ && e.city === i ? e.mhp : 0), 0), wrk: 1, hp: 0 })); for (const c of C) c.hp = 0;
@@ -186,7 +186,7 @@ export class Econ {
     if (S.fishing) for (const q of this.ships) if (q.fish) { const f = q.amt * 60 / 75; S.fishing.f += f; if (q.state === 'sail') S.fishing.v += f; else if (q.state === 'wait') { L.sea += f; if (S.fishing.rank < 3) { S.fishing.rank = 3; S.fishing.st = 'blocked'; } } }
     let sum = 0; for (const c of this.sectors) { const q = S[c.k]; c.perMin = Math.round(q.v); c.full = Math.round(q.f); c.state = q.st; sum += q.v; } this.perMin = Math.round(sum); this.work = wn ? work / wn : 0; this.sheltered = wn ? shut / wn : 0; for (const k in L) this.loss[k] = Math.round(L[k]);
     if (this.debt > 0) { const v = Math.min(this.debt, 20 * d, Math.max(0, s.money)); this.debt -= v; s.money -= v; }
-    for (const c of this.choices) { c.cd = Math.max(0, this.ready[c.k] - s.t); c.on = c.k === 'reserve' ? this.reserveT > s.t : c.k === 'bond' ? this.debt > 0 : c.k === 'repair' ? this.sites.some(q => q.fix) : c.k === 'aidm' ? s.fastAd > s.t : c.k === 'rig' ? this.rigOff : false; if (c.k === 'rig') c.n = this.rigOff ? 'הפעלת אסדת הגז' : CMD.rig.n; c.err = this.why(c.k); }
+    for (const c of this.choices) { c.cd = Math.max(0, this.ready[c.k] - s.t); c.on = c.k === 'reserve' ? this.reserveT > s.t : c.k === 'bond' ? this.debt > 0 : c.k === 'repair' ? this.sites.some(q => q.fix) : c.k === 'aidm' ? s.fastAd > s.t : c.k === 'rig' ? this.rigOff : false; if (c.k === 'rig') c.n = this.rigOff ? 'הפעלת אסדה' : CMD.rig.n; c.err = this.why(c.k); }
   }
 
   // ---------- the player's choices ----------

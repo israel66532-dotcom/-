@@ -38,13 +38,14 @@ export class Aftermath {
       for (const e of s.ents) if (e.isB && !e.team && !e.dead && (e.def.civ || e.def.econ) && !e.def.sea && e.hp < e.mhp * .93) { const q = s.t - e.hitT; if (q > 3) L.push({ e, hitT: e.hitT, crew: q < CREW, work: q > 26 || e.hp > e.mhp * .6 && q > 12 }); }
       for (const q of this.fell) L.push({ ...q, crew: true });
       for (const q of L) q.d = (q.e.x - c.x) ** 2 + (q.e.z - c.z) ** 2; this.list = L.sort((a, b) => a.d - b.d).slice(0, MOST);
+      this.list.forEach((q, i) => { q.cars = q.crew && !this.list.slice(0, i).some(o => o.cars && Math.hypot(o.e.x - q.e.x, o.e.z - q.e.z) < 20); });   // houses next to each other share one crew
     }
     for (const q of this.list) {
       const e = q.e, [w, d] = e.def.s, h = e.h || 0, c = Math.cos(h), n = Math.sin(h), at = (x, z) => [e.x + x * c + z * n, e.z - x * n + z * c]; if (!v.inView(P.set(e.x, e.y + 2, e.z), 14)) continue;
       const set = (k, x, z, a = 0, y = 0, ...r) => { const p = at(x, z); this.put(k, p[0], (y === null ? 0 : s.H(p[0], p[1])) + (y || 0), p[1], h + a, ...r); }, f = d / 2;
       const nt = Math.max(2, Math.round((w + 3) / 3)); for (let i = 0; i < nt; i++) set('tape', (i + .5 - nt / 2) * 3, f + 1.1); for (const x of [-1, 1]) set('tape', x * nt * 1.5, f - .4, Math.PI / 2);
       if (q.ruin || e.hp < e.mhp * .5) { set('rubble', -w * .3, f + .1); set('rubble', w * .34, f - .2, 1.2, 0, .8, .8, .8); }
-      if (q.crew) {
+      if (q.cars) {
         const z = f + 3.4, on = (t * 2.6 + e.id) % 1 < .5; set('engine', -w * .28, z, Math.PI / 2 + .04); set('beacon', -w * .28 + 1.75, z, Math.PI / 2, 2.12, on ? 1 : .5); set('crew', w * .05 + 1.2, f + 1.9, .5);
         if (q.ruin || e.hp < e.mhp * .62) { set('ambulance', w * .3 + 2.6, z + .2, -Math.PI / 2 - .05); set('beacon', w * .3 + 2.6, z + .2, Math.PI / 2, 2.05, on ? .5 : 1); }
       }

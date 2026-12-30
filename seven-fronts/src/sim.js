@@ -485,7 +485,7 @@ export class Sim {
   }
 
   /** A transport lands along heading h at x, z, stands while it is unloaded, and leaves again. */
-  landing(model, x, z, h, i, done) { this.flys.push({ model, pal: 'us', land: { x, z, i, done }, s: -230, wait: 8, x: x - Math.sin(h) * 230, z: z - Math.cos(h) * 230, y: 30 + this.H(x, z), h, L: 1, drops: [] }); }
+  landing(model, x, z, h, i, done) { this.flys.push({ model, pal: 'il', land: { x, z, i, done }, s: -230, wait: 8, x: x - Math.sin(h) * 230, z: z - Math.cos(h) * 230, y: 30 + this.H(x, z), h, L: 1, drops: [] }); }
   lander(f, dt) {
     const l = f.land, k = Math.abs(f.s);
     if (f.s < 0) { f.s = Math.min(0, f.s + Math.max(1.5, Math.min(30, Math.sqrt(26 * k))) * dt); if (f.s >= -20 && !f.down) { f.down = 1; for (const q of [-1.5, 1.5]) this.fx.dust(f.x + q, f.y, f.z, 2.4); this.snd('jet', f.x, f.z, .5); } }
