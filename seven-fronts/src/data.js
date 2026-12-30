@@ -223,7 +223,7 @@ export const MISSIONS = [
     lv: { hard: { dmg: 1.35, inc: 1.5, wave: 0.8, money: 0.85 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
     foes: [E('ehq', 50, 122), E('erocket', 63, 57), E('erocket', 61, 190), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 124, 71), E('tunnel', 125, 179), E('tunnel', 121, 108), E('etower', 113, 90), E('etower', 109, 153), E('etower', 64, 95)],
-    mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 120, xp: .3, bhp: 9, wave: [190, 130, 7], ban: ['arrow', 'sling'],
+    mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 160, xp: .3, bhp: 9, wave: [190, 130, 7], ban: ['arrow', 'sling'],
     naval: { first: 260, every: 330, k: .7, home: [15, 226], pay: 110, from: [{ x: 10, z: 8 }], rigs: [[12, 208, 'אסדת הגז']] }, start: [['patrol', 16, 222], ['patrol', 8, 222]],
     brief: 'רקטות נורות על יישובי העוטף, ופירי מנהרות נפתחים מול הגדר. בנה בסיס, פרוס כיפת ברזל ליד היישובים, ואז השמד את מערכי הרקטות ואת הפירים.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'tunnel', n: 'השמד את פירי המנהרות' }, { t: 'town', n: 'שמור על היישובים' }],
@@ -232,7 +232,7 @@ export const MISSIONS = [
     lv: { hard: { dmg: 1.14, inc: 1.31, wave: 0.9, money: 0.98 } },
     player: [126, 196], towns: [[66, 212, 5], [196, 208, 6]], vill: [[92, 92, 4], [176, 110, 5]], piles: [[92, 184], [162, 178], [126, 140]],
     foes: [E('ehq', 129, 25), E('erocket', 63, 63), E('erocket', 195, 59), E('erocket', 153, 80), E('edrone', 91, 28), E('ecamp', 102, 57), E('ecamp', 210, 94), E('eworkshop', 166, 35), E('esam', 139, 62), E('etower', 121, 101), E('etower', 89, 124), E('etower', 170, 142), E('tunnel', 145, 113)],
-    mix: { militant: 4, kornet: 5, technical: 2, grad: 1 }, inc: 11, xp: .4, wave: [180, 130, 8], ban: ['arrow'],
+    mix: { militant: 4, kornet: 5, technical: 2, grad: 1 }, inc: 11, xp: .4, load: 160, wave: [180, 130, 8], ban: ['arrow'],
     naval: { first: 260, every: 330, k: .7, home: [12, 222], pay: 110, from: [{ x: 9, z: 8 }], rigs: [[11, 194, 'אסדת הגז']] }, start: [['patrol', 14, 208], ['patrol', 7, 208]],
     brief: 'כוחות מיומנים מתבצרים ברכסים, חמושים בטילי נ"ט, רקטות וכטב"מים. סוללת נ"מ מאיימת על המטוסים. נקה את המשגרים והפל את המפקדה.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הצפון' }] },
@@ -240,21 +240,21 @@ export const MISSIONS = [
     lv: { normal: { dmg: .92, inc: .9, money: 1.05 }, hard: { dmg: 1.53, inc: 2.05, wave: 0.73, money: 0.73 } },
     player: [42, 124], towns: [[30, 60, 5], [34, 196, 5]], vill: [[140, 168, 4]], piles: [[70, 80], [72, 168], [104, 122]],
     foes: [E('ehq', 215, 105), E('eworkshop', 180, 68), E('eworkshop', 199, 175), E('ecamp', 166, 103), E('ecamp', 178, 153), E('erocket', 216, 55), E('esam', 190, 133), E('etower', 147, 83), E('etower', 146, 121), E('etower', 149, 137)],
-    mix: { t72: 5, bmp: 4, militant: 3, kornet: 2, grad: 1 }, inc: 17, xp: .4, load: 170, guard: 8, wave: [200, 130, 8], ban: ['arrow'],
+    mix: { t72: 5, bmp: 4, militant: 3, kornet: 2, grad: 1 }, inc: 17, xp: .4, load: 230, guard: 8, wave: [200, 130, 8], ban: ['arrow'],
     brief: 'טורי שריון מתרכזים ממזרח. זו חזית של טנקים: בנה מרכבות וצוותי ספייק, עצור את הגלים, ואז השמד את סדנאות השריון.',
     goals: [{ t: 'kill', k: 'eworkshop', n: 'השמד את סדנאות השריון' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הגולן' }] },
   { id: 'irq', n: 4, name: 'מערב עיראק', place: 'המדבר המערבי', lat: 33.3, lon: 41.5, foe: 'מיליציות בעיראק', pal: 'irq', biome: 'desert', seed: 48, hills: 6, time: 'day', weather: 'sand', money: 7500,
     lv: { normal: { dmg: .92, inc: .92, money: 1.06 }, hard: { dmg: 1.52, inc: 1.94, wave: 0.74, money: 0.815 } },
     player: [48, 196], towns: [], vill: [[134, 142, 4]], piles: [[84, 208], [44, 154], [104, 160], [150, 200]],
     foes: [E('ehq', 219, 56), E('edrone', 111, 24), E('edrone', 209, 131), E('edrone', 163, 85), E('ecamp', 141, 51), E('ecamp', 202, 91), E('eworkshop', 159, 16), E('esam', 180, 49), E('esam', 103, 63), E('etower', 127, 79), E('etower', 173, 113), E('eballistic', 215, 16)],
-    mix: { technical: 5, militant: 4, kornet: 2, bmp: 2, grad: 1 }, inc: 16, xp: .35, load: 190, guard: 9, wave: [190, 130, 9], ban: [],
+    mix: { technical: 5, militant: 4, kornet: 2, bmp: 2, grad: 1 }, inc: 16, xp: .35, load: 230, guard: 9, wave: [190, 130, 9], ban: [],
     brief: 'כוח משימה קדמי במדבר. אתרי כטב"מים משגרים מכל עבר, וסופות חול מקשות על הראייה. מצא את האתרים והשמד אותם.',
     goals: [{ t: 'kill', k: 'edrone', n: 'השמד את אתרי הכטב"מים' }, { t: 'kill', k: 'eballistic', n: 'השמד את המשגר הבליסטי' }, { t: 'base', n: 'שמור על המפקדה' }] },
   { id: 'yem', n: 5, name: 'ים סוף', place: 'חוף תימן', lat: 14.8, lon: 42.9, foe: 'החות\'ים', pal: 'yem', biome: 'redsand', seed: 52, hills: 13, sea: { side: 'w', w: 58 }, time: 'dusk', money: 8000,
     lv: { normal: { dmg: .9, inc: .88, money: 1.05 }, hard: { dmg: 1.9, inc: 2.5, wave: 0.66, money: 0.65 } },
     player: [92, 190], towns: [], vill: [[132, 120, 4]], piles: [[122, 206], [92, 150], [140, 172]], ships: [[34, 180], [30, 150]],
     foes: [E('ehq', 221, 45), E('eballistic', 224, 85), E('eballistic', 152, 21), E('eballistic', 223, 157), E('edrone', 119, 44), E('ecamp', 149, 71), E('ecamp', 206, 121), E('eworkshop', 184, 88), E('esam', 181, 48), E('esam', 183, 153), E('etower', 122, 81), E('etower', 165, 129), E('etower', 97, 85)],
-    mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 160, bhp: 3.1, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
+    mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 150, bhp: 3.1, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
     naval: { first: 170, every: 240, k: 1, home: [34, 180], toll: .35, from: [{ x: 44, z: 12 }], lanes: [[[13, -20], [15, 60], [11, 130], [13, 200], [11, 262]], [[25, 262], [24, 200], [27, 130], [27, 60], [25, -20]]] },
     brief: 'נתיב השיט מותקף. הקם ראש גשר על החוף, השתמש בספינות סער 6, ופגע במשגרים הבליסטיים שבהרים. הצי האמריקאי בסביבה.',
     goals: [{ t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'kill', k: 'edrone', n: 'השמד את אתר הכטב"מים' }, { t: 'base', n: 'שמור על המפקדה' }] },
@@ -285,6 +285,7 @@ const wide = m => {
   const w = v => Math.round(v * WIDE * 10) / 10, p = q => [w(q[0]), w(q[1]), ...q.slice(2)], L = l => l && l.map(p), xz = o => ({ ...o, x: w(o.x), z: w(o.z) });
   m.size = 240 * WIDE; m.wide = WIDE; m.player = p(m.player); for (const k of ['towns', 'vill', 'piles', 'ships', 'edge']) if (m[k]) m[k] = L(m[k]); if (m.boats) m.boats = p(m.boats); if (m.sea) m.sea = { ...m.sea, w: w(m.sea.w) };
   m.foes = m.foes.map(xz); if (m.act2) m.act2 = { ...m.act2, foes: m.act2.foes.map(f => ({ ...f, at: L(f.at) })) }; if (m.start) m.start = m.start.map(([k, x, z]) => [k, w(x), w(z)]);
+  if (m.wave[0] < 9000) m.wave = [m.wave[0] - 10, ...m.wave.slice(1)];   // the way is longer, the first fight is not later
   if (m.op) m.op = { ...m.op, look: p(m.op.look), teams: L(m.op.teams), caches: L(m.op.caches), patrols: m.op.patrols.map(L) };
   if (m.naval) { const n = m.naval; m.naval = { ...n, from: n.from.map(xz), ...(n.home && { home: p(n.home) }), ...(n.rigs && { rigs: L(n.rigs) }), ...(n.lanes && { lanes: n.lanes.map(L) }) }; }
 };
