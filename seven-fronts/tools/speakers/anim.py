@@ -9,7 +9,7 @@ V = dict(a='aa', e='e', i='i', o='o', u='u', p='pp', b='pp', m='pp', f='ff', v='
          ɑ='aa', æ='aa', ʌ='a2', ə='a2', ɛ='e', ɪ='i', ɔ='o', ʊ='u', ɝ='u', ɜ='u', ɹ='u', θ='dd', ð='dd', ŋ='a2', aɪ='aa', eɪ='e', oʊ='o', aʊ='aa', ɔɪ='o')
 V.update({'ʃ': 'ch', 'ʒ': 'ch', 'tʃ': 'ch', 'dʒ': 'ch', 'k': 'a2', 'ɡ': 'a2', 'χ': 'a2', 'h': 'a2', 'ʔ': 'a2', 'ʁ': 'a2', 'ɾ': 'dd'})
 VOW = {'aa', 'a2', 'e', 'i', 'o', 'u'}; MOU = ['sil', 'pp', 'ff', 'dd', 'ch', 'ss', 'aa', 'a2', 'e', 'i', 'o', 'u']
-STYLE = {'pm': dict(yaw=3.4, nod=1.0, brow=.5, amp=.95), 'usa': dict(yaw=3.8, nod=1.1, brow=.6, amp=1.), 'spox': dict(yaw=3.0, nod=.9, brow=.45, amp=.95, smile=.06), 'ops': dict(yaw=3.6, nod=1.1, brow=.6, amp=1., look=1), 'anchor': dict(yaw=3.6, nod=1.0, brow=.7, amp=.95, smile=.12), 'enemy': dict(yaw=4.4, nod=1.2, brow=-.7, amp=1., low=1)}
+STYLE = {'pm': dict(yaw=3.4, nod=1.0, brow=.5, amp=.95), 'usa': dict(yaw=3.8, nod=1.1, brow=.25, amp=1.), 'spox': dict(yaw=3.0, nod=.9, brow=.45, amp=.95, smile=.06), 'ops': dict(yaw=3.6, nod=1.1, brow=.6, amp=1., look=1), 'anchor': dict(yaw=3.6, nod=1.0, brow=.7, amp=.95, smile=.12), 'enemy': dict(yaw=4.4, nod=1.2, brow=-.7, amp=1., low=1)}
 def rot(yaw, pitch, roll):
     y, p, r = map(math.radians, (yaw, pitch, roll)); cy, sy, cp, sp, cr, sr = math.cos(y), math.sin(y), math.cos(p), math.sin(p), math.cos(r), math.sin(r)
     return np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cr, 0, sr], [0, 1, 0], [-sr, 0, cr]])

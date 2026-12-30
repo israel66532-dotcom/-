@@ -56,7 +56,11 @@ for o in parts:
             l = a[..., :3] @ np.array([.3, .59, .11], 'f'); face = ((x - .5) / .20) ** 2 + ((y - .30) / .175) ** 2      # below 1: inside the face
             zone = np.clip((face - 1) / .25, 0, 1) * (y < .44)
             skin = a[int(.38 * H):int(.42 * H), int(.45 * W):int(.55 * W), :3].reshape(-1, 3).mean(0); far = np.abs(a[..., :3] - skin).sum(-1)
-            if who in ('usa',): hair = np.zeros((H, W), 'f')
+            if who in ('usa',):                       # a bald model: skin a little darker, a painted ground under the grown hair and brows
+                hair = np.zeros((H, W), 'f'); a[..., :3] *= np.where((y < .62)[..., None], np.array([.97, .90, .85], 'f'), 1); dx = np.abs(x - .5) * 900
+                yl = np.interp(dx, [0, 50, 95, 130, 150, 175, 195, 225, 262, 300, 360, 450], [113, 109, 106, 140, 196, 262, 262, 236, 240, 350, 385, 392]) + 4 * np.sin(x * 160) + 3 * np.sin(x * 410 + 1); grown = np.clip((yl - y * 900) / 14 + .5, 0, 1).astype('f')
+                by = np.interp(dx, [30, 60, 82, 112], [240, 230, 226, 238]); brows = (np.clip(1.4 - np.abs(y * 900 - by) / np.interp(dx, [30, 60, 112], [6.5, 6, 2.5]), 0, 1) * (dx > 29) * (dx < 113)).astype('f')
+                w = (grown * .8)[..., None]; a[..., :3] = a[..., :3] * (1 - w) + np.array([.40, .39, .38], 'f') * w; w = (brows * .55)[..., None]; a[..., :3] = a[..., :3] * (1 - w) + np.array([.36, .33, .31], 'f') * w
             elif who == 'anchor':                      # hairline of this head, drawn by hand on its picture (900 px)
                 yl = np.interp(np.abs(x - .5) * 900, [0, 50, 110, 150, 165, 195, 215, 260, 300, 350, 450], [102, 117, 142, 182, 250, 288, 276, 262, 312, 342, 372]) / 900; hair = np.clip((yl - y) * 900 / 22 + .4, 0, 1) * np.clip((l - .12) / .1, 0, 1); hair = np.maximum(hair, ((y > .69) & (x > .49)).astype('f'))
             elif who == 'spox': yl = np.interp(np.abs(x - .5) * 900, [0, 60, 120, 150, 165, 185, 215, 260, 300, 360, 450], [82, 98, 128, 175, 238, 290, 276, 272, 320, 390, 410]) / 900; hair = np.clip((yl - y) * 900 / 16 - .7, 0, 1) * np.clip((.36 - l) / .1, 0, 1)
@@ -119,6 +123,46 @@ if C.get('hair'):
     ho = bpy.data.objects.new('hair', cu); bpy.context.collection.objects.link(ho); hmst = bpy.data.materials.new('strand'); hmst.use_nodes = True; nt = hmst.node_tree; b = nt.nodes['Principled BSDF']; at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'col'
     nt.links.new(at.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .7 if who == 'spox' else .55; b.inputs['Specular IOR Level'].default_value = .12 if who == 'spox' else .35; cu.materials.append(hmst); ev.to_mesh_clear()
 
+# ---------------- a full head of hair on the bald model, combed from a side parting; brows; glasses ----------------
+extra = []
+if C.get('grow'):
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get(); ev = hm.evaluated_get(dg); em = ev.to_mesh(); em.calc_loop_triangles(); M = np.array(hm.matrix_world); uvl = em.uv_layers[0].data
+    co = np.empty(len(em.vertices) * 3, 'f'); em.vertices.foreach_get('co', co); co = co.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; hs = [i for i, m in enumerate(hm.data.materials) if '_head' in m.name]; T = [t for t in em.loop_triangles if t.material_index in hs]
+    vi = np.array([t.vertices[:] for t in T]); uv = np.array([[uvl[l].uv[:] for l in t.loops] for t in T]); A = np.linalg.norm(np.cross(co[vi[:, 1]] - co[vi[:, 0]], co[vi[:, 2]] - co[vi[:, 0]]), axis=1); bvh = BVHTree.FromPolygons([tuple(v) for v in co.astype(float)], [tuple(map(int, t)) for t in vi]); ev.to_mesh_clear()
+    eL, eR = rig.world_of(ha, 'LEye'), rig.world_of(ha, 'REye'); ec = (np.array(eL) + np.array(eR)) / 2; topz = co[:, 2].max()
+    def roots(mask, n, over):
+        ti = rng.choice(len(T), n * over, p=A / A.sum()); r = np.sqrt(rng.random((n * over, 1))); q = rng.random((n * over, 1)); w = np.hstack([1 - r, r * (1 - q), r * q])[..., None]; p = (co[vi[ti]] * w).sum(1); u = (uv[ti] * w).sum(1); hh, ww = mask.shape
+        ok = (mask[np.clip(((1 - u[:, 1]) * hh).astype(int), 0, hh - 1), np.clip((u[:, 0] * ww).astype(int), 0, ww - 1)] > rng.random(len(p)) * .85 + .1) & (u[:, 1] > .5); return p[ok][:n]
+    def comb(p, flow, L, high, rad, col, name, k=8, wild=.17):
+        n = len(p); P_ = [p]; d = flow(p); cl = np.array([.012, .012, .012]); key = np.floor(p / cl).astype(int); hsh = lambda s_: ((np.sin(key @ np.array([12.9, 78.2, 37.7]) + s_) * 43758.5) % 1) - .5; d = d + np.stack([hsh(1), hsh(2), hsh(3)], 1) * wild * 2 + rng.normal(0, wild * .5, (n, 3)); lf = 1 + hsh(4) * .7
+        for j in range(1, k):
+            f = j / (k - 1); q = P_[-1] + d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-9) * L[:, None] / (k - 1); o = np.empty_like(q)
+            for i, v in enumerate(q):
+                loc, nn, _, _ = bvh.find_nearest(Vector(v)); nn = np.array(nn); loc = np.array(loc); nn = nn if (v - loc) @ nn >= -.004 else (v - loc) / (np.linalg.norm(v - loc) + 1e-9); o[i] = loc + nn * high[i] * lf[i] * math.sin(min(1, f * 1.5) * math.pi / 2) * (1 - .35 * f)
+            d = flow(o) * .55 + d * .45; P_.append(o)
+        pts = np.stack(P_, 1); cu = bpy.data.hair_curves.new(name); cu.add_curves([k] * n); cu.attributes['position'].data.foreach_set('vector', pts.astype('f').ravel()); ra = cu.attributes.get('radius') or cu.attributes.new('radius', 'FLOAT', 'POINT'); ra.data.foreach_set('value', np.tile((rad * np.linspace(1, .3, k)).astype('f'), n))
+        ca = cu.attributes.new('col', 'FLOAT_COLOR', 'CURVE'); ca.data.foreach_set('color', np.hstack([col, np.ones((n, 1))]).astype('f').ravel()); ho = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(ho); m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'col'
+        nt.links.new(at.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; b.inputs['Specular IOR Level'].default_value = .3; cu.materials.append(m); return pts
+    part = ec[0] + C['grow']['part']; side = lambda p: np.clip((topz - .042 - p[:, 2]) / .03, 0, 1)[:, None]                       # 1 on the sides of the head
+    def flow(p): s_ = np.where(p[:, 0] > part, 1., -1.); up = np.stack([s_ * .95, np.full(len(p), .42), np.full(len(p), -.02)], 1); dn = np.stack([np.zeros(len(p)), np.full(len(p), .62), np.full(len(p), -.78)], 1); w = side(p); return up * (1 - w) + dn * w
+    p = roots(grown, C['grow']['n'], 5); w = side(p)[:, 0]; front = np.clip((ec[1] + .045 - p[:, 1]) / .05, 0, 1); near = np.clip(1 - np.abs(p[:, 0] - part) / .006, 0, 1); L = (.050 * (1 - w) + .016 * w) * (.75 + .5 * rng.random(len(p))); high = (.0115 + .007 * front) * (1 - w) + .0032 * w; high = high * (1 - .6 * near) * (.35 + .75 * rng.random(len(p)))
+    g = C['grow']['grey'] * (.45 + .95 * rng.random(len(p)) ** 1.3) * (1 - .62 * w * rng.random(len(p)) ** .5) * (.72 + .56 * (np.sin(np.floor(p[:, 0] / .004) * 12.9 + np.floor(p[:, 1] / .009) * 78.2 + np.floor(p[:, 2] / .007) * 37.7) * 43758.5 % 1)); pts = comb(p, flow, L, high, .00010, g[:, None] * np.array([1., .985, .955]), 'grown'); print('strands grown', len(p))
+    p = roots(brows, 2200, 60); comb(p, lambda q: np.stack([np.sign(q[:, 0] - ec[0]) * .9, np.full(len(q), .15), np.full(len(q), .22)], 1), np.full(len(p), .0075) * (.7 + .5 * rng.random(len(p))), np.full(len(p), .0022), .00010, (.10 + .20 * rng.random((len(p), 1))) * np.array([1., .97, .93]), 'brow', 4, .16)
+    tip = pts[:, 3:].reshape(-1, 3); extra = tip[rng.choice(len(tip), 260, replace=False)]
+    if C.get('glasses'):
+        gm = bpy.data.materials.new('frame'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.05, .04, .035, 1); b.inputs['Metallic'].default_value = .7; b.inputs['Roughness'].default_value = .32
+        def wire(P_, closed, r=.00105):
+            c_ = bpy.data.curves.new('g', 'CURVE'); c_.dimensions = '3D'; sp = c_.splines.new('POLY'); sp.points.add(len(P_) - 1); sp.use_cyclic_u = closed; c_.bevel_depth = r; c_.bevel_resolution = 3; c_.materials.append(gm)
+            for q, v in zip(sp.points, P_): q.co = (*v, 1)
+            o_ = bpy.data.objects.new('g', c_); bpy.context.collection.objects.link(o_); extra_.extend(P_[::4] if len(P_) > 12 else [])
+        extra_ = []; hw, hh_ = .0245, .0155; gy = min(eL.y, eR.y) - C['glasses']
+        for ex_, sg in ((eL, np.sign(eL.x - ec[0])), (eR, np.sign(eR.x - ec[0]))):
+            cxx = ex_.x + sg * .0015; ring = []
+            for t in np.linspace(0, math.tau, 48, endpoint=False): ca_, sa_ = math.cos(t), math.sin(t); X = np.sign(ca_) * abs(ca_) ** .62 * hw; Z = np.sign(sa_) * abs(sa_) ** .62 * hh_; ring.append((cxx + X, gy + .006 * max(0, X * sg / hw) ** 2, ec[2] - .0065 + Z))
+            wire(ring, True); xo = cxx + sg * hw; wire([(xo, gy + .006, ec[2] + .006), (xo + sg * .004, gy + .010, ec[2] + .0065), (xo + sg * .0075, gy + .045, ec[2] + .006), (xo + sg * .0085, gy + .105, ec[2] + .003)], False)
+        a_, b_ = sorted((eL.x, eR.x)); a_ += hw - .0015; b_ -= hw - .0015; wire([(a_ + (b_ - a_) * f, gy - .002 * math.sin(f * math.pi), ec[2] + .000 + .0028 * math.sin(f * math.pi)) for f in np.linspace(0, 1, 9)], False, .001)
+
 # ---------------- light and camera ----------------
 e = rig.world_of(ha, 'LEye'); h = rig.world_of(ha, 'Head'); c = Vector((h.x, e.y + .02, e.z - .066)); cx, cz = C['cam']
 kp, kc = C['key']; fp, fc = C['fill']; rp, rc = C['rim']; sd = -1 if cx >= 0 else 1
@@ -160,6 +204,8 @@ if mode in ('bases', 'geo'):
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); co = cam.matrix_world.translation; vis = np.zeros(len(base), bool)
     for i, p in enumerate(base):
         d = Vector(p) - co; hit, loc, *_ = s.ray_cast(dg, co, d.normalized(), distance=d.length + .1); vis[i] = not hit or (loc - co).length > d.length - .006
+    if len(extra):                                    # the outline of the grown hair turns with the head
+        k_ = len(extra); base = np.concatenate([base, np.array(extra, 'f')]); D = [np.concatenate([d, np.zeros((k_, 3), 'f')]) for d in D]; vis = np.concatenate([vis, np.ones(k_, bool)]); wh += [1.] * k_; wn += [0.] * k_; we += [0.] * k_; ishd += [False] * k_
     nk, hd = rig.world_of(ha, 'Neck'), rig.world_of(ha, 'Head'); s.render.resolution_x = W; s.render.resolution_y = H_; cm = np.array(cam.matrix_world.inverted()); f = cam.data.lens / cam.data.sensor_width * W
     np.savez_compressed(f'{out}/geo.npz', base=base, D=np.array(D), names=names, wh=wh, wn=wn, we=we, head=ishd, vis=vis, neck=np.array(nk), hd=np.array(hd), cam=cm, f=f, size=(W, H_), le=np.array(rig.world_of(ha, 'LEye')), re=np.array(rig.world_of(ha, 'REye')), chest=np.array(rig.world_of(ba, 'Spine1')))
     json.dump(BASES, open(f'{out}/bases.json', 'w'))

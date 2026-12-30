@@ -51,3 +51,13 @@ npm start
 - Destroyed homes cost the player: 250 for an own house, 1,000 and 90 s delay of US help for a neutral one.
 - Balance on hard with the scripted commander: 8 to 11 of 12 on most maps, 7 of 12 on home.
 - Still never checked: frame rate on a real graphics chip, real Windows, sound by ear.
+
+## State after version 0.9.8 (30 December)
+- Everyone starts on ultra (`cfg.v = 98` in `src/main.js`); on a 1x screen the scene is drawn at 1.25 times the screen. The governor gives that up first, then the rest (floor 64%).
+- The big map runs through day and night, a rainy spell and a dusty hot spell: `src/world-day.js` (keys and fronts in absolute hours), `World.setHour(h, day)`. `src/world-env.js` also holds the tint of shadows and lights per theatre.
+- Speakers: `src/speakers.js` (window, queue), `src/cues.js` (which moment says what), clips and manifest in `assets/speakers`, made with `tools/speakers`. All people are invented; keep the small "הדמיה" label and the credits, the voice licence asks for it.
+- Opening film: `assets/film/opening.webm`, played by `src/film.js` on entry, from the menu and after 90 s of an idle title screen. Made in the engine itself with `tools/film` (`PROGRESS.md` there).
+- Iran (`irn`) is an operation from afar: `src/op.js` (rules), `src/op-ui.js` (panel, map marks), test `test/op.mjs`. No base and no tanks there.
+- American aid is a choice: `aid` money, or `aidm` interceptors by airlift. National stock for Arrow and David's Sling, four levels of home-front activity, early warning before far barrages: `src/econ.js`.
+- Waves come on the small maps too, large attacks after ten minutes, a second act in Gaza (`act2` in `src/sim.js`); `test/fun.mjs` checks them.
+- Still never checked: frame rate on a real graphics chip, real Windows, sound by ear.
