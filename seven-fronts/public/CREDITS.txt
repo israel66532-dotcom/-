@@ -358,3 +358,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
+
+[Opening film]
+Filmed inside the game itself with its own models, maps, effects, sounds and music, all credited above. No other footage, recording or piece of music is used. The scenes are fictional.
+
+[Speakers in the side window]
+The people, names, ranks, offices and emblems are invented. The pictures are computer renderings and the voices are machine generated; nobody real is shown or imitated.
+Figures: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft Corporation, MIT License (text above), https://github.com/microsoft/Microsoft-Rocketbox , taken as GLB from the mirror https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb . Changed: heads and bodies combined, clothes and hair recoloured, lettering removed, hair strands added, rendered with Blender (Cycles).
+Speech: BlueTTS v3 (BlueV3-onnx v3.0.1, https://huggingface.co/notmax123/BlueV3-onnx , MIT License); its audio decoder derives from Supertonic-3 by Supertone Inc. (BigScience OpenRAIL-M). Every voice is a blend of two voice styles computed from the LibriTTS-R corpus (Y. Koizumi et al., "LibriTTS-R: A Restored Multi-Speaker Text-to-Speech Corpus", Interspeech 2023, CC BY 4.0, https://www.openslr.org/141/ , derived from LibriTTS and public domain LibriVox readings; speakers 340 to 8419 as listed in the BlueV3 licences), changed in pitch, tone and room. Hebrew reading: RenikudPlus (Apache-2.0); English reading: polyg2p (Apache-2.0) with the CMU Pronouncing Dictionary (BSD).
+Rooms, screens, emblems, microphones and lettering were made for this game.
