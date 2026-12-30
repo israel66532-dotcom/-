@@ -185,7 +185,7 @@ const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases
 const TOWN = { 'קריית שמונה': [80, 28, 20, 'small'], 'חיפה': [-7, 42, 21, 'mixed'], 'תל אביב': [-28, 42, 20, 'metro'], 'ירושלים': [12, 33, 22, 'stone'], 'אשקלון': [-48, 30, 18, 'small'], 'באר שבע': [82, 34, 19, 'desert'], 'אילת': [76, 33, 20, 'resort'], 'אריאל': [95, 28, 20, 'small'], 'קריית ארבע': [95, 29, 20, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
 const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
     lv: { normal: { dmg: 1.1, inc: 1.15, money: 0.95 }, hard: { dmg: 1.38, inc: 1.6, wave: 0.88, money: 0.92 } }, by: { easy: { cap: 70, inc: 43, wave: [240, 200, 15], bhp: 5 } },
-  pile: 5000, load: 180, cap: 85, period: 640, reach: 1.5, salvo: 1.3, tick: 1.1, inc: 55, wave: [240, 200, 18], bhp: 6, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages; reach: air defence covers more on this map
+  pile: 5000, load: 180, cap: 85, period: 640, reach: 1.5, salvo: 1.3, tick: 1.1, inc: 55, wave: [240, 200, 18], bhp: 5, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages; reach: air defence covers more on this map
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
   towns: [...G.cities, ...G.yosh.towns].map(c => [c[1], c[2], 0]), vill: G.yosh.villages.map(p => [...p, 3]), areas: G.areas, armyRoads: G.armyRoads,
@@ -223,7 +223,7 @@ export const MISSIONS = [
     lv: { normal: { dmg: 1.22, inc: 1.48, wave: .95, money: .92 }, hard: { dmg: 1.48, inc: 1.88, wave: 0.8, money: 0.85 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
     foes: [E('ehq', 50, 122), E('erocket', 63, 57), E('erocket', 61, 190), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 124, 71), E('tunnel', 125, 179), E('tunnel', 121, 108), E('etower', 113, 90), E('etower', 109, 153), E('etower', 64, 95)],
-    mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 160, xp: .3, bhp: 7.5, wave: [190, 130, 7], ban: ['arrow', 'sling'],
+    mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 160, xp: .3, wave: [190, 130, 7], ban: ['arrow', 'sling'],
     naval: { first: 260, every: 330, k: .7, home: [15, 226], pay: 110, from: [{ x: 10, z: 8 }], rigs: [[12, 208, 'אסדת הגז']] }, start: [['patrol', 16, 222], ['patrol', 8, 222]],
     brief: 'רקטות נורות על יישובי העוטף, ופירי מנהרות נפתחים מול הגדר. בנה בסיס, פרוס כיפת ברזל ליד היישובים, ואז השמד את מערכי הרקטות ואת הפירים.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'tunnel', n: 'השמד את פירי המנהרות' }, { t: 'town', n: 'שמור על היישובים' }],
@@ -254,7 +254,7 @@ export const MISSIONS = [
     lv: { normal: { dmg: 1.05, inc: 1.18, money: 1 }, hard: { dmg: 1.93, inc: 2.75, wave: 0.66, money: 0.65 } },
     player: [92, 190], towns: [], vill: [[132, 120, 4]], piles: [[122, 206], [92, 150], [140, 172]], ships: [[34, 180], [30, 150]],
     foes: [E('ehq', 221, 45), E('eballistic', 224, 85), E('eballistic', 152, 21), E('eballistic', 223, 157), E('edrone', 119, 44), E('ecamp', 149, 71), E('ecamp', 206, 121), E('eworkshop', 184, 88), E('esam', 181, 48), E('esam', 183, 153), E('etower', 122, 81), E('etower', 165, 129), E('etower', 97, 85)],
-    mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 150, bhp: 3.1, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
+    mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 150, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
     naval: { first: 170, every: 240, k: 1, home: [34, 180], toll: .35, from: [{ x: 44, z: 12 }], lanes: [[[13, -20], [15, 60], [11, 130], [13, 200], [11, 262]], [[25, 262], [24, 200], [27, 130], [27, 60], [25, -20]]] },
     brief: 'נתיב השיט מותקף. הקם ראש גשר על החוף, השתמש בספינות סער 6, ופגע במשגרים הבליסטיים שבהרים. הצי האמריקאי בסביבה.',
     goals: [{ t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'kill', k: 'edrone', n: 'השמד את אתר הכטב"מים' }, { t: 'base', n: 'שמור על המפקדה' }] },
