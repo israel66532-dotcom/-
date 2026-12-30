@@ -1,9 +1,9 @@
-// music.cjs <out dir>: renders the score of the film from the game's own music (src/audio.js) into <out dir>/music_raw.wav,
+// music.cjs <out dir>: renders the score of the film from the game's own music (score.js, the sound engine of 0.9.9) into <out dir>/music_raw.wav,
 // and unpacks the recorded sounds of the game (assets/audio/sounds.bin) into <out dir>/snd/*.ogg for cut.py.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), out = path.resolve(process.argv[2] || 'film-out'), root = path.join(__dirname, '../..');
 (async () => {
   fs.mkdirSync(out + '/snd', { recursive: true }); const { build } = await import(require('url').pathToFileURL(path.join(root, 'node_modules/esbuild/lib/main.js')));
-  await build({ stdin: { contents: `import * as a from './src/audio.js'; import { BANK, BANK_DATA } from './src/audio-bank.js'; window.A = a; window.BANK = BANK;`, resolveDir: root }, bundle: true, format: 'iife', outfile: out + '/audio.js', loader: { '.bin': 'binary' } });
+  await build({ stdin: { contents: `import * as a from './tools/film/score.js'; import { BANK, BANK_DATA } from './src/audio-bank.js'; window.A = a; window.BANK = BANK;`, resolveDir: root }, bundle: true, format: 'iife', outfile: out + '/audio.js', loader: { '.bin': 'binary' } });
   const bin = fs.readFileSync(path.join(root, 'assets/audio/sounds.bin'));
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); fs.writeFileSync(out + '/a.html', '<script src="audio.js"></script>'); await p.goto('file://' + out + '/a.html');
   const BANK = await p.evaluate(() => BANK); for (const k in BANK) BANK[k].forEach(([o, n], i) => fs.writeFileSync(`${out}/snd/${k}.${i}.ogg`, bin.subarray(o, o + n)));
