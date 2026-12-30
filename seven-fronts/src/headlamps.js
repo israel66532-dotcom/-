@@ -15,7 +15,13 @@ function layer(scene, sh, pos, order) {
 }
 export function createHeadlamps(scene) {
   const D = layer(scene, disc, [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 4), B = layer(scene, beam, [-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3), box = new Map();
-  const size = rm => { let b = box.get(rm); if (!b) { const n = rm.nodes.find(q => q.name === 'hull') || rm.nodes[0], g = n.lods[0]; g.computeBoundingBox(); const q = g.boundingBox; box.set(rm, b = { w: Math.min(-q.min.x, q.max.x) * .72, f: q.max.z * .97, r: q.min.z * .97, h: Math.min(q.max.y * .55, 1.1) + (n.pos?.[1] || 0) }); } return b; };
+  // where the body really is at lamp height: the ends of the hull there, not those of a blade, a gun or an aerial above it
+  const size = rm => {
+    let b = box.get(rm); if (b) return b; const n = rm.nodes.find(q => q.name === 'hull') || rm.nodes[0], g = n.lods[0], P = g.attributes.position; g.computeBoundingBox(); const q = g.boundingBox, y = q.min.y + Math.min((q.max.y - q.min.y) * .5, 1.1), zs = []; let w = 0;
+    for (let i = 0; i < P.count; i++) if (Math.abs(P.getY(i) - y) < .35) { zs.push(P.getZ(i)); w = Math.max(w, Math.abs(P.getX(i))); }
+    zs.sort((a, c) => a - c); const k = f => zs.length ? zs[Math.floor((zs.length - 1) * f)] : f > .5 ? q.max.z : q.min.z;
+    box.set(rm, b = { w: Math.min(w || q.max.x, q.max.x) * .7, f: k(.985) + .04, r: k(.03) - .04, h: y + (n.pos?.[1] || 0) }); return b;
+  };
   return {
     /** o: the drawn object ({ g, rm }), whose drawn direction and tilt count; foe: enemy side; on: 1 driving, less when it stands */
     add(o, foe, on) {

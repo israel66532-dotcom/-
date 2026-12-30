@@ -370,3 +370,11 @@ The people, names, ranks, offices and emblems are invented. The pictures are com
 Figures: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft Corporation, MIT License (text above), https://github.com/microsoft/Microsoft-Rocketbox , taken as GLB from the mirror https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb . Changed: heads and bodies combined, clothes and hair recoloured, lettering removed, hair strands added, rendered with Blender (Cycles).
 Speech: BlueTTS v3 (BlueV3-onnx v3.0.1, https://huggingface.co/notmax123/BlueV3-onnx , MIT License); its audio decoder derives from Supertonic-3 by Supertone Inc. (BigScience OpenRAIL-M). Every voice is a blend of two voice styles computed from the LibriTTS-R corpus (Y. Koizumi et al., "LibriTTS-R: A Restored Multi-Speaker Text-to-Speech Corpus", Interspeech 2023, CC BY 4.0, https://www.openslr.org/141/ , derived from LibriTTS and public domain LibriVox readings; speakers 340 to 8419 as listed in the BlueV3 licences), changed in pitch, tone and room. Hebrew reading: RenikudPlus (Apache-2.0); English reading: polyg2p (Apache-2.0) with the CMU Pronouncing Dictionary (BSD).
 Rooms, screens, emblems, microphones and lettering were made for this game.
+
+ARCHIVE (menu item "ארכיון": authentic recordings, not part of the story)
+Films of The White House, works of the US federal government, not copyright protected (whitehouse.gov/copyright).
+- Press conference of President Trump and Prime Minister Netanyahu, East Room, 4 February 2025 (archive.org/details/youtube-MvheR2KJYyY)
+- Bilateral meeting with the Prime Minister of Israel, Oval Office, 7 April 2025 (archive.org/details/youtube-TPGIFsbjtCA)
+- Address to the nation, 21 June 2025 (archive.org/details/youtube-C7eSJ011Muc)
+Each clip is one uninterrupted stretch of the original; one picture is framed closer; loudness evened; Hebrew translation by the game.
+The persons shown and The White House have no connection with this game and do not endorse it.
