@@ -29,7 +29,7 @@ const CSS = `
 .spk-p{height:3px;margin:0 13px;background:#1b201b;overflow:hidden}.spk-p u{display:block;height:100%;background:var(--c);transform-origin:right;transform:scaleX(0)}
 .spk.enemy{--c:#ff8a5c}.spk.ops{--c:#8ccbe8}.spk.usa{--c:#a9c8f0}.spk.arab{--c:#7fdcd6}
 .spk.anchor,.spk.man,.spk.field{--c:#ffb648}
-.spk.head .spk-g{bottom:66px}.spk-h{position:absolute;left:0;right:0;bottom:23px;height:34px;display:none;align-items:center;z-index:1;font-size:17px;font-weight:600;color:#2a0e26;background:#faeed6;white-space:nowrap;overflow:hidden}
+.spk.head .spk-g{bottom:58px;left:16px}.spk-h{position:absolute;left:10px;right:10px;bottom:17px;height:36px;display:none;align-items:center;z-index:1;font-size:17px;font-weight:600;color:#2a0e26;background:#faeed6;white-space:nowrap;overflow:hidden}
 .spk.head .spk-h{display:flex;opacity:0;transform:translateX(18px)}.spk.head.up .spk-h{opacity:1;transform:none;transition:opacity .3s,transform .4s cubic-bezier(.16,.84,.3,1)}
 .spk-h b{align-self:stretch;display:grid;place-items:center;padding:0 12px;margin-left:12px;background:#4a1540;color:#ffb648;font-weight:600}.spk-h span{overflow:hidden;text-overflow:ellipsis}
 .spk.low .spk-h{font-size:15.5px;height:31px}
