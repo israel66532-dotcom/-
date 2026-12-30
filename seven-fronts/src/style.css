@@ -74,3 +74,5 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .cards .tag{position:absolute;inset-inline:0;bottom:0;padding:1px 0 2px;font:500 13px/1.15 Rubik,sans-serif;text-align:center;color:#f4ecd2;background:linear-gradient(#0a0d0a00,#0a0d0acc 45%);text-shadow:0 1px 2px #000;pointer-events:none}
 .cards .ask{animation:ask 1.1s ease-in-out infinite alternate}@keyframes ask{to{filter:brightness(1.35) drop-shadow(0 0 7px #ffd36a)}}
 @media(prefers-reduced-motion:reduce){.cards .ask{animation:none;filter:drop-shadow(0 0 7px #ffd36a)}}
+@media(min-height:821px){.home .crest{width:clamp(80px,calc(100vh/var(--z,1) - 745px),220px)}}
+@media(max-height:820px) and (min-height:761px){.home .crest{width:calc(100vh - 610px)}}
