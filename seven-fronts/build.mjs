@@ -5,7 +5,7 @@ mkdirSync('dist');
 cpSync('public', 'dist', { recursive: true });
 await build({
   entryPoints: { game: 'src/main.js', style: 'src/style.css' },
-  bundle: true, outdir: 'dist', format: 'iife', target: 'chrome120', minify: true,
+  bundle: true, outdir: 'dist', format: 'iife', target: 'chrome120', minify: true, define: { HAS_FILM: String(existsSync('assets/film/opening.webm')) },
   loader: { '.woff2': 'file', '.json': 'json', '.webp': 'dataurl', '.bin': 'binary', '.hdr': 'binary' }, assetNames: 'fonts/[name]', logLevel: 'info',
 });
 // the videos lie beside the game: a video element needs a file, not a data address
