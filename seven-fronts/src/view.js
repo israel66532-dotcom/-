@@ -12,6 +12,7 @@ import { extModel, extStore, decodeTextures } from './models-ext.js';
 import { Batches, sidePaint } from './models-ext-draw.js';
 import { SeaLights } from './sealights.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
+import { createHeadlamps } from './headlamps.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
 import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js';
@@ -62,7 +63,7 @@ function tintOf(home, pal) {
 export class View {
   constructor(sim, world, fx) {
     this.sim = sim; this.world = world; this.fx = fx; this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
-    this.dark = world.env.lights > 0 || !!world.cycle; this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
+    this.dark = world.env.lights > 0 || !!world.cycle; this.hl = createHeadlamps(this.scene); this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.after = new Aftermath(this); this.face = new THREE.Color(); this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
     // instanced units
@@ -268,15 +269,15 @@ export class View {
     this.projectiles(s.proj); this.projectiles(s.flys); this.after.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
-    this.bat.end(); if (this.dark && this.world.env.lights > .02) this.lights(); if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
+    this.bat.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
     function g(e) { return e.y + .1; }
   }
   // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles
   lights() {
     const s = this.sim, on = e => e.isB && !e.dead && e.built >= 1 && !(e.off > s.t) && !noPower(e, s) && !e.def.pile && !e.def.launch && e.k !== 'tunnel' && this.visible(e), H = this.heads; let sig = 0; H.length = 0;
-    for (const e of s.ents) { if (on(e)) sig = (sig * 31 + e.id + 1) | 0; else if (e.kind === 'veh' && !e.dead && e.sp > .4 && this.visible(e)) H.push(e.x, e.z, Math.sin(e.h), Math.cos(e.h)); }
+    for (const e of s.ents) { if (on(e)) sig = (sig * 31 + e.id + 1) | 0; else if (e.kind === 'veh' && !e.dead && this.visible(e)) { const o = this.obs.get(e.id), go = e.sp > .4; if (go) H.push(e.x, e.z, Math.sin(e.h), Math.cos(e.h)); if (o?.rm && o.g && this.inView(o.g.position, o.rm.radius + 8)) this.hl.add(o, e.team !== 0, go ? 1 : .5); } }
     if (sig !== this.lsig) { this.lsig = sig; setBaseLights(s.ents.filter(on).map(e => ({ x: e.x, y: e.y, z: e.z, r: e.r, team: isCivil(e.def) ? 2 : e.team, rot: e.h, lamps: this.obs.get(e.id)?.rm?.lamps }))); }
-    setMovingLights(H);
+    setMovingLights(H); this.hl.flush(Math.min(1, this.world.env.lights * 1.2));
   }
   projectiles(list) {
     for (const p of list) {
@@ -336,7 +337,7 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.gone = true; this.seaL?.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
+  dispose() { this.gone = true; this.seaL?.dispose(); this.hl.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
 // soldiers: the nodes of a downloaded squad model are its poses (stand, walk0..n, fire)
 function poseOf(nodes) {

@@ -1,5 +1,6 @@
 // The war at sea: attacks on gas platforms and merchant ships, the player's ships that guard them, and what a hit costs.
 // Rules only, no graphics (effects go through sim.fx). Uses the sim's own random generator, so battles stay repeatable.
+import { INCOME } from './losses.js';
 import { UNITS } from './data.js';
 import { curve, at } from './econ.js';
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, angd = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -86,8 +87,8 @@ export class Sea {
   // damage to a platform or merchant ship (called by Econ.hit too). Nothing here is ever lost for good, and all crews are rescued
   struck(e, a) { const A = this.now; if (A?.go && e === A.e) A.hurt += a / e.mhp; if (e.k === 'crig' && e.hp < e.mhp * .6) this.tell(e, 'crig'); }
   tell(e, k) {
-    const s = this.s; if (e.told > s.t) return; e.told = s.t + 90; this.now?.hits.add(e); const E = s.econ, per = k === 'crig' ? E ? E.sectors.find(q => q.k === 'crig')?.full || 0 : this.v.pay || 0 : E ? Math.round((E.sectors.find(q => q.k === 'cport')?.full || 0) * .5) : Math.round(e.def.pay * .4 * 60 / 90), o = { k, n: this.nameOf(e), x: e.x, z: e.z, perMin: Math.round(per), until: s.t + (k === 'crig' ? 140 : CUT) };
-    s.on('econhit', o); E?.loss.items?.push?.(o); s.on('msg', k === 'crig' ? `${o.n} בוערת. ההכנסה מהגז נעצרת עד סוף התיקון` : `${o.n} נפגעה. הצוות חולץ, והאונייה נגררת לאט`, 'bad', e);
+    const s = this.s; if (e.told > s.t) return; e.told = s.t + 90; this.now?.hits.add(e); const E = s.econ, per = k === 'crig' ? E ? E.sectors.find(q => q.k === 'crig')?.full || 0 : this.v.pay || 0 : E ? Math.round((E.sectors.find(q => q.k === 'cport')?.full || 0) * .5) : Math.round(e.def.pay * .4 * 60 / 90), o = { k, n: this.nameOf(e), name: this.nameOf(e), x: e.x, z: e.z, perMin: Math.round(per), amount: Math.round(per), until: s.t + (k === 'crig' ? 140 : CUT) };
+    s.on('econhit', o); if (!E) s.loss.extra.push({ k: 'sea', name: o.n, amount: o.amount, until: o.until }); s.on('msg', k === 'crig' ? `${o.n} בוערת. ההכנסה מהגז נעצרת עד סוף התיקון` : `${o.n} נפגעה. הצוות חולץ, והאונייה נגררת לאט`, 'bad', e);
   }
   /** A merchant ship is disabled: it goes on slowly under tow, and other ships stay away for a while. */
   lame(e) { if (e.lame || e.k === 'tfishing') return; e.lame = 1; this.cut = this.s.t + CUT; this.tell(e, 'ship'); }
@@ -119,9 +120,9 @@ export class Sea {
 
   // ---------- small theatres: a platform that pays, and merchant ships that pass ----------
   trade(dt) {
-    const s = this.s, v = this.v; for (const r of this.rigs) { const e = r.e, f = e.hp / e.mhp; if (f < .3) r.down = 1; else if (f > .6) r.down = 0; if (e.hp < e.mhp && s.t - e.hitT > 15) e.hp = Math.min(e.mhp, e.hp + e.mhp * .005 * dt); const st = r.down ? 'closed' : f < .7 ? 'hit' : 'open'; if (st !== r.state) { r.was = r.state === 'closed'; r.state = st; if (st === 'open') s.on('msg', r.n + ': חזרה לפעילות', 'good', e); } if (!r.down) { const p = (v.pay || 0) * Math.min(1, f / .8) * dt / 60; s.money += p; s.stats.earned += p; } }
+    const s = this.s, v = this.v; for (const r of this.rigs) { const e = r.e, f = e.hp / e.mhp; if (f < .3) r.down = 1; else if (f > .6) r.down = 0; if (e.hp < e.mhp && s.t - e.hitT > 15) e.hp = Math.min(e.mhp, e.hp + e.mhp * .005 * dt); const st = r.down ? 'closed' : f < .7 ? 'hit' : 'open'; if (st !== r.state) { r.was = r.state === 'closed'; r.state = st; if (st === 'open') s.on('msg', r.n + ': חזרה לפעילות', 'good', e); } if (!r.down) { const p = (v.pay || 0) * INCOME * Math.min(1, f / .8) * dt / 60; s.money += p; s.stats.earned += p; } }
     for (const l of this.lanes) if ((l.next -= dt) <= 0) { l.next = this.cut > s.t ? 170 : 95;  const k = ['tcargo', 'tcontainer', 'ttanker'][l.n++ % 3], p = at(l.c, 0), e = s.addE(UNITS[k], p[0], p[1], 0); Object.assign(e, { o: 'trade', path: null, pi: 0, sp: UNITS[k].sp, tgt: null, stuck: 0, lay: 'sea', y: s.world.waterY, h: p[2], way: l.c, wd: 0 }); this.ships.push({ e }); s.on('add', e); }
-    for (const q of this.ships) { const e = q.e, c = e.way; e.sp += clamp(e.def.sp * (e.lame ? .4 : .62) - e.sp, -1.5 * dt, dt); e.wd += e.sp * dt; const p = at(c, e.wd); e.x = p[0]; e.z = p[1]; e.h += clamp(angd(e.h, p[2]), -.3 * dt, .3 * dt); if (e.wd >= c.len - .5) { q.gone = 1; const pay = e.lame ? 0 : Math.round(e.def.pay * (v.toll || .3)); if (pay) { s.money += pay; s.stats.earned += pay; s.on('trade', e, pay); } e.dead = e.gone = true; s.byId.delete(e.id); s.on('gone', e); } }
+    for (const q of this.ships) { const e = q.e, c = e.way; e.sp += clamp(e.def.sp * (e.lame ? .4 : .62) - e.sp, -1.5 * dt, dt); e.wd += e.sp * dt; const p = at(c, e.wd); e.x = p[0]; e.z = p[1]; e.h += clamp(angd(e.h, p[2]), -.3 * dt, .3 * dt); if (e.wd >= c.len - .5) { q.gone = 1; const pay = e.lame ? 0 : Math.round(e.def.pay * (v.toll || .3) * INCOME); if (pay) { s.money += pay; s.stats.earned += pay; s.on('trade', e, pay); } e.dead = e.gone = true; s.byId.delete(e.id); s.on('gone', e); } }
     if (this.ships.some(q => q.gone)) this.ships = this.ships.filter(q => !q.gone);
   }
 

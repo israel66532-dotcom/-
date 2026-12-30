@@ -151,7 +151,7 @@ const SHIP = { sail: 'בדרך', wait: 'ממתינה', dock: 'פורקת', leave
 const num = v => Math.round(v || 0).toLocaleString('he'), signed = v => `<bdi dir="ltr">${v < 0 ? '−' : '+'}${num(Math.abs(v))}</bdi>`;
 /** The rows are redrawn while numbers tick, so a press counts, not a click that needs the same element twice. Keys still arrive as clicks. */
 const press = (box, f) => { box.onpointerdown = e => { if (e.button === 0) f(e); }; box.onclick = e => { if (!e.detail) f(e); }; };
-const COST = { bond: 'מחזירים 6,000', reserve: 'ההכנסה יורדת', rig: 'ההכנסה יורדת', aid: '5,000 לתקציב', aidm: '3 מטוסי תובלה' };
+const COST = { bond: 'מחזירים 6,000', reserve: 'ההכנסה יורדת', rig: 'ההכנסה יורדת', aid: '4,000 לתקציב', aidm: '3 מטוסי תובלה' };
 class EconPanel {
   constructor(hud, root) {
     this.h = hud; this.open = false; this.at = {}; this.btn = $('.mny', root); this.rate = $('.mny em', root);
@@ -163,10 +163,16 @@ class EconPanel {
   }
   choose(k, arg) { const G = this.h.g, r = G.sim.econCmd?.(k, arg); if (r) { this.h.msg(r, 'bad'); G.audio.sfx('error'); } else G.audio.sfx('click'); this.refresh(true); return r || undefined; }
   toggle(on = !this.open) { this.open = on && !!this.h.g.sim.econ; this.el.hidden = !this.open; this.btn.setAttribute('aria-expanded', this.open); if (!this.open) this.h.tip(); this.refresh(true); }
+  /** What attacks cost right now (sim.loss, src/losses.js): the income turns red with the lost share, and a clear fall is said once with its main reason. */
+  blow(o) {
+    const f = o?.now || 0, I = o?.items || [], t = this.h.g.sim.t, eco = this.btn.parentNode, p = Math.round(f * 100), on = f > .08; eco.classList.toggle('hurt', on);
+    if (on) { if (eco.dataset.lost !== '' + p) { eco.dataset.lost = p; eco.style.setProperty('--lost', p + '%'); this.btn.title = `המשק (M). ההתקפות מורידות עכשיו ${p}% מההכנסה: ${I.slice(0, 3).map(x => x.name).join(', ')}`; } } else if (eco.dataset.lost) { delete eco.dataset.lost; this.btn.title = 'המשק (M)'; }
+    this.low = Math.min(this.low ?? f, f); if (f > this.low + .15 && !(this.saidT > t - 45)) { this.saidT = t; this.low = f; this.h.msg(`ההכנסה ירדה ב־${p}%${I[0] ? ': ' + I[0].name : ''}`, 'bad'); }
+  }
   put(e, h) { if (e._h === h) return; const f = e.contains(document.activeElement) && document.activeElement.dataset.k; e.innerHTML = e._h = h; if (f) e.querySelector(`[data-k="${f}"]`)?.focus(); }
   refresh(force) {
-    const s = this.h.g.sim, E = s.econ; if (this._on !== !!E) { this._on = !!E; this.btn.disabled = !E; $('.mkt', this.h.root).style.display = E ? '' : 'none'; this.rate.hidden = !E; if (!E) this.toggle(false); } if (!E) return;
-    const S = E.sectors || [], full = S.reduce((a, x) => a + (x.full || 0), 0), L = E.loss || { damage: Math.max(0, full - E.perMin) }, down = Object.values(L).reduce((a, v) => a + (v || 0), 0) > E.perMin * .04; this.put(this.rate, `${down ? '<i>▼</i>' : ''}${signed(E.perMin)} <small>לדקה</small>`); this.rate.classList.toggle('down', down);
+    const s = this.h.g.sim, E = s.econ; if (this._on !== !!E) { this._on = !!E; this.btn.disabled = !E; $('.mkt', this.h.root).style.display = E ? '' : 'none'; this.rate.hidden = !E; if (!E) this.toggle(false); } if (!E) { this.blow(s.loss); return; }
+    const S = E.sectors || [], full = S.reduce((a, x) => a + (x.full || 0), 0), L = E.loss || { damage: Math.max(0, full - E.perMin) }, down = Object.values(L).reduce((a, v) => a + (v || 0), 0) > E.perMin * .04; this.put(this.rate, `${down ? '<i>▼</i>' : ''}${signed(E.perMin)} <small>לדקה</small>`); this.rate.classList.toggle('down', down); this.blow(E.loss?.items ? E.loss : s.loss);
     if (!this.open || !force && performance.now() - this.last < 240) return; this.last = performance.now();
     this.put(this.t, `<b>${signed(E.perMin)}</b><span>לדקה, מתוך ${num(full)} בשיא היום</span><span>${E.sheltered > .02 ? ico('shelter') : ''}${Math.round((E.work || 0) * 100)}% מהעובדים בעבודה</span>`);
     this.put(this.s, S.map(x => { const f = x.full ? Math.min(1, Math.max(0, x.perMin / x.full)) : 0, off = x.state === 'open' && f < .6, st = off ? ['מעט עובדים', 'clock'] : STATE[x.state] || STATE.open; return `<button type="button" class="st-${off ? 'off' : esc(x.state)}" data-k="${esc(x.k)}">${ico(SEC_ICO[x.k] || 'coins')}<span><b>${esc(x.n)}</b><em>${ico(st[1])}${st[0]}</em></span><span><strong>${num(x.perMin)}</strong><u><i style="width:${Math.round(f * 50) * 2}%"></i></u></span></button>`; }).join(''));
