@@ -354,7 +354,7 @@ function packZones(decor, sandC, vegC, Mc, farmQ, townC, flowArea, slopeC, rDist
   const roadTex = new Uint8Array(WN2 * 4), roadDir = new Uint8Array(WN2 * 2);
   for (let c = 0; c < WN2; c++) {
     const d = rDist[c] + (rType[c] === 2 && rHw[c] < 1.5 ? 2.25 - rHw[c] : 0); roadTex[c * 4] = Math.round(clamp(d / 8, 0, 1) * 255); roadTex[c * 4 + 1] = rDist[c] < 90 ? (rType[c] === 2 ? 255 : 128) : 0;
-    if (rType[c] === 2 && rHw[c] > 2.3) { roadTex[c * 4] = 255; roadTex[c * 4 + 1] = 0; }      // (streets of a planned city are drawn from their own map, src/world-streets.js)
+    if (rType[c] === 2 && rHw[c] > 2.27) { roadTex[c * 4] = 255; roadTex[c * 4 + 1] = 0; }      // (streets of a planned city are drawn from their own map, src/world-streets.js)
     roadTex[c * 4 + 2] = Math.round(clamp(wad[c], 0, 1) * 255); roadTex[c * 4 + 3] = Math.round(padW[c] * 255);
     const tx = rDx[c], tz = rDz[c]; roadDir[c * 2] = Math.round((tx * tx - tz * tz) * 127 + 128); roadDir[c * 2 + 1] = Math.round((2 * tx * tz) * 127 + 128);
   }
@@ -697,7 +697,7 @@ export function generateTerrain(mission, sunDir) {
     if (raw.length < 4) return;
     const pts = resample(chaikin(raw, 3), 1.0);
     if (pts.length < 4) return;
-    roads.push({ pts, hs: new Float32Array(pts.length >> 1), type, hw: type === 2 ? (geo ? 1.85 : 2.35) : (geo ? 1.3 : 1.55), a: endA, b: endB });
+    roads.push({ pts, hs: new Float32Array(pts.length >> 1), type, hw: type === 2 ? (geo ? 1.85 : 2.25) : (geo ? 1.3 : 1.55), a: endA, b: endB });
   }
   // (country map) every home town gets a grid of small streets, laid between the houses the game stands there and joined to the road net
   function cityStreets() {
@@ -783,7 +783,7 @@ export function generateTerrain(mission, sunDir) {
   for (const rd of gateRoads) { const p = rd.pts, n = p.length; joinRoad(p[0], p[1], [rd], rd.type); joinRoad(p[n - 2], p[n - 1], [rd], rd.type); }
   for (const g of GATES) if (!roads.some((r) => { for (let i = 0; i < r.pts.length; i += 2) if (Math.hypot(r.pts[i] - g.x, r.pts[i + 1] - g.z) < 3) return true; return false; })) { const e = 9, type = asphaltOK ? 2 : 1, rd = layRoad([g.x + g.nx * e, g.z + g.nz * e, g.x, g.z, g.x - g.nx * e, g.z - g.nz * e], type, { free: true }, { free: true }, { gate: g }); if (rd) for (const s of [1, -1]) joinRoad(g.x + g.nx * e * s, g.z + g.nz * e * s, [rd], type); }
   if (!geo) {      // one net on each side of a border, and through every gate asphalt
-    for (const r of roads) if (asphaltOK && r.type === 1) for (let i = 0; i < r.pts.length; i += 2) if (lane(r.pts[i], r.pts[i + 1], 3, 3) === 0) { r.type = 2; r.hw = 2.35; break; }
+    for (const r of roads) if (asphaltOK && r.type === 1) for (let i = 0; i < r.pts.length; i += 2) if (lane(r.pts[i], r.pts[i + 1], 3, 3) === 0) { r.type = 2; r.hw = 2.25; break; }
     const touch = (A, Bq) => { for (const i of [0, A.pts.length - 2]) for (let k = 0; k < Bq.pts.length; k += 2) if (Math.hypot(A.pts[i] - Bq.pts[k], A.pts[i + 1] - Bq.pts[k + 1]) < 3.2) return true; return false; };
     for (const r of roads.slice()) { const p = r.pts; let gate = false; for (let i = 0; i < p.length; i += 2) if (lane(p[i], p[i + 1], 3, 3) === 0) gate = true; if (!gate) continue;      // (no gate leads into a field)
       for (const i of [0, p.length - 2]) if (!roads.some((q) => { if (q === r) return false; for (let k = 0; k < q.pts.length; k += 2) if (Math.hypot(q.pts[k] - p[i], q.pts[k + 1] - p[i + 1]) < 3.2) return true; return false; }) && !sites.some((q) => q.kind === 'foe' && Math.hypot(q.x - p[i], q.z - p[i + 1]) < q.r0)) joinRoad(p[i], p[i + 1], [r], 2); }
