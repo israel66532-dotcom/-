@@ -224,7 +224,7 @@ export class Alerts {
     const s = this.s; for (const a of this.list) a.eta = Math.max(0, a.eta - dt); if ((this.t -= dt) > 0) return; this.t = .2; const P = this.places, now = new Map();
     for (const p of s.proj) {
       if (!p.cls || p.dead || p.team !== 1 || !p.danger || p.tx === undefined) continue; const eta = Math.max(0, p.type === 'arc' ? p.T - p.t : hyp(p.tx - p.x, p.tz - p.z) / p.sp); if (p.type !== 'arc' && eta > 14) continue;
-      let b = null, bd = s.size > 240 ? 58 : 1e9; for (const q of P) { const d = hyp(q.x - p.tx, q.z - p.tz); if (d < bd) { bd = d; b = q; } } if (!b) continue; const o = now.get(b); if (!o) now.set(b, { eta, cls: p.cls }); else { o.eta = Math.min(o.eta, eta); if (p.cls !== 'drone') o.cls = p.cls; }
+      let b = null, bd = s.m.grand ? 58 : 1e9; for (const q of P) { const d = hyp(q.x - p.tx, q.z - p.tz); if (d < bd) { bd = d; b = q; } } if (!b) continue; const o = now.get(b); if (!o) now.set(b, { eta, cls: p.cls }); else { o.eta = Math.min(o.eta, eta); if (p.cls !== 'drone') o.cls = p.cls; }
     }
     for (const [q, o] of now) { let a = this.list.find(a => a.id === q.n); if (!a) { a = { id: q.n, area: q.n, x: q.x, z: q.z, eta: o.eta, until: 0, cls: o.cls }; this.list.push(a); s.on('alert', a); } a.eta = o.eta; a.cls = o.cls; a.until = s.t + o.eta + 7; a.n = q; }
     if (s.pre && (this.list.length || s.t > s.pre.until)) s.pre = null;

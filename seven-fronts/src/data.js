@@ -217,7 +217,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   barrage: [[250, 'drone', 4, 'irq'], [260, 'ballistic', 1, 'yem'], [885, 'drone', 6, 'irq'], [890, 'drone', 6, 'irn'], [895, 'ballistic', 3, 'yem'], [900, 'ballistic', 4, 'irn'], [1525, 'drone', 6, 'irq'], [1530, 'drone', 8, 'irn'], [1540, 'ballistic', 6, 'irn']], repeat: 640,
   brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',
   goals: [{ t: 'front', f: 'leb', n: 'הכרע את חזית לבנון' }, { t: 'front', f: 'syr', n: 'הכרע את חזית סוריה' }, { t: 'front', f: 'gaza', n: 'הכרע את חזית עזה' }, { t: 'front', f: 'cells', n: 'נטרל את התאים ביהודה ושומרון' }, { t: 'town', n: 'שמור על הערים' }, { t: 'truce', n: 'הכרע לפני הפסקת האש' }] };
-// ---------- the seven theatres ---------- map is 240x240 unless the mission has a size, x east, z south
+// ---------- the seven theatres ---------- written on a grid of 240 x 240 and widened to 360 below, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
     lv: { hard: { dmg: 1.35, inc: 1.5, wave: 0.8, money: 0.85 } },
@@ -276,6 +276,20 @@ export const MISSIONS = [
     goals: [{ t: 'kill', k: 'ebunker', n: 'השמד את המתקנים התת־קרקעיים' }, { t: 'kill', k: 'tunnel', n: 'חסום את מתחמי השיגור' }, { t: 'op', n: 'שמור על חוסן העורף' }] },
   ISR,
 ];
+
+// ---------- the seven small theatres are written down on a grid of 240 and played on 360 ----------
+// Every CENTRE (base, town, camp, depot, coast, lane, patrol) moves away by WIDE; what stands round a centre keeps its size, and so do ranges and
+// buildings. src/borders.js does the same with fences, gates and gate roads. Everybody else reads finished numbers from the mission.
+export const WIDE = 1.5;
+const wide = m => {
+  const w = v => Math.round(v * WIDE * 10) / 10, p = q => [w(q[0]), w(q[1]), ...q.slice(2)], L = l => l && l.map(p), xz = o => ({ ...o, x: w(o.x), z: w(o.z) });
+  m.size = 240 * WIDE; m.wide = WIDE; m.player = p(m.player); for (const k of ['towns', 'vill', 'piles', 'ships', 'edge']) if (m[k]) m[k] = L(m[k]); if (m.boats) m.boats = p(m.boats); if (m.sea) m.sea = { ...m.sea, w: w(m.sea.w) };
+  m.foes = m.foes.map(xz); if (m.act2) m.act2 = { ...m.act2, foes: m.act2.foes.map(f => ({ ...f, at: L(f.at) })) }; if (m.start) m.start = m.start.map(([k, x, z]) => [k, w(x), w(z)]);
+  if (m.op) m.op = { ...m.op, look: p(m.op.look), teams: L(m.op.teams), caches: L(m.op.caches), patrols: m.op.patrols.map(L) };
+  if (m.naval) { const n = m.naval; m.naval = { ...n, from: n.from.map(xz), ...(n.home && { home: p(n.home) }), ...(n.rigs && { rigs: L(n.rigs) }), ...(n.lanes && { lanes: n.lanes.map(L) }) }; }
+};
+for (const m of MISSIONS) if (!m.grand) wide(m);
+
 
 export const DIFF = {
   easy: { n: 'קל', field: 10, dmg: .7, inc: .65, wave: 1.35, money: 1.5, bar: .7 },

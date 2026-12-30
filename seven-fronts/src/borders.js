@@ -31,9 +31,11 @@ const nearest = (pts, x, z) => { let b = null, bd = 1e9; for (let i = 1; i < pts
 /** distance from x, z to the nearest border line: { d, x, z, tx, tz, line } */
 export function toBorder(B, x, z) { let b = null; for (const line of B.lines) { const q = nearest(line.pts, x, z); if (!b || q.d < b.d) b = { ...q, line }; } return b; }
 
+// the small maps are written down at 240 and played at 360: lines, gates and gate roads move, the opening of a gate keeps its width
+const widen = (d, k) => { const p = q => [q[0] * k, q[1] * k]; return { lines: d.lines.map(l => ({ ...l, pts: l.pts.map(p), gates: l.gates.map(([x, z, r]) => [x * k, z * k, r && r.map(p)]) })), far: d.far.map(p) }; };
 const memo = {};
 export function borders(mission) {
-  const id = mission?.id; if (memo[id] !== undefined) return memo[id]; const src = id === 'isr' ? ISR : DEF[id]; if (!src) return memo[id] = null;
+  const id = mission?.id; if (memo[id] !== undefined) return memo[id]; const src = id === 'isr' ? ISR : DEF[id] && widen(DEF[id], mission.wide || 1); if (!src) return memo[id] = null;
   let side;
   if (id === 'isr') {
     const [L, S, G] = src.lines.map(l => l.pts), J = ISRAEL.borders, e = 740;
