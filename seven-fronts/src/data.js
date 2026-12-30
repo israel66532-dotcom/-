@@ -184,7 +184,7 @@ const G = ISRAEL, at = l => l.map(([, x, z]) => [x, z]), hub = (n, i) => G.bases
 // the country at 720 x 720 (src/israel.js, src/cities.js, src/econ.js)
 const TOWN = { 'קריית שמונה': [80, 28, 20, 'small'], 'חיפה': [-7, 42, 21, 'mixed'], 'תל אביב': [-28, 42, 20, 'metro'], 'ירושלים': [12, 33, 22, 'stone'], 'אשקלון': [-48, 30, 18, 'small'], 'באר שבע': [82, 34, 19, 'desert'], 'אילת': [76, 33, 20, 'resort'], 'אריאל': [95, 28, 20, 'small'], 'קריית ארבע': [95, 29, 20, 'small'] };   // main avenue: degrees from south towards east, half length, distance of the side streets, kind of city
 const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: 'ארץ ישראל', place: 'שבע חזיתות בבת אחת', lat: 31.8, lon: 35.0, foe: 'כל החזיתות', pal: 'leb', biome: 'israel', seed: 88, hills: 10, time: 'day', money: 10000, size: G.size,
-    lv: { hard: { dmg: 1.15, inc: 1.22, wave: 0.92, money: 1 } }, by: { easy: { cap: 70, inc: 43, wave: [240, 200, 15], bhp: 5 } },
+    lv: { normal: { dmg: 1.22, inc: 1.33, wave: 0.94, money: 0.95 }, hard: { dmg: 1.38, inc: 1.6, wave: 0.88, money: 0.92 } }, by: { easy: { cap: 70, inc: 43, wave: [240, 200, 15], bhp: 5 } },
   pile: 5000, load: 180, cap: 85, period: 640, reach: 1.5, salvo: 1.3, tick: 1.1, inc: 55, wave: [240, 200, 18], bhp: 6, xp: .25, guard: 6,   // pile, load: money in each depot and on each truck; cap: enemy field army at a time; period, salvo: the launchers of a front fire together, seconds between two barrages; reach: air defence covers more on this map
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
@@ -220,7 +220,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
 // ---------- the seven theatres ---------- written on a grid of 240 x 240 and widened to 360 below, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
-    lv: { normal: { dmg: 1.42, inc: 1.75, wave: 0.83, money: 0.87 }, hard: { dmg: 1.55, inc: 1.98, wave: 0.8, money: 0.85 } },
+    lv: { normal: { dmg: 1.37, inc: 1.67, wave: 0.85, money: 0.88 }, hard: { dmg: 1.48, inc: 1.88, wave: 0.8, money: 0.85 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
     foes: [E('ehq', 50, 122), E('erocket', 63, 57), E('erocket', 61, 190), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 124, 71), E('tunnel', 125, 179), E('tunnel', 121, 108), E('etower', 113, 90), E('etower', 109, 153), E('etower', 64, 95)],
     mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 160, xp: .3, bhp: 7.5, wave: [190, 130, 7], ban: ['arrow', 'sling'],
@@ -237,7 +237,7 @@ export const MISSIONS = [
     brief: 'כוחות מיומנים מתבצרים ברכסים, חמושים בטילי נ"ט, רקטות וכטב"מים. סוללת נ"מ מאיימת על המטוסים. נקה את המשגרים והפל את המפקדה.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הצפון' }] },
   { id: 'syr', n: 3, name: 'רמת הגולן', place: 'חזית סוריה', lat: 33.0, lon: 36.1, foe: 'מיליציות בסוריה', pal: 'syr', biome: 'basalt', seed: 35, hills: 7, time: 'day', weather: 'rain', money: 7000,
-    lv: { normal: { dmg: 1.45, inc: 1.75, wave: 0.8, money: 0.83 }, hard: { dmg: 1.75, inc: 2.3, wave: 0.74, money: 0.77 } },
+    lv: { normal: { dmg: 1.45, inc: 1.75, wave: 0.8, money: 0.83 }, hard: { dmg: 1.65, inc: 2.12, wave: 0.76, money: 0.79 } },
     player: [42, 124], towns: [[30, 60, 5], [34, 196, 5]], vill: [[140, 168, 4]], piles: [[70, 80], [72, 168], [104, 122]],
     foes: [E('ehq', 215, 105), E('eworkshop', 180, 68), E('eworkshop', 199, 175), E('ecamp', 166, 103), E('ecamp', 178, 153), E('erocket', 216, 55), E('esam', 190, 133), E('etower', 147, 83), E('etower', 146, 121), E('etower', 149, 137)],
     mix: { t72: 5, bmp: 4, militant: 3, kornet: 2, grad: 1 }, inc: 17, xp: .4, load: 230, guard: 8, wave: [200, 130, 8], ban: ['arrow'],
