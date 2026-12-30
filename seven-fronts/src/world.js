@@ -36,7 +36,7 @@ const C3 = (a) => new THREE.Color(a[0], a[1], a[2]);
 function tintGround(mat, keep, aniso, T, tier) {
   let streets = null, wStreetTex = null, wCity = null;
   if (T.cities && T.cities.length && typeof document !== 'undefined') {      // the street map of the planned cities
-    const m = paintStreets(T, tier.aniso >= 8 ? 768 : tier.aniso >= 4 ? 640 : 512), t = keep(new THREE.CanvasTexture(m.canvas)); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace;
+    const m = paintStreets(T, tier.aniso >= 16 ? 1024 : tier.aniso >= 8 ? 768 : tier.aniso >= 4 ? 640 : 512), t = keep(new THREE.CanvasTexture(m.canvas)); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace;
     const all = T.cities; streets = { n: all.length, side: m.side, tile: m.tile }; wStreetTex = { value: t }; wCity = { value: all.map((c) => new THREE.Vector2(c.cx, c.cz)) };
   }
   const src = tintBytes(), n = Math.round(Math.sqrt(src.length / 3)), px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { px[i * 4] = src[i * 3]; px[i * 4 + 1] = src[i * 3 + 1]; px[i * 4 + 2] = src[i * 3 + 2]; px[i * 4 + 3] = 255; }
@@ -64,10 +64,14 @@ ${streets ? `	// planned streets, from their map (src/world-streets.js): red asp
 	if ( st.r + st.g + st.b > 0.01 ) { float pnt = min( st.r, st.g ), lawn = st.g * ( 1.0 - st.r ) * 1.33, wr = 0.86 + 0.28 * ( nB.g * 0.6 + nC.a * 0.4 ), px = length( fwidth( wxz ) );
 		col = mix( col, C[ 0 ] * vec3( 0.86, 0.98, 0.8 ) * wr, smoothstep( 0.25, 0.75, lawn ) * 0.85 );
 		vec2 jq = abs( fract( vec2( wxz.x + wxz.y, wxz.x - wxz.y ) * 0.78 ) - 0.5 ); float jt = ( 1.0 - smoothstep( 0.02, 0.06 + px, min( jq.x, jq.y ) ) ) * ( 1.0 - smoothstep( 0.08, 0.3, px ) );
-		vec3 pv = mix( vec3( 0.335, 0.32, 0.295 ) * ( 0.78 + 0.44 * nC.a ) * ( 1.0 - 0.22 * jt ), vec3( 0.54, 0.53, 0.51 ), smoothstep( 0.66, 0.95, st.b ) );
+		vec3 pv = mix( vec3( 0.335, 0.32, 0.295 ) * ( 0.78 + 0.44 * nC.a ) * ( 1.0 - 0.22 * jt ), mix( vec3( 0.54, 0.53, 0.51 ), mix( vec3( 0.075, 0.17, 0.36 ), vec3( 0.42, 0.075, 0.05 ), step( 0.75, st.g ) ), smoothstep( 0.3, 0.5, st.g ) * ( 0.55 + 0.4 * nC.g ) ) * ( 0.82 + 0.3 * nC.b ), smoothstep( 0.66, 0.95, st.b ) );
 		col = mix( col, pv, smoothstep( 0.12, 0.45, st.b ) );
-		vec3 as = C[ 6 ] * ( 0.8 + 0.34 * ( nB.r * 0.5 + nC.b * 0.5 ) ); col = mix( col, as, smoothstep( 0.3, 0.7, st.r ) );
-		col = mix( col, vec3( 0.60, 0.59, 0.56 ) * ( 0.8 + 0.3 * nC.b ), smoothstep( 0.2, 0.8, pnt ) * ( 0.62 + 0.3 * nC.g ) ); }
+		vec3 as = C[ 6 ] * ( 0.8 + 0.34 * ( nB.r * 0.5 + nC.b * 0.5 ) ); // wear: polished wheel paths in the noise, hair cracks, newer patches with a tar seam, iron covers, dirt in the gutter
+		float ptc = smoothstep( 0.97, 0.88, st.r ) * smoothstep( 0.72, 0.78, st.r ), lid = smoothstep( 0.76, 0.68, st.r ) * smoothstep( 0.5, 0.62, st.r ) * ( 1.0 - st.b );
+		float crk = ( 1.0 - smoothstep( 0.0, 0.03 + px * 0.4, abs( nB.r - 0.5 ) ) ) * ( 1.0 - smoothstep( 0.04, 0.2, px ) ) * smoothstep( 0.45, 0.6, nC.g );
+		as *= 1.0 + 0.22 * ( nA.r - 0.5 ); as *= 1.0 - 0.3 * crk; as = mix( as, as * vec3( 0.7, 0.7, 0.72 ), ptc * 0.6 ); as = mix( as, vec3( 0.05, 0.048, 0.045 ), lid * 0.75 );
+		col = mix( col, as, smoothstep( 0.3, 0.7, st.r ) );
+		col = mix( col, vec3( 0.70, 0.69, 0.655 ) * ( 0.82 + 0.3 * nC.b ), smoothstep( 0.14, 0.5, pnt ) * ( 1.0 - smoothstep( 0.4, 0.7, st.b ) ) * ( 0.7 + 0.28 * nC.g ) ); }
 ` : ''}	` + B);
     if (streets) { sh.uniforms.wStreetTex = wStreetTex; sh.uniforms.wCity = wCity; }
     sh.fragmentShader = 'uniform sampler2D wSatTex;\n' + (streets ? `uniform sampler2D wStreetTex; uniform vec2 wCity[ ${streets.n} ];\n` : '') + f;

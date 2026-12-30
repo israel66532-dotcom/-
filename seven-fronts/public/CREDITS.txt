@@ -6,7 +6,7 @@ All ground and surface materials, plants, rocks and skies are CC0 (public domain
 colour-normalised and repacked for the game ("modified").
 Ground scans: aerial_asphalt_01, aerial_beach_01, aerial_grass_rock, aerial_ground_rock, aerial_rocks_02, aerial_sand, coast_sand_01, dirt_aerial_03, dirty_concrete, dry_ground_01, farm_soil, marble_cliff_05, rocks_ground_06, rocky_terrain, rocky_terrain_02, snow_field_aerial, withered_grass.
 Surface scans (buildings, vehicles): asphalt_02, bitumen, clay_roof_tiles_02, concrete_wall_007, corrugated_iron_02, defense_wall, green_metal_rust, hangar_concrete_floor, hessian_230, plastered_wall_04, rusty_painted_metal.
-Plant scans (rendered to sprite sheets, some combined with generated trunks): island_tree_01, island_tree_02, pine_sapling_small, searsia_burchellii, searsia_lucida, shrub_02, wild_rooibos_bush.
+Plant scans (rendered to sprite sheets, some combined with generated trunks): island_tree_01, island_tree_02, jacaranda_tree, pine_sapling_small, searsia_burchellii, searsia_lucida, shrub_02, tree_small_02, wild_rooibos_bush.
 Rock scans (rendered to sprite sheets): namaqualand_boulder_02, namaqualand_boulder_04, rock_07.
 
 Sea foam: "Foam 001" by ambientCG, https://ambientcg.com/view?id=Foam001, CC0 1.0, modified (reduced, levels changed).
@@ -244,6 +244,9 @@ Sentinel data 2016), CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ; m
 World map of the campaign screen: "Blue Marble: Next Generation" with shaded relief and bathymetry, NASA Earth Observatory (Reto Stöckli),
 https://visibleearth.nasa.gov/collection/1484/blue-marble , served by NASA EOSDIS GIBS, https://gibs.earthdata.nasa.gov/ ; NASA imagery,
 public domain; modified (resized, cropped, sea colour calmed).
+City lights, relief and clouds of the same map: "Black Marble" 2016 (VIIRS, NASA Earth Observatory), ASTER GDEM greyscale shaded relief
+(NASA/METI/AIST/Japan Spacesystems, U.S./Japan ASTER Science Team) and VIIRS true colour of 14 January 2023 (Suomi NPP), all served by NASA EOSDIS GIBS,
+https://gibs.earthdata.nasa.gov/ ; NASA imagery, free to use; modified (only the lights, the relief and the clouds were taken out of the pictures).
 
 [Effects]
 Explosions, fires, smoke, dust and missile trails use simulated image sequences released under CC0 by Unity Labs Paris (Thomas Iché),

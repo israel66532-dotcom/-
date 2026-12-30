@@ -49,6 +49,7 @@ const UNIT_TRIS = { low: 190e3, med: 400e3, high: 900e3, ultra: 1600e3 };
 // Sunlight pales the paint, so some are mixed deeper (blue, purple) or brighter (yellow) than the table; m is the table's own colour, for markers
 const sides = new Map(), DEPTH = { il: .55, irn: .42, leb: 1.3 };
 export function sideOf(pal) { let s = sides.get(pal); if (!s) { const d = SIDES[pal] || SIDES.civ, civ = !SIDES[pal] || pal === 'civ'; sides.set(pal, s = { c: new THREE.Color(d.hex).multiplyScalar(DEPTH[pal] || 1), m: new THREE.Color(d.hex), t: new THREE.Color(d.hex2), k: civ ? 0 : 1, css: d.c, css2: d.c2, civ, pal }); } return s; }
+const PLASTER = [[1.06, 1.05, 1.03], [1.04, .98, .88], [1, .93, .8], [1.02, .92, .85], [.9, .91, .92], [1.05, 1.02, .96], [.94, .9, .82], [.93, .97, .98]], STONE = [[1.04, .95, .8], [1.06, .98, .85], [1, .9, .74], [.97, .91, .79], [1.05, .93, .82]];
 const BURNT_SIDE = { c: new THREE.Color(0x14110e), t: new THREE.Color(0x14110e), k: .8 };   // a wreck: the painted fields are burnt black
 // paint of a downloaded model on another side: its home colour is moved towards that side's main colour
 function tintOf(home, pal) {
@@ -82,11 +83,11 @@ export class View {
   warm() {
     if (!this.store) return; const s = this.sim, K = new Set(), add = k => { const n = nameOf(k); if (!BLDS[k]) K.add(n); };
     const p = s.m.player, far = e => (e.x - p[0]) ** 2 + (e.z - p[1]) ** 2;
-    for (const e of s.ents.filter(e => !e.isB).sort((a, b) => far(a) - far(b))) add(e.k); for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
+    for (const e of s.ents.filter(e => !e.isB).sort((a, b) => far(a) - far(b))) { add(e.k); if (far(e) < 4900 && nameOf(e.k)) (this.firstSeen ||= new Set()).add(nameOf(e.k)); } for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
     if (s.econ) for (const k in UNITS) if (UNITS[k].trade) add(k); this.store.prewarm([...K]);
     if (typeof MODELS.bextReady === 'function' && MODELS.bextReady()) for (const k in BLDS) { const d = BLDS[k]; if (d.cost && !d.e && !isCivil(d) && k !== 'hq') for (const n of [0, 1]) this.stage(d.model + '@' + n, 'il'); }
   }
-  ready(ms = 2000) { return this.store ? this.store.ready(ms) : Promise.resolve(); }
+  ready(ms = 2000) { return this.store ? this.store.ready(ms, this.firstSeen) : Promise.resolve(); }
   // a building under construction: fence, footings and crane, then the body in two cuts inside a scaffold, then the finished body with the scaffold
   // (models 'key@0' .. 'key@3', true size). Returns true while the site stands in for the building itself.
   siteOf(e, o, fx) {
@@ -221,7 +222,14 @@ export class View {
   }
   // a damaged building darkens with soot, more the closer it is to collapse
   // and one without power stands dark
-  worn(e, off) { const f = e.hp / e.mhp, p = off ? .62 : 1; if (!(f < .7)) return off ? this.tone.setRGB(p, p, p) : WHITE; const k = Math.min(1, (.7 - f) / .6); return this.tone.setRGB((1 - .62 * k) * p, (1 - .66 * k) * p, (1 - .69 * k) * p); }
+  worn(e, off) { const f = e.hp / e.mhp, p = off ? .62 : 1, w = this.wash(e); if (!(f < .7)) return off ? this.tone.copy(w).multiplyScalar(p) : w; const k = Math.min(1, (.7 - f) / .6); return this.tone.setRGB((1 - .62 * k) * p * w.r, (1 - .66 * k) * p * w.g, (1 - .69 * k) * p * w.b); }
+  /** The plaster of a home: every house has its own coat (white, cream, ochre, rose, grey), the city of stone is all pale limestone. */
+  wash(e) {
+    if (!isCivil(e.def) || e.def.econ) return WHITE; const M = this.coats || (this.coats = new Map()); let c = M.get(e.id); if (c) return c;
+    let city = null, best = 70 * 70; for (const q of this.sim.m.cities || []) { const d = (q.x - e.x) ** 2 + (q.z - e.z) ** 2; if (d < best) { best = d; city = q; } }
+    const h = Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233) * 43758.5453) % 1, v = .93 + .13 * (h * 7.31 % 1), L = city && city.mix === 'stone' ? STONE : PLASTER, a = L[h * L.length | 0];
+    M.set(e.id, c = new THREE.Color(a[0] * v, a[1] * v, a[2] * v)); return c;
+  }
   update(dt, cam) {
     const s = this.sim, fx = this.fx, t = this.time += dt; if (cam) this.cam = cam;
     const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; this.aim(C); }

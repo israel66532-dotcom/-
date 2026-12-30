@@ -151,10 +151,12 @@ export function paintYards(T, res) {
   return { canvas: cv, n: ys.length, tile: TILE };
 }
 
-// the street map: red = asphalt, blue = pavement slabs (full blue = kerb), red + green = paint, green alone = lawn. One tile per city, three by three.
+const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+// the street map: red = asphalt (a little less than full: patches, darker still: covers), blue = pavement slabs (full blue = kerb, with half green: blue
+// kerb stones, with full green: red ones), red + green = paint, green alone = lawn. One tile per city, three by three.
 export function paintStreets(T, res) {
   const cities = T.cities, TILE = frameCities(cities), n = Math.ceil(Math.sqrt(cities.length)), cv = document.createElement('canvas'); cv.width = cv.height = n * res;
-  const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00', PATCH = '#d40000', LID = '#a80000'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
   cities.forEach((ct, ci) => {
     const pl = ct.plan, S = ct.streets, LAWN = pl.z > 480 ? '#005400' : '#00c000'; g.save();   // no lawns in Be'er Sheva and Eilat: trodden earth g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
     g.translate(ci % n * res + res / 2, (ci / n | 0) * res + res / 2); g.scale(k, k); g.translate(-ct.cx, -ct.cz); g.lineJoin = 'round';
@@ -184,10 +186,21 @@ export function paintStreets(T, res) {
         if ((sa > 0 ? na - 1 - i : i) < 5 || (sb > 0 ? nb - 1 - j : j) < 5) continue; const ha = (halfRoad(B.w) + e) / Math.abs(det), hb = (halfRoad(A.w) + e) / Math.abs(det), x = J.x + a[0] * sa * ha + b[0] * sb * hb, z = J.z + a[1] * sa * ha + b[1] * sb * hb, r = R - e;
         g.fillStyle = col; g.beginPath(); g.moveTo(x - (a[0] * sa + b[0] * sb) * 0.3, z - (a[1] * sa + b[1] * sb) * 0.3); g.lineTo(x + a[0] * sa * r, z + a[1] * sa * r); g.quadraticCurveTo(x, z, x + b[0] * sb * r, z + b[1] * sb * r); g.fill();
       } }
+    // what years of repairs leave: trenches and squares of newer asphalt, manhole covers and drains along the kerb
+    for (const s of S) { const p = s.pts, m = p.length >> 1, hw = halfRoad(s.w);
+      for (let i = 3; i < m - 4; i++) { const h = hash(i + p[0], p[1]), h2 = hash(i * 3.1, p[0]), a = at(p, i), d = dir(p, i), quad = (u0, v0, u1, v1, col) => { g.fillStyle = col; g.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], n) => { const x = a[0] + d[0] * u - d[1] * v, z = a[1] + d[1] * u + d[0] * v; n ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill(); };
+        if (h < 0.018) quad(-0.7 - h2 * 1.6, -hw + 0.4 + h2 * hw * 0.8, 0.7 + h2 * 2, -hw + 1.5 + h2 * hw * 1.1, PATCH); else if (h < 0.034) quad(-0.3, -hw, 0.3, hw, PATCH); else if (h < 0.041) { const v = (h2 - 0.5) * hw; quad(-5, v - 0.3, 5, v + 0.3, PATCH); }
+        else if (h > 0.93) { const v = (h2 < 0.5 ? -1 : 1) * hw * 0.42; g.fillStyle = LID; g.beginPath(); g.arc(a[0] - d[1] * v, a[1] + d[0] * v, 0.3, 0, 7); g.fill(); }
+        if (i % 11 === 5) for (const sd of [-1, 1]) quad(-0.4, sd * (hw - 0.34), 0.4, sd * (hw - 0.04), LID); } }
     // paint: centre dashes, crossings and stop lines at the junctions, parking bays along the avenues and in the car parks
     for (const s of S) { const p = s.pts, m = p.length >> 1, hw = halfRoad(s.w), js = ct.meets.flatMap((J) => J.arms.filter((r) => r[0] === s).map((r) => [r[1], halfRoad(J.arms.find((o) => o[0] !== s)[0].w)]));
       const near = (i) => Math.min(99, ...js.map(([q, h]) => Math.abs(q - i) - h)), bar = (i, off, u, v, w) => { const o = Math.max(0, Math.min(m - 1, i)), q = at(p, o), d = dir(p, o), x = q[0] + d[0] * (i - o) - d[1] * off, z = q[1] + d[1] * (i - o) + d[0] * off; g.strokeStyle = PAINT; g.lineCap = 'butt'; g.lineWidth = w; g.beginPath(); g.moveTo(x - d[0] * u - -d[1] * v, z - d[1] * u - d[0] * v); g.lineTo(x + d[0] * u + -d[1] * v, z + d[1] * u + d[0] * v); g.stroke(); };
-      for (let i = 1; i < m - 1; i++) { const e = near(i); if (e > 5.4 && i % 4 === 1) bar(i, 0, 0.95, 0, 0.17); if (wide(s.w) && e > 5.6 && i % 3 === 0) for (const sd of [-1, 1]) bar(i, sd * (hw - 0.62), 0, 0.6, 0.11); }
+      for (let i = 1; i < m - 1; i++) { const e = near(i); if (e > 5.4 && i % 4 === 1) bar(i, 0, 0.95, 0, 0.2); if (wide(s.w) && e > 5.6 && i % 3 === 0) for (const sd of [-1, 1]) bar(i, sd * (hw - 0.62), 0, 0.6, 0.13); }
+      // turn arrows on the approach lanes, painted kerb stones: red and white at the corners, blue and white along the parking
+      for (const [q, h] of js) for (const sd of [-1, 1]) { const c = q + sd * (h + 7.2); if (c < 3 || c > m - 4 || hw < 2.2) continue; const o = -sd * hw / 2, i = Math.round(c), a = at(p, i), d = dir(p, i), P = (u, v) => [a[0] - d[0] * sd * u - d[1] * (o + v), a[1] - d[1] * sd * u + d[0] * (o + v)], turn = hash(q, sd) < 0.5;
+        g.fillStyle = PAINT; for (const poly of [[[-1.3, -0.11], [0.5, -0.11], [0.5, 0.11], [-1.3, 0.11]], turn ? [[0.5, -0.11], [0.5, sd * 0.62], [0.28, sd * 0.62], [0.28, 0.11]] : [[0.35, -0.42], [1.35, 0], [0.35, 0.42]], turn ? [[0.86, sd * 0.5], [0.39, sd * 1.15], [-0.08, sd * 0.5]] : null]) if (poly) { g.beginPath(); poly.forEach(([u, v], n) => { const t = P(u, v); n ? g.lineTo(t[0], t[1]) : g.moveTo(t[0], t[1]); }); g.fill(); } }
+      const stone = (i, sd, col) => { const o = Math.max(0, Math.min(m - 1, i)), a = at(p, o), d = dir(p, o), off = sd * (hw + 0.16); g.strokeStyle = col; g.lineWidth = 0.34; g.lineCap = 'butt'; g.beginPath(); g.moveTo(a[0] - d[0] * 0.5 - d[1] * off, a[1] - d[1] * 0.5 + d[0] * off); g.lineTo(a[0] + d[0] * 0.5 - d[1] * off, a[1] + d[1] * 0.5 + d[0] * off); g.stroke(); };
+      for (let i = 2; i < m - 2; i += 2) { const e = near(i); if (e > 2.4 && e < 8) for (const sd of [-1, 1]) stone(i, sd, '#00ffff'); else if (e >= 8 && hash((i / 26) | 0, m) < 0.55) for (const sd of [-1, 1]) stone(i, sd, '#0080ff'); }
       for (const [q, h] of js) for (const sd of [-1, 1]) { const c = q + sd * (h + 2.9); if (c < 1 || c > m - 2 || js.some(([o]) => o !== q && Math.abs(o - c) < 6)) continue; for (let v = -hw + 0.35; v <= hw - 0.3; v += 0.62) bar(c, v, 0.75, 0, 0.32); bar(c + sd * 1.45, -sd * hw / 2, 0, hw / 2 - 0.15, 0.24); }
     }
     for (const f of ct.fill) if (f.t === 'cars') { g.strokeStyle = PAINT; g.lineWidth = 0.12; g.lineCap = 'butt'; for (let u = -f.w / 2 + 0.7; u <= f.w / 2 - 0.6; u += 1.45) { const a = local(f, u, -f.d / 2 + 0.35), b = local(f, u, -f.d / 2 + 2.9); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } }

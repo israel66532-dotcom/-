@@ -9,6 +9,10 @@ import world from 'world-atlas/countries-50m.json';
 import earthPic from '../assets/globe/earth.webp';
 import mideastPic from '../assets/globe/mideast.webp';
 import levantPic from '../assets/globe/levant.webp';
+import lightsPic from '../assets/globe/lights.webp';
+import lightsWPic from '../assets/globe/lightsw.webp';
+import reliefPic from '../assets/globe/relief.webp';
+import cloudsPic from '../assets/globe/clouds.webp';
 
 const DEG = Math.PI / 180;
 const BG = 0x12150f;
@@ -54,9 +58,9 @@ const CSS = `
 .gl-m.gl-open .gl-n{background:#ff7a2f}
 .gl-m.gl-done .gl-n{background:#a9bf86}
 .gl-m.gl-done{border-color:rgba(169,191,134,.5)}
-.gl-m.gl-locked{color:#a5a392;background:rgba(18,21,15,.8);border-color:rgba(217,207,176,.18)}
-.gl-m.gl-locked .gl-n{background:#55584a;color:#c8c5b2}
-.gl-m.gl-locked .gl-place{color:#85836f}
+.gl-m.gl-locked{color:#cbc8b3;background:rgba(18,21,15,.86);border-color:rgba(217,207,176,.3)}
+.gl-m.gl-locked .gl-n{background:#6a6d5b;color:#efead2}
+.gl-m.gl-locked .gl-place{color:#aaa78f}
 .gl-m:hover,.gl-m:focus-visible,.gl-m.gl-hot{background:rgba(30,34,24,.96);border-color:#ffb07a;box-shadow:0 0 0 1px rgba(255,122,47,.35),0 4px 16px rgba(0,0,0,.55);z-index:3}
 .gl-m:focus{outline:none}
 .gl-m:focus-visible{outline:2px solid #ffd2b0;outline-offset:2px}
@@ -222,6 +226,7 @@ void main(){ vP = normalize(position); vUv = uv; gl_Position = projectionMatrix 
 const GLOBE_FS = `
 precision highp float;
 uniform sampler2D uMask, uEarth, uMid, uLev; uniform vec4 uMidR, uLevR; uniform vec3 uOn; uniform vec3 uL; uniform vec3 uCam;
+uniform sampler2D uLit, uLitW, uRel, uCld; uniform vec4 uOn2; uniform vec3 uSun; uniform float uT;
 varying vec3 vP; varying vec2 vUv;
 // a regional picture laid over the world one: r = lon0, lat0, width, height in degrees, soft edge of 4 percent
 vec3 over(vec3 c, sampler2D t, vec4 r, float on){
@@ -243,11 +248,29 @@ void main(){
   col = over(col, uLev, uLevR, uOn.z);
   // calmer sea, so that labels and marks stay readable
   col = mix(mix(vec3(dot(col, vec3(.3,.59,.11))), col, .62)*vec3(.8,.98,.88), col*.96, land);
+  // relief of the regional box, a little stronger on land than the picture has it
+  vec2 q = (vUv*vec2(360.,180.) - vec2(180.,90.) - uMidR.xy)/uMidR.zw;
+  vec2 e2 = smoothstep(vec2(0.), vec2(.05), q)*smoothstep(vec2(0.), vec2(.05), 1.-q); float box = e2.x*e2.y;
+  if(uOn2.z > .5) col *= 1. + (texture2D(uRel, q).r - .5)*1.15*box*land;
   col *= .62 + .42*smoothstep(-.35,.75,sunW);
+  // evening: the sun stands in the west; warm light along the edge of the night, then blue dark with the lights of the towns
+  float el = dot(p,uSun), day = smoothstep(-.16,.12,el), low = smoothstep(-.1,.04,el)*(1.-smoothstep(.04,.42,el));
+  // slow clouds and their shadow, thinner in the middle of the picture where the marks are
+  vec2 cu = vec2(vUv.x - uT*.000055, vUv.y); float cl = 0., cs = 0.;
+  if(uOn2.w > .5){ cl = texture2D(uCld, cu).r; cs = texture2D(uCld, cu + vec2(-.0016,.0011)).r; }
+  float thin = .36 + .5*smoothstep(.1,.42,distance(p, normalize(uCam)));
+  col *= 1. - cs*.42*day;
+  col = mix(col, vec3(.93,.94,.93)*(.7+.34*smoothstep(-.3,.7,sunW)), cl*thin);
+  vec3 dusk = col*mix(vec3(1.), vec3(1.16,.92,.72), low);
+  float g = dot(col, vec3(.3,.59,.11));
+  vec3 night = mix(vec3(g), col, .35)*vec3(.17,.23,.36) + vec3(.004,.007,.014);
+  float li = texture2D(uLitW, vUv).r*uOn2.y; if(uOn2.x > .5) li = mix(li, texture2D(uLit, q).r, box);
+  night += (vec3(1.,.72,.38)*li*1.15 + vec3(1.,.93,.8)*li*li*.7)*(1.-cl*thin*.8);
+  col = mix(night, dusk, day);
   col += vec3(.16,.22,.22)*pow(max(dot(reflect(-uL,p),V),0.), 18.)*.22*(1.-land);
   // atmosphere on the limb
   float fr = pow(1.-ndv, 3.2);
-  col = mix(col, vec3(.55,.70,.78), fr*(.26+.34*smoothstep(-.3,.6,sunW)));
+  col = mix(col, mix(vec3(.16,.26,.42), vec3(.55,.70,.78), day), fr*(.26+.34*smoothstep(-.3,.6,sunW)));
   col *= 1. - .35*pow(1.-ndv, 7.);
   gl_FragColor = vec4(col,1.);
 }`;
@@ -377,7 +400,7 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
   const disposables = [];
   const keep = (o) => { disposables.push(o); return o; };
   const uCam = { value: new THREE.Vector3(0, 0, 5) }, uL = { value: new THREE.Vector3(-0.5, 0.6, 0.6).normalize() };
-  const uT = { value: 0 }, uPx = { value: 1 };
+  const uT = { value: 0 }, uPx = { value: 1 }, uSun = { value: new THREE.Vector3(0, 0, 1) };
 
   /* ---- globe */
   const caps = renderer.capabilities;
@@ -388,18 +411,18 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
   maskTex.anisotropy = Math.min(8, caps.getMaxAnisotropy ? caps.getMaxAnisotropy() : 1);
   const globeMat = keep(new THREE.ShaderMaterial({
     vertexShader: GLOBE_VS, fragmentShader: GLOBE_FS,
-    uniforms: { uMask: { value: maskTex }, uL, uCam, uOn: { value: new THREE.Vector3() }, uEarth: { value: maskTex }, uMid: { value: maskTex }, uLev: { value: maskTex },
+    uniforms: { uMask: { value: maskTex }, uL, uCam, uSun, uT, uOn2: { value: new THREE.Vector4() }, uLit: { value: maskTex }, uLitW: { value: maskTex }, uRel: { value: maskTex }, uCld: { value: maskTex }, uOn: { value: new THREE.Vector3() }, uEarth: { value: maskTex }, uMid: { value: maskTex }, uLev: { value: maskTex },
       uMidR: { value: new THREE.Vector4(24, 10, 42, 32) }, uLevR: { value: new THREE.Vector4(30, 27, 10, 10) } },
   }));
-  for (const [uni, axis, src] of [['uEarth', 'x', earthPic], ['uMid', 'y', mideastPic], ['uLev', 'z', levantPic]]) {
+  for (const [uni, axis, src, second] of [['uEarth', 'x', earthPic], ['uMid', 'y', mideastPic], ['uLev', 'z', levantPic], ['uLit', 'x', lightsPic, 1], ['uLitW', 'y', lightsWPic, 1], ['uRel', 'z', reliefPic, 1], ['uCld', 'w', cloudsPic, 1]]) {
     if (!src || typeof Image === 'undefined') continue;
     const img = new Image();
     img.onload = () => {
       if (disposed) return;
       const t = keep(new THREE.Texture(img));
       t.colorSpace = THREE.NoColorSpace; t.anisotropy = maskTex.anisotropy; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
-      if (uni === 'uEarth') t.wrapS = THREE.RepeatWrapping;
-      globeMat.uniforms[uni].value = t; globeMat.uniforms.uOn.value[axis] = 1;
+      if (uni === 'uEarth' || uni === 'uCld') t.wrapS = THREE.RepeatWrapping;
+      globeMat.uniforms[uni].value = t; globeMat.uniforms[second ? 'uOn2' : 'uOn'].value[axis] = 1;
     };
     img.onerror = () => console.warn('globe: picture not loaded:', uni);
     img.src = src;
@@ -755,7 +778,9 @@ export function createGlobe(renderer, container, { onPick, onHover } = {}) {
   const vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), tmp = new THREE.Vector3();
   let lastOff = -1, lastW = 0, lastH = 0;
   function applyCamera() {
-    ll(cam.lat, cam.lon, cam.dist, camera.position);
+    const sway = active ? 0 : 1;      // (behind the title nothing has to be hit, so the picture may drift)
+    ll(cam.lat + sway * 1.6 * Math.sin(time * 0.05), cam.lon + sway * 5 * Math.sin(time * 0.037), cam.dist, camera.position);
+    ll(-9, -34 + 9 * Math.sin(time * 0.021), 1, uSun.value);
     camera.up.set(0, 1, 0);
     camera.lookAt(0, 0, 0);
     if (offCur !== lastOff || W !== lastW || H !== lastH) {

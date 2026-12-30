@@ -1,0 +1,199 @@
+[
+ {
+  "name": "T_cyp_a",
+  "proc": "cypress",
+  "seed": 5,
+  "puff": 0.6,
+  "ss": 1536,
+  "yaws": 2
+ },
+ {
+  "name": "T_cyp_b",
+  "proc": "cypress",
+  "seed": 9,
+  "puff": 0.6,
+  "ss": 1536,
+  "yaws": 2
+ },
+ {
+  "name": "T_pine_c",
+  "src": "pine_sapling_small",
+  "root": "raw",
+  "node": "small_b",
+  "seed": 31,
+  "comp": {
+   "n": 70,
+   "trunkH": 6.0,
+   "trunkR": 0.22,
+   "cy": 6.6,
+   "rx": 3.2,
+   "ry": 0.7,
+   "minY": 0,
+   "unit": 1.15,
+   "out": 0.8,
+   "lean": 0.8,
+   "bark": [
+    0.36,
+    0.29,
+    0.24
+   ]
+  },
+  "tint": [
+   0.92,
+   1.02,
+   0.8
+  ],
+  "ss": 1536,
+  "yaws": 2
+ },
+ {
+  "name": "T_oak_a",
+  "src": "tree_small_02",
+  "root": "ph",
+  "gray": 0.12,
+  "tint": [
+   0.9,
+   1,
+   0.8
+  ],
+  "barkTint": [
+   0.8,
+   0.76,
+   0.7
+  ],
+  "ss": 1536,
+  "yaws": 2
+ },
+ {
+  "name": "T_oak_b",
+  "src": "island_tree_03",
+  "root": "my",
+  "gray": 0.15,
+  "tint": [
+   0.92,
+   1,
+   0.82
+  ],
+  "barkTint": [
+   0.8,
+   0.75,
+   0.68
+  ],
+  "ss": 1536,
+  "yaws": 2
+ },
+ {
+  "name": "T_euca",
+  "src": "searsia_lucida",
+  "root": "ph",
+  "seed": 17,
+  "comp": {
+   "n": 24,
+   "trunkH": 7.8,
+   "trunkR": 0.17,
+   "cy": 6.6,
+   "rx": 1.5,
+   "ry": 2.8,
+   "minY": -0.9,
+   "unit": 0.8,
+   "out": 0.5,
+   "lean": 1.2,
+   "bark": [
+    0.6,
+    0.56,
+    0.5
+   ]
+  },
+  "gray": 0.3,
+  "tint": [
+   0.8,
+   0.95,
+   0.8
+  ],
+  "ss": 1536,
+  "yaws": 2,
+  "node": "lucida_a"
+ },
+ {
+  "name": "T_acacia",
+  "src": "searsia_lucida",
+  "root": "ph",
+  "seed": 41,
+  "comp": {
+   "n": 30,
+   "trunkH": 2.0,
+   "trunkR": 0.17,
+   "cy": 3.2,
+   "rx": 2.9,
+   "ry": 0.42,
+   "minY": 0,
+   "unit": 0.5,
+   "out": 0.95,
+   "lean": 0.9,
+   "bark": [
+    0.33,
+    0.28,
+    0.24
+   ]
+  },
+  "gray": 0.25,
+  "tint": [
+   0.85,
+   0.92,
+   0.68
+  ],
+  "ss": 1536,
+  "yaws": 2,
+  "node": "lucida_a"
+ },
+ {
+  "name": "T_citrus",
+  "src": "searsia_lucida",
+  "root": "ph",
+  "node": "lucida_a",
+  "seed": 19,
+  "comp": {
+   "n": 44,
+   "trunkH": 1.1,
+   "trunkR": 0.13,
+   "cy": 1.6,
+   "rx": 1.35,
+   "ry": 1.0,
+   "minY": -0.6,
+   "unit": 0.42,
+   "out": 0.9,
+   "lean": 0.2,
+   "bark": [
+    0.36,
+    0.31,
+    0.27
+   ]
+  },
+  "gray": 0.1,
+  "tint": [
+   0.6,
+   0.85,
+   0.5
+  ],
+  "ss": 1536,
+  "yaws": 2
+ },
+ {
+  "name": "T_jaca",
+  "src": "jacaranda_tree",
+  "root": "my",
+  "gray": 0.15,
+  "tint": [
+   0.95,
+   1,
+   0.85
+  ],
+  "barkTint": [
+   0.8,
+   0.75,
+   0.7
+  ],
+  "ss": 1536,
+  "yaws": 2
+ }
+]

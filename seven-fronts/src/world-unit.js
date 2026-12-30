@@ -59,6 +59,7 @@ varying vec3 vONrm;
 uniform vec3 wDustCol;
 uniform vec4 wUnitP;            // glow gain, detail amount, reflection gain, night lights (0 day .. 1 night)
 float wRoughS; float wMetalS; float wBumpHt; vec3 wBaseCol; float wFoliage; float wAOS;
+float wGlz;                     // 1 on window panes: they mirror the sky and the street (FRAG_AFTER)
 vec3 wLitC;                     // light behind window glass (lit buildings at night)
 #ifdef W_KEY
 uniform vec4 wKeyP;             // what the game draws must read against dark ground: gain on every light, rim colour
@@ -110,7 +111,7 @@ const FRAG_COLOR = /* glsl */`
 	vec3 onr = normalize( vONrm );
 	vec3 oan = abs( onr );
 	vec3 alb = diffuseColor.rgb;
-	wBaseCol = alb; wFoliage = 0.0; wAOS = 1.0; wLitC = vec3( 0.0 );
+	wBaseCol = alb; wFoliage = 0.0; wAOS = 1.0; wLitC = vec3( 0.0 ); wGlz = 0.0;
 #ifdef W_BLD
 	wBldK = 0.0; wBldN = vec3( 0.0, 0.0, 1.0 ); wBdx = dFdx( vBUv ); wBdy = dFdy( vBUv );
 	vec4 bA = vec4( 1.0 ), bN = vec4( 0.8, 0.5, 1.0, 0.5 );
@@ -184,10 +185,14 @@ const FRAG_COLOR = /* glsl */`
 #ifdef W_GRASS
 		wBldN = vec3( 0.0, 0.0, 1.0 ); rough = 1.0; metal = 0.0; wAOS = 1.0; dustK = 0.0; wFoliage = 1.0;
 #endif
+#ifndef W_PRP
+		// window glass in a library texture: mirror-smooth and bluish
+		float wGl = ( 1.0 - smoothstep( 0.03, 0.1, bN.r ) ) * smoothstep( 0.0, 0.04, bA.b - bA.r ) * step( oan.y, 0.6 );
+		wGlz = 0.6 * ( 1.0 - smoothstep( 0.12, 0.42, bN.r ) ) * smoothstep( -0.01, 0.03, bA.b - bA.r ) * step( oan.y, 0.6 );      // (curtains and blinds in the picture keep showing through)
+#endif
 #ifdef W_LIT
 		{
-			// window glass in a library texture: mirror-smooth and bluish. Rooms (cells of world space) have the light on or off.
-			float wGl = ( 1.0 - smoothstep( 0.03, 0.1, bN.r ) ) * smoothstep( 0.0, 0.04, bA.b - bA.r ) * step( oan.y, 0.6 );
+			// rooms (cells of world space) have the light on or off
 			wLitC = wRoomLight( vWPos ) * ( wGl * clamp( 0.45 + 1.6 * dot( bA.rgb, vec3( 0.3333 ) ), 0.6, 1.15 ) );
 		}
 #endif
@@ -236,7 +241,9 @@ const FRAG_COLOR = /* glsl */`
 	} else if ( wS == 3 ) {
 		// glass: dark, glossy, mirrors the sky
 		metal = 0.88; rough = 0.05 + 0.06 * gB;
-		alb = mix( alb, vec3( 0.30, 0.38, 0.47 ), 0.55 ) * ( 0.9 + 0.2 * gC ); dustK = 0.35;
+		if ( oan.y < 0.6 ) { wGlz = 1.0; alb = mix( alb, vec3( 0.30, 0.38, 0.47 ), 0.55 ) * ( 0.9 + 0.2 * gC ); }
+		else { metal = 0.25; rough = 0.16; alb *= vec3( 0.55, 0.72, 1.15 ); }      // lying glass (solar panels, skylights): dark blue, only a sheen of the sky
+		dustK = 0.35;
 #ifdef W_LIT
 		{
 			// upright panes of a building: rooms (cells of world space) have the light on or off, tungsten or tube light
@@ -348,6 +355,27 @@ const FRAG_AFTER = /* glsl */`
 #endif
 	reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * wLamps( vWPos.xz ) * wPool;
 	reflectedLight.indirectDiffuse *= wAOS; reflectedLight.indirectSpecular *= 0.5 + 0.5 * wAOS;
+#if NUM_DIR_LIGHTS > 0 && NUM_HEMI_LIGHTS > 0
+	if ( wGlz > 0.02 ) {
+		// Panes. Seen from the air an upright pane really mirrors the street; the mirrored ray is turned up again so that the upper floors show the sky,
+		// while the lower ones keep the dark of the houses opposite. Every pane hangs a little differently, so the sun is caught by some of them only.
+		vec3 gN = inverseTransformDirection( normal, viewMatrix ), gV = normalize( cameraPosition - vWPos ), gL = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix );
+		vec3 gC2 = floor( vWPos * vec3( 0.95, 0.8, 0.95 ) + gN * 0.3 );
+		float h1 = wH3( gC2 ), h2 = wH3( gC2 + 17.3 );
+		gN = normalize( gN + ( vec3( h1, h2, fract( h1 * 7.0 + h2 ) ) - 0.5 ) * 0.075 );
+		vec3 gR = reflect( - gV, gN ); gR.y = abs( gR.y );
+		float up = clamp( gR.y * 0.55 + max( vOPos.y, 0.0 ) * 0.045 + ( h1 - 0.5 ) * 0.16, 0.0, 1.0 );
+		vec3 hs = hemisphereLights[ 0 ].skyColor, sc = directionalLights[ 0 ].color;
+		vec3 sky = mix( hs * vec3( 0.36, 0.45, 0.56 ) + sc * 0.022, hs * vec3( 0.12, 0.24, 0.47 ), smoothstep( 0.25, 0.9, up ) );
+		float cl = texture2D( wNoiseTex, gR.xz / ( gR.y + 0.35 ) * 0.09 + vWPos.xz * 0.0016 + vec2( vWPos.y * 0.012 ) ).r;
+		sky = mix( sky, hs * vec3( 0.5, 0.53, 0.57 ) + sc * 0.045, smoothstep( 0.54, 0.76, cl ) * 0.5 );
+		vec3 town = hs * vec3( 0.085, 0.09, 0.1 ) + sc * vec3( 0.013, 0.012, 0.01 );
+		sky = mix( town * ( 0.7 + 0.7 * h2 ), sky, smoothstep( 0.24, 0.5, up ) );
+		float fr = 0.5 + 0.5 * pow( 1.0 - max( dot( gN, gV ), 0.0 ), 3.0 ), sd = max( dot( gR, gL ), 0.0 );
+		reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, sky * fr, wGlz * 0.85 );
+		reflectedLight.directSpecular += sc * ( wGlz * wSunK * ( 1.1 * pow( sd, 320.0 ) + 0.05 * pow( sd, 14.0 ) ) );
+	}
+#endif
 #if NUM_DIR_LIGHTS > 0
 	{
 		float wBack = max( dot( - normal, directionalLights[ 0 ].direction ), 0.0 ) * wFoliage * wSunK;

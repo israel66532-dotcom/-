@@ -102,14 +102,14 @@ const IMP_FRAG_SUN = /* glsl */`
 	float wSunK = wSunAt( vWPos + vec3( 0.0, 0.3, 0.0 ) ) * wCloud( vWPos );
 `;
 const IMP_FRAG_AFTER = /* glsl */`
-	reflectedLight.indirectDiffuse *= 0.35 + 0.65 * wImpAO;
+	reflectedLight.indirectDiffuse *= 0.5 + 0.6 * wImpAO;
 	reflectedLight.directDiffuse *= 0.5 + 0.5 * wImpAO;
 	reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI * wLamps( vWPos.xz );
 #if NUM_DIR_LIGHTS > 0
 	{
 		// light that passes through the crown: the side away from the sun is never black
 		float wBack = max( dot( - normal, directionalLights[ 0 ].direction ), 0.0 );
-		reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.05, 1.0, 0.55 ) * ( RECIPROCAL_PI * ( 0.22 * wBack + 0.1 ) * wSunK * wImpAO * vImpS );
+		reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.05, 1.0, 0.55 ) * ( RECIPROCAL_PI * ( 0.42 * wBack + 0.14 ) * wSunK * wImpAO * vImpS );
 	}
 #endif
 `;
@@ -227,6 +227,20 @@ export function createDecor(T, tier, mats, look, LIB) {
     }
     return list;
   });
+  // which plant stands there: the map knows four kinds of trees, the atlas has more. Groups (cells of some 26 u) share their choice, so a windbreak
+  // or an orchard is of one kind; dry land gets acacias, the coast eucalyptus and citrus, the hills oaks and umbrella pines
+  const DRYNESS = { desert: 0.85, redsand: 0.8, steppe: 0.5 }, aridAt = T.geo && T.geo.arid ? T.geo.arid : () => DRYNESS[T.biome] || 0.2, hillAt = (x, z) => T.heightAt ? T.heightAt(x, z) : 0;
+  const cellH = (x, z, s, k) => { const h = Math.sin(Math.floor(x / s) * 127.1 + Math.floor(z / s) * 311.7 + k * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const species = (kit, t, i, x, z, flag) => {
+    const by = (k) => { const l = kit.byKind[k]; return l ? l[Math.min(l.length - 1, (hash(i, t) * l.length) | 0)] : -1; }, or = (...ks) => { for (const k of ks) { const l = by(k); if (l >= 0) return l; } return 0; };
+    const name = DECOR_TYPES[t]; if (t > 3) return by(name); const A = aridAt(x, z), h = hash(i, 21), c = cellH(x, z, 26, t), high = hillAt(x, z) > 2.2;
+    if (t === 3) return by('palm');
+    if (A > 0.6) return h < 0.86 ? or('acacia', name) : by(name);
+    if (t === 0) return h < 0.14 ? or('umbrella', name) : h < 0.26 ? or('oak', name) : by(name);
+    if (t === 1) return c < 0.42 ? by(name) : c < 0.7 ? (high ? or('pine', name) : or('euca', name)) : or(h < 0.5 ? 'oak' : 'pine', name);
+    if (flag) return A < 0.45 && !high && cellH(x, z, 44, 3) < 0.55 ? or('citrus', name) : by(name);
+    return h < 0.3 ? or('oak', name) : !high && h < 0.42 ? or('euca', name) : by(name);
+  };
   const tintOf = [look.treeTint, look.treeTint, look.treeTint, look.treeTint, look.bushTint, look.rockTint];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const regOf = (v) => Math.max(-1, Math.min(Math.ceil(MAP / REGION), Math.floor(v / REGION)));
@@ -239,11 +253,11 @@ export function createDecor(T, tier, mats, look, LIB) {
     const a = T.decor[t], n = a.length / DSTRIDE; if (!n) continue;
     const hit = impOf(t);
     if (hit) {
-      const imp = hit.kit, lay = hit.list;
+      const imp = hit.kit;
       const cast = tier.decorShadow && (t < 4 || tier.rockShadow);
       for (let i = 0; i < n; i++) {
         const o = i * DSTRIDE; if (a[o + 8] > (tier.plants || tier.decor)) continue;
-        const L = lay[Math.min(lay.length - 1, (hash(i, t) * lay.length) | 0)], key = (kits.indexOf(imp) * 2 + (cast ? 1 : 0)) * 256 + (reg2(a[o + 2]) + 1) * 16 + reg2(a[o]) + 1;
+        const L = species(imp, t, i, a[o], a[o + 2], a[o + 9]), key = (kits.indexOf(imp) * 2 + (cast ? 1 : 0)) * 256 + (reg2(a[o + 2]) + 1) * 16 + reg2(a[o]) + 1;
         let b = share.get(key); if (!b) share.set(key, b = { imp, cast, list: [] }); b.list.push(shareRec.length); shareRec.push([t, i, L]);
       }
       continue;
@@ -286,7 +300,7 @@ export function createDecor(T, tier, mats, look, LIB) {
     const ix = new Float32Array(list.length), iz = new Float32Array(list.length), ifl = new Uint8Array(list.length);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, rad = 0;
     list.forEach((ri, k) => {
-      const [t, i, L] = shareRec[ri], a = T.decor[t], ly = imp.layers[L], o = i * DSTRIDE, x = a[o], y = a[o + 1], z = a[o + 2], hw = ly.h * a[o + 3] * (0.86 + 0.28 * hash(i, 3));
+      const [t, i, L] = shareRec[ri], a = T.decor[t], ly = imp.layers[L], o = i * DSTRIDE, x = a[o], y = a[o + 1], z = a[o + 2], hw = ly.h * a[o + 3] * (t === 3 ? 0.72 + 0.56 * hash(i, 3) : t < 3 ? 0.8 + 0.42 * hash(i, 3) : 0.86 + 0.28 * hash(i, 3));
       m4.set(hw, ly.flex, 0, x, L, ly.solid ? 0 : 1, 0, y - (ly.solid ? 0.07 * hw : 0.04), a[o + 4] + hash(i, 5) * 6.2832, 0, 1, z, ly.roh, 0, 0, 1); mesh.setMatrixAt(k, m4);
       const tn = tintOf[t], lt = ly.tint || [1, 1, 1], v = 0.9 + 0.2 * hash(i, 9);
       if (ly.solid) { const k2 = v / lumOf(ly.mean); col.setRGB(rockCol[0] * a[o + 5] * k2, rockCol[1] * a[o + 6] * k2, rockCol[2] * a[o + 7] * k2); }

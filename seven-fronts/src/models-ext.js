@@ -115,8 +115,8 @@ export function loadExtModels(renderer, quality, ctx) {
     prewarm(keys) { for (const k of keys) if (fileOf(k)) textures(k, true); },
     /** pictures asked for, there, failed */
     state() { const a = [...entries]; return { all: a.length, ready: a.filter(x => x[1].ready).length, missing: a.filter(x => !x[1].ready).map(x => x[0]) }; },
-    /** resolves when every picture asked for so far is there, or after ms milliseconds */
-    ready(ms = 2000) { return Promise.race([Promise.all([...entries.values()].map(e => e.done)), new Promise(ok => setTimeout(ok, ms))]); },
+    /** resolves when every picture asked for so far (or those of `keys`) is there, or after ms milliseconds */
+    ready(ms = 2000, keys) { return Promise.race([Promise.all([...entries].filter(q => !keys || keys.has(q[0])).map(q => q[1].done)), new Promise(ok => setTimeout(ok, ms))]); },
     dispose() { dead = true; for (const e of entries.values()) { e.map.dispose(); if (e.own) { if (e.own.normalMap) e.own.normalMap.dispose(); if (e.own.ormMap) e.own.ormMap.dispose(); } } entries.clear(); flatN.dispose(); flatO.dispose(); },
   };
 }
