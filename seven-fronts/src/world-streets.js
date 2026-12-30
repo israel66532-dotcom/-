@@ -80,7 +80,7 @@ export function yardPlan(T, area) {
 }
 /** the building areas [key, x, z, side]: listed by the mission, or one square round the headquarters */
 export function yardAreas(M) {
-  if (!M) return []; if (M.areas && M.areas.length) return M.areas; if (!M.player || M.geo) return [];
+  if (!M) return []; if (M.areas && M.areas.length) return M.areas; if (!M.player || M.geo || M.op) return [];
   const N = M.size || 240, s = 72, lim = (v) => Math.max(s / 2 + 4, Math.min(N - s / 2 - 4, v)); return [['hq', lim(M.player[0]), lim(M.player[1]), s]];
 }
 /** the base yards, each with a picture of its own (paintYards) */

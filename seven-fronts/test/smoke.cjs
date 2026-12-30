@@ -25,6 +25,11 @@ const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: tru
         window.__hold = 1;
         const s = __g.sim, P = s.m.player, miss = []; s.money = 60000;
         const run = n => { for (let i = 0; i < n && !s.ended; i++) s.step(.04); };
+        if (s.op) {   // the operation: no base; every package is sent once, through the panel's own code
+          const O = s.op, at = k => s.ents.find(e => e.k === k && !e.dead); O.b2 = 1; O.dead.esam = 1; O.order(O.crew(), 0, 0, at('cache'));
+          for (const k of ['f35', 'f15', 'lrm', 'b2', 'tanker', 'hermes', 'team', 'cache', 'charge', 'cyber', 'sat', 'shield']) { O.pts = 40; const T = k === 'b2' ? at('ebunker') : ['f35', 'lrm'].includes(k) ? at('esam') : ['f15', 'charge', 'cyber'].includes(k) ? at('tunnel') : null, p = T ? [T.x, T.z] : k === 'team' ? [30, 150] : k === 'cache' ? [26, 90] : [60, 60], no = O.send(k, p[0], p[1]); if (no) miss.push(k + ': ' + no); run(75); }
+          run(1500); const nan = s.ents.filter(e => !Number.isFinite(e.x + e.z + e.y + e.hp)).length; window.__hold = 0; return { t: Math.round(s.t), ents: s.ents.length, earned: 1, inter: O.inter, home: Math.round(O.home), ended: s.ended, miss, nan, cards: document.querySelectorAll('.cards button:not([hidden])').length };
+        }
         const en = (b, k, n) => { const e = s.mine(b)[0]; if (!e) return miss.push('no ' + b); while (n--) s.enqueue(e, k); };
         const F = s.m.fields?.[0]; const put = k => { if (F && k === 'airbase' && !s.place(k, F[0], F[1])) return; for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 15 + i * .6, x = P[0] + Math.cos(a) * d, z = P[1] + Math.sin(a) * d; if (F && k !== 'airbase' && Math.abs(x - F[0]) < 19 && Math.abs(z - F[1]) < 15) continue; if (!s.place(k, x, z)) return; } miss.push(k); };
         for (const st of [['power'], ['supply', 'barracks', 'irondome'], ['factory', 'tower', 'power']]) { st.forEach(put); run(900); }

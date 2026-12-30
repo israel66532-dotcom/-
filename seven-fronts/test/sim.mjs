@@ -1,6 +1,6 @@
 // Headless balance / crash test: a simple scripted commander plays every mission.
 // node test/sim.mjs [levels] [seed] [missions] [novice]
-import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS, BLDS } from '../src/data.js';
+import { Sim } from '../src/sim.js'; import { MISSIONS, UNITS, BLDS } from '../src/data.js'; import { opBot } from './op.mjs';
 const inP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [e, f] = P[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) c = !c; } return c; };
 export function flatWorld(m) {
   const size = m.size || 240, N = size / 2, land = new Uint8Array(N * N), sea = new Uint8Array(N * N), g = m.geo, c = g?.coast, gulf = g && [...g.redSea, [size * .44, size + 9], [size * .4, size + 9]], S = g && [[-9, -9], ...(c[0][0] > size / 2 ? [[c[0][0], -9]] : []), ...c, [-9, size * .73]];
@@ -11,6 +11,7 @@ export function flatWorld(m) {
 // like a person: buildings go behind the headquarters, away from the enemy, towers and air defence in front; a lost key building is built again
 const spotFor = (s, k, pi, px, pz) => { let ox = px, oz = pz; if (k === 'irondome' && s.m.towns.length) { const t = s.m.towns[pi % s.m.towns.length]; ox = (px + t[0] * 2) / 3; oz = (pz + t[1] * 2) / 3; } const F = s.m.foes.filter(f => Math.hypot(f.x - px, f.z - pz) < 190), fx = F.length ? F.reduce((a, f) => a + f.x, 0) / F.length : px, fz = F.length ? F.reduce((a, f) => a + f.z, 0) / F.length : pz, front = k === 'tower' ? -1 : 1, L = []; for (let i = 0; i < 44; i++) { const a = i * 2.4 + pi, r = 16 + i * .8, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r; L.push([x, z, k === 'irondome' ? i : r * 1.6 - front * Math.hypot(x - fx, z - fz) * .45]); } return L.sort((a, b) => a[2] - b[2]); };
 export function bot(s, who) {
+  if (s.op) return opBot(s);
   s.build1 = (k, pi, px, pz) => { for (const [x, z] of spotFor(s, k, pi, px, pz)) { const e = s.place(k, x, z); if (!e) return true; if (e === 'אין מספיק תקציב') return false; } return false; };
   const slow = who === 'novice'; let next = 0; const plan = ['power', 'supply', 'irondome', 'barracks', 'tower', 'power', 'factory', 'supply', 'irondome', 'dronebase', 'tower', 'power', 'airbase', 'tech', 'power', 'sling', 'irondome', 'arrow', 'power', 'beam', 'tower']; let pi = 0;
   return () => {

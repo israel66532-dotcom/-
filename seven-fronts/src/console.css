@@ -86,3 +86,5 @@
 /* compass on the map housing */
 .cmp{position:absolute;z-index:1;right:24px;bottom:22px;width:34px;height:34px;padding:3px;border-radius:50%;background:radial-gradient(#2c332b,#121612);box-shadow:0 0 0 1px #000,inset 0 0 0 2px #a97f36}.cmp svg{display:block;width:100%;height:100%;fill:#ff6a4d}.cmp .s{fill:#e8e4d2}.cmp:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 2px #ffce5c}
 @media(prefers-reduced-motion:reduce){.lamp.atk.on,.pwin,.veil,.msgs *,.glint::before{animation:none!important}}
+/* the operation mission: packages instead of buildings, no ranks */
+.op .col .bld,.op .col .mkt,.op .tabs,.op .pow,.op .fact{display:none!important}.pc.cool img{filter:grayscale(1) brightness(.72)}

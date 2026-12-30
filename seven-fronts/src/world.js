@@ -155,7 +155,7 @@ function yardGround(mat, keep, aniso, T, tier) {
       box(1, B[0], B[1], B[2], B[3], 0, Math.max(0.5, U * 0.8)); break;
     }
   }
-  const M = T.mission; site(M.player[0], M.player[1], BLDS.hq, 0); for (const q of M.start || []) if (BLDS[q[0]]) site(q[1], q[2], BLDS[q[0]], 0); for (const q of M.foes || []) site(q.x, q.z, BLDS[q.k], 1);
+  const M = T.mission; if (!M.op) site(M.player[0], M.player[1], BLDS.hq, 0); for (const q of M.start || []) if (BLDS[q[0]]) site(q[1], q[2], BLDS[q[0]], 0); for (const q of M.foes || []) site(q.x, q.z, BLDS[q.k], 1);
   return { site };
 }
 

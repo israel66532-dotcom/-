@@ -388,7 +388,7 @@ export function generateTerrain(mission, sunDir) {
   const sites = [];
   const addSite = (kind, x, z, r0, r1, key) => sites.push({ kind, x, z, r0, r1, key: key || '', h: 0 });
   // (the country map is small for its number of sites: tighter pads and blends there)
-  addSite('player', mission.player[0], mission.player[1], geo ? 35 : 17, geo ? 41 : 46);
+  if (!mission.op) addSite('player', mission.player[0], mission.player[1], geo ? 35 : 17, geo ? 41 : 46);
   for (const t of mission.towns || []) { const pl = plans.find((q) => Math.hypot(q.x - t[0], q.z - t[1]) < 3), r0 = pl ? pl.r : geo ? geo.townR(t[0], t[1]) : 21; addSite('town', t[0], t[1], r0, geo ? r0 + 6 : 35); if (pl) sites[sites.length - 1].plan = pl; }
   for (const t of mission.vill || []) addSite('vill', t[0], t[1], geo ? 14 : 18, geo ? 20 : 30);
   for (const t of mission.piles || []) addSite('pile', t[0], t[1], 6.5, geo ? 11 : 15);

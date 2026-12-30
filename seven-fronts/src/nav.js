@@ -77,10 +77,10 @@ export class Nav {
     return null;
   }
   clear(x0, z0, x1, z1, layer) {
-    const L = this[layer], d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .8), px = -(z1 - z0) / (d || 1) * .75, pz = (x1 - x0) / (d || 1) * .75;
+    const V = this.avoid, L = this[layer], d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .8), px = -(z1 - z0) / (d || 1) * .75, pz = (x1 - x0) / (d || 1) * .75;
     for (let i = 0; i <= n; i++) {
       const t = i / (n || 1), x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-      if (!L[this.cell(x + px, z + pz)] || !L[this.cell(x - px, z - pz)]) return false;
+      if (!L[this.cell(x + px, z + pz)] || !L[this.cell(x - px, z - pz)] || V && V[this.cell(x, z)]) return false;
     }
     return true;
   }
