@@ -188,7 +188,7 @@ const FRAG_COLOR = /* glsl */`
 #ifndef W_PRP
 		// window glass in a library texture: mirror-smooth and bluish
 		float wGl = ( 1.0 - smoothstep( 0.03, 0.1, bN.r ) ) * smoothstep( 0.0, 0.04, bA.b - bA.r ) * step( oan.y, 0.6 );
-		wGlz = 0.6 * ( 1.0 - smoothstep( 0.12, 0.42, bN.r ) ) * smoothstep( -0.01, 0.03, bA.b - bA.r ) * step( oan.y, 0.6 );      // (curtains and blinds in the picture keep showing through)
+		wGlz = 0.62 * ( 1.0 - smoothstep( 0.12, 0.42, bN.r ) ) * max( smoothstep( -0.01, 0.03, bA.b - bA.r ), 1.0 - smoothstep( 0.05, 0.16, bA.g ) ) * step( oan.y, 0.6 );      // (curtains and blinds in the picture keep showing through)
 #endif
 #ifdef W_LIT
 		{
@@ -373,7 +373,7 @@ const FRAG_AFTER = /* glsl */`
 		sky = mix( town * ( 0.7 + 0.7 * h2 ), sky, smoothstep( 0.24, 0.5, up ) );
 		float fr = 0.5 + 0.5 * pow( 1.0 - max( dot( gN, gV ), 0.0 ), 3.0 ), sd = max( dot( gR, gL ), 0.0 );
 		reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, sky * fr, wGlz * 0.85 );
-		reflectedLight.directSpecular += sc * ( wGlz * wSunK * ( 1.1 * pow( sd, 320.0 ) + 0.05 * pow( sd, 14.0 ) ) );
+		reflectedLight.directSpecular += sc * ( wGlz * wSunK * ( 0.34 * pow( sd, 420.0 ) + 0.035 * pow( sd, 14.0 ) ) );
 	}
 #endif
 #if NUM_DIR_LIGHTS > 0

@@ -258,7 +258,7 @@ void main(){
   // slow clouds and their shadow, thinner in the middle of the picture where the marks are
   vec2 cu = vec2(vUv.x - uT*.000055, vUv.y); float cl = 0., cs = 0.;
   if(uOn2.w > .5){ cl = texture2D(uCld, cu).r; cs = texture2D(uCld, cu + vec2(-.0016,.0011)).r; }
-  float thin = .36 + .5*smoothstep(.1,.42,distance(p, normalize(uCam)));
+  float thin = (.36 + .5*smoothstep(.1,.42,distance(p, normalize(uCam))))*(.35 + .65*smoothstep(1.3,1.75,length(uCam)));
   col *= 1. - cs*.42*day;
   col = mix(col, vec3(.93,.94,.93)*(.7+.34*smoothstep(-.3,.7,sunW)), cl*thin);
   vec3 dusk = col*mix(vec3(1.), vec3(1.16,.92,.72), low);
