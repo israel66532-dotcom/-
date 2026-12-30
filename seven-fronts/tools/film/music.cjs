@@ -1,4 +1,4 @@
-// music.cjs <out dir>: renders the score of the film from the game's own music (score.js, the sound engine of 0.9.9) into <out dir>/music_raw.wav,
+// music.cjs <out dir>: renders the old score of the film (needed by resound.py only) from the game's own music (score.js, the sound engine of 0.9.9) into <out dir>/music_raw.wav,
 // and unpacks the recorded sounds of the game (assets/audio/sounds.bin) into <out dir>/snd/*.ogg for cut.py.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), out = path.resolve(process.argv[2] || 'film-out'), root = path.join(__dirname, '../..');
 (async () => {
