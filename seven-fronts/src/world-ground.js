@@ -410,7 +410,7 @@ const TERRAIN_COLOR = /* glsl */`
 	wSpec = vec3( 0.04, 0.0, wetS * 0.12 );
 	rgh = mix( rgh, 0.3, wetS * 0.8 );
 	if ( wet > 0.01 ) {
-		float pud = wet * smoothstep( 0.53, 0.6, nB.g * 0.55 + nA.b * 0.4 + ( 0.5 - tN.a ) * 1.6 + rutK * 0.22 ) * ( 1.0 - smoothstep( 0.02, 0.07, wSlope ) ) * ( 1.0 - kRock );
+		float pud = wet * smoothstep( 0.6, 0.67, nB.g * 0.55 + nA.b * 0.4 + ( 0.5 - tN.a ) * 1.6 + rutK * 0.22 ) * ( 1.0 - smoothstep( 0.02, 0.07, wSlope ) ) * ( 1.0 - kRock );
 		col *= mix( 1.0, mix( 0.62, 0.78, kAsph ), wet * ( 1.0 - kRock * 0.4 ) );
 		col = mix( col, col * vec3( 0.4, 0.43, 0.45 ), pud );
 		dnT *= 1.0 - pud; dn *= 1.0 - pud;

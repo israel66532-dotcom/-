@@ -68,7 +68,7 @@ export class Econ {
   }
   /** Three transports land at the airport one after another; what each of them brings is in the batteries once it is unloaded. */
   airlift() {
-    const s = this.s, a = this.sites.find(q => q.k === 'cairport')?.e, at = a ? [a.x + 2, a.z + 18] : [s.hq.x, s.hq.z + 24];
+    const s = this.s, a = this.sites.find(q => q.k === 'cairport')?.e, f = (s.m.fields || []).filter(f => a && Math.hypot(f[0] - a.x, f[1] - a.z) < 90 && !s.ents.some(e => e.isB && !e.dead && Math.abs(e.x - f[0]) < 24 && Math.abs(e.z - f[1]) < 16))[0], at = f ? [f[0], f[1]] : a ? [a.x + 2, a.z + 18] : [s.hq.x, s.hq.z + 24];   // the army airstrip of the south while it is free
     for (let i = 0; i < 3; i++) s.later(2 + i * 15, () => s.landing('c130', at[0], at[1], Math.PI / 2, i, () => {
       for (const e of s.ents) if (e.team === 0 && !e.dead && e.def.ad) e.ammo = Math.min(e.def.ad.cap, e.ammo + Math.ceil(e.def.ad.cap / 3)); this.stock.arrow.n = Math.min(this.stock.arrow.max, this.stock.arrow.n + 3); this.stock.sling.n = Math.min(this.stock.sling.max, this.stock.sling.n + 5);
       s.on('msg', ['המטוס הראשון', 'המטוס השני', 'המטוס השלישי'][i] + ' פרק מיירטים', 'good'); if (!i) this.news('airlift', 'econ', 'הרכבת האווירית נחתה', '', { x: at[0], z: at[1] }, 2);
