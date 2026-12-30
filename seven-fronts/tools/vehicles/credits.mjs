@@ -1,6 +1,7 @@
 // node tools/credits.mjs [--write]   builds the "[Vehicles, aircraft, soldiers]" section of public/CREDITS.txt from the credit fields in assets/models/*.bin
 import fs from 'node:fs';
-const DIR = '/home/user/-/seven-fronts/assets/models', FILE = '/home/user/-/seven-fronts/public/CREDITS.txt';
+import { fileURLToPath } from 'node:url';
+const ROOT = fileURLToPath(new URL('../../', import.meta.url)), DIR = ROOT + 'assets/models', FILE = ROOT + 'public/CREDITS.txt';
 const head = f => { const b = fs.readFileSync(DIR + '/' + f); if (b.toString('latin1', 0, 4) !== 'SFX1') return null; return JSON.parse(b.toString('utf8', 8, 8 + b.readUInt32LE(4))); };
 const by = new Map();
 for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.bin')).sort()) { const h = head(f); if (!h || !h.credit) { console.error('no credit in', f); continue; } const c = h.credit, id = c.url; if (!by.has(id)) by.set(id, { c, keys: [] }); by.get(id).keys.push(h.key); for (const x of c.also || []) { if (!by.has(x.url)) by.set(x.url, { c: x, keys: [] }); by.get(x.url).keys.push(h.key); } }
