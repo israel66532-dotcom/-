@@ -24,3 +24,7 @@ What it is: `src/speakers.js` (window, queue, subtitles) + `assets/speakers/*.we
 - Mouth movement is a little restrained; gestures and hands are not shown.
 - The operations screen turns as one picture, its dots included.
 - The English line check used a small recogniser; nobody has listened to the voices with human ears yet.
+
+## Change: a new look for the American president
+- Silver-grey hair grown on the bald model (42,000 strands combed from a side parting), thicker grey brows, thin dark glasses, slightly darker skin. Same sound, subtitles and manifest; only aid_ok, aid_here, aid_late and truce_2 changed.
+- The glasses are carried as a stiff object when the head turns (`rim` in geo.npz).

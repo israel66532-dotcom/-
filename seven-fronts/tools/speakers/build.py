@@ -124,7 +124,7 @@ if C.get('hair'):
     nt.links.new(at.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .7 if who == 'spox' else .55; b.inputs['Specular IOR Level'].default_value = .12 if who == 'spox' else .35; cu.materials.append(hmst); ev.to_mesh_clear()
 
 # ---------------- a full head of hair on the bald model, combed from a side parting; brows; glasses ----------------
-extra = []
+extra, rim_ = [], []
 if C.get('grow'):
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get(); ev = hm.evaluated_get(dg); em = ev.to_mesh(); em.calc_loop_triangles(); M = np.array(hm.matrix_world); uvl = em.uv_layers[0].data
@@ -155,8 +155,8 @@ if C.get('grow'):
         def wire(P_, closed, r=.00105):
             c_ = bpy.data.curves.new('g', 'CURVE'); c_.dimensions = '3D'; sp = c_.splines.new('POLY'); sp.points.add(len(P_) - 1); sp.use_cyclic_u = closed; c_.bevel_depth = r; c_.bevel_resolution = 3; c_.materials.append(gm)
             for q, v in zip(sp.points, P_): q.co = (*v, 1)
-            o_ = bpy.data.objects.new('g', c_); bpy.context.collection.objects.link(o_); extra_.extend(P_[::4] if len(P_) > 12 else [])
-        extra_ = []; hw, hh_ = .0245, .0155; gy = min(eL.y, eR.y) - C['glasses']
+            o_ = bpy.data.objects.new('g', c_); bpy.context.collection.objects.link(o_); rim_.extend(P_[::2] if len(P_) > 12 else P_[:2] if len(P_) == 4 else P_)
+        hw, hh_ = .0245, .0155; gy = min(eL.y, eR.y) - C['glasses']
         for ex_, sg in ((eL, np.sign(eL.x - ec[0])), (eR, np.sign(eR.x - ec[0]))):
             cxx = ex_.x + sg * .0015; ring = []
             for t in np.linspace(0, math.tau, 48, endpoint=False): ca_, sa_ = math.cos(t), math.sin(t); X = np.sign(ca_) * abs(ca_) ** .62 * hw; Z = np.sign(sa_) * abs(sa_) ** .62 * hh_; ring.append((cxx + X, gy + .006 * max(0, X * sg / hw) ** 2, ec[2] - .0065 + Z))
@@ -204,10 +204,14 @@ if mode in ('bases', 'geo'):
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); co = cam.matrix_world.translation; vis = np.zeros(len(base), bool)
     for i, p in enumerate(base):
         d = Vector(p) - co; hit, loc, *_ = s.ray_cast(dg, co, d.normalized(), distance=d.length + .1); vis[i] = not hit or (loc - co).length > d.length - .006
-    if len(extra):                                    # the outline of the grown hair turns with the head
-        k_ = len(extra); base = np.concatenate([base, np.array(extra, 'f')]); D = [np.concatenate([d, np.zeros((k_, 3), 'f')]) for d in D]; vis = np.concatenate([vis, np.ones(k_, bool)]); wh += [1.] * k_; wn += [0.] * k_; we += [0.] * k_; ishd += [False] * k_
+    if len(extra):                                    # the outline of the grown hair and the glasses turn with the head
+        co = cam.matrix_world.translation; X = []
+        for v in extra:                               # only hair that is seen from the camera
+            d_ = Vector(v) - co; hit, loc, *_ = s.ray_cast(dg, co, d_.normalized(), distance=d_.length)
+            if not hit: X.append(v)
+        nr = len(rim_); X = np.array(X + rim_, 'f'); k_ = len(X); base = np.concatenate([base, X]); D = [np.concatenate([d, np.zeros((k_, 3), 'f')]) for d in D]; vis = np.concatenate([vis, np.ones(k_, bool)]); wh += [1.] * k_; wn += [0.] * k_; we += [0.] * k_; ishd += [False] * k_; print('hair and frame points', k_ - nr, nr)
     nk, hd = rig.world_of(ha, 'Neck'), rig.world_of(ha, 'Head'); s.render.resolution_x = W; s.render.resolution_y = H_; cm = np.array(cam.matrix_world.inverted()); f = cam.data.lens / cam.data.sensor_width * W
-    np.savez_compressed(f'{out}/geo.npz', base=base, D=np.array(D), names=names, wh=wh, wn=wn, we=we, head=ishd, vis=vis, neck=np.array(nk), hd=np.array(hd), cam=cm, f=f, size=(W, H_), le=np.array(rig.world_of(ha, 'LEye')), re=np.array(rig.world_of(ha, 'REye')), chest=np.array(rig.world_of(ba, 'Spine1')))
+    np.savez_compressed(f'{out}/geo.npz', base=base, D=np.array(D), names=names, wh=wh, wn=wn, we=we, head=ishd, vis=vis, neck=np.array(nk), hd=np.array(hd), cam=cm, f=f, size=(W, H_), le=np.array(rig.world_of(ha, 'LEye')), re=np.array(rig.world_of(ha, 'REye')), chest=np.array(rig.world_of(ba, 'Spine1')), rim=len(rim_))
     json.dump(BASES, open(f'{out}/bases.json', 'w'))
     if mode == 'bases':
         q = [world_to_camera_view(s, cam, Vector(p)) for p in base[(np.abs(np.array(D)).max(0).max(-1) > .0004) & np.array(ishd)]]   # only the part that moves is drawn again

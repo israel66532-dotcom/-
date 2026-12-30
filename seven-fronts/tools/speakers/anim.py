@@ -9,7 +9,7 @@ V = dict(a='aa', e='e', i='i', o='o', u='u', p='pp', b='pp', m='pp', f='ff', v='
          ɑ='aa', æ='aa', ʌ='a2', ə='a2', ɛ='e', ɪ='i', ɔ='o', ʊ='u', ɝ='u', ɜ='u', ɹ='u', θ='dd', ð='dd', ŋ='a2', aɪ='aa', eɪ='e', oʊ='o', aʊ='aa', ɔɪ='o')
 V.update({'ʃ': 'ch', 'ʒ': 'ch', 'tʃ': 'ch', 'dʒ': 'ch', 'k': 'a2', 'ɡ': 'a2', 'χ': 'a2', 'h': 'a2', 'ʔ': 'a2', 'ʁ': 'a2', 'ɾ': 'dd'})
 VOW = {'aa', 'a2', 'e', 'i', 'o', 'u'}; MOU = ['sil', 'pp', 'ff', 'dd', 'ch', 'ss', 'aa', 'a2', 'e', 'i', 'o', 'u']
-STYLE = {'pm': dict(yaw=3.4, nod=1.0, brow=.5, amp=.95), 'usa': dict(yaw=3.8, nod=1.1, brow=.25, amp=1.), 'spox': dict(yaw=3.0, nod=.9, brow=.45, amp=.95, smile=.06), 'ops': dict(yaw=3.6, nod=1.1, brow=.6, amp=1., look=1), 'anchor': dict(yaw=3.6, nod=1.0, brow=.7, amp=.95, smile=.12), 'enemy': dict(yaw=4.4, nod=1.2, brow=-.7, amp=1., low=1)}
+STYLE = {'pm': dict(yaw=3.4, nod=1.0, brow=.5, amp=.95), 'usa': dict(yaw=3.0, nod=1.1, brow=.25, amp=1.), 'spox': dict(yaw=3.0, nod=.9, brow=.45, amp=.95, smile=.06), 'ops': dict(yaw=3.6, nod=1.1, brow=.6, amp=1., look=1), 'anchor': dict(yaw=3.6, nod=1.0, brow=.7, amp=.95, smile=.12), 'enemy': dict(yaw=4.4, nod=1.2, brow=-.7, amp=1., low=1)}
 def rot(yaw, pitch, roll):
     y, p, r = map(math.radians, (yaw, pitch, roll)); cy, sy, cp, sp, cr, sr = math.cos(y), math.sin(y), math.cos(p), math.sin(p), math.cos(r), math.sin(r)
     return np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cr, 0, sr], [0, 1, 0], [-sr, 0, cr]])
@@ -21,7 +21,9 @@ class Face:
         s.img = {k: cv2.imread(f'{d}/b_{k}.png', cv2.IMREAD_UNCHANGED).astype('f4') for k in s.B}
         for k, v in s.img.items(): v[..., :3] *= v[..., 3:] / 255                                      # premultiplied
         s.base = s.g['base'].astype('f8'); s.D = s.g['D'].astype('f8'); p = s.proj(s.base); on = s.g['vis'] & (p[:, 0] > -60) & (p[:, 0] < s.W + 60) & (p[:, 1] > -60) & (p[:, 1] < s.H + 60)
-        _, u = np.unique(np.round(p[on] * 1.5), axis=0, return_index=True); s.i = np.where(on)[0][u]; s.bv = {k: s.base[s.i] + s.shape(v)[s.i] for k, v in s.B.items()}; s.bp = {k: s.proj(v) for k, v in s.bv.items()}
+        _, u = np.unique(np.round(p[on] * 1.5), axis=0, return_index=True); s.i = np.where(on)[0][u]; s.nr = nr = int(g['rim']) if 'rim' in g.files else 0
+        if nr: k = np.arange(len(s.base)) >= len(s.base) - nr; r = p[k & on]; a, b = np.sort(r[:, 0])[[4, -5]]; near = np.array([np.hypot(*(r - q).T).min() < (5 if a < q[0] < b else 17) for q in p[s.i]]); s.i = np.concatenate([s.i[~near & ~k[s.i]], np.where(k & on)[0]])   # the glasses are stiff: no skin points beside them
+        s.bv = {k: s.base[s.i] + s.shape(v)[s.i] for k, v in s.B.items()}; s.bp = {k: s.proj(v) for k, v in s.bv.items()}
         s.wh = np.clip(s.g['wh'] + s.g['wn'] * .45, 0, 1)[s.i, None]; s.we = s.g['we'][s.i, None]; s.eyeL = s.g['le']; s.eyeR = s.g['re']; e = (s.eyeL + s.eyeR) / 2; s.ez = e[2]; s.fixlids(); bx = np.linspace(-40, s.W + 40, 14); by = np.linspace(-40, s.H + 40, 10)
         s.edge = np.array([(x, -40) for x in bx] + [(x, s.H + 40) for x in bx] + [(-40, y) for y in by[1:-1]] + [(s.W + 40, y) for y in by[1:-1]], 'f8'); s.gx, s.gy = np.meshgrid(np.arange(0, s.W + 5, 5.), np.arange(0, s.H + 5, 5.)); s.gp = np.stack([s.gx.ravel(), s.gy.ravel()], 1); s.mg = np.mgrid[0:s.H, 0:s.W].astype('f4'); s.full = (0, 0, s.W // 5, s.H // 5); s.img8 = {k: np.clip(v + .5, 0, 255).astype('u1') for k, v in s.img.items()}
     def proj(s, v): c = v @ s.g['cam'][:3, :3].T + s.g['cam'][:3, 3]; return np.stack([s.W / 2 + s.g['f'] * c[:, 0] / -c[:, 2], s.H / 2 - s.g['f'] * c[:, 1] / -c[:, 2]], 1)
@@ -43,8 +45,10 @@ class Face:
         for c in (s.eyeL, s.eyeR):                                                                        # the eyes stay on the camera
             m = (s.we[:, 0] > .5) & (np.abs(v[:, 0] - c[0]) < .025); q = v[m]; v[m] = (q - c) @ (R.T @ gaze).T * 1. + c
         pv = s.g['hd'] + np.array([0, .01, .0]); w = s.wh; v = v * (1 - w) + ((v - pv) @ R.T + pv) * w; ch = s.g['chest']; lift = np.clip((v[:, 2:3] - ch[2]) / .3, 0, 1.4); v = v + np.array([body[0], 0, body[1]]) * lift
-        t = s.proj(v); lo = sorted(mouth, key=lambda k: -mouth[k])[:3]; tot = sum(mouth[k] for k in lo); lo = [(k, mouth[k] / tot) for k in lo if mouth[k] / tot > .02]; up = [('sil', 1 - blink * 2), ('bl5', blink * 2)] if blink < .5 else [('bl5', 2 - 2 * blink), ('bl', blink * 2 - 1)]; up = [u for u in up if u[1] > .01]
-        ks = list(dict.fromkeys(['sil'] + [k for k, _ in lo + up])); val = np.hstack([s.bp[k] - t for k in ks] + [s.base[i][:, 2:3]]); val = np.vstack([val, np.zeros((len(s.edge), 2 * len(ks) + 1))]); P = np.vstack([t, s.edge]); tri = Delaunay(P, qhull_options='QJ'); fs = tri.find_simplex(s.gp); tm = tri.transform[fs]; bc = np.einsum('nij,nj->ni', tm[:, :2], s.gp - tm[:, 2]); bc = np.concatenate([bc, 1 - bc.sum(1, keepdims=True)], 1); I = np.nan_to_num(np.einsum('nk,nkc->nc', bc, val[tri.simplices[fs]])).astype('f4').reshape(*s.gx.shape, -1)
+        t = s.proj(v); kp = np.ones(len(t), bool)
+        if s.nr: r = t[-s.nr:]; kp[:-s.nr] = np.hypot(t[:-s.nr, None, 0] - r[None, :, 0], t[:-s.nr, None, 1] - r[None, :, 1]).min(1) > 5; i, t = i[kp], t[kp]
+        lo = sorted(mouth, key=lambda k: -mouth[k])[:3]; tot = sum(mouth[k] for k in lo); lo = [(k, mouth[k] / tot) for k in lo if mouth[k] / tot > .02]; up = [('sil', 1 - blink * 2), ('bl5', blink * 2)] if blink < .5 else [('bl5', 2 - 2 * blink), ('bl', blink * 2 - 1)]; up = [u for u in up if u[1] > .01]
+        ks = list(dict.fromkeys(['sil'] + [k for k, _ in lo + up])); val = np.hstack([s.bp[k][kp] - t for k in ks] + [s.base[i][:, 2:3]]); val = np.vstack([val, np.zeros((len(s.edge), 2 * len(ks) + 1))]); P = np.vstack([t, s.edge]); tri = Delaunay(P); fs = tri.find_simplex(s.gp); tm = tri.transform[fs]; bc = np.einsum('nij,nj->ni', tm[:, :2], s.gp - tm[:, 2]); bc = np.concatenate([bc, 1 - bc.sum(1, keepdims=True)], 1); I = np.nan_to_num(np.einsum('nk,nkc->nc', bc, val[tri.simplices[fs]])).astype('f4').reshape(*s.gx.shape, -1)
         # the whole person once (lips closed); the other mouths and the lids only where they are seen
         z = val[:len(t), -1]; f = (s.base[i][:, 1] < s.eyeL[1] + .05) & (np.abs(s.base[i][:, 0]) < .085); q = t[f & (z < s.ez - .012) & (z > s.ez - .15)]; e = t[f & (np.abs(z - s.ez) < .045)]
         def box(q, m): a, b = q.min(0) - m, q.max(0) + m; return max(0, int(a[0]) // 5), max(0, int(a[1]) // 5), min(s.gx.shape[1] - 2, int(b[0]) // 5 + 1), min(s.gx.shape[0] - 2, int(b[1]) // 5 + 1)
@@ -90,6 +94,7 @@ def tracks(al, wav, n, who, rng):
     for k in range(n):
         if T[k] >= t: g = rng.normal(0, 1, 2) * [1.1, .6]; t += rng.uniform(.5, 1.7); 
         gz[k] = g
+    if who == 'usa': yaw = np.tanh(yaw / 3.2) * 3.2
     if S.get('look'): a0 = int(rng.uniform(.0, .2) * n); w = np.exp(-((np.arange(n) - 4) / 5.) ** 4); gz[:, 0] += w * 9; yaw += gaussian_filter1d(w, 3) * 6; pit += gaussian_filter1d(w, 3) * 3
     return W, bl, yaw, pit, rol, bx, bz, start, beat, gz
 PC = {}

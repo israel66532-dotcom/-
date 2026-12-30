@@ -53,6 +53,10 @@ window.makeStage = function (g, fps) {
   s.on = (n, a) => { if (n === 'die') v.die(a); else if (n === 'fog') w.setFog(s.vis); };
   w.hourOf = () => F.hour;
   const n1 = (t, a) => Math.sin(t * 1.7 + a) * .5 + Math.sin(t * 2.9 + a * 2.3) * .3 + Math.sin(t * 5.3 + a * 1.1) * .2;
+  // a shot may ask for more moonlight (moon: factor) and more clouds (cloud: 0 to 1)
+  let lit = null; const light = S => {
+    if (!lit) { lit = { sun: null, hemi: null, sky: null }; w.scene.traverse(o => { if (o.isDirectionalLight) lit.sun ||= o; if (o.isHemisphereLight) lit.hemi ||= o; const u = o.material?.uniforms; if (u?.wSkyP) lit.sky = u.wSkyP; }); lit.i = lit.sun?.intensity; lit.h = lit.hemi?.intensity; F.note = { sun: !!lit.sun, sky: !!lit.sky }; }
+    if (S.moon && lit.sun) { lit.sun.intensity = lit.i * S.moon; if (lit.hemi) lit.hemi.intensity = lit.h * (1 + (S.moon - 1) * .3); } if (S.cloud && lit.sky) lit.sky.value.y = S.cloud; };
   F.frame = (dt, draw) => {
     const S = F.shot; F.t += dt; const d = dt * F.tscale;
     S.each?.(F, F.t, d); for (let i = 0; i < 2; i++) { s.step(d / 2); const k = F.t - (i ? 0 : dt / 2); for (const e of pups) if (!e.dead) F.pose(e, k); S.sub?.(F, k); }
@@ -60,7 +64,7 @@ window.makeStage = function (g, fps) {
     cam.fov = F.fov; cam.updateProjectionMatrix(); cam.position.set(p[0] + (Math.random() - .5) * sh * .5, p[1] + (Math.random() - .5) * sh * .5, p[2] + (Math.random() - .5) * sh * .5);
     cam.up.set(Math.sin(F.roll), Math.cos(F.roll), 0); cam.lookAt(new V3(q[0] + n1(F.t, 1) * hk * 2, q[1] + n1(F.t, 4) * hk * 2, q[2] + n1(F.t, 7) * hk * 2)); cam.updateMatrixWorld();
     const f = F.focus || q; g.f.set(f[0], F.H(f[0], f[2]), f[2]); g.c.x = f[0]; g.c.z = f[2]; g.c.d = Math.min(150, L); g.t += d;
-    g.wakes(); v.update(d, cam); g.life.update(d, cam); v.begin(); v.end(); fx.update(d, cam); w.update(d, cam, g.f, g.t); if (draw) w.render(cam);
+    g.wakes(); v.update(d, cam); g.life.update(d, cam); v.begin(); v.end(); fx.update(d, cam); w.update(d, cam, g.f, g.t); light(S); if (draw) w.render(cam);
   };
   return F;
 };
