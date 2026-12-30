@@ -10,7 +10,7 @@ const BAR = 240 / 104;                       // the film is cut to the score: a 
 const load = () => { const L = eval(src('shots.js') + ';SHOTS'); for (const s of L) s.dur ??= s.bars * BAR; return L; };
 let br = null, page = null, used = 0;
 async function open() {
-  if (br && ++used > 5) { await br.close(); br = page = null; } if (page) return page; used = 0;
+  if (br && ++used > 8) { await br.close(); br = page = null; } if (page) return page; used = 0;
   br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
   const p = page = await br.newPage({ viewport: { width: W, height: H } }); p.setDefaultTimeout(1200000); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => { if (m.type() === 'error') console.log('LOG', m.text().slice(0, 300)); });
   await p.addInitScript(q => { window.__dev = 1; localStorage.setItem('sf-cfg', JSON.stringify({ q, edge: false, auto: false, shake: true, news: false })); }, q);
@@ -19,7 +19,7 @@ async function open() {
 async function film(S, at, dir0) {
   const T0 = Date.now(), id = S.id, N = Math.round((S.dur + (S.tail ?? .2)) * fps), dir = path.join(dir0, id); fs.mkdirSync(at ? dir0 : dir, { recursive: true });
   const name = i => at ? path.join(dir0, `${id}_${(i / fps).toFixed(1)}.jpg`) : path.join(dir, String(i).padStart(5, '0') + '.jpg');
-  const want = at && at.map(x => Math.min(N - 1, Math.round(x * fps))), need = i => at ? want.includes(i) : !fs.existsSync(name(i)); let last = -1; for (let i = 0; i < N; i++) if (need(i)) last = i; if (last < 0) { console.log(id, 'complete'); return false; }
+  const want = at && at.map(x => Math.min(N - 1, Math.round(x * fps))), need = i => at ? want.includes(i) : !fs.existsSync(name(i)); let last = -1; for (let i = 0; i < N; i++) if (need(i)) last = i; if (last < 0 && !at && !fs.existsSync(path.join(dir, 'sound.json'))) last = N - 1; if (last < 0) { console.log(id, 'complete'); return false; }
   const p = await open();
   await p.evaluate(m => { window.__hold = true; if (window.__g) { __g.dispose(); window.__g = null; } __start(m, 'normal'); }, S.map || 'isr'); await p.waitForFunction('window.__g', null, { polling: 300 }); await p.waitForTimeout(800);
   await p.evaluate(src('stage.js')); await p.evaluate(src('shots.js') + `;window.SHOTS = SHOTS; for (const s of SHOTS) s.dur ??= s.bars * ${BAR}`);

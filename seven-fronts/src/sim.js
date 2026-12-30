@@ -64,7 +64,7 @@ export class Sim {
     this.side = null;
     this.nav.batch = false; this.nav.recost(0, 0, this.nav.N - 1, this.nav.N - 1);
     const st = (k, dx, dz) => this.addU(k, px + dx, pz + dz, 0);
-    st('d9', -15, 6); st('d9', -15, 12); st('rifle', 8, 16); st('rifle', 13, 15); st('rifle', 18, 14); st('merkava', 15, 6); if (this.lvl > 1) st('spike', 13, 20); if (this.lvl > 2) st('merkava', 15, 0); if (this.lvl > 3) st('namer', 15, -7);
+    st('d9', -15, 6); st('d9', -15, 12); st('rifle', 8, 16); st('rifle', 13, 15); st('rifle', 18, 14); st('merkava', 15, 6); if (this.lvl > 1) st('spike', 13, 20); if (this.lvl > 2) st('merkava', 20.5, 5); if (this.lvl > 3) st('namer', 26, 4);
     for (const [k, x, z] of m.start || []) BLDS[k] ? this.addB(k, x, z, 0, 1, true) : this.addU(k, x, z, 0);
     for (const [x, z] of m.ships || []) this.addU('saar', x, z, 0);
     this.fog(); this.goals();

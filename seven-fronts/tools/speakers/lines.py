@@ -10,11 +10,11 @@ L = [
  ('start_irn', 'start', 'pm', 'הלילה יוצאים הכוחות שלנו למשימה הרחוקה ביותר. עם שלם עומד מאחוריהם.', None, {'m': 'irn'}),
  ('start_isr', 'start', 'anchor', 'מהדורה מיוחדת. שבע חזיתות נפתחו בבת אחת, והמשק כולו עובר לשעת חירום.', None, {'m': 'isr'}),
  # --- barrages
- ('barrage_1', 'barrage_first', 'ops', 'המכ"ם מזהה הכנות לשיגור. כל סוללות היירוט לכוננות, עכשיו.', None, None),
+ ('barrage_1', 'barrage_first', 'ops', 'הרדאר מזהה הכנות לשיגור. כל הסוללות לכוננות, עכשיו.', None, None),
  ('barrage_2', 'barrage_first', 'spox', 'אנחנו צופים ירי לעבר העורף בדקות הקרובות. כשתופיע התרעה, נכנסים למרחב המוגן.', None, None),
  ('over_1', 'barrage_over', 'spox', 'המטח הסתיים. אפשר לצאת מהמרחב המוגן. תודה על הסבלנות ועל האחריות.', None, None),
  ('over_2', 'barrage_over', 'ops', 'השמיים נקיים. הסוללות נטענות מחדש. זה הזמן לתקן ולהתחזק.', None, None),
- ('clean_1', 'barrage_clean', 'ops', 'אפס פגיעות. כל מה ששוגר אלינו יורט באוויר. עבודה יפה.', None, None),
+ ('clean_1', 'barrage_clean', 'ops', 'אפס פגיעות. כל מה ששוגר אלינו נעצר באוויר. עבודה יפה.', None, None),
  ('threat_1', 'enemy_threat', 'enemy', 'חשבתם שהשמיים שלכם? הרימו את הראש. זה רק מתחיל.', None, None),
  ('threat_2', 'enemy_threat', 'enemy', 'ספרתם את הסוללות שלכם? גם אני ספרתי. הפעם הן לא יספיקו.', None, None),
  ('threat_3', 'enemy_threat', 'enemy', 'המשגרים שלי מוכנים. בואו נראה כמה זמן ההגנה שלכם תחזיק.', None, None),
@@ -22,7 +22,7 @@ L = [
  ('home_1', 'home_hit', 'anchor', 'בניין מגורים נפגע במטח האחרון. הדיירים היו במרחב המוגן, וכוחות ההצלה כבר במקום.', None, None),
  ('home_2', 'home_hit', 'pm', 'נפגעו הבתים שלנו, לא הרוח שלנו. כל בית שנהרס, אנחנו נבנה מחדש.', None, None),
  ('city_1', 'city_low', 'anchor', 'פגיעות קשות בעיר. תושבים רבים כבר מתארחים אצל משפחות בכל רחבי הארץ.', None, None),
- ('city_2', 'city_low', 'ops', 'העיר במצב קשה. צריך סוללת יירוט נוספת באזור, ומהר.', None, None),
+ ('city_2', 'city_low', 'ops', 'העיר במצב קשה. צריך סוללת הגנה נוספת באזור, ומהר.', None, None),
  # --- fronts
  ('front_first', 'front_first', 'pm', 'החזית הראשונה הוכרעה. זאת רק ההתחלה, ואנחנו נמשיך עד שהשקט יחזור.', None, None),
  ('front_leb', 'front', 'spox', 'חזית הצפון הוכרעה. המשגרים שותקים, ותושבי הגליל יוכלו לחזור הביתה.', None, {'f': 'leb'}),
@@ -52,7 +52,7 @@ L = [
 ]
 # name, role, line under the picture; `sp` is the gender for the Hebrew reader (1 man, 2 woman)
 WHO = {
- 'pm':     dict(name='גדעון תלמור', role='ראש הממשלה', place='לשכת ראש הממשלה', sp=1, lang='he'),
+ 'pm':     dict(name='אלעזר גלמון', role='ראש הממשלה', place='לשכת ראש הממשלה', sp=1, lang='he'),
  'usa':    dict(name="הרלן ויטקום", role='נשיא ארצות הברית', place='וושינגטון', sp=1, lang='en'),
  'spox':   dict(name='סא"ל יערה שדמון', role='דוברת הצבא', place='חדר התדרוכים', sp=2, lang='he'),
  'ops':    dict(name='רס"ן איתם גלבר', role='קצין חדר המבצעים', place='חדר המבצעים', sp=1, lang='he'),
