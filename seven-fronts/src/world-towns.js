@@ -6,7 +6,7 @@ const KERB = 2.35;      // half of a street 4.6 wide with its pavements (world-s
 export function townPlans(mission, houses, shut = () => false) {
   const out = [], list = [...(mission.towns || []).map((t) => [t, 0]), ...(mission.vill || []).map((t) => [t, 1])], N = mission.size || 240;
   for (const [t, vill] of list) {
-    const [x, z] = t, hs = houses.filter((h) => h[2] === vill && h[3] === x && h[4] === z); if (!hs.length) continue;
+    const [x, z] = t, all = houses.filter((h) => h[2] === vill && h[3] === x && h[4] === z), hs = all.filter((h) => !h[5]); if (!hs.length) continue;
     // ring road: a square with cut corners that clears every house
     const H = Math.max(...hs.map((h) => Math.max(Math.abs(h[0] - x), Math.abs(h[1] - z)))) + 3 + 1.0 + KERB, D = Math.max(1.42 * H, Math.max(...hs.map((h) => Math.abs(h[0] - x) + Math.abs(h[1] - z))) + 6 + (1.3 + KERB) * 1.42), c = Math.max(5, 2 * H - D);
     const P = [[H, -(H - c)], [H, H - c], [H - c, H], [-(H - c), H], [-H, H - c], [-H, -(H - c)], [-(H - c), -H], [H - c, -H]];
@@ -32,7 +32,7 @@ export function townPlans(mission, houses, shut = () => false) {
       const cut2 = []; for (const p of fine) if (shut(p[0], p[1])) { if (run.length > 3) cut2.push(run); run = []; } else run.push(p); if (run.length > 3) cut2.push(run); streets.splice(k, 1, ...cut2.map((pts) => ({ pts, w: s.w }))); }
     const room = Math.min(...hs.map((h) => Math.hypot(Math.max(Math.abs(h[0] - x) - 3, 0), Math.max(Math.abs(h[1] - z) - 3, 0))));
     const zone = P.map(W); if (zone.some((p) => p[0] < 4 || p[1] < 4 || p[0] > N - 4 || p[1] > N - 4)) continue;
-    out.push({ n: '', x, z, r: +(H * 1.13 + 2.6).toFixed(1), small: true, vill, zone, streets, lots: hs.map((h) => ({ k: 'house', x: h[0], z: h[1], rot: 0 })), open: [{ x, z, r: Math.min(vill ? 4.2 : 5.6, Math.max(3.2, room - 0.6)), plaza: true }] });
+    out.push({ n: '', x, z, r: +Math.max(H * 1.13 + 2.6, ...all.filter((h) => h[5]).map((h) => Math.hypot(h[0] - x, h[1] - z) + 3)).toFixed(1), small: true, vill, zone, streets, lots: all.map((h) => ({ k: 'house', x: h[0], z: h[1], rot: 0 })), open: [{ x, z, r: Math.min(vill ? 4.2 : 5.6, Math.max(3.2, room - 0.6)), plaza: true }] });
   }
   return out;
 }
