@@ -6,7 +6,7 @@ import M from '../assets/speakers/manifest.json';
 import { ico } from './news.js';
 
 // 5 breaks in at once; 4 does not wait for the gap; 3 waits its turn for a while; 1 and 2 are dropped when it is not the moment
-const PRIO = { victory: 5, defeat: 5, start: 4, front_first: 4, front: 4, base_attack: 4, ceasefire: 4, aid_approved: 3, aid_arrived: 3, aid_delayed: 3, home_hit: 3, city_low: 3, barrage_first: 3, enemy_threat: 2, rank: 2, economy_hurt: 2, economy_ok: 2, barrage_clean: 1, barrage_over: 1 };
+const PRIO = { victory: 5, defeat: 5, start: 4, front_first: 4, front: 4, base_attack: 4, ceasefire: 4, op_launcher: 4, op_jet_lost: 4, op_home_low: 4, op_pilot_saved: 3, op_b2_ready: 3, op_site_down: 3, aid_approved: 3, aid_arrived: 3, aid_delayed: 3, home_hit: 3, city_low: 3, barrage_first: 3, enemy_threat: 2, rank: 2, economy_hurt: 2, economy_ok: 2, barrage_clean: 1, barrage_over: 1 };
 const WAIT = 30, BREATH = 12, AGAIN = 720;      // seconds: a line waits this long for its turn; quiet after any clip; before the same clip may come back
 export const SPEAKER_EVENTS = Object.keys(PRIO);
 

@@ -517,9 +517,13 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     TU.wSkyRef.value.copy(WU.wSkyCol.value);
     if (camera) { fitShadow(camera, focus); if (decor.update) decor.update(camera); terrain.update(camera); }
   }
+  // the shadow map is drawn in every second picture: map and matrix stay a pair, so only the shadows of moving things lag by one picture.
+  // After a jump of the camera it is drawn at once.
+  let shN = 0; const shP = new THREE.Vector3(1e9, 0, 0);
   function render(camera) {
     sky.uniforms.wSkyP.value.w = lastTime;
-    post.render(scene, camera, lastTime, flash);
+    const S = renderer.shadowMap, p = camera.position; S.autoUpdate = shN++ % 2 === 0 || Math.abs(p.x - shP.x) + Math.abs(p.y - shP.y) + Math.abs(p.z - shP.z) > 2.5; if (S.autoUpdate) shP.copy(p);
+    post.render(scene, camera, lastTime, flash); S.autoUpdate = true;
   }
   function resize() { post.resize(); }
   const ease = (k, l) => post.ease(k, l);

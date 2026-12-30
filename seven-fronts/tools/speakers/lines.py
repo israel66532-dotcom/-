@@ -42,6 +42,13 @@ L = [
  # --- rank
  ('rank_1', 'rank', 'ops', 'המטה הכללי אישר: עליתם בדרגה. יכולות חדשות מחכות לכם על השולחן.', None, None),
  ('rank_2', 'rank', 'spox', 'ההישגים שלכם לא נעלמו מעיני הפיקוד. ברכות על הדרגה החדשה.', None, None),
+ # --- the operation from afar (mission irn)
+ ('op_launcher', 'op_launcher', 'ops', 'משגר בליסטי ראשון יצא מהמנהרה. יש לכם בערך דקה לפגוע בו, לפני השיגור.', None, {'m': 'irn'}),
+ ('op_jet_lost', 'op_jet_lost', 'ops', 'מטוס שלנו נפל, הנטישה הצליחה. שלחו צוות חילוץ, לפני שהאויב יגיע לשם.', None, {'m': 'irn'}),
+ ('op_pilot_saved', 'op_pilot_saved', 'spox', 'החילוץ הושלם בהצלחה. צוות המטוס כבר עם הכוחות שלנו, בדרך הביתה.', None, {'m': 'irn'}),
+ ('op_b2_ready', 'op_b2_ready', 'usa', 'Our bomber is cleared. You get one strike, so make it count.', 'המפציץ שלנו קיבל אישור. יש לכם תקיפה אחת, אז נצלו אותה היטב.', {'m': 'irn'}),
+ ('op_site_down', 'op_site_down', 'ops', 'פגיעה מדויקת. האתר התת-קרקעי הושמד, ויש אישור מהאוויר.', None, {'m': 'irn'}),
+ ('op_home_low', 'op_home_low', 'pm', 'העורף סופג אש כבדה. חייבים לסיים את המשימה עוד הלילה.', None, {'m': 'irn'}),
  # --- the end
  ('win_1', 'victory', 'pm', 'ניצחנו. לחיילות ולחיילים שלנו: מדינה שלמה אומרת לכם הלילה תודה.', None, None),
  ('win_2', 'victory', 'anchor', 'זה רשמי: המערכה הסתיימה בניצחון. ברחובות כבר יוצאים לחגוג.', None, None),
