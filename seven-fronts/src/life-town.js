@@ -3,13 +3,14 @@
 // inside; whoever is too far away lies down with his hands over his head. After the all-clear they come out again and go back to what they did.
 // Only a picture: the rules know nothing of it (the demonstration is announced by sim.econ.demo, this file only shows it).
 import * as THREE from 'three';
+import { PSTRIDE as STRIDE } from './world-features.js';
 import { createFolk, merge, cyl, box, dress } from './life-folk.js';
 
 const hyp = Math.hypot, PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, R = Math.random, SIZE = 1.12, RUN = 5.6;
 const rng = s => () => { let t = s = s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const turnTo = (a, b, m) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + clamp(d, -m, m); };
 /** most people alive round the camera, groups in a square, groups on one beach, demonstrators */
-export const CROWD = { low: { folk: 90, groups: 5, beach: 9, demo: 64 }, med: { folk: 190, groups: 8, beach: 16, demo: 120 }, high: { folk: 300, groups: 11, beach: 24, demo: 170 }, ultra: { folk: 400, groups: 13, beach: 30, demo: 230 } };
+export const CROWD = { low: { folk: 90, groups: 5, beach: 14, demo: 64 }, med: { folk: 190, groups: 8, beach: 30, demo: 120 }, high: { folk: 300, groups: 11, beach: 40, demo: 170 }, ultra: { folk: 400, groups: 13, beach: 50, demo: 230 } };
 
 // ---------- things ----------
 const WALL = 0xcfc8b8, TEAL = 0x0c7d6a, DARK = 0x0d0f12;
@@ -85,7 +86,7 @@ export function createTown(x) {
       if (L.length < 12) continue; const B = { x: 0, z: 0, spots: [] }, used = [], take = (px, pz, m) => !used.some(u => hyp(u[0] - px, u[1] - pz) < m + u[2]) && !beaches.some(b => b.spots.some(u => hyp(u[0] - px, u[1] - pz) < 6)) && (used.push([px, pz, m]), true);
       // the kiosk and a shelter behind the sand, then families under sunshades, ball players, people at the water's edge
       const back = (px, pz, sx, sz, d) => { for (let o = d; o < d + 8; o += 1) { const X = px - sx * o, Z = pz - sz * o; if (free(X, Z, 2.4) && flat(X, Z, 2)) return [X, Z]; } return null; }; let n = 0, sh = 0, near = L[0]; for (const q of L) if (hyp(q[0] - X, q[1] - Z) < hyp(near[0] - X, near[1] - Z)) near = q;
-      const heart = L.filter(q => hyp(q[0] - near[0], q[1] - near[1]) < 34 + Q.beach); { const p = back(near[0], near[1], near[2], near[3], 1); if (p) { let h = Math.atan2(near[2], near[3]); if (face(h) < -.2) h += PI / 2 * (face(h + PI / 2) > face(h - PI / 2) ? 1 : -1); near = [near[0], near[1], Math.sin(h), Math.cos(h)]; B.kiosk = { x: p[0], z: p[1], h }; used.push([p[0], p[1], 3.2]); world.clearDecor?.(p[0], p[1], 3); const g = group('beach', p[0] + near[2] * 2.7, p[1] + near[3] * 2.7); for (let i = 0; i < 4; i++) who(g, near[2] * (i * 1.0) + near[3] * .3 * (i % 2), near[3] * (i * 1.0) - near[2] * .3 * (i % 2), h + PI, 'talk', 'beach'); used.push([g.x + near[2] * 2, g.z + near[3] * 2, 2]); } }
+      const heart = L.filter(q => hyp(q[0] - near[0], q[1] - near[1]) < 46); { const p = back(near[0], near[1], near[2], near[3], 1); if (p) { let h = Math.atan2(near[2], near[3]); if (face(h) < -.2) h += PI / 2 * (face(h + PI / 2) > face(h - PI / 2) ? 1 : -1); near = [near[0], near[1], Math.sin(h), Math.cos(h)]; B.kiosk = { x: p[0], z: p[1], h }; used.push([p[0], p[1], 3.2]); world.clearDecor?.(p[0], p[1], 3); const g = group('beach', p[0] + near[2] * 2.7, p[1] + near[3] * 2.7); for (let i = 0; i < 4; i++) who(g, near[2] * (i * 1.0) + near[3] * .3 * (i % 2), near[3] * (i * 1.0) - near[2] * .3 * (i % 2), h + PI, 'talk', 'beach'); used.push([g.x + near[2] * 2, g.z + near[3] * 2, 2]); } }
       for (const q of heart) { if (sh >= 3) break; if (shelters.some(s => hyp(s.x - q[0], s.z - q[1]) < 22)) continue; const p = back(q[0], q[1], q[2], q[3], 2); if (p && take(p[0], p[1], 2.6)) { shelterAt(p[0], p[1], Math.atan2(-q[2], -q[3])); sh++; } }
       for (const q of heart) { if (n >= Q.beach) break; const [px, pz, sx, sz, h] = q, v = r(), sea = Math.atan2(sx, sz);
         if (v < .55) { if (!take(px, pz, 2.1)) continue; world.clearDecor?.(px, pz, 1.8); const g = group('beach', px, pz, { shade: 'shade' + (r() * 3 | 0), towels: [] }), m = 2 + (r() * 2 | 0); for (let i = 0; i < m; i++) { const o = (i - (m - 1) / 2) * 1.25, X = -sz * o + sx * .5, Z = sx * o + sz * .5; g.towels.push([px + X, pz + Z, sea + (r() - .5) * .2, TOWEL[r() * 6 | 0]]); who(g, X - sx * .5, Z - sz * .5, sea, r() < .7 ? 'sit' : 'sun', 'beach'); } if (r() < .5) who(g, sx * 2.2, sz * 2.2, 0, 'round', 'kid', { rad: 1.1 + r() * .5 }); }
@@ -93,6 +94,9 @@ export function createTown(x) {
         else if (v < .84) { if (take(px, pz, 2.2)) family(px, pz, 'beach'); else continue; }
         else { let o = 0; while (o < 14 && H(px + sx * o, pz + sz * o) > wy - .22) o += .4; const X = px + sx * o, Z = pz + sz * o; if (o >= 14 || !take(X, Z, 2.4)) continue; const g = group('beach', X, Z); for (let i = 2 + (r() * 3 | 0); i > 0; i--) { const a = r() * TAU, d = r() * 1.6; who(g, Math.cos(a) * d, Math.sin(a) * d, sea + (r() - .5) * 2, 'wade', r() < .35 ? 'kid' : 'beach', { ax: -sz, az: sx }); } }
         n++; B.spots.push([px, pz]); B.x += px; B.z += pz; }
+      // under the sunshades that already stand in rows on the sand: couples and families, nearest to the kiosk first
+      { const a = world._debug?.T?.props?.umbrella, U = []; if (a) for (let o = 0; o < a.length; o += STRIDE) { const X = a[o], Z = a[o + 2], q = hyp(X - near[0], Z - near[1]); if (q < 52 && !beaches.some(b => b.spots.some(u => hyp(u[0] - X, u[1] - Z) < 3))) U.push([q + r() * 22, X, Z]); }
+        U.sort((p, q) => p[0] - q[0]); let m = 0; for (const [, X, Z] of U) { if (m >= Q.beach) break; if (!take(X, Z, 1.5)) continue; const w = Math.atan2(near[2], near[3]) + (r() - .5) * .5, s = Math.sin(w), c = Math.cos(w), g = group('beach', X, Z, { towels: [] }), k = 2 + (r() < .35); for (let i = 0; i < k; i++) { const o = (i - (k - 1) / 2) * 1.35, dx = -c * o + s * .9, dz = s * o + c * .9; g.towels.push([X + dx, Z + dz, w, TOWEL[r() * 6 | 0]]); who(g, dx - s * .4, dz - c * .4, w, r() < .65 ? 'sit' : 'sun', i === 2 ? 'kid' : 'beach'); } if (r() < .3) who(g, s * 2.4, c * 2.4, w + PI, 'talk', 'beach'); m++; } }
       if (n) { B.x /= n; B.z /= n; beaches.push(B); }
     }
     houses();
@@ -101,7 +105,7 @@ export function createTown(x) {
   // ---------- the airport (life-air.js): passengers on the apron, buses and vans, shelter in the hall ----------
   if (x.air) {
     const A = x.air.A; for (const o of [-13, -5, 5, 13]) gates.push({ x: A.hall[0] + o, z: A.hall[1] - 2.8, ix: A.hall[0] + o, iz: A.hall[1] - 1.2, h: PI });
-    for (const X of [270.5, 323]) shelterAt(X, 419, PI); A.stands.forEach((X, i) => { const g = group('talk', X + 3.4, 414.4); for (let k = 0; k < 5; k++) who(g, k * .75, (k % 2) * .4, -PI / 2, 'talk'); if (i < 4) { const q = group('play', X + 6.5, 415.2); family2(q); } });
+    for (const X of [270.5, 323]) shelterAt(X, 419, PI); A.stands.forEach((X, i) => { const g = group('talk', X + 3.4, 414.4); for (let k = 0; k < 5; k++) who(g, k * .75, (k % 2) * .4, -PI / 2, 'talk'); if (i < 4) { const q = group('play', X + 6.5, 415.2); family2(q); for (const o of q.defs) o.look.s *= .84; } for (const o of g.defs) o.look.s *= .84; });
     for (const [k, X, Z, h] of [['bus', 281.5, 408.6, PI / 2], ['van', 307.5, 410.5, 0], ['bus', 310, 416.3, PI / 2], ['van', 320.6, 409, .3]]) parked.push({ x: X, z: Z, h, k, c: k === 'bus' ? ONE : [.95, .95, .92], w: null }); houses();
   }
 
@@ -146,9 +150,12 @@ export function createTown(x) {
 
   // ---------- the demonstration in the avenue of Tel Aviv ----------
   let demo = null; const SLOGAN = ['s0', 's1', 's2', 's3', 's4', 's5'];
+  // how much of a place is hidden behind houses when one looks from the usual side of the map (0..1): the crowd should be seen
+  const hidden = (X, Z) => { let n = 0; for (const [a, b] of [[0, 0], [7, -7], [-7, 7]]) for (let q = 3; q < 46; q += 2.5) { const e = hit(X + a + q * .707, Z + b + q * .707)?.e; if (e && (e.vh || (/tower|capt|coffice/.test(e.k) ? 16 : 5)) > q * .92) { n++; break; } } return n / 3; };
   function rally(d) {
-    let b = null, bv = 1e9, bi = 0; for (const e of live) { if (e.k !== 'street' || e.w < 6 && live.some(o => o.w >= 6 && o.k === 'street' && hyp(o.x - d.x, o.z - d.z) < 40)) continue; e.pts.forEach((p, i) => { const q = hyp(p[0] - d.x, p[1] - d.z) + (e.len < 34 ? 30 : 0); if (q < bv && i && i < e.pts.length - 1) { bv = q; b = e; bi = i; } }); } if (!b) return null;
-    const mid = clamp(b.D[bi], Math.min(b.len / 2, 17), Math.max(b.len / 2, b.len - 17)), at = (s, o) => { s = clamp(s, 0, b.len); let i = 1; while (i < b.D.length - 1 && b.D[i] < s) i++; const p = b.pts[i - 1], q = b.pts[i], l = b.D[i] - b.D[i - 1] || 1, k = (s - b.D[i - 1]) / l, dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; return [p[0] + (q[0] - p[0]) * k - dz * o, p[1] + (q[1] - p[1]) * k + dx * o, Math.atan2(dx, dz)]; };
+    let b = null, bv = 1e9, mid = 0; const on = (e, q) => { let i = 1; while (i < e.D.length - 1 && e.D[i] < q) i++; const A = e.pts[i - 1], B = e.pts[i], k = (q - e.D[i - 1]) / (e.D[i] - e.D[i - 1] || 1); return [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k]; };
+    for (const e of live) { if (e.k !== 'street' || e.len < 20) continue; const m = Math.min(e.len / 2, 17); for (let q = m; q <= e.len - m + .1; q += 4) { const p = on(e, q); let v = hyp(p[0] - d.x, p[1] - d.z); if (v > 80 || v > bv) continue; v += (e.w < 6 ? 14 : 0) + (e.len < 34 ? 16 : 0); for (const o of [-9, 0, 9]) v += hidden(...on(e, clamp(q + o, 0, e.len))) * 26; if (v < bv) { bv = v; b = e; mid = q; } } } if (!b) return null;
+    const at = (s, o) => { s = clamp(s, 0, b.len); let i = 1; while (i < b.D.length - 1 && b.D[i] < s) i++; const p = b.pts[i - 1], q = b.pts[i], l = b.D[i] - b.D[i - 1] || 1, k = (s - b.D[i - 1]) / l, dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; return [p[0] + (q[0] - p[0]) * k - dz * o, p[1] + (q[1] - p[1]) * k + dx * o, Math.atan2(dx, dz)]; };
     const half = Math.min(13, b.len / 2 - 6), W = b.w / 2 + .9, slots = [], r = rng(77), rows = Math.round(half * 2 / 1.18), D = { d, e: b, at, a: mid - half, b: mid + half, props: [], g: null }; b.block = [mid - half - 1.5, mid + half + 8.5];
     for (let i = 0; i < rows; i++) for (let o = -W; o <= W; o += .98) { const p = at(mid + half - i * 1.18 + (r() - .5) * .4, o + (r() - .5) * .35); if (!hit(p[0], p[1], .3)) slots.push([p, i, o]); }
     const g = D.g = group('demo', ...at(mid, 0), { live: true, keep: true }); while (slots.length > Q.demo) slots.splice(slots.length * (.2 + r() * .8) | 0, 1);
@@ -194,7 +201,7 @@ export function createTown(x) {
     for (const s of shelters) if (seen(s.x, s.z, 4)) { const y = H(s.x, s.z); things('shelter', at(s.x, y - .1, s.z, s.h)); if (d < 170) folk.board(at(s.x + s.s * 1.62, y + 2.98, s.z + s.c * 1.62, s.h, 2.9, .97, 1), 'shelter'); }
     if (d < 150) for (const q of doors) if (q.e && seen(q.px, q.pz, 3)) { const y = H(q.x, q.z), s = Math.sin(q.h), c = Math.cos(q.h); things('portal', at(q.px, y - .05, q.pz, q.h, .86)); folk.board(at(q.px + s * .55, y + 2.52, q.pz + c * .55, q.h, 1.95, .65, 1), 'shelter'); }
     for (const b of beaches) if (b.kiosk && seen(b.kiosk.x, b.kiosk.z, 4)) { const k = b.kiosk, y = H(k.x, k.z); things('kiosk', at(k.x, y, k.z, k.h)); folk.board(at(k.x + Math.sin(k.h) * 1.3, y + 3.05, k.z + Math.cos(k.h) * 1.3, k.h, 3.4, .85, 1), 'kiosk'); }
-    for (const g of groups) if (g.shade && g.q < 200 && seen(g.x, g.z, 4)) { const y = H(g.x, g.z); things(g.shade, at(g.x, y - .1, g.z, g.x % 3, 1.08, 1.08, 1.08, .07, .05)); for (const [X, Z, h, c] of g.towels) things('towel', at(X, H(X, Z) + .02, Z, h), c); }
+    for (const g of groups) if (g.towels && g.q < 200 && seen(g.x, g.z, 4)) { const y = H(g.x, g.z); if (g.shade) things(g.shade, at(g.x, y - .1, g.z, g.x % 3, 1.08, 1.08, 1.08, .07, .05)); for (const [X, Z, h, c] of g.towels) things('towel', at(X, H(X, Z) + .02, Z, h), c); }
     for (const g of groups) if (g.ball?.on && g.list && g.bx !== undefined && seen(g.bx, g.bz, 2)) things('ball', at(g.bx, H(g.bx, g.bz) + g.by, g.bz, t * 3, 1.25), g.ball.c);
     if (demo?.g && seen(demo.g.x, demo.g.z, 30)) {
       const D = demo, on = D.g.list.some(f => f.carry !== 0 && f.d.carry === 'front' && f.st === 'ok'); for (const [k, X, Z, h] of D.props) things(k, at(X, H(X, Z), Z, h));
