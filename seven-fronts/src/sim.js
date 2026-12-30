@@ -56,7 +56,7 @@ export class Sim {
     for (const f of m.foes) {
       this.side = f.f || null; const b = this.addB(f.k, f.x, f.z, 1), l = b.def.launch; if (f.f === 'cells') b.name = b.id % 2 ? 'מחסן אמל"ח' : 'מעבדת מטענים';   // side: the front that new enemies belong to
       if (l) b.next = this.nextFire(b, l);
-      if (b.def.e) b.hp = b.mhp = Math.round(b.def.hp * (m.grand ? m.bhp || 4 : 1.85 + this.lvl * .1) * (this.diff === 'easy' ? .85 : 1));
+      if (b.def.e) b.hp = b.mhp = Math.round(b.def.hp * (m.bhp || (m.grand ? 4 : 1.85 + this.lvl * .1)) * (this.diff === 'easy' ? .85 : 1));
       const guard = { ehq: ['militant', 'kornet', 'militant', 'technical'], ebunker: ['kornet', 'militant', 'technical', 'militant'], erocket: ['militant'], eballistic: ['militant', 'technical'], eworkshop: ['militant'], esam: ['militant'], edrone: ['militant'] }[f.k] || [];
       if (f.f === 'cells') guard.push('militant', 'militant'); else for (let i = 0; i < (m.guard || Math.min(8, 3 + this.lvl)); i++) if (!f.k.startsWith('etower')) { const L = Object.keys(m.mixBy?.[f.f] || m.mix).filter(k => k !== 'boat' && k !== 'grad'); guard.push(L[(i * 3 + b.id) % L.length]); }
       guard.forEach((k, i) => { const a = i * 1.7 + 1, r = b.def.r + 4, u = this.addU(k, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 1); u.home = [u.x, u.z]; });
@@ -580,7 +580,7 @@ export class Sim {
     // a site never opens inside the player's base: then the next place of its list is taken
     const F = a.foes.map(L => { const [x, z] = L.at.find(p => !this.ents.some(e => e.team === 0 && !e.dead && e.isB && hyp(e.x - p[0], e.z - p[1]) < 32)) || L.at[L.at.length - 1]; return { k: L.k, x, z }; });
     this.m = { ...m, act2: null, foes: [...m.foes, ...F], goals: [...m.goals, ...a.goals] };
-    for (const f of F) { const b = this.addB(f.k, f.x, f.z, 1, 1, true); b.hp = b.mhp = Math.round(b.def.hp * (1.85 + this.lvl * .1) * (this.diff === 'easy' ? .85 : 1)); for (let i = 0; i < 4; i++) { const u = this.addU(['militant', 'kornet'][i % 2], b.x + Math.cos(i * 1.7) * (b.r + 4), b.z + Math.sin(i * 1.7) * (b.r + 4), 1); u.home = [u.x, u.z]; } this.scans.push({ x: b.x, z: b.z, r: 14, until: this.t + 8 }); }
+    for (const f of F) { const b = this.addB(f.k, f.x, f.z, 1, 1, true); b.hp = b.mhp = Math.round(b.def.hp * (m.bhp || 1.85 + this.lvl * .1) * (this.diff === 'easy' ? .85 : 1)); for (let i = 0; i < 4; i++) { const u = this.addU(['militant', 'kornet'][i % 2], b.x + Math.cos(i * 1.7) * (b.r + 4), b.z + Math.sin(i * 1.7) * (b.r + 4), 1); u.home = [u.x, u.z]; } this.scans.push({ x: b.x, z: b.z, r: 14, until: this.t + 8 }); }
     this.on('act', a, F);
   }
   econCmd(k, arg) { return this.econ ? this.econ.cmd(k, arg) : 'לא זמין בזירה הזו'; }
