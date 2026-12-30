@@ -88,3 +88,6 @@
 @media(prefers-reduced-motion:reduce){.lamp.atk.on,.pwin,.veil,.msgs *,.glint::before{animation:none!important}}
 /* the operation mission: packages instead of buildings, no ranks */
 .op .col .bld,.op .col .mkt,.op .tabs,.op .pow,.op .fact{display:none!important}.pc.cool img{filter:grayscale(1) brightness(.72)}
+/* attacks lower the income: red figures and a strip that shows the lost share */
+.eco.hurt .mny em{color:#ff6a52;font-weight:700}.eco::after{content:'';position:absolute;inset-inline:74px;bottom:7px;height:3px;background:linear-gradient(to left,#ff4a30 var(--lost,0%),#ffffff24 0);opacity:0;transition:opacity .4s}.eco.hurt::after{opacity:1}.eco.hurt .mny em i{animation:ecoFall 1s ease-in infinite}
+@keyframes ecoFall{0%{opacity:0;transform:translateY(-4px)}40%{opacity:1}100%{opacity:.2;transform:translateY(4px)}}@media (prefers-reduced-motion:reduce){.eco.hurt .mny em i{animation:none}}
