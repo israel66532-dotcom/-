@@ -19,7 +19,7 @@ const OWN = {
   efight: { ...UNITS.f15, n: 'מיירט אויב', d: 'בדרך אל המתדלק.', sp: 27, hp: 260, sight: 20, from: null, e: 1, pal: undefined },
   tel: { n: 'משגר בליסטי נייד', d: 'יוצא מהמנהרה, משגר לעבר ישראל ונעלם. אפשר לפגוע בו רק כשהוא בחוץ.', kind: 'veh', model: 'grad', cost: 900, val: 900, hp: 430, ar: 'light', sp: 6, sight: 16, r: 2.8, e: 1, tel: 1 },
 };
-for (const k in OWN) UNITS[k] = { k, model: k, op: 1, ...OWN[k], k };
+for (const k in OWN) UNITS[k] = { model: k, op: 1, ...OWN[k], k };
 
 // ---------- the packages of the command panel ----------
 // cost in operation points; cd seconds before the next one; aim: what the click needs. The order is the order on the panel

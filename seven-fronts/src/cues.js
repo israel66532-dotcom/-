@@ -11,7 +11,7 @@ export function createCues(game, spk) {
     const L = s.alerts || [], n = st.inter - inter, k = st.leaked - leak;
     if (L.length && !inside) { inside = true; inter = st.inter; leak = st.leaked; }
     else if (!L.length && inside) { inside = false; if (n + k > 7) say(k ? 'barrage_over' : 'barrage_clean'); }
-    if (first && L.length > 1) { first = false; say('barrage_first'); }
+    if (first && L.length > 1 && !s.econ) { first = false; say('barrage_first'); }
     if (s.t > threat && !L.length) { threat = s.t + 480 + Math.random() * 240; say('enemy_threat'); }
     if (s.townMax && s.town < .62 && !city.has('low')) { city.add('low'); say('city_low'); }
     const E = s.econ; if (E && s.t > 200 && E.hour > 8 && E.hour < 17) { peak = Math.max(peak, E.perMin); if (!poor && E.perMin < peak * .5) { poor = true; say('economy_hurt'); } else if (poor && E.perMin > peak * .85) { poor = false; say('economy_ok'); } }
@@ -20,6 +20,7 @@ export function createCues(game, spk) {
   const on = {
     die: e => { if (e?.isB && e.def.civ && !e.def.econ && !e.def.neutral && s.t - home > 200) { home = s.t; say('home_hit'); } },
     hit: e => { if (e?.isB && e.team === 0 && !e.def.civ && !e.def.econ && s.t - base > 300 && Math.hypot(e.x - s.hq.x, e.z - s.hq.z) < 60) { base = s.t; say('base_attack'); } },
+    prealert: () => { if (first) { first = false; say('barrage_first'); } },
     rank: () => say('rank'), end: () => say(s.ended?.win ? 'victory' : 'defeat'), power: k => { if (k === 'abrams') say('aid_arrived'); },
     news: o => { if (o?.key === 'aid' || o?.key === 'aidm') say('aid_approved'); }, msg: t => { if (/הסיוע האמריקאי מתעכב/.test(t)) say('aid_delayed'); },
   };
