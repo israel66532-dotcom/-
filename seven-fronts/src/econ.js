@@ -49,7 +49,7 @@ const PRICE = { arrow: 200, sling: 90, irondome: 12 };   // of one interceptor; 
 export class Econ {
   constructor(sim) {
     const m = sim.m; this.s = sim; this.k = (LEVEL[sim.diff] || 1) * INCOME; this.hour = START_HOUR; this.perMin = 0; this.work = 0; this.sheltered = 0; this.ledger = []; this.ships = []; this.loss = this.view({ siren: 0, damage: 0, sea: 0, reserve: 0 });
-    this.quiet = 0; this.reserveT = 0; this.debt = 0; this.ready = {}; this.by = {}; this.acc = 0; this.sea = []; this.tick = 0; this.raidN = 0; this.raidT = 250 * sim.D.wave; this.fishT = 30; this.demo = null; this.demoT = 200 + sim.rnd() * 150; this.level = 0; this.levelT = 0; this.rigOff = false; this.shots = 0; this.stock = {}; for (const k in STOCK) this.stock[k] = { n: STOCK[k].n, max: STOCK[k].max, t: STOCK[k].every, low: 0 };
+    this.quiet = 0; this.reserveT = 0; this.debt = 0; this.ready = {}; this.by = {}; this.acc = 0; this.sea = []; this.tick = 0; this.fishT = 30; this.demo = null; this.demoT = 200 + sim.rnd() * 150; this.level = 0; this.levelT = 0; this.rigOff = false; this.shots = 0; this.stock = {}; for (const k in STOCK) this.stock[k] = { n: STOCK[k].n, max: STOCK[k].max, t: STOCK[k].every, low: 0 };
     this.sites = m.econ.map(q => { const e = sim.addT(q.k, q.x, q.z, q.h || 0, 0); e.name = q.n; e.wrk = 1; return { e, k: q.k, n: q.n, share: 0, state: 'open', fix: 0 }; });
     this.lanes = (m.lanes || []).map((l, i) => ({ i, site: this.sites[l.to], in: curve(l.pts), out: l.out ? curve(l.out) : null, astern: l.astern, next: 12 + i * 34, n: i, danger: -99, busy: null }));
     // the harbour part of a lane is for one ship at a time; the others wait before it
@@ -84,7 +84,7 @@ export class Econ {
 
   // ---------- damage: a site closes, it is never lost ----------
   hit(e, a, src) {
-    const s = this.s; if (e.def.trade) { const was = e.hp > e.mhp * .3; e.hp = Math.max(e.mhp * .08, e.hp - a); e.hitT = s.t; if (was && e.hp <= e.mhp * .3) this.turnBack(e, true); return; }
+    const s = this.s; s.sea?.struck(e, a); if (e.def.trade) { e.hp = Math.max(e.mhp * .08, e.hp - a); e.hitT = s.t; if (e.hp <= e.mhp * .32 && !e.lame) { s.sea?.lame(e); const q = this.ships.find(q => q.e === e); if (q && !q.fish) q.amt = Math.round(q.amt * .3); } return; }
     e.hp = Math.max(e.mhp * .02, e.hp - a); e.hitT = s.t; const q = this.siteOf(e); if (q) { const w = WORK[q.k], l = q.k === 'cport' ? 300 * this.k : w.rate * this.k * share(w, this.hour); s.loss.hit(q.n, q.n, e, clamp(a / e.mhp * 3, .1, .5), .8, l); q.fix = 0; if (!(q.hitN > s.t)) { q.hitN = s.t + 30; s.on('msg', 'פגיעה: ' + q.n, 'bad', e); } }
   }
   set(q, st) { if (q.state === st) return; if (st === 'closed') q.was = 1; q.state = st; q.e.shut = st === 'closed'; this.s.on('site', q, st); if (st === 'open') q.was = 0; }
@@ -118,25 +118,26 @@ export class Econ {
     for (const l of this.lanes) {
       for (const b of boats) if (dist(l.in, b.x, b.z) < 46 && !this.guard(b.x, b.z, 34)) l.danger = s.t + 14;
       const p = l.site, off = p.state === 'closed', bad = l.danger > s.t; l.bad = bad;
-      if ((l.next -= dt) <= 0) { if (this.ships.filter(q => q.lane === l && q.state !== 'leave').length < 3) { const c = CALLS[l.i % CALLS.length]; this.sail(l, c.ks[l.n++ % c.ks.length]); l.next = c.every * (.85 + s.rnd() * .3); } else l.next = 15; }
+      if ((l.next -= dt) <= 0) { if (this.ships.filter(q => q.lane === l && q.state !== 'leave').length < 3) { const c = CALLS[l.i % CALLS.length]; this.sail(l, c.ks[l.n++ % c.ks.length]); l.next = c.every * (.85 + s.rnd() * .3) * (s.sea?.cut > s.t ? 1.8 : 1); } else l.next = 15; }
       l.off = off;
     }
     for (const q of this.ships) {
       const e = q.e, l = q.lane; if (q.fish) { this.fishing(q, dt); continue; }
-      let v = e.def.sp;
+      let v = e.def.sp; const flee = boats.some(b => hyp(b.x - e.x, b.z - e.z) < 60);   // under fire a ship runs for the port
+      if (q.lost && e.hp < e.mhp && s.t - e.hitT > 30) e.hp += e.mhp * .004 * dt;
       if (q.state === 'dock') { v = 0; q.eta = Math.max(0, q.t); if (l.off || this.shelter(l.site.e)) { /* cranes stand still */ } else if ((q.t -= dt * (1 - s.loss.at(l.site.n))) <= 0) { this.earn('cport', q.amt); this.note(q.n + ' · ' + q.to, q.amt); s.on('trade', e, q.amt); s.on('cash', e, q.amt); q.paid = 1; q.state = 'leave'; if (l.out) { q.on = l.out; q.d = 0; } else q.back = 1; } }
       else if (q.state === 'leave') { if (q.d > 60 && l.busy === q || q.back && q.d < l.hold) l.busy = l.busy === q ? null : l.busy; }
       else {
         const inside = q.d > l.hold, wait = !inside && (l.bad || l.off || l.busy && l.busy !== q) && q.d > l.hold - 12 || !inside && l.bad && q.d > 40;
         for (const o of this.ships) if (o !== q && o.lane === l && o.on === q.on && o.d > q.d && o.d - q.d < 40 && o.state !== 'leave') v = 0;
-        if (wait) v = 0; else if (!inside && q.d > l.hold - 12) l.busy = q;
+        if (wait && !flee && !e.lame) v = 0; else if (!inside && q.d > l.hold - 12) l.busy = q;
         q.state = v ? 'sail' : 'wait'; const left = q.on.len - q.d; if (left < 24) v = Math.min(v, .9 + left * .2); q.eta = left / e.def.sp + (left < 24 ? 6 : 3);
-        if (l.bad) for (const b of boats) if (hyp(b.x - e.x, b.z - e.z) < 30 && !this.guard(e.x, e.z, 34)) { this.turnBack(e, false); break; }
         if (left < .4 && q.state !== 'leave') { q.state = 'dock'; q.t = 24; }
       }
+      if (e.lame) v *= .5; else if (s.sea?.now?.go && s.sea.now.e === e) v *= .6;   // it zigzags
       e.sp += clamp(v - e.sp, -1.6 * dt, 1.1 * dt); if (e.sp < 0) e.sp = 0; this.steer(q, dt);
     }
-    this.ships = this.ships.filter(q => { if (!q.gone) return true; if (q.lane?.busy === q) q.lane.busy = null; const e = q.e; e.dead = true; s.byId.delete(e.id); s.on('gone', e); return false; });
+    this.ships = this.ships.filter(q => { if (!q.gone) return true; if (q.lane?.busy === q) q.lane.busy = null; const e = q.e; e.dead = e.gone = true; s.byId.delete(e.id); s.on('gone', e); return false; });
   }
   // follows the curve with a limited rate of turn; near the quay the hull settles exactly on it
   steer(q, dt) {
@@ -152,18 +153,6 @@ export class Econ {
     if (day && !bad && (q.t -= dt) <= 0) { q.t = 75; this.earn('fishing', q.amt); this.s.on('trade', e, q.amt); } q.eta = Math.max(0, q.t);
   }
   startFishing() { const s = this.s; (s.m.fishing || []).forEach((p, i) => { for (let j = 0; j < 2; j++) { const e = s.addE(UNITS.tfishing, p[0] + j * 12 - 6, p[1], 0); Object.assign(e, { o: 'trade', path: null, pi: 0, tgt: null, stuck: 0, lay: 'sea', y: s.world.waterY, sp: 0 }); this.ships.push({ e, n: e.def.n, to: '', eta: 0, amt: Math.round(e.def.pay * this.k), state: 'sail', fish: 1, p, i, a: j * 3 + i, d: 0, t: 30 + j * 35 + i * 15 }); s.on('add', e); } }); }
-  // fast boats come out against the shipping lanes while their front still fights
-  raid() {
-    const s = this.s, R = (s.m.raids || []).filter(r => s.ents.some(e => e.isB && !e.dead && e.front === r.f && !e.k.startsWith('etower'))); if (!R.length) return; const r = R[this.raidN % R.length], n = Math.min(5, 2 + (this.raidN / 2 | 0) + (s.diff === 'hard' ? 1 : 0) - (s.diff === 'easy' ? 1 : 0)); this.raidN++;
-    for (let i = 0; i < Math.max(1, n); i++) { s.side = r.f; const u = s.addU('boat', r.x + i * 5, r.z + (i % 2) * 5, 1); s.side = null; u.raid = 1; u.arr = 0; } s.on('raid', r, n);
-  }
-  boats() {
-    const s = this.s; for (const b of s.ents) if (b.raid && !b.dead && !b.tgt && (b.o === 'idle' || !(b.aim2 > s.t))) {
-      let t = null, bd = 1e9; for (const q of this.ships) if (q.e.x > 4 && q.e.z < s.size - 4 && q.state !== 'leave' && !q.lane?.astern) { const d = hyp(q.e.x - b.x, q.e.z - b.z); if (d < bd) { bd = d; t = [q.e.x, q.e.z]; } } for (const l of this.lanes) if (!l.astern) { const p = at(l.in, l.in.len - 14), d = hyp(p[0] - b.x, p[1] - b.z) + 40; if (d < bd) { bd = d; t = p; } }
-      b.aim2 = s.t + 6; if (t) s.go(b, t[0], t[1], 'amove');
-    }
-  }
-
   // a demonstration in the middle of Tel Aviv: now and then in working hours, while it is quiet. Some people leave work for it (a small loss);
   // it ends by itself after a minute and a half, or at once when a siren sounds near it or a big attack comes
   protest(hot) {
@@ -177,8 +166,7 @@ export class Econ {
   shelter(e) { return (e.wrk ?? 1) < .5; }
   step(dt) {
     const s = this.s; this.hour = hourAt(s.t); if (!this.fished) { this.fished = 1; this.startFishing(); } this.sea1(dt);
-    if ((this.raidT -= dt) <= 0) { this.raidT = 210 * s.D.wave * (.85 + s.rnd() * .3); this.raid(); }
-    if ((this.acc += dt) < .25) return; const d = this.acc; this.acc = 0; this.boats();
+    if ((this.acc += dt) < .25) return; const d = this.acc; this.acc = 0;
     const A = s.alerts, hot = A.length > 0; this.quiet = hot ? 0 : this.quiet + d; const bonus = 1 + .15 * clamp((this.quiet - 150) / 120, 0, 1), res = this.reserveT > s.t ? .75 : 1, L = { siren: 0, damage: 0, sea: 0, reserve: 0, limits: 0 }, S = {}, h = this.hour, open = LEVELS[this.level].work;
     for (const k in STOCK) { const q = this.stock[k]; if (q.n < q.max && (q.t -= d) <= 0) { q.t = STOCK[k].every; q.n++; } }
     this.protest(hot); const away = this.demo ? .94 : 1; L.demo = 0; let work = 0, wn = 0, shut = 0;
@@ -197,7 +185,7 @@ export class Econ {
       for (const e of s.ents) if (e.def.civ && !e.dead && e.city !== undefined) { const c = C[e.city]; c.hp += e.hp; if (e.hp < e.mhp && s.t - e.hitT > 25) e.hp = Math.min(e.mhp, e.hp + e.mhp * .003 * d); }
       for (const c of C) { const under = near(c.c.x, c.c.z), p = ramp(c, under), hurt = c.max ? c.hp / c.max : 1, v = add('cities', WORK.cities, 1, p, hurt, p < .5 ? 'shelter' : hurt < .7 ? 'hit' : 'open', 3, false, 'c' + C.indexOf(c), c.c.n, c.c, under); this.earn('cities', v * d / 60); } }
     // the sea pays when a ship has unloaded; shown as the average of the lanes that are open
-    if (S.cport) for (const l of this.lanes) { const c = CALLS[l.i % CALLS.length], f = c.ks.reduce((a, k) => a + UNITS[k].pay, 0) / c.ks.length * 60 / c.every * this.k, ok = !l.bad && !l.off; S.cport.f += f; pot += f; const sk = X.at(l.site.n); if (ok) got += f * (1 - sk); if (!ok || sk > .03) items.push({ k: ok ? 'hit' : 'sea', name: l.site.n, amount: ok ? f * sk : f, until: ok ? X.until(l.site.n) : null }); if (ok) S.cport.v += f; else L[l.off ? 'damage' : 'sea'] += f; }
+    if (S.cport) for (const l of this.lanes) { const c = CALLS[l.i % CALLS.length], f = c.ks.reduce((a, k) => a + UNITS[k].pay, 0) / c.ks.length * 60 / c.every * this.k, ok = !l.bad && !l.off, low = s.sea?.cut > s.t ? .5 : 1; S.cport.f += f; pot += f; const sk = X.at(l.site.n), g = ok ? f * low * (1 - sk) : 0; got += g; if (f - g > f * .03) items.push({ k: ok && low === 1 ? 'hit' : 'sea', name: l.site.n, amount: f - g, until: !ok ? null : low < 1 ? s.sea.cut : X.until(l.site.n) }); if (ok) { S.cport.v += f * low; L.sea += f * (1 - low); } else L[l.off ? 'damage' : 'sea'] += f; }
     if (S.fishing) for (const q of this.ships) if (q.fish) { const f = q.amt * 60 / 75; S.fishing.f += f; if (q.state === 'sail') S.fishing.v += f; else if (q.state === 'wait') { L.sea += f; if (S.fishing.rank < 3) { S.fishing.rank = 3; S.fishing.st = 'blocked'; } } }
     let sum = 0; for (const c of this.sectors) { const q = S[c.k]; c.perMin = Math.round(q.v); c.full = Math.round(q.f); c.state = q.st; sum += q.v; } this.perMin = Math.round(sum); this.work = wn ? work / wn : 0; this.sheltered = wn ? shut / wn : 0; for (const k in L) this.loss[k] = Math.round(L[k]); if (this.demo) items.push({ k: 'demo', name: 'הפגנה', amount: L.demo, until: this.demo.until }); X.set(pot - got, pot, items);
     if (this.debt > 0) { const v = Math.min(this.debt, 20 * d, Math.max(0, s.money)); this.debt -= v; s.money -= v; }
@@ -245,9 +233,9 @@ export class Alerts {
 }
 
 // ---------- smooth course through the points of a lane ----------
-function curve(pts) {
+export function curve(pts) {
   let p = pts; for (let k = 0; k < 3; k++) { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], [c, d] = p[i]; if (i > 1) o.push([a + (c - a) * .25, b + (d - b) * .25]); if (i < p.length - 1) o.push([a + (c - a) * .75, b + (d - b) * .75]); } o.push(p[p.length - 1]); p = o; }
   const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const n = p.length, q = pts.length; return { p, L, len: L[n - 1], end: Math.atan2(pts[q - 1][0] - pts[q - 2][0], pts[q - 1][1] - pts[q - 2][1]) };
 }
-function at(c, d) { d = clamp(d, 0, c.len); let a = 0, b = c.L.length - 1; while (b - a > 1) { const m = a + b >> 1; if (c.L[m] <= d) a = m; else b = m; } const p = c.p[a], q = c.p[b], k = (d - c.L[a]) / (c.L[b] - c.L[a] || 1); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, Math.atan2(q[0] - p[0], q[1] - p[1])]; }
+export function at(c, d) { d = clamp(d, 0, c.len); let a = 0, b = c.L.length - 1; while (b - a > 1) { const m = a + b >> 1; if (c.L[m] <= d) a = m; else b = m; } const p = c.p[a], q = c.p[b], k = (d - c.L[a]) / (c.L[b] - c.L[a] || 1); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, Math.atan2(q[0] - p[0], q[1] - p[1])]; }
 function dist(c, x, z) { let b = 1e9; for (let d = 0; d <= c.len; d += 12) { const p = at(c, d), D = hyp(p[0] - x, p[1] - z); if (D < b) b = D; } return b; }

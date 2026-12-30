@@ -84,7 +84,7 @@ export class View {
     if (!this.store) return; const s = this.sim, K = new Set(), add = k => { const n = nameOf(k); if (!BLDS[k]) K.add(n); };
     const p = s.m.player, far = e => (e.x - p[0]) ** 2 + (e.z - p[1]) ** 2;
     for (const e of s.ents.filter(e => !e.isB).sort((a, b) => far(a) - far(b))) { add(e.k); if (far(e) < 4900 && nameOf(e.k)) (this.firstSeen ||= new Set()).add(nameOf(e.k)); } for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
-    if (s.econ) for (const k in UNITS) if (UNITS[k].trade) add(k); this.store.prewarm([...K]);
+    if (s.econ || s.sea?.lanes.length) for (const k in UNITS) if (UNITS[k].trade) add(k); this.store.prewarm([...K]);
     if (typeof MODELS.bextReady === 'function' && MODELS.bextReady()) for (const k in BLDS) { const d = BLDS[k]; if (d.cost && !d.e && !isCivil(d) && k !== 'hq') for (const n of [0, 1]) this.stage(d.model + '@' + n, 'il'); }
   }
   ready(ms = 2000) { return this.store ? this.store.ready(ms, this.firstSeen) : Promise.resolve(); }
