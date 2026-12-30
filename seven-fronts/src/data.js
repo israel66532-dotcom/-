@@ -189,7 +189,8 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
   towns: [...G.cities, ...G.yosh.towns].map(c => [c[1], c[2], 0]), vill: G.yosh.villages.map(p => [...p, 3]), areas: G.areas, armyRoads: G.armyRoads,
-  piles: [[314, 418], [366, 442], [270, 516], [366, 332], [516, 126], [566, 206], [447, 225], [226, 523], [366, 544]],
+  airport: [256, 342, 393, 421],   // x0, x1, z0, z1: civil, closed to the army
+  piles: [[358, 420], [366, 442], [270, 516], [366, 332], [516, 126], [566, 206], [447, 225], [226, 523], [366, 544]],
   econ: [
     { k: 'cport', n: 'נמל חיפה', x: 363.4, z: 155.4, h: -.2 }, { k: 'cport', n: 'נמל אשדוד', x: 191, z: 418, h: -.76 }, { k: 'cport', n: 'נמל אילת', x: 310, z: 690, h: Math.PI / 2 },
     { k: 'crig', n: 'אסדת הגז', x: 170, z: 236 }, { k: 'cpower', n: 'תחנת הכוח בשרון', x: 304, z: 274 }, { k: 'cdesal', n: 'מתקן ההתפלה', x: 296, z: 262 },
@@ -208,7 +209,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   // truce: the war ends then, won if this share of the enemy sites is gone; comeback: help when a base falls or the HQ is in danger
   truce: { t: 2100, share: .55 }, comeback: { max: 3, cash: 4000, units: ['merkava', 'merkava', 'merkava', 'namer', 'spike', 'spike', 'rifle', 'rifle'] },
   fields: G.airfields,
-  start: [['power', 345, 451], ['irondome', 327, 399], ['irondome', 405, 239], ['irondome', 273, 471], ['irondome', 374, 421], ['rifle', 398, 244], ['spike', 402, 246], ['rifle', 280, 474], ['rifle', 368, 424], ['rifle', 344, 426], ['patrol', 322, 140], ['patrol', 130, 372]],
+  start: [['power', 345, 451], ['irondome', 352, 408], ['irondome', 405, 239], ['irondome', 273, 471], ['irondome', 374, 421], ['rifle', 398, 244], ['spike', 402, 246], ['rifle', 280, 474], ['rifle', 368, 424], ['rifle', 344, 426], ['patrol', 322, 140], ['patrol', 130, 372]],
   mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, ban: [],
   // every front fights with what it has: tanks only come from Syria
   mixBy: { gaza: { militant: 6, kornet: 3, technical: 3 }, leb: { militant: 4, kornet: 5, technical: 2, grad: 2 }, syr: { t72: 2, bmp: 2, militant: 4, technical: 3, kornet: 2 } },

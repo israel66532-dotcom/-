@@ -13,12 +13,12 @@ export class Losses {
   }
   /** Something of the place `key` was hit: it works less by `add` (0..1), at most `max`, and recovers within one to three minutes. */
   hit(key, name, at, add, max, rate) {
-    const t = this.s.t, v = Math.min(max, this.at(key) + add), o = { name, v, t0: t, until: t + 60 + 120 * v / max }; this.hits.set(key, o); if (!(this.s.sea && at.k === 'crig')) this.tell(key, 'hit', name, at, rate * v, 20);
+    const t = this.s.t, v = Math.min(max, this.at(key) + add), o = { name, v, t0: t, until: t + 60 + 120 * v / max }; this.hits.set(key, o); if (!(this.s.sea && at.k === 'crig')) this.tell(key, 'hit', name, at, rate * v, 20, o.until);
   }
   /** the share of its work a place misses now: full for a third of the time, then less and less */
   at(key) { const o = this.hits.get(key), t = this.s.t; if (!o || t >= o.until) return 0; return o.v * Math.min(1, (o.until - t) / (o.until - o.t0) * 1.5); }
   until(key) { return this.hits.get(key)?.until ?? null; }
-  tell(key, k, name, at, amount, gap = 40) { const t = this.s.t, q = k + key; if (amount < 5 || this.told.get(q) > t) return; this.told.set(q, t + gap); this.s.on('econhit', { x: at.x, z: at.z, amount: Math.round(amount), name, k }); }
+  tell(key, k, name, at, amount, gap = 40, until = this.s.t + 45) { const t = this.s.t, q = k + key; if (amount < 5 || this.told.get(q) > t) return; this.told.set(q, t + gap); this.s.on('econhit', { x: at.x, z: at.z, amount: Math.round(amount), perMin: Math.round(amount), name, n: name, k, until }); }
   set(lost, full, items) { this.now = full > 0 ? clamp(lost / full, 0, 1) : 0; this.items = items.filter(q => q.amount >= 5).map(q => ({ ...q, amount: Math.round(q.amount) })).sort((a, b) => b.amount - a.amount); }
 
   // ---------- maps without a civil economy ----------

@@ -56,7 +56,7 @@ export class Sim {
     for (const [x, z, n] of m.towns) for (let i = 0; i < n; i++) { const a = i / n * TAU + x, r = 11 + (i % 2) * 3; house('house' + hi++ % 4, x, z, a, r, 0); }
     for (const [x, z, n] of m.vill) for (let i = 0; i < n; i++) { const a = i / n * TAU + z, r = 9 + (i % 2) * 3; house('vill' + hi++ % 3, x, z, a, r, 2); }
     // the home front: closed to ground units of both sides and to army buildings
-    this.zones = cityZones(m); for (const q of this.zones) { const X = q.poly.map(p => p[0]), Z = q.poly.map(p => p[1]); this.nav.forbid(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), (x, z) => !!inZone([q], x, z)); q.poly.forEach((p, i) => { const b = q.poly[(i + 1) % q.poly.length], n = Math.ceil(hyp(b[0] - p[0], b[1] - p[1]) / .4) || 1; for (let k = 0; k < n; k++) { const x = p[0] + (b[0] - p[0]) * k / n, z = p[1] + (b[1] - p[1]) * k / n; this.nav.forbid(x, z, x, z, () => true); } }); }
+    this.zones = cityZones(m); if (m.airport) { const [a, b, c, d] = m.airport; this.zones = [...this.zones, { n: 'שדה התעופה', air: 1, poly: [[a, c], [b, c], [b, d], [a, d]] }]; } for (const q of this.zones) { const X = q.poly.map(p => p[0]), Z = q.poly.map(p => p[1]); this.nav.forbid(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), (x, z) => !!inZone([q], x, z)); q.poly.forEach((p, i) => { const b = q.poly[(i + 1) % q.poly.length], n = Math.ceil(hyp(b[0] - p[0], b[1] - p[1]) / .4) || 1; for (let k = 0; k < n; k++) { const x = p[0] + (b[0] - p[0]) * k / n, z = p[1] + (b[1] - p[1]) * k / n; this.nav.forbid(x, z, x, z, () => true); } }); }
     this.townMax = this.ents.filter(e => e.def.civ).reduce((s, e) => s + e.mhp, 0); this.town = 1; this.homes = this.ents.filter(e => e.def.civ).length;
     for (const f of m.foes) {
       this.side = f.f || null; const b = this.addB(f.k, f.x, f.z, 1), l = b.def.launch; if (f.f === 'cells') b.name = b.id % 2 ? 'מחסן אמל"ח' : 'מעבדת מטענים';   // side: the front that new enemies belong to
@@ -172,7 +172,7 @@ export class Sim {
   // ---------- building & production ----------
   fits(k, x, z) { const [w, d] = BLDS[k].s, L = this.nav.land; for (let b = z - d / 2 + 1; b < z + d / 2; b += CELL) for (let a = x - w / 2 + 1; a < x + w / 2; a += CELL) if (a < 2 || b < 2 || a > this.size - 2 || b > this.size - 2 || !L[this.nav.cell(a, b)]) return false; return true; }
   canPlace(k, x, z) {
-    const [w, d] = BLDS[k].s; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (this.zoneAt(x + a * w / 2, z + b * d / 2)) return 'אזור מגורים: אין בנייה צבאית';
+    const [w, d] = BLDS[k].s; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const q = this.zoneAt(x + a * w / 2, z + b * d / 2); if (q) return q.air ? 'שדה תעופה אזרחי: אין בנייה צבאית' : 'אזור מגורים: אין בנייה צבאית'; }
     const no = this.fence?.hits(x, z, w, d); if (no) return no === 'gate' ? 'המעבר בשער חייב להישאר פתוח' : 'אין בנייה על גדר הגבול'; if (!this.fits(k, x, z)) return 'שטח חסום או תלול';
     let lo = 1e9, hi = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const h = this.H(x + a * w / 2, z + b * d / 2); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (hi - lo > 2.6) return 'השטח תלול מדי';
