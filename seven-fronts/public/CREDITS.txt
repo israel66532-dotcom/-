@@ -258,7 +258,7 @@ heat, light, density, relief and motion, and repacked for the game (modified).
 
 [Sounds]
 Recordings; every one is a real recording, changed for the game: cut, filtered, levelled, some pitched or layered with each other, mixed to mono and encoded as Opus.
-Names in square brackets are the sounds of the game that use the recording. The music, the siren and the interface tones are original and belong to the game.
+Names in square brackets are the sounds of the game that use the recording. The siren and the interface tones are original and belong to the game; the music is credited under [Music].
 The Freesound clips were taken from the data set FSD50K by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra (https://zenodo.org/record/4060432), CC BY 4.0; each clip keeps the licence named here.
 "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (Still North Media), https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media, CC0 [rifle, mg, battle_far]
 "NASA Marshall Fires Up Motor to Prepare for Moon Landings" (hybrid rocket motor test firing) by NASA, https://images.nasa.gov/details/PSI_Test-ID_28, public domain; no endorsement by NASA is implied [missile, rocket, interceptor]
@@ -346,6 +346,22 @@ The Freesound clips were taken from the data set FSD50K by Eduardo Fonseca, Xavi
 "Calm Wind" by Equality_X12, https://freesound.org/people/Equality_X12/sounds/350578/, CC0 [amb_desert]
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/ — CC0: https://creativecommons.org/publicdomain/zero/1.0/
 
+[Music]
+All pieces composed and produced by Scott Buckley. Taken from his library https://www.scottbuckley.com.au/library/ on 2026-12-30; the licence is stated on the page of every piece.
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/ . The author does not endorse this game.
+Changed for the game: shortened, faded in and out, set to equal loudness, converted to Opus; in 'The Fall' the quiet part was raised. Names in square brackets are the files in the folder music.
+'Legionnaire' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (2022 Remaster, https://www.scottbuckley.com.au/library/legionnaire-2022/) [menu]
+'Passage Of Time' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/passage-of-time/) [calm_1]
+'Signal to Noise' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/signal-to-noise/) [calm_2]
+'Sanctuary' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/sanctuary/) [calm_3]
+'Intervention' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (mix without piano melody, https://www.scottbuckley.com.au/library/intervention/) [tense_1]
+'Emergent' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/emergent/) [tense_2]
+'Juggernaut' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/juggernaut/) [battle_1]
+'Terminus' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/terminus/) [battle_2]
+'Simulacra' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/simulacra/) [battle_3]
+'Victor Lux' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/victor-lux/) [victory]
+'The Fall' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (from the album Monomyth, https://www.scottbuckley.com.au/library/the-fall/) [defeat]
+
 [Interface]
 Icons of the news desk, the alert panel and the economy panel: Tabler Icons 3.63 (https://tabler.io/icons), Copyright (c) 2020-2026 Paweł Kuna, MIT License.
 Typefaces: Rubik (The Rubik Project Authors) and Karantina (The Karantina Project Authors), SIL Open Font License 1.1, packaged by Fontsource.
@@ -363,7 +379,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OU
 IN THE SOFTWARE.
 
 [Opening film]
-Filmed inside the game itself with its own models, maps, effects, sounds and music, all credited above. No other footage, recording or piece of music is used. The scenes are fictional.
+Filmed inside the game itself with its own models, maps, effects and sounds, all credited above. The music of the film is an original composition, synthesised for this game. No other footage or recording is used. The scenes are fictional.
 
 [Speakers in the side window]
 The people, names, ranks, offices and emblems are invented. The pictures are computer renderings and the voices are machine generated; nobody real is shown or imitated.
