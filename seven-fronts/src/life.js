@@ -124,7 +124,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   }
 
   // ---------- road traffic ----------
-  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1 : 0.7) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
+  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1 : 0.76) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
   const along = (e, s) => { const D = e.D, n = D.length; let a = 0, b = n - 1; s = clamp(s, 0, e.len); while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= s) a = m; else b = m; } const p = e.pts[a], q = e.pts[b], l = D[b] - D[a] || 1, f = (s - D[a]) / l; P[0] = p[0] + (q[0] - p[0]) * f; P[1] = p[1] + (q[1] - p[1]) * f; P[2] = (q[0] - p[0]) / l; P[3] = (q[1] - p[1]) / l; return P; };
   // point of a traveller: s runs in his own direction, he keeps to the right (seen along +dir the right side is (-dz, dx))
   const spot = (c, s, o) => { const e = c.e, p = along(e, c.f ? s : e.len - s), k = c.f ? 1 : -1, dx = p[2] * k, dz = p[3] * k; c.tx = p[0] - dz * o; c.tz = p[1] + dx * o; c.dx = dx; c.dz = dz; };
@@ -164,13 +164,12 @@ export function createLife(scene, world, sim, quality = 'high') {
       // units have the right of way: slow down for them and give them room
       c.hold = false; for (const u of mob) { const dx = u.x - c.x, dz = u.z - c.z, f = dx * c.dx + dz * c.dz, r = Math.abs(-dx * c.dz + dz * c.dx); if (f > -2 && f < 9 && r < 3.2) { o += 0.9; v = Math.min(v, f < 5 ? 0 : 2); if (f < 3.4 && r < 2.2) c.hold = true; } }
       // at crossings: whoever has somebody close in front of him waits, but not for ever
-      if (v > 0.3 && c.jam < 7) for (const a of cars) if (a.on && a !== c) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 170) continue; const s = Math.sin(c.h), t = Math.cos(c.h), A = kinds[a.k]; if (dx * s + dz * t < 0.4) continue; const go = 0.7 + c.v * 0.4; if (!meets(c.x, c.z, c.h, K, go, a, A.half, A.wide, 0.12) && !meets(c.x, c.z, c.h, K, go / 2, a, A.half, A.wide, 0.12)) continue;
+      if (v > 0.3 && c.jam < 7) for (const a of cars) if (a.on && a !== c) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 170) continue; const s = Math.sin(c.h), t = Math.cos(c.h), A = kinds[a.k]; if (dx * s + dz * t < 0.4 || a.e === e && a.f !== c.f && Math.abs(dx * t - dz * s) > 1.2) continue; const go = 0.7 + c.v * 0.4; if (!meets(c.x, c.z, c.h, K, go, a, A.half, A.wide, 0.12) && !meets(c.x, c.z, c.h, K, go / 2, a, A.half, A.wide, 0.12)) continue;
         if (c.v < 0.5 && a.v < 0.5 && c.n < a.n && meets(a.x, a.z, a.h, A, 1, c, K.half, K.wide, 0.12) && !meets(c.x, c.z, c.h, K, 0.5, a, A.half, A.wide, -0.05)) continue; v = 0; break; }      // both wait for each other: the first of the two goes
       // people on the crossing go first
-      if (v > 0.5 && c.jam < 2.2) for (const a of town.all) if (a.st !== 'in' && !a.car) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.9) { v = 0; break; } }
+      if (v > 0.5 && c.jam < 2.2) for (const a of town.all) if (a.st !== 'in' && !a.car) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.22) { v = 0; break; } }
       c.jam = clamp((c.jam || 0) + (c.v < 0.4 && !e.calm ? dt : -dt * 0.8), 0, 4);
       if (c.hold && !seen(c.x, c.z, 4)) { c.on = false; continue; }
-      if (big && e.k === 'street' && !wide(e.w)) o = Math.min(o, 0.35);
       if (e.calm) { o = e.k === 'street' ? e.hr - (big ? 0.9 : 0.3) : e.w / 2 + (big ? 0 : 0.35); for (const p of town.parked) if (!p.hide && Math.abs(p.x - c.x) < 8 && Math.abs(p.z - c.z) < 8 && kinds[p.k] && meets(c.x - c.dz * (o - c.o), c.z + c.dx * (o - c.o), Math.atan2(c.dx, c.dz), K, 0.5, p, kinds[p.k].half, kinds[p.k].wide, 0.1)) { o = lane(e); break; } const mid = e.len < 14 || c.s > 6 && e.len - c.s > 6; v = c.stop > 0.8 && mid ? 0 : Math.min(v, 3); if (c.stop < 0.8 || mid) c.stop += dt * (0.6 + c.top * 0.4); } else if (c.stop > 0) { c.stop = c.man ? 1 : c.stop > 1 ? 1 : c.stop - dt * 0.5 * c.top; v = 0; }
       c.v += clamp(v - c.v, -9 * dt, 3.2 * dt); if (c.v < 0) c.v = 0; c.o += clamp(o - c.o, -1.2 * dt, 1.2 * dt); c.s += c.v * dt; if (c.s >= e.len) { turn(c); if (!c.on) continue; }
       spot(c, c.s, c.o); const k = 1 - Math.exp(-dt * (2.5 + c.v * 0.55)), ox = c.x, oz = c.z; c.x += (c.tx - c.x) * k; c.z += (c.tz - c.z) * k; const mx = c.x - ox, mz = c.z - oz;
