@@ -203,4 +203,5 @@ No: 16 radar off without power, 20 constant pressure between waves, 23 build but
 - Enemy buildings keep the strength of 0.9.7 (about 20 % below 0.9.6, as the user asked). Balance a map with other means than `bhp`.
 - Minimap: who is under attack blinks white, a red ring grows slowly round the place, with the alert sound.
 - A power that becomes available is offered in a banner for eight seconds; a click uses it.
+- One bulldozer to a site, the nearest free one; the idle ones stay where they are unless a site has nobody. He works 1.7 times as fast as `t` says (`CREW`).
 - Work goes by samples: one small piece, the user corrects, only what he approved is rolled out.

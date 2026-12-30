@@ -146,6 +146,7 @@ export const UPGRADES = {
 };
 
 // commander powers. rank: unlocked at that commander rank
+export const CREW = 1.7;      // one bulldozer to a site (they no longer gather there by themselves), so he works faster than def.t says
 export const POWERS = {
   sat:    { n: 'לוויין אופק', d: 'חושף אזור גדול ל-20 שניות.', rank: 1, cd: 70, r: 34, icon: 'tech' },
   para:   { n: 'הצנחת חי"ר', d: 'ארבע חוליות צונחות בנקודה שתבחר.', rank: 1, cd: 150, r: 9, icon: 'c130' },

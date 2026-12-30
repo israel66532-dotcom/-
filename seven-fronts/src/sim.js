@@ -1,5 +1,5 @@
 // Game rules. No three.js in here: visuals go through this.fx / this.snd / events, so it also runs headless in node.
-import { UNITS, BLDS, VS, UPGRADES, POWERS, RANKS, DIFF } from './data.js';
+import { CREW, UNITS, BLDS, VS, UPGRADES, POWERS, RANKS, DIFF } from './data.js';
 import { Nav, CELL } from './nav.js';
 import { cityPlans, cityZones, houseTargets, inZone, zoneGap } from './cities.js';
 import { Econ, Alerts } from './econ.js';
@@ -472,7 +472,8 @@ export class Sim {
   // homes and sites inside a town are mended by its own people (src/econ.js); the army's bulldozer cannot get there
   selfHeals(b) { return !!b.def.sea || !!(b.def.civ || b.def.econ) && !!this.zoneAt(b.x, b.z); }
   idleBuilder(u) {
-    if (!(u.bt2 > this.t)) { u.bt2 = this.t + 1; let b = null, bd = 1e9; for (const e of this.ents) if (!e.dead && e.isB && e.team === 0 && e.built < 1 && !(e.skip > this.t)) { const d = hyp(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; b = e; } } if (!b) this.near(u.x, u.z, 24, e => { if (e.team === 0 && e.isB && (!e.def.civ || this.econ) && e.hp < e.mhp * .98 && !(e.skip > this.t) && !this.selfHeals(e)) b = e; }); if (b) { u.jobs = [b]; u.o = 'build'; u.tries = 0; u.near0 = undefined; } }
+    if (!(u.bt2 > this.t)) { u.bt2 = this.t + 1; let b = null, bd = 1e9; const crew = this.ents.filter(o => o !== u && o.jobs && !o.dead && o.team === 0), at = e => crew.some(o => o.jobs[0] === e);      // one bulldozer to a place: a free one takes only what nobody works on
+      for (const e of this.ents) if (!e.dead && e.isB && e.team === 0 && e.built < 1 && !(e.skip > this.t) && !at(e)) { const d = hyp(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; b = e; } } if (!b) this.near(u.x, u.z, 24, e => { if (e.team === 0 && e.isB && (!e.def.civ || this.econ) && e.hp < e.mhp * .98 && !(e.skip > this.t) && !this.selfHeals(e) && !at(e)) b = e; }); if (b) { for (const o of crew) { const i = o.jobs.indexOf(b); if (i > 0) o.jobs.splice(i, 1); } u.jobs = [b]; u.o = 'build'; u.tries = 0; u.near0 = undefined; } }
   }
   building(u, dt) {
     const b = u.jobs[0]; if (!b || b.dead || b.built >= 1 && b.hp >= b.mhp) { u.jobs.shift(); if (!u.jobs.length) u.o = 'idle'; u.path = null; u.tries = 0; u.near0 = undefined; return; }
@@ -481,8 +482,8 @@ export class Sim {
         // several ways that all ended without coming nearer: out of reach, leave it for a while
         const d = hyp(ex - u.x, ez - u.z); if (u.near0 !== undefined && d > u.near0 - 2) { if ((u.tries = (u.tries || 0) + 1) > 3) { b.skip = this.t + 40; u.jobs.shift(); u.tries = 0; u.near0 = undefined; if (!u.jobs.length) u.o = 'idle'; return; } } else { u.near0 = d; u.tries = 0; } const a = Math.atan2(u.x - ex, u.z - ez); this.ask(u, ex + Math.sin(a) * 2.5, ez + Math.cos(a) * 2.5); } this.follow(u, dt); return; }
     u.path = null; u.sp = 0; u.h = turn(u.h, Math.atan2(b.x - u.x, b.z - u.z), 2.5 * dt); if (this.rnd() < dt * 5) { this.fx.dust(b.x + (this.rnd() - .5) * b.def.s[0], b.y, b.z + (this.rnd() - .5) * b.def.s[1], 1.6); if (this.rnd() < .12) this.snd('build', b.x, b.z); }
-    if (b.built < 1) { const k = dt / b.def.t; b.built += k; b.hp = Math.min(b.mhp, b.hp + b.mhp * .9 * k); if (b.built >= 1) { b.built = 1; this.stats.built++; this.on('built', b); this.snd('ready', b.x, b.z); if (b.k === 'supply') this.addU('truck', ...this.exitOf(b), 0); } }
-    else { const k = Math.min(b.mhp - b.hp, b.mhp * .035 * dt), c = k / b.mhp * b.def.cost * .3; if (this.money >= c) { this.money -= c; b.hp += k; } }
+    if (b.built < 1) { const k = dt * CREW / b.def.t; b.built += k; b.hp = Math.min(b.mhp, b.hp + b.mhp * .9 * k); if (b.built >= 1) { b.built = 1; this.stats.built++; this.on('built', b); this.snd('ready', b.x, b.z); if (b.k === 'supply') this.addU('truck', ...this.exitOf(b), 0); } }
+    else { const k = Math.min(b.mhp - b.hp, b.mhp * .035 * CREW * dt), c = k / b.mhp * b.def.cost * .3; if (this.money >= c) { this.money -= c; b.hp += k; } }
   }
   truck(u, dt) {
     if (u.ht > 0) { u.ht -= dt; if (u.ht <= 0) { if (u.load) { const v = Math.round(this.loss.pay(u.load)); this.money += v; this.stats.earned += v; this.on('cash', u, v); this.snd('cash', u.x, u.z, .5); u.load = 0; } else { const s = u.src; const max = Math.round((this.m.load || 240) * INCOME); if (s && !s.dead && s.amount >= (this.econ ? 1 : max / 2)) { u.load = Math.min(max, s.amount); s.amount -= u.load; if (this.econ && s.amount <= 0) { s.dead = false; this.remove(s); this.on('gone', s); } } else u.src = null; } } return; }
