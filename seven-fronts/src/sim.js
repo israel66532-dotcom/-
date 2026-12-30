@@ -503,7 +503,7 @@ export class Sim {
   // seconds to a launcher's next salvo. All launchers of the enemy fire together in one barrage, and it is quiet in between: every five minutes, on the big map every ten to eleven
   nextFire(b, l) { const P = this.m.period || 300, off = P > 400 ? { gaza: .375, leb: .39, syr: .405 }[b.front] ?? .38 : l.cls === 'ballistic' ? .5 : .45; let n = P - (this.t / P - off - Math.floor(this.t / P - off)) * P; if (n < P * .3) n += P; return n + this.rnd() * 5; }
   enemy(dt) {
-    let m = this.m; const A = this.ai; A.pts += m.inc * this.D.inc * (1 + this.t / 1100) * dt;
+    let m = this.m; const A = this.ai; A.pts = Math.max(A.pts, Math.min(A.pts + m.inc * this.D.inc * (1 + this.t / 1100) * dt, 5000));   // no endless savings: a broken front must not refill at once
     for (const b of this.ents) { const l = b.def.launch; if (!l || b.dead || b.team !== 1 || b.off > this.t) continue; if ((b.next -= dt) <= 0) { b.next = this.nextFire(b, l); b.fireT = this.t; this.barrage(l.cls, Math.round(l.n * (m.salvo || 1.5)) + (l.n > 1 ? this.D.salvo || 0 : 0), b.x, b.z, b.y + 3, b.pal); } }
     if (m.barrage) while (A.bar < m.barrage.length && this.t >= m.barrage[A.bar][0]) { const [, c, n, f] = m.barrage[A.bar++], o = f && m.geo.offmap[f]; if (f) { this.on('from', f, c); this.ai.from = f; this.econ?.from(f); } this.barrage(c, Math.max(1, Math.round(n * (this.D.bar || 1))), o?.[0], o?.[1]); if (m.repeat && A.bar === m.barrage.length) { A.bar -= 3; const q = this.t + m.repeat - m.barrage[A.bar][0]; m = this.m = { ...m, barrage: m.barrage.map((e, i) => i < A.bar ? e : [e[0] + q, e[1], e[2] + 1, e[3]]) }; } }
     while (m.outposts && (A.post || 0) < m.outposts.length && this.t >= m.outposts[A.post || 0].t) { this.outpost(m.outposts[A.post || 0]); A.post = (A.post || 0) + 1; }
@@ -537,7 +537,7 @@ export class Sim {
     for (const e of this.ents) if (e.isB && !e.spot && V[this.nav.cell(e.x, e.z)] === 2) e.spot = true;
   }
   goals() {
-    this.act2(); const G = this.m.goals; let all = true, tot = 0, cur = 0; for (const e of this.ents) if (e.def.civ && !e.dead) cur += e.hp; this.town = this.townMax ? cur / this.townMax : 1;
+    this.act2(); this.relief(); const G = this.m.goals; let all = true, tot = 0, cur = 0; for (const e of this.ents) if (e.def.civ && !e.dead) cur += e.hp; this.town = this.townMax ? cur / this.townMax : 1;
     this.gs = (this.truce && !this.m.truce ? [...G, { t: 'truce', n: 'הכרע לפני הפסקת האש' }] : G).map(g => { let ok = false, s = ''; if (g.t === 'kill') { tot = this.m.foes.filter(f => f.k === g.k).length; const n = this.ents.filter(e => !e.dead && e.team === 1 && e.k === g.k).length; ok = n === 0; s = `${tot - n}/${tot}`; if (!ok) all = false; } else if (g.t === 'front') { tot = this.m.foes.filter(f => f.f === g.f && !f.k.startsWith('etower')).length; const n = this.ents.filter(e => !e.dead && e.isB && e.front === g.f && !e.k.startsWith('etower')).length; ok = n === 0; s = `${tot - n}/${tot}`; if (!ok) all = false; } else if (g.t === 'survive') { const l = Math.max(0, this.m.survive - this.t); ok = l <= 0; s = `${l / 60 | 0}:${String(l % 60 | 0).padStart(2, '0')}`; if (!ok) all = false; } else if (g.t === 'town') s = Math.round(this.town * 100) + '%'; else if (g.t === 'truce') { const l = Math.max(0, this.truce.t - this.t); s = `${l / 60 | 0}:${String(l % 60 | 0).padStart(2, '0')}`; } return { n: g.n, ok, s, keep: g.t === 'town' || g.t === 'base' || g.t === 'truce' }; });
     if (this.ended) return; if (this.truce) this.course(); if (this.ended) return; const alive = this.ents.some(e => e.team === 0 && !e.dead && (e.k === 'hq' || e.k === 'd9' || e.isB && e.def.prod && !e.def.econ)); let why = null;
     if (this.townMax && this.town < .3) why = 'היישובים נפגעו קשה מדי'; else if (!alive) why = 'הבסיס אבד'; else if (G.some(g => g.t === 'base') && this.hq.dead) why = 'המפקדה נפלה';
@@ -552,6 +552,12 @@ export class Sim {
     const left = this.truce.t - this.t; if (left < 300 && !W.said) { W.said = 1; news('truce_soon', 'הפסקת אש תיכנס לתוקף בעוד חמש דקות', 'ההישגים בשטח יקבעו את תוצאת המערכה', null, 3); }
     if (left > 0) return; const F = m.foes.filter(f => !f.k.startsWith('etower')).length, n = this.ents.filter(e => !e.dead && e.isB && e.team === 1 && !e.k.startsWith('etower')).length, won = !this.hq.dead && 1 - n / F >= this.truce.share;
     this.finishGame(won, won ? 'הפסקת אש: רוב יעדי האויב הוכרעו' : this.hq.dead ? 'הפסקת אש: המפקדה לא שרדה' : 'הפסקת אש: רוב יעדי האויב עוד עומדים', 1);
+  }
+  // small maps: with no way left to earn and no money to restore it nothing could happen any more, so twice in a battle emergency money comes
+  relief() {
+    if (this.econ || this.m.survive || this.ended || this.hq.dead) return; const own = this.ents.filter(e => e.team === 0 && !e.dead), C = own.filter(e => e.k === 'supply');
+    if (C.length && (own.some(e => e.k === 'truck') || C.some(e => e.built < 1 || e.q.length))) { this.earns = 1; return; }
+    if (!this.earns || this.money >= (C.length ? UNITS.truck : BLDS.supply).cost || (this.reliefN || 0) >= 2) return; this.reliefN = (this.reliefN || 0) + 1; this.earns = 0; this.money += 2500; this.stats.earned += 2500; this.on('msg', 'תקציב חירום: 2,500 לשיקום האספקה', 'good', this.hq);
   }
   // a second act (mission.act2): when the last site of the kind `after` has fallen, new sites open and new goals are added
   act2() {

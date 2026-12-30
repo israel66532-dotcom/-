@@ -27,10 +27,10 @@ const share = (w, h) => { if (w.to - w.from >= 24) return 1; const up = clamp((h
 const CALLS = [{ ks: ['tcontainer', 'ttanker', 'tcargo'], every: 140 }, { ks: ['tcontainer', 'tcargo', 'tferry'], every: 135 }, { ks: ['tcargo'], every: 230 }];
 const LEVEL = { easy: 1.18, normal: .905, hard: .77 };   // (the day has more working hours than the night)
 const CMD = {
-  reserve: { n: 'גיוס מילואים', d: 'כוח מילואים מתייצב מיד במפקדה: טנקים, נגמ"ש וחי"ר. בארבע הדקות הבאות חסרים עובדים וההכנסה יורדת ברבע.', cost: 0, cd: 480, first: 60 },
   // one American package at a time: the two choices share their waiting time
   aid: { n: 'סיוע מארה"ב: תקציב', d: '5,000 לתקציב. או תקציב או מיירטים: הבקשה הבאה בעוד 12 דקות.', cost: 0, cd: 720, first: 300 },
   aidm: { n: 'סיוע מארה"ב: מיירטים', d: 'כל סוללות ההגנה האווירית מתמלאות, וטוענות פי שניים מהר יותר במשך שתי דקות. או מיירטים או תקציב: הבקשה הבאה בעוד 12 דקות.', cost: 0, cd: 720, first: 300 },
+  reserve: { n: 'גיוס מילואים', d: 'כוח מילואים מתייצב מיד במפקדה: טנקים, נגמ"ש וחי"ר. בארבע הדקות הבאות חסרים עובדים וההכנסה יורדת ברבע.', cost: 0, cd: 480, first: 60 },
   bond: { n: 'מלווה מלחמה', d: '5,000 לתקציב מיד. מוחזרים 6,000 בתשלומים במשך חמש דקות.', cost: 0, cd: 420, first: 0 },
   repair: { n: 'תיקון דחוף', d: 'צוותים נשלחים לאתר הפגוע ביותר, או לאתר שבחרת, ומתקנים אותו במהירות.', cost: 600, cd: 25, first: 0 },
 };
