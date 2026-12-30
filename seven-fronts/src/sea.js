@@ -115,6 +115,7 @@ export class Sea {
   keepOff(u, dt) {
     const s = this.s, N = s.nav, R = u.r * .95 + 1.6; let px = 0, pz = 0; for (let i = 0; i < 8; i++) { const a = i * .785, x = u.x + Math.sin(a) * R, z = u.z + Math.cos(a) * R; if (x > 0 && z > 0 && x < s.size && z < s.size && !N.free(x, z, 'sea')) { px -= Math.sin(a); pz -= Math.cos(a); } }
     if (u.k !== 'dboat') for (const t of this.hulls) { const S = Math.sin(t.h), C = Math.cos(t.h), L = t.def.len / 2, X = u.x - t.x, Z = u.z - t.z, f = X * S + Z * C, w = X * C - Z * S, W = 2.6 + u.r; if (Math.abs(f) < L + u.r && Math.abs(w) < W) { const q = (w < 0 ? -1 : 1) * 1.6; px += C * q; pz -= S * q; } }
+    for (const L of [this.fleet, this.foes]) for (const o of L) if (o !== u) { let X = u.x - o.x, Z = u.z - o.z, q = hyp(X, Z), W = (u.r + o.r) * .95; if (q < W) { if (q < .1) { X = u.id < o.id ? 1 : -1; Z = 0; q = 1; } px += X / q * (W - q); pz += Z / q * (W - q); } }
     if (!px && !pz) return; const k = 9 * dt / Math.max(1, hyp(px, pz)), x = u.x + px * k, z = u.z + pz * k; if (N.free(x, z, 'sea') || !N.free(u.x, u.z, 'sea')) { u.x = x; u.z = z; }
   }
 
