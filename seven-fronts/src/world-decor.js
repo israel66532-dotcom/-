@@ -234,7 +234,7 @@ export function createDecor(T, tier, mats, look, LIB) {
   const species = (kit, t, i, x, z, flag) => {
     const by = (k) => { const l = kit.byKind[k]; return l ? l[Math.min(l.length - 1, (hash(i, t) * l.length) | 0)] : -1; }, or = (...ks) => { for (const k of ks) { const l = by(k); if (l >= 0) return l; } return 0; };
     const name = DECOR_TYPES[t]; if (t > 3) return by(name); const A = aridAt(x, z), h = hash(i, 21), c = cellH(x, z, 26, t), high = hillAt(x, z) > 2.2;
-    if (t === 3) return by('palm');
+    if (t === 3) return A > 0.32 && cellH(x, z, 30, 3) < 0.62 ? or(A > 0.5 || h < 0.5 ? 'acacia' : 'olive', name) : by('palm');   // dates in groves, acacias between them
     if (A > 0.6) return h < 0.86 ? or('acacia', name) : by(name);
     if (t === 0) return h < 0.14 ? or('umbrella', name) : h < 0.26 ? or('oak', name) : by(name);
     if (t === 1) return c < 0.42 ? by(name) : c < 0.7 ? (high ? or('pine', name) : or('euca', name)) : or(h < 0.5 ? 'oak' : 'pine', name);

@@ -662,7 +662,7 @@ function placeGeo(G, F, A) {
   // ---- a solar field in the desert, radar domes at the bases
   { let best = null, bs = -1e9;
     for (let k = 0; k < 300; k++) { const x = 20 + rng() * (MAP - 40), z = MAP * 0.625 + rng() * (MAP * 0.32); if (geo.country(x, z) !== 0 || geo.flavour(x, z) !== 'desert' || !ok(x, z, 9, 16)) continue; let m = 1e9; for (const s of sites) m = Math.min(m, Math.hypot(x - s.x, z - s.z) - s.r1); if (m < 8) continue; const fl = Math.abs(heightAt(x + 8, z) - heightAt(x - 8, z)) + Math.abs(heightAt(x, z + 8) - heightAt(x, z - 8)), sc = -fl * 4 - Math.abs(m - 16) * 0.05 + rng(); if (sc > bs) { bs = sc; best = [x, z]; } }
-    if (best) { stamp(3, best[0], best[1], 13, 0.2); for (let r = -3; r <= 3; r++) barrier('solar', [best[0] - 10, best[1] + r * 3.4, best[0] + 10, best[1] + r * 3.4], { block: 1, flags: 16, rank: 0.06 * Math.abs(r), tint: [0.55, 0.66, 0.95] }); track(ringPts(best[0], best[1], 14.5, 0.6, best[0])); const hx = best[0] + 12.5, hz = best[1] - 9; if (ok(hx, hz, 2, 16)) emit('shed', hx, hz, 0, { block: 2.2, rank: 0.1, s: 0.8 }); }
+    if (best) { stamp(3, best[0], best[1], 13, 0.2); for (let r = -3; r <= 3; r++) barrier('solar', [best[0] - 10, best[1] + r * 3.4, best[0] + 10, best[1] + r * 3.4], { block: 1, flags: 16, rank: 0.06 * Math.abs(r), tint: [0.36, 0.52, 0.9] }); track(ringPts(best[0], best[1], 14.5, 0.6, best[0])); const hx = best[0] + 12.5, hz = best[1] - 9; if (ok(hx, hz, 2, 16)) emit('shed', hx, hz, 0, { block: 2.2, rank: 0.1, s: 0.8 }); }
   }
   for (const s of sites) {
     if (s.kind !== 'base' && s.kind !== 'player') continue;
