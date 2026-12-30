@@ -56,7 +56,7 @@ const SHOTS = [
   { id: 'arty', cloud: 1, bars: .5, hour: 11.5, pre: .5, setup(F) { F.U = []; for (let i = 0; i < 5; i++) F.U.push(F.pup('roem', F.still(410 + i * 9, 610 + i * 2, 2.6))); F.prune([404, 596, 9], [416, 598, 9], [428, 600, 9], [440, 600, 9]); },
     each(F, t) { F.cue(t, [.04, .18, .32, .46, .6], i => F.fire(F.U[4 - i], [450 - i * 4, 530], { scatter: 0 })); },
     cam(F, t) { const k = t / F.dur; F.look([F.lerp(401, 402.5, k), F.H(402, 598) + 2.4, 597], [430, F.H(430, 611) + 4.6, 611], 34); } },
-  { id: 'sea', cloud: 1, bars: .5, hour: 15.5, pre: 1, setup(F) { F.S = F.pup('saar', F.line(176, 268, -.9, 7)); F.pup('patrol', F.line(192, 262, -.95, 9)); },
+  { id: 'sea', cloud: 1, bars: .5, hour: 11, pre: 1, setup(F) { F.S = F.pup('saar', F.line(176, 268, -.9, 7)); F.pup('patrol', F.line(192, 262, -.95, 9)); },
     each(F, t) { F.cue(t, [.35, .75, 1.15], i => F.fire(F.S, [120, 330])); },
     cam(F, t) { const k = t / F.dur, y = F.w.waterY; F.look([F.lerp(192, 186, k), y + F.lerp(2, 3, k), F.lerp(292, 290, k)], [168, y + 6.5, 256], 34); } },
   { id: 'helis', cloud: 0.9, bars: .5, hour: 17.2, pre: .8, setup(F) { F.U = [[0, 0], [-11, 9], [-13, -10], [-25, 2]].map(([a, b]) => F.pup('apache', F.line(460 + a, 130 + b, E_ + .12, 17, { alt: F.H(470, 130) + 12, bob: .5 }))); },

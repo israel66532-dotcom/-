@@ -27,12 +27,12 @@ export const PACK = {
   f35: { n: 'זוג F-35', d: 'מתביית לבדו על סוללות נ"מ, גם בלי סימון. סוללה מבחינה בו רק מקרוב. לחיצה על שטח פתוח: פטרול שצד משגרים ומיירטים.', cost: 3, icon: 'f35', aim: 'any' },
   f15: { n: 'זוג F-15', d: 'שמונה פצצות כבדות. חשוף לכל סוללה בטווח, ולכן קודם פותחים מסדרון.', cost: 4, icon: 'f15', aim: 'site', need: s => s.dead.esam ? null : 'נפתח אחרי השמדת סוללת הנ"מ הראשונה' },
   lrm: { n: 'טילים ארוכי טווח', d: 'ארבעה טילים מישראל, בלי לסכן מטוס. כל סוללה בדרך מיירטת חלק מהם. מדויקים רק על מטרה מסומנת.', cost: 3, icon: 'tomahawk', aim: 'site', cd: 9 },
-  b2: { n: 'מפציץ B-2', d: 'סיוע אמריקאי: שתי פצצות חודרות. על מתקן תת-קרקעי מסומן הן מכריעות. סוללה קרובה תפיל אותו.', cost: 0, icon: 'b2', aim: 'bunker', need: s => s.b2 ? null : `האישור האמריקאי מגיע אחרי ${s.b2need} סוללות מושמדות` },
+  b2: { n: 'מפציץ B-2', d: 'סיוע אמריקאי: שתי פצצות חודרות. על מתקן תת־קרקעי מסומן הן מכריעות. סוללה קרובה תפיל אותו.', cost: 0, icon: 'b2', aim: 'bunker', need: s => s.b2 ? null : `האישור האמריקאי מגיע אחרי ${s.b2need} סוללות מושמדות` },
   tanker: { n: 'מתדלק', d: 'חג בקצה המערבי. כל עוד הוא באוויר, המטוסים שוהים יותר וחוזרים מהר. לחיצה נוספת מסיגה אותו, או מחזירה.', cost: 4, icon: 'c130', cd: 60 },
   hermes: { n: 'כטב"ם סיור', d: 'חג 70 שניות, מגלה כוחות ומסמן לבדו את המטרה הקרובה. לא שורד מול סוללה.', cost: 2, icon: 'hermes', aim: 'any', cd: 30 },
   team: { n: 'צוות מוסד', d: 'צונח בלילה בנקודה שתבחר, רחוק משומרים. מגיע תוך 12 שניות.', cost: 5, icon: 'commando', aim: 'ground', cd: 25, need: s => s.spare > 0 ? null : 'אין עוד צוותים' },
   cache: { n: 'מחסן רחפנים', d: 'משאית מוברחת אל נקודה שתבחר. צוות שפותח אותה משגר נחיל על סוללות נ"מ בטווח.', cost: 4, icon: 'quad', aim: 'ground', cd: 25 },
-  charge: { n: 'מטען חבלה', d: 'הצוות הקרוב מתגנב לאתר, מטמין מטען ובורח. מפיל כל אתר, ופוצע קשה מתקן תת-קרקעי.', cost: 2, icon: 'bomb', aim: 'site', cd: 6, need: s => s.crew().length ? null : 'אין צוות בשטח' },
+  charge: { n: 'מטען חבלה', d: 'הצוות הקרוב מתגנב לאתר, מטמין מטען ובורח. מפיל כל אתר, ופוצע קשה מתקן תת־קרקעי.', cost: 2, icon: 'bomb', aim: 'site', cd: 6, need: s => s.crew().length ? null : 'אין צוות בשטח' },
   cyber: { n: 'מתקפת סייבר', d: 'סוללות, עמדות ומשגרים באזור משותקים ל-22 שניות.', cost: 4, icon: 'ew', aim: 'any', cd: 55, r: 32 },
   sat: { n: 'לוויין אופק', d: 'חושף סיורים ומשגרים באזור גדול ל-25 שניות.', cost: 1, icon: 'tech', aim: 'any', cd: 25, r: 42 },
   shield: { n: 'תגבור חץ', d: 'מיירטים נוספים בישראל: פחות טילים פוגעים בעורף, למשך דקה וחצי.', cost: 3, icon: 'arrow', cd: 60 },
@@ -105,7 +105,7 @@ export class Op {
   forecast(k, x, z) {
     const P = PACK[k], s = this.s; if (P.aim === 'ground') { const e = this.place(x, z); return e ? [e, 0] : ['אפשר כאן', 1]; } const T = this.aimAt(k, x, z);
     if (k === 'cyber') { const n = s.ents.filter(e => e.team === 1 && e.isB && !e.dead && hyp(e.x - x, e.z - z) < P.r + e.r * .8).length; return n ? [count(n, 'אתר אחד', 'אתרים') + ' באזור', 1] : ['אין אתרים באזור', 0]; } if (k === 'sat') return null; if (k === 'hermes') { const n = this.sams(x, z, 46).length; return n ? ['סוללת נ"מ בטווח: הכטב"ם יופל', 0] : ['אפשר כאן', 1]; }
-    if (!T) return k === 'f35' ? ['פטרול: ' + (this.fuel() ? 'שהייה ארוכה עם המתדלק' : 'שהייה קצרה, אין מתדלק'), this.fuel()] : [k === 'b2' ? 'בחר מתקן תת-קרקעי' : 'בחר אתר או משגר', 0]; if (k === 'charge') return [T.def.n + ': הצוות הקרוב יצא', T.isB];
+    if (!T) return k === 'f35' ? ['פטרול: ' + (this.fuel() ? 'שהייה ארוכה עם המתדלק' : 'שהייה קצרה, אין מתדלק'), this.fuel()] : [k === 'b2' ? 'בחר מתקן תת־קרקעי' : 'בחר אתר או משגר', 0]; if (k === 'charge') return [T.def.n + ': הצוות הקרוב יצא', T.isB];
     const sure = this.marked(T) || k === 'f35' && (T.k === 'esam' || !T.isB), n = this.cover(k, T); return [(sure ? 'פגיעה מדויקת' : 'לא מסומן: פגיעה גסה') + (n ? ', ' + count(n, 'סוללה אחת מאיימת', 'סוללות מאיימות') : ', הדרך פתוחה'), sure && !n];
   }
   /** Batteries that can fire at a package on its way from the west to a target. */
@@ -117,7 +117,7 @@ export class Op {
   send(k, x, z, T) {
     const P = PACK[k], s = this.s, no = this.err(k); if (no) return no; if (k === 'tanker' && this.tanker()) { const t = this.tanker(); t.job.away = !t.job.away; this.say(t.job.away ? 'המתדלק נסוג מערבה' : 'המתדלק חוזר לעמדה', '', t); return null; }
     if (this.pts < P.cost) return `חסרות ${Math.ceil(P.cost - this.pts)} נקודות מבצע`; T ||= P.aim === 'site' || P.aim === 'bunker' || k === 'f35' ? this.aimAt(k, x, z) : null;
-    if (P.aim === 'bunker' && T?.k !== 'ebunker') return 'ה-B-2 מיועד למתקן תת-קרקעי'; if (P.aim === 'site' && !T) return 'בחר אתר או משגר של האויב'; if (P.aim === 'ground') { const e = this.place(x, z); if (e) return e; } if (k === 'charge' && !T.isB) return 'מטען מטמינים רק באתר קבוע';
+    if (P.aim === 'bunker' && T?.k !== 'ebunker') return 'ה-B-2 מיועד למתקן תת־קרקעי'; if (P.aim === 'site' && !T) return 'בחר אתר או משגר של האויב'; if (P.aim === 'ground') { const e = this.place(x, z); if (e) return e; } if (k === 'charge' && !T.isB) return 'מטען מטמינים רק באתר קבוע';
     if (T) { x = T.x; z = T.z; } this.pts -= P.cost; if (P.cd) this.ready[k] = s.t + P.cd; this.used = { ...this.used, [k]: 1 };
     if (this.sq[k]) { const n = Math.min(2, this.free(k)); for (let i = 0; i < n; i++) this.takeoff(k, x, z, T, i, n); }
     if (k === 'b2') { this.b2--; this.takeoff('b2', x, z, T, 0, 1); }
@@ -268,7 +268,7 @@ export class Op {
   // ---------- main step ----------
   killed(t, src) {
     const s = this.s, k = t.k; t.tr?.end(); if (t.team === 1) { this.dead[k] = (this.dead[k] || 0) + 1; if (t.isB) this.shun(); const v = PRIZE[k]; if (v) this.gain(v, t);
-      if (k === 'esam' && this.b2got < 1 && this.dead.esam >= this.b2need) this.grant(); if (k === 'ebunker' && this.b2got < 2) this.grant(); if (k === 'esam' && this.dead.esam === 1) this.say('הסוללה הראשונה נפלה. מטוסי F-15 זמינים', 'good', t), this.cue('first_sam', t); if (k === 'tunnel') this.say('מתחם השיגור נחסם', 'good', t); if (k === 'ebunker') { this.say('המתקן התת-קרקעי הושמד', 'good', t); this.cue('site_down', t); } return; }
+      if (k === 'esam' && this.b2got < 1 && this.dead.esam >= this.b2need) this.grant(); if (k === 'ebunker' && this.b2got < 2) this.grant(); if (k === 'esam' && this.dead.esam === 1) this.say('הסוללה הראשונה נפלה. מטוסי F-15 זמינים', 'good', t), this.cue('first_sam', t); if (k === 'tunnel') this.say('מתחם השיגור נחסם', 'good', t); if (k === 'ebunker') { this.say('המתקן התת־קרקעי הושמד', 'good', t); this.cue('site_down', t); } return; }
     if (k === 'mossad') { this.say('איבדנו קשר עם צוות מוסד', 'bad', t); this.cue('team_lost', t); this.hurt(2); }
     if (k === 'pilot') { this.say('הטייס נפל בשבי', 'bad', t); this.hurt(5); }
     if (k === 'tanker') { this.say('המתדלק הופל', 'bad', t); this.hurt(4); this.ready.tanker = s.t + 60; }
@@ -297,8 +297,8 @@ export class Op {
     if (P) return 'טייס מחכה לחילוץ. שלח אליו צוות'; const mk = M.filter(e => e.k !== 'ebunker')[0], fly = s.ents.some(e => e.job && e.job.T && e.team === 0) || s.proj.some(p => p.cls === 'cruise');
     if (!this.marks && !(tel && this.pts >= 3)) return 'בחר צוות מוסד (מקש 1 או 2), ולחץ לחיצה ימנית על סוללת נ"מ קרובה כדי לסמן אותה'; if (tel && !fly && tel.left > 7) return `משגר יורה בעוד ${Math.ceil(tel.left)} שניות. שלח F-35 או טילים`;
     if (mk && !fly && this.pts >= 3) return mk.k === 'esam' ? 'הסוללה מסומנת. שלח אליה טילים (E) או F-35 (Q)' : mk.def.n + ' מסומן. שלח טילים (E) או F-15 (W)'; if (!this.opened && this.caches().length && this.sams().length) return 'שלח צוות אל מחסן הרחפנים. הנחיל יפיל סוללת נ"מ';
-    if (!C.length) return this.spare ? 'אין צוותים בשטח. הצנח צוות חדש (A)' : 'אין עוד צוותים. סמן מטרות בכטב"ם סיור (Y)'; const B = s.ents.filter(e => e.k === 'ebunker' && !e.dead); if (this.b2 && B.length) return M.some(e => e.k === 'ebunker') ? 'המתקן מסומן. שלח את ה-B-2 (R)' : 'ה-B-2 מוכן. סמן מתקן תת-קרקעי ופנה לו דרך מהנ"מ';
-    if (this.dead.esam && !this.tanker() && this.pts >= 6) return 'שלח מתדלק (T): המטוסים יחזרו מהר יותר'; const n = this.pads.filter(c => !c.o && !c.b.dead).length; if ((this.dead.esam || 0) < this.b2need) return 'השמד סוללות נ"מ ממערב למזרח, עד שהאמריקאים יאשרו B-2'; if (n) return 'סמן מתחם שיגור, ושלח אליו F-15 או מטען חבלה (D)'; return B.length ? 'סמן את המתקן התת-קרקעי ותקוף אותו ב-F-15, שוב ושוב' : '';
+    if (!C.length) return this.spare ? 'אין צוותים בשטח. הצנח צוות חדש (A)' : 'אין עוד צוותים. סמן מטרות בכטב"ם סיור (Y)'; const B = s.ents.filter(e => e.k === 'ebunker' && !e.dead); if (this.b2 && B.length) return M.some(e => e.k === 'ebunker') ? 'המתקן מסומן. שלח את ה-B-2 (R)' : 'ה-B-2 מוכן. סמן מתקן תת־קרקעי ופנה לו דרך מהנ"מ';
+    if (this.dead.esam && !this.tanker() && this.pts >= 6) return 'שלח מתדלק (T): המטוסים יחזרו מהר יותר'; const n = this.pads.filter(c => !c.o && !c.b.dead).length; if ((this.dead.esam || 0) < this.b2need) return 'השמד סוללות נ"מ ממערב למזרח, עד שהאמריקאים יאשרו B-2'; if (n) return 'סמן מתחם שיגור, ושלח אליו F-15 או מטען חבלה (D)'; return B.length ? 'סמן את המתקן התת־קרקעי ותקוף אותו ב-F-15, שוב ושוב' : '';
   }
   goals() {
     const s = this.s, n = (k, all) => { const l = s.ents.filter(e => e.k === k && !e.dead && e.team === 1).length; return [all - l, all]; }, all = k => s.m.foes.filter(f => f.k === k).length, [a, A] = n('ebunker', all('ebunker')), [b, B] = n('tunnel', all('tunnel')); const out = this.pads.some(c => c.tel && !c.tel.dead);
