@@ -40,6 +40,7 @@ function cityModel(key) {
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
 const FACE = { stone: new THREE.Color(1.04, .955, .82), desert: new THREE.Color(1.03, .93, .79), small: new THREE.Color(1, .985, .95) };   // Jerusalem in pale stone, Be'er Sheva in the colour of sand
 const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
+const OLIVE = new THREE.Color(1.02, 1.2, .9);                               // our soldiers: a lighter, greener olive than the sand grey of our vehicles
 const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
 const MIX = [[1, 1, 1], [.74, .82, .92], [1.12, .92, .7]];   // MIX: men without a uniform differ in the shade of their clothes
 // projected radius in pixels above which the fine / middle level of detail is used
@@ -117,7 +118,7 @@ export class View {
       }
       this.xms.set(key, x);
     }
-    if (x) r = Object.assign({}, x, { tint: tintOf(x.home, pal), paint: x.side ? sideOf(pal) : null });
+    if (x) r = Object.assign({}, x, { tint: pal === 'il' && x.pose ? OLIVE : tintOf(x.home, pal), paint: x.side ? sideOf(pal) : null });
     else {
       const md = model(key, pal), nodes = md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, p.geo, p.geo] })); let rad = .5;
       for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }

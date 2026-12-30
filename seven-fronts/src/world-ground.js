@@ -97,13 +97,11 @@ const TERRAIN_PARS = /* glsl */`
 #define NS ${NS}
 #define NL ${NL}
 uniform sampler2D wNrmTex;      // RG normal.xz, B cavity AO, A convexity
-uniform sampler2D wZoneTex;     // sand, vegetation, mountain, farmland
-uniform sampler2D wZone2Tex;    // settlement, canopy, flow, slope
-uniform sampler2D wRoadTex;     // distance/8, type, wadi, pad
-uniform sampler2D wRoadDirTex;  // double-angle road direction
-uniform sampler2D wMarkTex;     // R tyre-track distance field, G dark stains, B worn paths, A pale debris
-uniform sampler2D wHashTex;     // 256x1 permutation table (same one the CPU parcel code uses)
-uniform sampler2D wRegionTex;   // maps with regions: R mediterranean, G basalt plateau, B desert, A snow (>0.5) / salt (<0.5)
+// Windows (Direct3D 11) allows 16 textures in one fragment shader; more and the program does not link and the ground is not drawn at all. So the
+// data maps lie in two array textures and the permutation table in uniforms. test/units.cjs counts them: keep one unit free.
+uniform highp sampler2DArray wZoneA;   // 0: sand, vegetation, mountain, farmland;  1: settlement, canopy, flow, slope;  2: regions: R mediterranean, G basalt plateau, B desert, A snow (>0.5) / salt (<0.5)
+uniform highp sampler2DArray wRoadA;   // 0: distance/8, type, wadi, pad;  1: double-angle road direction;  2: R tyre-track distance field, G dark stains, B worn paths, A pale debris
+uniform vec4 wHashT[ 64 ];             // permutation table of 256 (same one the CPU parcel code uses)
 uniform vec4 wRegionP;          // x = 1 when the map has a region texture
 uniform highp sampler2DArray wGA;   // scans: albedo (sRGB) + height
 uniform highp sampler2DArray wGN;   // scans: roughness, normal x, AO, normal y
@@ -122,7 +120,7 @@ uniform vec4 wFarmB;            // row height, min width, max width, salt
 uniform vec4 wTerrP;            // snow line, strata contrast, hills, sea flag
 uniform vec4 wTerrQ;            // asphalt marking flag, canopy darkening, detail bump, unused
 float wAO, wRgh; vec3 wSpec;
-int wTab( int i ) { return int( texelFetch( wHashTex, ivec2( i & 255, 0 ), 0 ).r * 255.0 + 0.5 ); }
+int wTab( int i ) { int k = i & 255; return int( wHashT[ k >> 2 ][ k & 3 ] + 0.5 ); }
 vec4 wParcel( vec2 xz, out vec2 ctr ) {
 	vec2 d = xz - wFarmA.xy;
 	vec2 q = vec2( d.x * wFarmA.z + d.y * wFarmA.w, - d.x * wFarmA.w + d.y * wFarmA.z );
@@ -151,11 +149,11 @@ const TERRAIN_COLOR = /* glsl */`
 	wN.y = sqrt( max( 1.0 - dot( wN.xz, wN.xz ), 0.02 ) );
 	float wSlope = 1.0 - wN.y;
 	float wHgt = vWPos.y;
-	vec4 z1 = texture2D( wZoneTex, W_UVC( wxz ) ), z2 = texture2D( wZone2Tex, W_UVC( wxz ) );
-	vec4 rg = texture2D( wRegionTex, W_UVC( wxz ) );
-	vec4 rd = texture2D( wRoadTex, W_UVR( wxz ) );
+	vec4 z1 = texture( wZoneA, vec3( W_UVC( wxz ), 0.0 ) ), z2 = texture( wZoneA, vec3( W_UVC( wxz ), 1.0 ) );
+	vec4 rg = texture( wZoneA, vec3( W_UVC( wxz ), 2.0 ) );
+	vec4 rd = texture( wRoadA, vec3( W_UVR( wxz ), 0.0 ) );
 	float wRoadFade = 1.0 - smoothstep( 20.0, 37.0, wOut );
-	vec4 mk = texture2D( wMarkTex, W_UVR( wxz ) ) * wRoadFade;
+	vec4 mk = texture( wRoadA, vec3( W_UVR( wxz ), 2.0 ) ) * wRoadFade;
 	vec4 nZ = texture2D( wNoiseTex, wxz * ( 1.0 / 431.0 ) + 0.23 );
 	vec4 nA = texture2D( wNoiseTex, wxz * ( 1.0 / 113.0 ) );
 	vec4 nB = texture2D( wNoiseTex, wxz * ( 1.0 / 29.0 ) + 0.37 );
@@ -206,7 +204,7 @@ const TERRAIN_COLOR = /* glsl */`
 	float farmK = 0.0;
 	if ( z1.a > 0.004 ) {
 		vec2 ctr; vec4 pc = wParcel( wxz, ctr );
-		float cfm = textureLod( wZoneTex, W_UVC( ctr ), 0.0 ).a;
+		float cfm = textureLod( wZoneA, vec3( W_UVC( ctr ), 0.0 ), 0.0 ).a;
 		if ( cfm > 0.5 ) {
 			int id = int( pc.x ); float fid = pc.x;
 			int ty = id < 62 ? 0 : id < 112 ? 1 : id < 152 ? 2 : id < 190 ? 3 : id < 226 ? 4 : 5;
@@ -283,7 +281,7 @@ const TERRAIN_COLOR = /* glsl */`
 		C[ 4 ] = mix( C[ 4 ], mix( cGrav, cTrack, 0.5 ) * ( 0.9 + 0.2 * nC.r ), verge );
 		W_TO( 4, verge )
 		if ( asph ) {
-			vec2 d2 = texture2D( wRoadDirTex, W_UVR( wxz ) ).rg * 2.0 - 1.0;
+			vec2 d2 = texture( wRoadA, vec3( W_UVR( wxz ), 1.0 ) ).rg * 2.0 - 1.0;
 			float ang = 0.5 * atan( d2.y, d2.x );
 			vec2 rdir = vec2( cos( ang ), sin( ang ) );
 			float al = dot( wxz, rdir ), ac = dot( wxz, vec2( - rdir.y, rdir.x ) );
@@ -306,7 +304,7 @@ const TERRAIN_COLOR = /* glsl */`
 			float aa = wPx * 0.75 + 0.012, sOff = rawD;
 			if ( rawD < 0.9 ) {
 				vec2 pn = vec2( - rdir.y, rdir.x ) * 0.75;
-				sOff = abs( textureLod( wRoadTex, W_UVR( wxz + pn ), 0.0 ).r - textureLod( wRoadTex, W_UVR( wxz - pn ), 0.0 ).r ) * 4.0;
+				sOff = abs( textureLod( wRoadA, vec3( W_UVR( wxz + pn ), 0.0 ), 0.0 ).r - textureLod( wRoadA, vec3( W_UVR( wxz - pn ), 0.0 ), 0.0 ).r ) * 4.0;
 			}
 			float wearP = smoothstep( 0.16, 0.5, nD.b * 0.7 + nC.a * 0.5 - 0.1 ) * smoothstep( 0.55, 0.9, length( d2 ) );
 			float dash = 1.0 - smoothstep( 0.2 - aa / 4.8, 0.2 + aa / 4.8, abs( fract( al / 4.8 ) - 0.5 ) );
@@ -491,23 +489,27 @@ function groundUniforms(env) {
   };
 }
 
+/** What is drawn when a graphics driver refuses the full ground: plain dark land with its roads. Never leave the land out: the bright sky shows through like snow. */
+export function plainGround(U, TU) {
+  return patchMaterial(new THREE.MeshLambertMaterial({ color: 0xffffff }), U, { key: 'plainland', uniforms: { wZoneA: TU.wZoneA, wRoadA: TU.wRoadA }, fragPars: 'uniform highp sampler2DArray wZoneA;\nuniform highp sampler2DArray wRoadA;\n',
+    fragSun: 'float wSunK = wCloud( vWPos );', fragColor: `{ vec2 p = vWPos.xz; vec4 z = texture( wZoneA, vec3( W_UVC( p ), 0.0 ) ), r = texture( wRoadA, vec3( W_UVR( p ), 0.0 ) ); float a = texture2D( wNoiseTex, p / 113.0 ).r, b = texture2D( wNoiseTex, p / 29.0 ).g, c = texture2D( wNoiseTex, p / 6.7 ).b;
+		vec3 g = mix( vec3( 0.075, 0.062, 0.036 ), vec3( 0.040, 0.050, 0.022 ), clamp( z.g * 1.2 + a - 0.5, 0.0, 1.0 ) ) * ( 0.6 + 0.4 * a + 0.3 * b + 0.2 * c ); float hw = r.g > 0.75 ? 2.25 : 1.5;
+		float k = r.g > 0.2 ? 1.0 - smoothstep( hw - 0.1, hw + 0.15, r.r * 8.0 ) : 0.0; diffuseColor.rgb = mix( g, r.g > 0.75 ? vec3( 0.034, 0.035, 0.038 ) : vec3( 0.10, 0.085, 0.055 ), max( k, step( 0.5, r.a ) * 0.8 ) ); }` });
+}
+
 export function createTerrainMaterial(U, TU, detail, env) {
   env = env || lastEnv();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const low = !detail;
   if (low) mat.defines = { W_LOW: 1 };
-  const GU = groundUniforms(env), neutral = [];
-  if (!TU.wRegionTex) {
-    const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 128]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; neutral.push(t);
-    GU.wRegionTex = { value: t }; GU.wRegionP = { value: new THREE.Vector4(0, 0, 0, 0) };
-  }
+  const GU = groundUniforms(env);
+  if (!TU.wRegionP) GU.wRegionP = { value: new THREE.Vector4(0, 0, 0, 0) };
   patchMaterial(mat, U, {
     key: 'terrain' + (low ? 'L' : ''), uniforms: Object.assign({}, TU, GU),
     fragPars: TERRAIN_PARS, fragColor: TERRAIN_COLOR, fragNormal: TERRAIN_NORMAL,
     fragSun: 'float wSunK = wSunGround( vWPos.xz ) * wCloud( vWPos );',
     fragAfterLights: TERRAIN_AFTER,
   });
-  mat.addEventListener('dispose', () => { for (const t of neutral) t.dispose(); });
   mat.userData.ground = GU;
   attachLampField(U, env ? env.lights : 0, mat, low);            // base and vehicle lights go into the pool texture of this world (world-glsl.js)
   return mat;

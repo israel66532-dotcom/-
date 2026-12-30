@@ -8,7 +8,7 @@ import { createDay, HOUR0 } from './world-day.js';
 import { tintBytes } from './world-geo.js';
 import SAT from '../assets/map/sat.webp';
 import { makeNoiseTexture, patchMaterial, lampField } from './world-glsl.js';
-import { buildTerrainMeshes, createTerrainMaterial, createWater } from './world-ground.js';
+import { buildTerrainMeshes, createTerrainMaterial, createWater, plainGround } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
 import { paintYards, yardPlan, yardTiles } from './world-streets.js';
@@ -48,7 +48,7 @@ function tintGround(mat, keep, aniso, T, tier) {
 	vec3 grain = clamp( col / fl, 0.0, 2.5 ); grain = 1.0 + ( mix( vec3( dot( grain, vec3( 0.3333 ) ) ), grain, 0.25 ) - 1.0 ) * 0.55; float lf = dot( fl, vec3( 0.2126, 0.7152, 0.0722 ) ), ls = dot( sat, vec3( 0.2126, 0.7152, 0.0722 ) );
 	col = mix( col, sat * mix( 1.0, lf / max( ls, 0.01 ), 0.3 ) * grain, 0.82 * ( 1.0 - wOwn / wSum ) * ( 1.0 - 0.9 * debris ) * ( 1.0 - max( max( yin, yst ), yhalo * 0.8 ) ) ); }
 	// R of the region map: over a half the watered land round a town, under a half the pale sand of a town beach
-	{ float gb = texture2D( wRegionTex, W_UVC( wxz ) ).r * 2.0 - 1.0, own = ( 1.0 - wOwn / wSum ) * ( 1.0 - max( yin, yst ) );
+	{ float gb = texture( wZoneA, vec3( W_UVC( wxz ), 2.0 ) ).r * 2.0 - 1.0, own = ( 1.0 - wOwn / wSum ) * ( 1.0 - max( yin, yst ) );
 	col = mix( col, col * vec3( 0.62, 0.95, 0.5 ), smoothstep( 0.1, 0.9, gb ) * 0.55 * own );
 	col = mix( col, vec3( 0.66, 0.565, 0.42 ) * ( 0.8 + 0.4 * mix( nC.r, nD.g, 0.4 ) ) * ( 0.92 + 0.16 * nB.b ), smoothstep( 0.15, 0.8, - gb ) * 0.88 * smoothstep( -0.9, 0.1, wHgt ) ); }
 	` + B);
@@ -87,7 +87,8 @@ function yardGround(mat, keep, aniso, T, tier) {
 		if ( yin > 0.0 ) {
 			float dryK = smoothstep( 0.42, 0.78, nA.b * 0.5 + nB.a * 0.38 + nC.r * 0.12 ), earth = smoothstep( 0.4, 0.9, yB.r + wob * 0.8 + ( nB.r - 0.5 ) * 0.5 ), asK = smoothstep( 0.42, 0.58, yA.r + wob * 0.34 * step( yA.r, 0.97 ) ), coK = smoothstep( 0.42, 0.58, yA.g + wob * 0.3 * step( yA.g, 0.97 ) );
 			for ( int j = 0; j < NS; j ++ ) L[ j ] *= 1.0 - yin;
-			L[ 9 ] += yin; C[ 9 ] = mix( gG, gD, dryK * 0.7 ) * ( 0.88 + 0.24 * nB.g ); C[ 2 ] = gE * ( 0.86 + 0.28 * nC.b ); vec3 dust = gE * 2.0;
+			float worn = smoothstep( 0.3, 0.72, nA.g * 0.55 + nB.b * 0.3 + nC.g * 0.15 ), tuft = smoothstep( 0.52, 0.7, nC.b * 0.6 + nD.r * 0.4 );      // lush and thin places, tufts
+			L[ 9 ] += yin; C[ 9 ] = mix( gG * mix( 1.0, 0.62, tuft ), gD, clamp( dryK * 0.75 + worn * 0.35, 0.0, 1.0 ) ) * ( 0.66 + 0.5 * worn + 0.24 * nB.g ); C[ 2 ] = gE * ( 0.86 + 0.28 * nC.b ); vec3 dust = gE * 2.0;
 			W_TO( 2, earth * yin * 0.85 )
 			if ( coK > 0.01 ) { SP[ 4 ] = vec4( W_CONC, 1.0 / 6.0, 0.5, 0.35 ); C[ 4 ] = mix( vec3( 0.15, 0.143, 0.127 ) * ( 0.84 + 0.32 * nB.g ) * ( 0.94 + 0.12 * wHash2( floor( wxz / 2.9 ) ) ), dust, ( 1.0 - smoothstep( 0.6, 1.0, yA.g ) ) * 0.7 ); }
 			W_TO( 4, coK * yin )
@@ -103,9 +104,10 @@ function yardGround(mat, keep, aniso, T, tier) {
 		if ( slab > 0.01 ) { SP[ 4 ] = vec4( W_CONC, 1.0 / 6.0, 0.5, 0.35 ); C[ 4 ] = mix( vec3( 0.13, 0.124, 0.111 ) * ( 0.84 + 0.32 * nB.g ) * ( 0.92 + 0.16 * wHash2( floor( wxz / 2.9 ) ) ), gE * 1.8, ( 1.0 - smoothstep( 0.5, 0.95, ySite.r ) ) * 0.6 ); W_TO( 4, slab ) paintK *= 1.0 - slab; yB *= 1.0 - slab; }
 		yst = max( dirt, max( spur, slab ) );
 	}`.replaceAll('W_CONC', GROUND_CONC.toFixed(1)));
-      // the marks lie over everything else; the land around keeps its own dark green
+      // the kerbs of our bases are blue and white stones; the marks lie over everything else; the land around keeps its own dark green
       f = f.replace('// --- overlays that sit on top of the blended ground', `col *= 1.0 - 0.6 * ySite.a * ( 0.55 + 0.45 * nC.r );
-	if ( yin > 0.0 ) { float kb = smoothstep( 0.35, 0.8, yB.b ) * yin * ( 1.0 - smoothstep( 0.45, 0.6, max( yA.r, yA.g ) ) ); col = mix( col, vec3( 0.27, 0.255, 0.225 ) * ( 0.8 + 0.4 * nC.a ), kb * 0.9 ); col *= 1.0 - min( yB.g * 1.05, 0.72 ) * yin; }
+	if ( yin > 0.0 ) { float kb = smoothstep( 0.35, 0.8, yB.b ) * yin * ( 1.0 - smoothstep( 0.45, 0.6, max( yA.r, yA.g ) ) ); vec3 kc = mix( vec3( 0.27, 0.255, 0.225 ), mix( vec3( 0.022, 0.085, 0.42 ), vec3( 0.5, 0.49, 0.46 ), step( 0.5, fract( ( wxz.x + wxz.y ) / 2.6 ) ) ), smoothstep( 0.72, 0.9, yB.b ) ); col = mix( col, kc * ( 0.8 + 0.4 * nC.a ), kb * 0.92 );
+		col *= 1.0 - min( yB.g * 1.05, 0.72 ) * yin; }
 	// --- overlays that sit on top of the blended ground`);
     sh.fragmentShader = f;
   };
@@ -202,13 +204,10 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     t.needsUpdate = true; return keep(t);
   };
   const nrmTex = dataTex(T.nrm, HN, HN, THREE.RGBAFormat, { mip: true, aniso: true });
-  const zoneTex = dataTex(T.zone, CN, CN, THREE.RGBAFormat);
-  const zone2Tex = dataTex(T.zone2, CN, CN, THREE.RGBAFormat);
-  const roadTex = dataTex(T.roadTex, WN, WN, THREE.RGBAFormat);
-  const roadDirTex = dataTex(T.roadDir, WN, WN, THREE.RGFormat);
-  const hashTex = dataTex(T.hashTab, 256, 1, THREE.RedFormat, { nearest: true });
-  const markTex = T.markTex ? dataTex(T.markTex, WN, WN, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
-  const regionTex = T.regionTex ? dataTex(T.regionTex, CN, CN, THREE.RGBAFormat) : null, region2Tex = T.region2Tex ? dataTex(T.region2Tex, CN, CN, THREE.RGBAFormat) : null;   // country map only
+  // the data maps of the ground share two array textures: a Windows driver takes only 16 textures in one shader (world-ground.js)
+  const layers = (n, L) => { const d = new Uint8Array(n * n * 4 * L.length); L.forEach((a, k) => { if (!a) return; const o = n * n * 4 * k; if (a.length === n * n * 4) d.set(a, o); else for (let i = 0; i < n * n; i++) { d[o + i * 4] = a[i * 2]; d[o + i * 4 + 1] = a[i * 2 + 1]; } });
+    const t = new THREE.DataArrayTexture(d, n, n, L.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return keep(t); };
+  const zoneArr = layers(CN, [T.zone, T.zone2, T.regionTex]), roadArr = layers(WN, [T.roadTex, T.roadDir, T.markTex]);
   const lampTex = T.lampTex ? dataTex(T.lampTex, T.ln, T.ln, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   const nightK = env.time === 'night' ? 1 : env.time === 'dusk' ? 0.5 : 0;
   const noiseTex = keep(makeNoiseTexture(T.seed)); noiseTex.anisotropy = maxAniso;
@@ -261,7 +260,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   // ---------------------------------------------------------------- terrain
   const TU = {
-    wNrmTex: { value: nrmTex }, wZoneTex: { value: zoneTex }, wZone2Tex: { value: zone2Tex }, wRoadTex: { value: roadTex }, wRoadDirTex: { value: roadDirTex }, wHashTex: { value: hashTex },
+    wNrmTex: { value: nrmTex }, wZoneA: { value: zoneArr }, wRoadA: { value: roadArr }, wHashT: { value: Float32Array.from(T.hashTab) },
     wPal: { value: [look.lush, look.dry, look.soil, look.sand, look.gravel, look.rock, look.rock2, look.track].map(C3) },
     wCrops: { value: look.crops.map(C3) },
     wFarmA: { value: new THREE.Vector4(T.parcel.ox, T.parcel.oz, T.parcel.cos, T.parcel.sin) },
@@ -270,10 +269,9 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wTerrQ: { value: new THREE.Vector4(T.B.asphalt ? 1 : 0, tier.decorShadow ? 0.22 : 0.42, tier.bump, env.land || 0) },
     wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
     wSkyRef: { value: new THREE.Color() },
-    wMarkTex: { value: markTex },
   };
   // country map: regional weights for the ground shader (channel layout in world-terrain.js); other maps leave them out and the shader binds neutrals
-  if (regionTex) { TU.wRegionTex = { value: regionTex }; TU.wRegionP = { value: new THREE.Vector4(1, 0, 0, 0) }; TU.wRegion2Tex = { value: region2Tex }; }
+  if (T.regionTex) TU.wRegionP = { value: new THREE.Vector4(1, 0, 0, 0) };
   // ground detail layers (GPU generated); the low tier runs the same blend on plain noise
   let detail = null;
   if (tier.detailTex > 0) { try { detail = keep(createDetailTextures(renderer, tier.detailTex, maxAniso)); } catch (e) { console.warn('world: detail textures unavailable', e); detail = null; } }
@@ -283,6 +281,11 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   calmGround(terrainMat, keep, T, env); streetGround(terrainMat, keep, maxAniso, T, tier);
   const yards = yardGround(terrainMat, keep, maxAniso, T, tier);
   const terrain = keep(buildTerrainMeshes(T, tier, terrainMat)); scene.add(terrain.group);
+  // a driver that refuses the ground's program gets the plain ground instead of none
+  renderer.debug.onShaderError = (gl, p, vs, fs) => {
+    const src = gl.getShaderSource(fs) || '', land = src.includes('wRoadA') && src.includes('wPalX'); console.error('shader refused' + (land ? ' (ground)' : '') + ': ' + String(gl.getProgramInfoLog(p) || '').slice(0, 400) + ' ' + String(gl.getShaderInfoLog(fs) || '').slice(0, 400));
+    if (land && !terrain.plain) { terrain.plain = keep(plainGround(U, TU)); terrain.group.traverse((o) => { if (o.material === terrainMat) o.material = terrain.plain; }); }
+  };
   const farLand = createFar(T, U, tier.grid > 1); if (farLand) { keep(farLand); scene.add(farLand.mesh); }
 
   // ---------------------------------------------------------------- water

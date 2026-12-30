@@ -196,3 +196,11 @@ No: 16 radar off without power, 20 constant pressure between waves, 23 build but
 - Speakers: some in Arabic with a translation. Leaders inside a battle are invented people. The news channel is the invented "מגדלור".
 - Real people appear only in the title menu's archive: authentic, unaltered clips with date and source, each speaker alone. Never a made-up voice or face of a real person, never a real clip inside a battle, never a real channel's logo or presenters.
 - Difficulty: normal is where a person starts. The plain bot of `test/sim.mjs` should win about 55 to 75 % of it, a planning bot 90 % or more.
+
+## Round 0.10.1 (30 December)
+- **Never more than 16 textures in a fragment shader** (Windows, Direct3D 11). The software renderer here allows 32 and hides the mistake: up to 0.10.0 the ground had 19 to 20, did not link on the player's computer and was missing altogether, so he saw white. `node test/units.cjs <dist> <quality> <maps>` must pass before every release. New data maps of the ground go into the layers of `wZoneA` or `wRoadA`.
+- If a driver refuses the ground all the same, `plainGround` is drawn: dark land with its roads.
+- Enemy buildings keep the strength of 0.9.7 (about 20 % below 0.9.6, as the user asked). Balance a map with other means than `bhp`.
+- Minimap: who is under attack blinks white, a red ring grows slowly round the place, with the alert sound.
+- A power that becomes available is offered in a banner for eight seconds; a click uses it.
+- Work goes by samples: one small piece, the user corrects, only what he approved is rolled out.

@@ -136,6 +136,13 @@ export function paintYards(T, res) {
       for (let i = 0; i < 26; i++) { const x = X + (rnd() - 0.5) * (S - 4), z = Z + (rnd() - 0.5) * (S - 4); blob(x, z, 2 + 4.5 * rnd(), C(0.3 + 0.45 * rnd(), 0, 0)); }      // bare patches in the grass
       for (const q of P.starts) blob(q.x, q.z, 8.5, C(0.9, 0, 0));
       for (let e = 0; e < 4; e++) { const a = [X - S / 2 + 3, Z - S / 2 + 3, X + S / 2 - 3, Z + S / 2 - 3], c = [[a[0], a[1], a[2], a[1]], [a[2], a[1], a[2], a[3]], [a[2], a[3], a[0], a[3]], [a[0], a[3], a[0], a[1]]][e]; for (const o of [-0.55, 0.55]) { soft(0.12); const h = e % 2; line([c[0] + (h ? o : 0), c[1] + (h ? 0 : o), c[2] + (h ? o : 0), c[3] + (h ? 0 : o)], 0.5, C(0.7, 0, 0)); } }      // the patrol track along the fence
+      // where vehicles and people cut across the grass: pairs of ruts in wide curves, narrow footpaths, turning places
+      const inY = (x) => Math.max(X - S / 2 + 4, Math.min(X + S / 2 - 4, x)), inZ = (z) => Math.max(Z - S / 2 + 4, Math.min(Z + S / 2 - 4, z));
+      const spots = [...P.plots.map((q) => [q.x + (rnd() - 0.5) * q.w, q.z + (rnd() - 0.5) * q.d]), ...P.starts.map((q) => [q.x, q.z]), [r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
+      for (let n = 0; n < 16; n++) { const a = spots[n % spots.length], ang = rnd() * 6.283, L = 14 + 16 * rnd(), bx = inY(a[0] + Math.cos(ang) * L), bz = inZ(a[1] + Math.sin(ang) * L), cx = inY((a[0] + bx) / 2 + (rnd() - 0.5) * 16), cz = inZ((a[1] + bz) / 2 + (rnd() - 0.5) * 16), w = 0.62, nx = -Math.sin(ang) * w, nz = Math.cos(ang) * w, e = 0.55 + 0.4 * rnd();
+        soft(0.55); g.strokeStyle = C(e * 0.45, 0, 0); g.lineWidth = 2.1; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(cx, cz, bx, bz); g.stroke();
+        soft(0.09); for (const o of [-1, 1]) { g.strokeStyle = C(e * 0.6, 0.2 + 0.14 * rnd(), 0); g.lineWidth = 0.42; g.beginPath(); g.moveTo(a[0] + nx * o, a[1] + nz * o); g.quadraticCurveTo(cx + nx * o, cz + nz * o, bx + nx * o, bz + nz * o); g.stroke(); } }
+      soft(0.18); for (let n = 0; n < 6; n++) { const a = spots[(n * 5 + 2) % spots.length], b = spots[(n * 3 + 1) % spots.length]; g.strokeStyle = C(0.62, 0, 0); g.lineWidth = 0.7; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2 + (rnd() - 0.5) * 14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 14, b[0], b[1]); g.stroke(); }
       soft(0);
       const J = C(0, 0.3, 0), seam = (q, st) => { for (let u = st; u < q.w - 0.5; u += st) line([q.x - q.w / 2 + u, q.z - q.d / 2, q.x - q.w / 2 + u, q.z + q.d / 2], 0.09, J); for (let v = st; v < q.d - 0.5; v += st) line([q.x - q.w / 2, q.z - q.d / 2 + v, q.x + q.w / 2, q.z - q.d / 2 + v], 0.09, J); };
       for (const q of P.plots) if (q.t !== 'motor') seam(q, 2.9); if (Math.hypot(P.bx - T.mission.player[0], P.bz - T.mission.player[1]) < 3) seam({ x: P.bx, z: P.bz, w: 23.2, d: 23.2 }, 2.9);
@@ -148,7 +155,7 @@ export function paintYards(T, res) {
       for (let n = 0; n < 40; n++) { const e = n % 4, t = rnd(), o = (rnd() - 0.5) * 2.8, x = e % 2 ? (e > 1 ? r.x0 : r.x1) + o : r.x0 + t * (r.x1 - r.x0), z = e % 2 ? r.z0 + t * (r.z1 - r.z0) : (e > 1 ? r.z1 : r.z0) + o; blob(x, z, 0.3 + 1.1 * rnd() * rnd(), C(0, 0.2 + 0.35 * rnd(), 0)); }
       });
       // kerbs on both sides of the ring, a drain outside it
-      add(() => { g.strokeStyle = C(0, 0, 1); g.lineWidth = 0.24; for (const o of [-r.hw - 0.1, r.hw + 0.1]) { ringPath(o, 4 + o); g.stroke(); } for (const q of P.plots) if (q.t === 'motor') { g.lineWidth = 0.22; g.strokeRect(q.x - q.w / 2 - 0.1, q.z - q.d / 2 - 0.1, q.w + 0.2, q.d + 0.2); } g.strokeStyle = C(0, 0, 0.6); g.lineWidth = 0.5; ringPath(r.hw + 1.05, 5 + r.hw); g.stroke(); });
+      add(() => { g.strokeStyle = C(0, 0, 1); g.lineWidth = 0.34; for (const o of [-r.hw - 0.1, r.hw + 0.1]) { ringPath(o, 4 + o); g.stroke(); } for (const q of P.plots) if (q.t === 'motor') { g.lineWidth = 0.22; g.strokeRect(q.x - q.w / 2 - 0.1, q.z - q.d / 2 - 0.1, q.w + 0.2, q.d + 0.2); } g.strokeStyle = C(0, 0, 0.6); g.lineWidth = 0.5; ringPath(r.hw + 1.05, 5 + r.hw); g.stroke(); });
       g.strokeStyle = '#009000'; g.lineWidth = 0.2; ringPath(r.hw + 1.05, 5 + r.hw); g.stroke();
     });
   });
