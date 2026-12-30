@@ -10,3 +10,6 @@
 - 30 Dec: machine shared, so no moving previz: 4 to 9 stills a shot at 480 wide, and an animatic (stills held in the real cut, real sound, cards). Two shots added for Iran, on the map `irn`: refuelling at night, strike in the mountains; no ground forces there. Beats taken from inter, drones, laser, sea. Player tested in Electron 45 from app.asar: played to the end, key, click, missing file, attract.
 - Not seen yet: motion at 24 pictures a second in the finished light. Before the final render take stills again with the new build.
 - Speed: about 16 s for a 1920x804 ultra picture (inter, 3 pictures, busy machine); about 5 hours for all, battle probably more.
+- 30 Dec, final: 19 shots at `--w 1600 --q ultra` (ultra draws 1.25 times larger, so the pictures are 2000x837), cut at 1920x1080, 45.45 s, 19.4 MB. About 7 to 19 s a picture with two processes on 4 cores. Title from picture 66 on at `--w 640` (it is blurred behind the letters), cross-faded over 12 pictures.
+- New: shot fields `foe: 1` (enemies stay; everywhere else on the country map they are removed), `hide` (props by name: bathers, umbrellas, lamp discs), `cloud`, `moon`; `render.cjs --part 0-57` shares one shot between two processes.
+- Known: a dark mark lies in the water near (134, 372); the dawn camera starts behind it.

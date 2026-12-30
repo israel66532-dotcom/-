@@ -68,5 +68,7 @@ window.makeStage = function (g, fps) {
     const f = F.focus || q; g.f.set(f[0], F.H(f[0], f[2]), f[2]); g.c.x = f[0]; g.c.z = f[2]; g.c.d = Math.min(150, L); g.t += d;
     g.wakes(); v.update(d, cam); g.life.update(d, cam); v.begin(); v.end(); fx.update(d, cam); w.update(d, cam, g.f, g.t); light(S); if (draw) hide(S); if (draw) w.render(cam);
   };
+  // our own side of the country is ours: enemies stay only in the shots that are about them (foe: 1) and on other maps
+  let shot = null; Object.defineProperty(F, 'shot', { get: () => shot, set: S => { shot = S; if (!S.foe && !S.map) F.clear(360, 360, 1e4, e => e.team === 1); } });
   return F;
 };

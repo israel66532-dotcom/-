@@ -2,9 +2,9 @@
 // setup places the actors, each(F, t) runs once per picture, cam(F, t) holds the camera. x runs east, z runs south, heading 0 = south, PI/2 = east.
 const PI = Math.PI, E_ = PI / 2, N_ = PI, W_ = -PI / 2;
 const SHOTS = [
-  { id: 'dawn', cloud: 0.9, bars: 2, hour: 6.05, pre: 1, setup(F) {
-      F.clear(130, 372, 12, e => !e.isB); F.pup('tcontainer', F.line(206, 262, -2.7, 5)); F.pup('tfishing', F.line(172, 352, .6, 2.4)); F.pup('tfishing', F.line(160, 372, 2.2, 2)); F.pup('patrol', F.line(158, 326, 2.45, 9)); },
-    cam(F, t) { const k = t / F.dur, y = F.w.waterY; F.look([F.lerp(122, 168, k), y + F.lerp(2.2, 8, F.ease(k)), F.lerp(376, 352, k)], [300, y + F.lerp(15, 17, k), 328], F.lerp(25, 23, k)); } },
+  { id: 'dawn', hide: 'folk|umbrella', cloud: 0.9, bars: 2, hour: 6.05, pre: 1, setup(F) {
+      F.moved = F.s.ents.filter(e => !e.isB && Math.hypot(e.x - 130, e.z - 372) < 26).map(e => { e.x = 60; e.z = 560; e.off = 1e9; return e.k; }); F.pup('tcontainer', F.line(206, 262, -2.7, 5)); F.pup('tfishing', F.line(172, 352, .6, 2.4)); F.pup('tfishing', F.line(160, 372, 2.2, 2)); F.pup('patrol', F.line(158, 326, 2.45, 9)); },
+    cam(F, t) { const k = t / F.dur, y = F.w.waterY; F.look([F.lerp(136, 168, k), y + F.lerp(2.4, 8, F.ease(k)), F.lerp(370, 352, k)], [300, y + F.lerp(15, 17, k), 328], F.lerp(25, 23, k)); } },
   { id: 'wake', cloud: 0.95, bars: 1, hour: 7.2, setup(F) {
       F.clear(330, 480, 60, e => !e.isB); F.prune([346, 512, 9], [336, 506, 9], [326, 504, 9], [316, 504, 8], [340, 498, 8]); F.b('barracks', 352, 462); F.b('tower', 300, 486);
       for (let i = 0; i < 6; i++) F.pup('merkava', F.still(300 + i * 8.5, 488, 0));
@@ -63,7 +63,7 @@ const SHOTS = [
     each(F, t) { F.cue(t, [.3, .42, .62, .74], i => F.fire(F.U[i >> 1], [540, 112 + i * 5], { free: 1 })); F.cue(t, [-.7], () => F.sfx('heli', 470, 130)); },
     cam(F, t) { const k = t / F.dur, x = 460 + 17 * t; F.look([x + F.lerp(20, 13, k), F.H(480, 145) + 9, 147], [x - 4, F.H(470, 130) + 12.5, 130], 36); } },
   { id: 'battle', foe: 1, cloud: 0.95, bars: 2, hour: 17.5, pre: 2, setup(F) { battle(F); }, each(F, t) { F.B(t); },
-    cam(F, t) { const k = F.ease(t / F.dur), a = F.lerp(.5, .2, k), R = F.lerp(54, 92, k), x = 646, z = 150; F.look([x - Math.cos(a) * R, F.H(x, z) + F.lerp(13, 46, k), z + Math.sin(a) * R], [x + 8, F.H(x, z) + 3, z - 4], 44); } },
+    cam(F, t) { const k = F.ease(t / F.dur), a = F.lerp(.5, .2, k), R = F.lerp(54, 70, k), x = 646, z = 150; F.look([x - Math.cos(a) * R, F.H(x, z) + F.lerp(13, 27, k), z + Math.sin(a) * R], [x + 8, F.H(x, z) + F.lerp(3, 9, k), z - 4], 44); } },
   { id: 'title', hide: 'folk|umbrella', cloud: 0.8, bars: 2, tail: 1.6, hour: 19, pre: .5, setup(F) { F.pup('saar', F.line(186, 322, -.7, 4)); F.pup('tcontainer', F.line(176, 292, 2.45, 4)); },
     cam(F, t) { const k = t / F.dur, y = F.w.waterY; F.look([F.lerp(176, 164, k), y + F.lerp(26, 34, k), F.lerp(392, 400, k)], [292, y + 14, 330], 32); } },
 ];
@@ -73,12 +73,12 @@ function battle(F) {
   for (let i = 0; i < 14; i++) U.push(F.pup(i % 5 === 4 ? 'namer' : 'merkava', F.line(630 + (i / 5 | 0) * -15 + r(i, 1) * 5, 118 + (i % 5) * 15 + r(i, 2) * 5, E_, 6.5, { wob: .05 })));
   for (let i = 0; i < 6; i++) F.pup('rifle', F.line(616 - r(i, 5) * 14, 126 + i * 11, E_, 5.4));
   for (let i = 0; i < 11; i++) X.push(F.pup(i % 3 === 2 ? 'bmp' : 't72', F.line(690 + r(i, 3) * 22, 112 + (i % 6) * 14 + r(i, 4) * 6, W_, 4, { wob: .05 }), { team: 1, side: 'syr', hp: .16 }));
-  const J = [0, 1, 2].map(i => { const u = F.pup('f15', F.line(560 - i * 10, 128 + i * 13, E_, 60, { t0: 1.4, alt: F.H(646, 150) + 34 })); u.tr = F.fx.trail('jet', 0); return u; });
-  const live = a => a.filter(e => !e.dead), L = [], M = [], A = [], R = []; for (let t = -1.8; t < 5; t += .13) L.push(t); for (let t = -1.4; t < 5; t += .25) M.push(t); for (let t = -1; t < 5; t += .3) A.push(t); for (let t = -1.9; t < 3.6; t += .3) R.push(t);
+  const J = [0, 1, 2].map(i => { const u = F.pup('f15', F.line(560 - i * 10, 128 + i * 13, E_, 60, { t0: 1.5, alt: F.H(646, 150) + 34 })); u.tr = F.fx.trail('jet', 0); return u; });
+  const live = a => a.filter(e => !e.dead), L = [], M = [], A = [], R = []; for (let t = -1.8; t < 5; t += .13) L.push(t); for (let t = -1.4; t < 5; t += .25) M.push(t); for (let t = -1; t < 5; t += .3) A.push(t); for (let t = -1.9; t < 1.6; t += .3) R.push(t);   // the rockets rise behind the enemy and cross the horizon, never towards the camera
   for (const u of [...U, ...X]) for (let t = -2; t < 5.2; t += .4) { const p = u.fn(t); F.prune([p.x, p.z, 3.2]); }   // no tank drives through a tree
   F.B = t => {
     F.cue(t, L, i => { const u = U[i * 5 % U.length], E = live(X), e = E[i * 3 % (E.length || 1)]; if (e) F.fire(u, e); }); F.cue(t, M, i => { const E = live(X), e = E[i * 2 % (E.length || 1)]; if (e) F.fire(e, [U[i * 3 % U.length].x + 6, U[i * 3 % U.length].z + 4]); });
-    F.cue(t, A, i => { const x = 672 + r(i, 7) * 40, z = 105 + r(i, 8) * 90; F.fx.explosion(x, F.H(x, z) + .3, z, 3.4 + r(i, 9) * 2.4, 'ground'); F.sfx('explosion_m', x, z); }); F.cue(t, R, i => F.threat('rocket', 712, F.H(712, 90) + 3, 80 + i * 7, 560 + r(i, 2) * 30, 200 - i * 6, { speed: 44, arc: .28, pal: 'syr' }));
-    for (const j of J) if (t > 1.4) j.tr.add(j.x - 3, j.y, j.z); F.cue(t, [1.5], () => F.sfx('jet', 640, 150)); F.cue(t, [2.75, 2.95, 3.15], i => { const x = 676 + i * 9, z = 128 + i * 20; F.fx.explosion(x, F.H(x, z) + 1, z, 9, 'ground', 'concrete'); F.sfx('explosion_l', x, z); });
+    F.cue(t, A, i => { const x = 672 + r(i, 7) * 40, z = 105 + r(i, 8) * 90; F.fx.explosion(x, F.H(x, z) + .3, z, 3.4 + r(i, 9) * 2.4, 'ground'); F.sfx('explosion_m', x, z); }); F.cue(t, R, i => F.threat('rocket', 714, F.H(714, 170) + 3, 205 - i * 9, 716, -70 + r(i, 2) * 12, { speed: 26, arc: .6, pal: 'syr' }));
+    for (const j of J) if (t > 1.5) j.tr.add(j.x - 3, j.y, j.z); F.cue(t, [1.5], () => F.sfx('jet', 640, 150)); F.cue(t, [3.2, 3.38, 3.56, 3.74], i => { const x = 676 + i * 7, z = 124 + i * 17; F.fx.explosion(x, F.H(x, z) + 1, z, 11, 'ground', 'concrete'); F.sfx('explosion_l', x, z); });
   };
 }
