@@ -6,7 +6,7 @@ from renikud_onnx import G2P
 blue, out = sys.argv[1:3]; only = sys.argv[3:]; os.makedirs(out, exist_ok=True)
 VOICE = {'pm': ({'adam': .6, 'david': .4}, .97), 'usa': ({'michael': .5, 'adam': .5}, .95), 'ops': ({'jonathan': .5, 'ariel': .5}, 1.06), 'spox': ({'yael': .5, 'tamar': .5}, 1.0), 'anchor': ({'maya': .55, 'emma': .45}, 1.04), 'enemy': ({'adam': .7, 'daniel': .3}, .88)}
 # readings the Hebrew reader got wrong, corrected by hand (IPA with stress)
-FIX = [('toʁˈej', 'tuʁˈej'), ('kʃetofˈiaʔa', 'kʃetofˈia'), ('ʃeʃoɡˈeʁ', 'ʃeʃuɡˈaʁ'), ('sifˈaʁti', 'safˈaʁti'), ('bˈo niʁʔˈe', 'bˈoʔu niʁʔˈe'), ('hameʃaɡʁˈim', 'hamaʃɡeʁˈim')]
+FIX = [('hatˈat-kaʁka ', 'hatˈat kaʁkaʔˈi '), ('ʃalχˈu', 'ʃilχˈu'), ('toʁˈej', 'tuʁˈej'), ('kʃetofˈiaʔa', 'kʃetofˈia'), ('ʃeʃoɡˈeʁ', 'ʃeʃuɡˈaʁ'), ('sifˈaʁti', 'safˈaʁti'), ('bˈo niʁʔˈe', 'bˈoʔu niʁʔˈe'), ('hameʃaɡʁˈim', 'hamaʃɡeʁˈim')]
 SEEDS = 3
 def style(mix):
     S = [(load_voice_style([f'{blue}/voices/{v}.json']), w) for v, w in mix.items()]; t = sum(w for _, w in S)

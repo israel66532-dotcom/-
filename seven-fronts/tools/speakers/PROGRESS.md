@@ -28,3 +28,4 @@ What it is: `src/speakers.js` (window, queue, subtitles) + `assets/speakers/*.we
 ## Change: a new look for the American president
 - Silver-grey hair grown on the bald model (42,000 strands combed from a side parting), thicker grey brows, thin dark glasses, slightly darker skin. Same sound, subtitles and manifest; only aid_ok, aid_here, aid_late and truce_2 changed.
 - The glasses are carried as a stiff object when the head turns (`rim` in geo.npz).
+- 01:16-01:25 six clips for the operation from afar (`op_*`, only `{ m: 'irn' }`): same people and voices; 46 clips, 14.1 MB. op_launcher, op_jet_lost, op_home_low have priority 4 (ignore the 100 s gap), the other three 3. Two readings corrected by hand (`FIX`). For the alignment twelve older lines were voiced again as extra material and not used in any clip. Voice and recogniser models deleted again.
