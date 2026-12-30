@@ -504,7 +504,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   if (cyc) setHour(HOUR0);
 
   // ---------------------------------------------------------------- frame
-  let lastTime = 0;
+  let lastTime = 0, alarm = false, folk = 1, lastFolk = null;
   function update(dt, camera, focus, time) {
     dt = dt > 0 ? Math.min(dt, 0.1) : 0;
     const t = Number.isFinite(time) ? time : lastTime + dt; lastTime = t;
@@ -515,6 +515,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     stepFog(dt); stepWeather(dt, t);
     WU.wSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); WU.wSkyCol.value.copy(hemi.color).multiplyScalar(hemi.intensity);
     TU.wSkyRef.value.copy(WU.wSkyCol.value);
+    if (decor.people) { const w = Math.min(alarm ? 0 : 1, Math.max(0, 1 - env.lights * 1.25)); folk = time === undefined || lastFolk === null ? w : folk + Math.max(-dt / 6, Math.min(dt / 25, w - folk)); lastFolk = w; decor.people(folk); }
     if (camera) { fitShadow(camera, focus); if (decor.update) decor.update(camera); terrain.update(camera); }
   }
   // the shadow map is drawn in every second picture: map and matrix stay a pair, so only the shadows of moving things lag by one picture.
@@ -542,7 +543,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
     unitMat, makeUnitMat, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
-    env, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
+    env, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },
     _debug: { T, U, TU, UU, post, tier, terrain, decor, sky, get shadowR() { return shadowR; } },
   };

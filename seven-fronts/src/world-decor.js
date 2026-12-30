@@ -350,5 +350,5 @@ export function createDecor(T, tier, mats, look, LIB) {
       if (F.points.length) lamps.set(F.points, F.level);
     }
   }
-  return { group, meshes, total, tris, propCount: props.propCount, propTris: props.propTris, clear, update: props.update, addModels: props.addModels, dispose() { props.dispose(); for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
+  return { group, meshes, total, tris, propCount: props.propCount, propTris: props.propTris, clear, update: props.update, people: props.people, addModels: props.addModels, dispose() { props.dispose(); for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
 }

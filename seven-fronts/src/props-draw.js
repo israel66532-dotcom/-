@@ -38,14 +38,14 @@ export function createProps(T, tier, mats, look, ctx) {
       mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; group.add(mesh); return { mesh, n: 0, was: 0, tiny: mesh.castShadow && vr.geo[0].boundingSphere.radius < 2.1 };
     }));
     const si = sets.length, rad = vars.map((vr) => vr.geo[0].boundingSphere.radius + vr.geo[0].boundingSphere.center.length() * 0.5);
-    sets.push({ name, pools, f: low && meta.coarse || 1 });
+    sets.push({ name, pools, folk: name === 'folk', f: low && meta.coarse || 1 });
     for (let k = 0; k < items.length; k += 2) {
       const o = items[k] * PSTRIDE, v = items[k + 1], x = a[o], y = a[o + 1], z = a[o + 2];
       e.set(a[o + 7], a[o + 3], 0, 'YXZ'); q.setFromEuler(e); m4.compose(p.set(x, y, z), q, sc.set(a[o + 4], a[o + 5], a[o + 6]));
       const key = Math.floor(z / CELL) * 4096 + Math.floor(x / CELL); let c = cells.get(key);
       if (!c) cells.set(key, c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, y0: y, y1: y, r: 0, list: [] });
       const r = rad[v] * Math.max(a[o + 4], a[o + 5], a[o + 6]); c.y0 = Math.min(c.y0, y); c.y1 = Math.max(c.y1, y); c.r = Math.max(c.r, r);
-      c.list.push({ s: si, v, x, y, z, r, m: m4.toArray(new Float32Array(16)), c: [a[o + 8], a[o + 9], a[o + 10]], br: a[o + 12] });
+      c.list.push({ s: si, v, w: (k * 0.309017) % 1, x, y, z, r, m: m4.toArray(new Float32Array(16)), c: [a[o + 8], a[o + 9], a[o + 10]], br: a[o + 12] });
       propCount++; propTris += vars[v].geo[2].index ? vars[v].geo[2].index.count / 3 : vars[v].geo[2].attributes.position.count / 3;
     }
     e.set(0, 0, 0, 'XYZ');
@@ -100,6 +100,9 @@ export function createProps(T, tier, mats, look, ctx) {
     dirty = true;
   }
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), last = new Float32Array(16).fill(NaN);
+  // the part of the people that is out: nobody lies on the beach at night, and it empties when the alert sounds
+  let crowd = 1;
+  function people(k) { if (k === crowd || (Math.abs(k - crowd) < 0.04 && k > 0 && k < 1)) return; crowd = k; dirty = true; }
   function update(camera) {
     if (!sets.length || !camera) return;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -115,6 +118,7 @@ export function createProps(T, tier, mats, look, ctx) {
       if (!c.list.length) continue;
       sp.center.set(c.x, (c.y0 + c.y1) / 2, c.z); sp.radius = CELL * 0.71 + (c.y1 - c.y0) / 2 + c.r + MARGIN; if (!fr.intersectsSphere(sp)) continue;
       for (const it of c.list) {
+        if (crowd < 1 && it.w >= crowd && sets[it.s].folk) continue;
         sp.center.set(it.x, it.y, it.z); sp.radius = it.r + MARGIN; if (!fr.intersectsSphere(sp)) continue;
         const dx = it.x - cx, dy = it.y - cy, dz = it.z - cz, k = it.r * zoom / Math.sqrt(dx * dx + dy * dy + dz * dz + 1); if (k < K0) continue;
         const l = sets[it.s].pools[it.v][k > K2 * sets[it.s].f ? 0 : k > K1 * sets[it.s].f ? 1 : 2], i = l.n++;
@@ -141,5 +145,5 @@ export function createProps(T, tier, mats, look, ctx) {
     return removed;
   }
   function dispose() { for (const [t, m] of bound) if (t.unbind) t.unbind(m); for (const m of own) m.dispose(); for (const s of sets) for (const v of s.pools) for (const l of v) if (l) l.mesh.dispose(); }
-  return { propCount, propTris, update, clear, addModels, dispose };
+  return { propCount, propTris, update, people, clear, addModels, dispose };
 }

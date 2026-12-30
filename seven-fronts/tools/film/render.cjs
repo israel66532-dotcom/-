@@ -25,7 +25,7 @@ async function film(S, at, dir0) {
   await p.evaluate(src('stage.js')); await p.evaluate(src('shots.js') + `;window.SHOTS = SHOTS; for (const s of SHOTS) s.dur ??= s.bars * ${BAR}`);
   // the actors take their places, everything is decoded, then the scene runs up to its first picture
   await p.evaluate(async ({ id, fps }) => {
-    const F = window.F = makeStage(__g, fps), S = F.shot = SHOTS.find(s => s.id === id); F.dur = S.dur; F.hour = S.hour ?? 9; F.w.env_at?.(F.hour); await S.setup(F);
+    const F = window.F = makeStage(__g, fps), S = F.shot = SHOTS.find(s => s.id === id); F.dur = S.dur; F.hour = S.hour ?? 9; F.w.env_at?.(F.hour); if (!S.foe && !S.map) F.clear(360, 360, 1e4, e => e.team === 1); await S.setup(F);
     const each = S.each, sub = S.sub; S.each = S.sub = null; for (let i = 0; i < 3; i++) { F.frame(1 / 240, true); await __g.view.ready?.(20000); await new Promise(r => setTimeout(r, 500)); } S.each = each; S.sub = sub; F.reseed(4242); F.s.rs = S.seed ?? 777; F.live = true; F.t = -(S.pre ?? .5);
   }, { id, fps });
   const pre = Math.round((S.pre ?? .5) * fps); for (let i = 0; i < pre; i += 8) await p.evaluate(({ n, dt }) => { for (let k = 0; k < n; k++) F.frame(dt, false); }, { n: Math.min(8, pre - i), dt: 1 / fps });
