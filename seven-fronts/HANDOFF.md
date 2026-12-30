@@ -73,3 +73,7 @@ No base and no economy. A mission with an `op` block in `src/data.js` is run by 
 - Checked on it: smoke of all 8 theatres on low, update from 0.9.6 to 0.9.9 in Electron, download from the real address, installing and removing under Wine, the film played and skipped in Electron.
 - Never checked: frame rate on a real graphics chip, the installer on real Windows, voices and film sound by ear.
 - Known leftovers: calm moments on isr are 7 to 8% of a battle on normal (wanted 20%); a slow beginner loses syr and irq on normal; instructions address the player in the masculine.
+
+## State after version 0.10.0 (30 December)
+New files: `src/borders.js`, `src/losses.js`, `src/sea.js`, `src/sealights.js`, `src/headlamps.js`, `src/men.js`, `src/men-rig.js`, `src/street.js`, `src/archive.js`, `src/score.js`, `src/world-towns.js`, `src/world-border.js`, `src/world-land.js`, `src/life-air.js`. Tests: `borders`, `divide`, `crush`, `sea`, `men`, `music`.
+The binding decisions are in CONTRACT.md, "Round 0.10.0". Never checked: a real graphics card's frame rate, real Windows, sound and voices by a human ear, the Arabic by a native speaker.

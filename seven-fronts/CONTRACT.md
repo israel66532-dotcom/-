@@ -180,3 +180,19 @@ The user reports that 0.9.5 runs smoothly on their computer (i5-13400T, 16 GB, I
 Yes: 1 army buildings 1.5 to 2 times larger (headquarters about 5 tanks long, about a third of the picture's width), base areas grow with them. 2 soldiers 1.5 times larger and further apart. 3 vehicles 1.2 times. 4 opening camera lower and closer, walls and gates visible. 5 opening view turned 45 degrees, two walls of each building visible. 6 side colour as thin bands, edges and flags, never as a patch over a whole roof or deck; the body keeps its natural colour. 7 every vehicle type its own silhouette, the telling part exaggerated (Merkava gun and turret, Namer troop box, Roem long barrel). 8 a shade per family: armour dark olive, artillery sand, engineers yellow. 9 soldiers: oversized weapon and own pose per type. 10 every building one large familiar body with one landmark, few yard items. 11 dark calm ground under bases (greener; darker sand in Gaza and the Negev). 12 enemy buildings in another architecture (improvised, block walls, sheet metal, no religious buildings). 13 building site: fence, crane, frame, welding sparks, dozer working beside it. 14 one constant movement per building (smoke, turning radar, gate). 15 marks above buildings: wrench while repaired, lightning and darkening without power. 17 larger, clear hits. 18 a clear trail for every missile. 19 lasting burn marks. 21 one large picture per button. 22 the whole button grey until it can be built. 24 infantry captures enemy sites and facilities (never homes).
 Build buttons are CLEAN: no price, no numbers, no key letters on them; name, price and key stand in the tooltip only.
 No: 16 radar off without power, 20 constant pressure between waves, 23 build buttons only with a dozer selected, 25 railway, 26 supply helicopters.
+
+## Round 0.10.0 (user's decisions of 30 December; binding; they override older sections where they differ)
+- Ground: no pale ground on any map; soldiers and vehicles must stand out. About half the trees; roads are asphalt and readable.
+- Army and civil life never mix: bases and towns are separate, fenced or edged, and recognisable at a glance, also on the minimap.
+- A border fence with gates; ground forces of every side pass only through gates. Each side's land has a very light tint (ours blue).
+- Towns are full (at least three quarters of the plots built), with clearly visible cars and people, a beach, and people who enter a protected space on alert. Civilians are never targets and are never run over.
+- Any vehicle that drives over an enemy soldier kills him.
+- Small maps are 360 a side. Read positions only from the mission and `borders()`; nothing may assume 240.
+- Income is 20 % lower. An attack visibly lowers income: `sim.loss`, event `econhit`, red sum at the place, red strip under the money.
+- Sea battles: gas platforms and merchant ships are attacked and must be escorted.
+- A civil airport by Tel Aviv: slow, calm take-offs and landings in routine only.
+- Soldiers walk from recorded motion (`src/men.js`), feet do not slide; no hand-made walking poses.
+- Headlamps on all vehicles at night.
+- Speakers: some in Arabic with a translation. Leaders inside a battle are invented people. The news channel is the invented "מגדלור".
+- Real people appear only in the title menu's archive: authentic, unaltered clips with date and source, each speaker alone. Never a made-up voice or face of a real person, never a real clip inside a battle, never a real channel's logo or presenters.
+- Difficulty: normal is where a person starts. The plain bot of `test/sim.mjs` should win about 55 to 75 % of it, a planning bot 90 % or more.
