@@ -43,8 +43,8 @@ const START = Date.now();
 (async () => {
   if (A.lab) {   // stays open while shots are being written: takes lines "<shot[,shot]> <second[,second]|all>" from <lab>/cmd, ends after --idle seconds without one
     const f = path.join(A.lab, 'cmd'); fs.mkdirSync(A.lab, { recursive: true }); await open(); console.log('lab ready'); let t = Date.now();
-    while (Date.now() - t < 1000 * (A.idle || 240)) { if (!fs.existsSync(f)) { await new Promise(r => setTimeout(r, 500)); continue; } const L = fs.readFileSync(f, 'utf8').trim().split('\n'); fs.rmSync(f); for (const l of L) { const [ids, ts] = l.split(' '); for (const id of ids.split(',')) { try { const S = load().find(s => s.id === id); if (!S) { console.log('no shot', id); continue; } if (ts === 'all') fs.rmSync(path.join(outDir, id), { recursive: true, force: true }); await film(S, ts === 'all' ? null : ts.split(',').map(Number), outDir); } catch (e) { console.log('FAIL', id, e.message.slice(0, 500)); } } } console.log('done', L.join(' | ')); t = Date.now(); }
-    await br.close(); return;
+    while (Date.now() - t < 1000 * (A.idle || 240)) { if (!fs.existsSync(f)) { await new Promise(r => setTimeout(r, 500)); continue; } const L = fs.readFileSync(f, 'utf8').trim().split('\n'); fs.rmSync(f); if (L[0] === "quit") break; for (const l of L) { const [ids, ts] = l.split(' '); for (const id of ids.split(',')) { try { const S = load().find(s => s.id === id); if (!S) { console.log('no shot', id); continue; } if (ts === 'all') fs.rmSync(path.join(outDir, id), { recursive: true, force: true }); await film(S, ts === 'all' ? null : ts.split(',').map(Number), outDir); } catch (e) { console.log('FAIL', id, e.message.slice(0, 500)); } } } console.log('done', L.join(' | ')); t = Date.now(); }
+    await br.close(); process.exit(0);
   }
   const L = load(), ids = (A.shot || 'all') === 'all' ? L.map(s => s.id) : A.shot.split(','); let more = false;
   for (const id of ids) { const S = L.find(s => s.id === id); if (!S) throw new Error('no shot ' + id); if (more = await film(S, A.at && A.at.split(',').map(Number), outDir)) break; }
