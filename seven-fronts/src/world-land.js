@@ -11,7 +11,7 @@ const missing = (f, what) => { if (f.includes(B)) return false; console.warn('wo
 // laid on afterwards and keep their own colours, so roads, houses and vehicles stand out from the land.
 const CALM = { steppe: [0.06, 0.115, 0.84], green: [0.06, 0.11, 0.84], basalt: [0.06, 0.11, 0.84], desert: [0.06, 0.115, 0.84], redsand: [0.06, 0.115, 0.84], coast: [0.07, 0.125, 0.84], mount: [0.07, 0.125, 0.84], isr: [0.06, 0.12, 0.84] };
 export function calmGround(mat, keep, T, env) {
-  const [knee, top, gain] = CALM[T.geo ? 'isr' : T.mission.biome] || CALM.steppe, n = T.size > 300 ? 1024 : 512, px = territory(T, n), uni = { value: null }; void env;
+  const [knee, top, gain] = env.time === 'night' ? [0.09, 0.17, 1.12] : CALM[T.geo ? 'isr' : T.mission.biome] || CALM.steppe, n = T.size > 300 ? 1024 : 512, px = territory(T, n), uni = { value: null };
   if (px) { const t = keep(new THREE.DataTexture(px, n, n, THREE.RGBAFormat, THREE.UnsignedByteType)); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; uni.value = t; }
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {

@@ -311,7 +311,10 @@ export function placeFeatures(G, F) {
     for (let k = 0; k < (big ? 9 : 4); k++) { const a = rng() * TAU, d = s.r0 + 0.4 + rng() * 5.5, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (ok(x, z, 0.8, 0)) emit(['rubble', 'tyres', 'pallets', 'rubble', 'barrel'][k % 5], x, z, rng() * TAU, { s: 0.75 + 0.35 * rng(), rank: 0.12 * k }); }
     for (let k = 0; k < ns; k++) { const a = a0 + k / ns * TAU, d = s.r0 + 2.6, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (ok(x, z, 1.4, 0)) emit('sandbag', x, z, Math.atan2(Math.cos(a), Math.sin(a)), { resv: 1 }); }
     for (let k = 0; k < (big ? 5 : 2); k++) { const a = rng() * TAU, d = s.r0 + 0.6 + rng() * 3, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (ok(x, z, 0.7, 0)) emit(rng() < 0.5 ? 'crate' : 'barrel', x, z, rng() * TAU); }
-    if (big && biome !== 'mount') { const a = a0 + 0.8, d = s.r0 + 5.2, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, ya = a + 1.5708; barrier('hesco', [x - Math.cos(ya) * 6, z - Math.sin(ya) * 6, x + Math.cos(ya) * 6, z + Math.sin(ya) * 6], { block: 1, flags: 16, rank: 0.15 }); }
+    if (big && biome !== 'mount') {      // earth walls round the four corners, wide open in the middle of each side: the outline of a camp
+      const h = s.r0 + 5.2, sq = [-1, -1, 1, -1, 1, 1, -1, 1, -1, -1].map((v, k) => (k % 2 ? s.z : s.x) + v * h);
+      barrier('hesco', sq, { block: 1, flags: 16, rank: 0.1, gap: (x, z) => { const wi = wIdx(x, z); return Math.min(Math.abs(x - s.x), Math.abs(z - s.z)) < h * 0.46 || rDist[wi] < rHw[wi] + 3 || sites.some((q) => q !== s && (q.kind === 'foe' || q.kind === 'house') && Math.hypot(q.x - x, q.z - z) < q.r0 + 3); } });
+    }
     if (dark) { const a = a0 + 2.2, d = s.r0 + 3.4, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (ok(x, z, 0.5, 1)) { emit('flood', x, z, Math.atan2(-Math.cos(a), -Math.sin(a)), { rank: 0 }); lamp(s.x + Math.cos(a) * d * 0.4, s.z + Math.sin(a) * d * 0.4, s.r0 + 6, COOL, 0.8); } }
     if (biome === 'mount' && (s.key === 'ebunker' || s.key === 'ehq')) { const pts = ringPts(s.x, s.z, s.r0 + 8.5, 0, 0), sq = []; for (let k = 0; k < pts.length; k += 6) sq.push(pts[k], pts[k + 1]); sq.push(sq[0], sq[1]); barrier('bfence', sq, { block: 1, flags: 16, rank: 0.1, gap: (x, z) => { const wi = wIdx(x, z); return rDist[wi] < rHw[wi] + 4.5; } }); }
   }
