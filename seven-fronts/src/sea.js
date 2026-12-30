@@ -8,6 +8,7 @@ const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, angd = (
 const ORDER = ['boats', 'missiles', 'drones', 'air', 'ship', 'boats', 'drones'];
 const NAME = { boats: 'סירות תקיפה', missiles: 'טילי חוף-ים', drones: 'סירות נפץ ללא צוות', air: 'כטב"מים', ship: 'ספינת טילים' };
 const CRUISE = { cls: 'cruise', n: 1, dmg: 440, splash: 4, speed: 24, scatter: 0, model: 'missile' }, DRONE = { cls: 'drone', n: 1, dmg: 300, splash: 4, speed: 12, scatter: 0, model: 'shahed' };
+const HULL = { boat: [3.4, 1.3], dboat: [3.4, 1.3], patrol: [4.3, 1.3], saar: [9.8, 2.2], mship: [9.8, 2.2] };   // half the length and half the width as drawn
 export const LOST = .32;            // below this share of its strength a ship is disabled and nobody shoots at it any more
 const WARN = 40, CUT = 120;         // seconds of warning; seconds the insurers keep traffic low after a merchant ship was hit
 
@@ -44,7 +45,7 @@ export class Sea {
     if (lane) { A.e = null; if (own) this.lanes.forEach((l, i) => { l.next = i ? WARN - 14 : 4; }); else { const k = ['tcontainer', 'tcargo', 'ttanker'][this.n % 3]; s.later(WARN - 14, () => { if (!ln.off) s.econ.sail(ln, k); }); } this.cut = 0; }
     s.on('seawarn', A); s.on('news', { key: 'sea_warn', kind: 'sea', title: `${A.name} בדרך אל ${A.tn}`, text: 'חיל הים נערך להגנה', x: t.x, z: t.z, prio: 3 });
   }
-  spawn(k, i, A) { const s = this.s; s.side = A.f; const u = s.addU(k, A.from.x + (i % 3) * 7 - 7, A.from.z + (i / 3 | 0) * 7, 1); s.side = null; u.raid = 1; u.arr = 0; u.oa = i * 2.4; A.units.push(u); return u; }
+  spawn(k, i, A) { const s = this.s; s.side = A.f; const u = s.addU(k, A.from.x + (i % 3) * 7 - 7, A.from.z + (i / 3 | 0) * 9, 1); s.side = null; u.raid = 1; u.arr = 0; u.oa = i * 2.4; A.units.push(u); return u; }
   start(A) {
     const s = this.s; A.go = 1; A.t0 = s.t; if (!this.fair(A.e)) this.retarget(A, 1); if (!A.e) { this.now = null; this.next = s.t + 45; return; }
     if (A.kind === 'boats') for (let i = 0; i < A.n; i++) this.spawn('boat', i, A); if (A.kind === 'drones') for (let i = 0; i < A.n; i++) this.spawn('dboat', i, A); if (A.kind === 'ship') this.spawn('mship', 0, A); for (let i = 0; i < (A.extra || 0); i++) this.spawn('boat', i + 3, A);
@@ -114,8 +115,13 @@ export class Sea {
   // hulls keep clear of the shore and of the long civil ships
   keepOff(u, dt) {
     const s = this.s, N = s.nav, R = u.r * .95 + 1.6; let px = 0, pz = 0; for (let i = 0; i < 8; i++) { const a = i * .785, x = u.x + Math.sin(a) * R, z = u.z + Math.cos(a) * R; if (x > 0 && z > 0 && x < s.size && z < s.size && !N.free(x, z, 'sea')) { px -= Math.sin(a); pz -= Math.cos(a); } }
-    if (u.k !== 'dboat') for (const t of this.hulls) { const S = Math.sin(t.h), C = Math.cos(t.h), L = t.def.len / 2, X = u.x - t.x, Z = u.z - t.z, f = X * S + Z * C, w = X * C - Z * S, W = 2.6 + u.r; if (Math.abs(f) < L + u.r && Math.abs(w) < W) { const q = (w < 0 ? -1 : 1) * 1.6; px += C * q; pz -= S * q; } }
-    for (const L of [this.fleet, this.foes]) for (const o of L) if (o !== u) { let X = u.x - o.x, Z = u.z - o.z, q = hyp(X, Z), W = (u.r + o.r) * .95; if (q < W) { if (q < .1) { X = u.id < o.id ? 1 : -1; Z = 0; q = 1; } px += X / q * (W - q); pz += Z / q * (W - q); } }
+    // bow, middle and stern of this hull against the civil ships and the other warships: nobody lies in another one
+    const [L, B] = HULL[u.k] || [u.r, 1.4], su = Math.sin(u.h), cu = Math.cos(u.h);
+    for (const q of [-.85, 0, .85]) {
+      const x = u.x + su * L * q, z = u.z + cu * L * q;
+      if (u.k !== 'dboat') for (const t of this.hulls) { const S = Math.sin(t.h), C = Math.cos(t.h), X = x - t.x, Z = z - t.z, f = X * S + Z * C, w = X * C - Z * S, W = 2.4 + B; if (Math.abs(f) < t.def.len / 2 + B && Math.abs(w) < W) { const g = (w < 0 ? -1 : 1) * 1.6; px += C * g; pz -= S * g; } }
+      for (const G of [this.fleet, this.foes]) for (const o of G) if (o !== u && hyp(o.x - u.x, o.z - u.z) < 22) { const [M, D] = HULL[o.k] || [o.r, 1.4], S = Math.sin(o.h), C = Math.cos(o.h), f = clamp((x - o.x) * S + (z - o.z) * C, -M, M); let X = x - o.x - S * f, Z = z - o.z - C * f, d = hyp(X, Z); const W = B + D + .5; if (d < W) { if (d < .1) { X = u.id < o.id ? C : -C; Z = u.id < o.id ? -S : S; d = 1; } px += X / d * (W - d); pz += Z / d * (W - d); } }
+    }
     if (!px && !pz) return; const k = 9 * dt / Math.max(1, hyp(px, pz)), x = u.x + px * k, z = u.z + pz * k; if (N.free(x, z, 'sea') || !N.free(u.x, u.z, 'sea')) { u.x = x; u.z = z; }
   }
 
