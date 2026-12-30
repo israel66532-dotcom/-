@@ -44,13 +44,13 @@ const edgeOf = (q, x, z) => Math.max(Math.abs(x - q[0]), Math.abs(z - q[1])) - q
 /** the side colours as a map of n x n texels: rgb a colour of luminance 1 divided by four, a its strength: a soft band at the border, a faint tint of
  *  the fields beyond, a blue strip inside the fence of our bases, a strip in the enemy's colour round his positions */
 export function territory(T, n) {
-  const B = T.border, K = marks(T), px = new Uint8Array(n * n * 4), U = T.size / n, col = {}; for (const k in PALS) { const c = lin(PALS[k].accent), l = lumOf(c); col[k] = c.map((v) => clamp(v / l * 63.75, 0, 255)); }
+  const B = T.border, K = marks(T), px = new Uint8Array(n * n * 4), U = T.size / n, col = {}; for (const k in PALS) { const c = lin(PALS[k].accent), l = lumOf(c); const w = 1 - 0.4 * sstep(1.6, 4, Math.max(c[0], c[2]) / l) * (c[0] > c[2] ? 1 : 0.35); col[k] = c.map((v) => clamp((v / l * w + 1 - w) * 63.75, 0, 255)); }      // (a pure red is softened)
   const set = (o, c, a) => { if (a * 255 <= px[o + 3]) return; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * a); };
   if (B) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * U, z = (j + 0.5) * U, c = col[B.side(x, z)]; if (c) set((j * n + i) * 4, c, 0.05 + 0.23 * (1 - sstep(1, 11, toBorder(B, x, z).d))); }
   const area = (x, z, r, f) => { for (let j = Math.max(0, (z - r) / U | 0); j <= Math.min(n - 1, (z + r) / U | 0); j++) for (let i = Math.max(0, (x - r) / U | 0); i <= Math.min(n - 1, (x + r) / U | 0); i++) f((i + 0.5) * U, (j + 0.5) * U, (j * n + i) * 4); };
   for (const q of K.bases) area(q[0], q[1], q[2] + 1, (x, z, o) => { const d = -edgeOf(q, x, z); if (d > -0.3) set(o, col.il, 0.04 + 0.3 * (1 - sstep(1.4, 3.6, d))); });
   const gap = (q, x, z) => Math.hypot(Math.max(Math.abs(x - q[0]) - q[2], 0), Math.max(Math.abs(z - q[1]) - q[3], 0));
-  for (const q of K.foes) area(q[0], q[1], Math.max(q[2], q[3]) + 10, (x, z, o) => { let d = 99; for (const p of K.foes) if (Math.abs(p[0] - x) < 26 && Math.abs(p[1] - z) < 26) d = Math.min(d, gap(p, x, z)); set(o, col[q[4]] || col.cells, 0.3 * sstep(4.6, 6.4, d) * (1 - sstep(7.6, 9, d))); });
+  for (const q of K.foes) area(q[0], q[1], Math.max(q[2], q[3]) + 10, (x, z, o) => { let d = 99; for (const p of K.foes) if (Math.abs(p[0] - x) < 26 && Math.abs(p[1] - z) < 26) d = Math.min(d, gap(p, x, z)); set(o, col[q[4]] || col.cells, 0.2 * sstep(4.6, 6.4, d) * (1 - sstep(7.6, 9, d))); });
   return px;
 }
 /** side colours, the border, our bases (blue squares with a bright edge) and the towns (pale, rounded) on the minimap: RGBA pixels of T.minimap, n x n.
