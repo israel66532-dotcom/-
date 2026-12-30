@@ -80,7 +80,7 @@ export class Sea {
   // how far a point is from the hull of a long ship
   along(t, u) { if (t.isB) return Math.max(Math.abs(u.x - t.x), Math.abs(u.z - t.z)) - t.def.s[0] / 2; const S = Math.sin(t.h), C = Math.cos(t.h), L = (t.def.len || t.r * 2) / 2 - 1.5, f = clamp((u.x - t.x) * S + (u.z - t.z) * C, -L, L); return hyp(u.x - t.x - S * f, u.z - t.z - C * f) - 1.6; }
   finish(A) {
-    const s = this.s, win = A.hurt < .4 && ![...A.hits].length, bonus = win ? Math.round((150 + 40 * this.n) / 10) * 10 : 0; this.now = null; this.next = s.t + (this.v.every || 270) * s.D.wave * (.9 + s.rnd() * .25); if (win) { this.wins++; s.money += bonus; s.stats.earned += bonus; s.econ?.note('הגנה על הים', bonus); } else this.lost++;
+    const s = this.s, win = A.hurt < .22 && ![...A.hits].length, bonus = win ? Math.round((150 + 40 * this.n) / 10) * 10 : 0; this.now = null; this.next = s.t + (this.v.every || 270) * s.D.wave * (.9 + s.rnd() * .25); if (win) { this.wins++; s.money += bonus; s.stats.earned += bonus; s.econ?.note('הגנה על הים', bonus); } else this.lost++;
     const o = { win, bonus, name: A.tn, x: A.x, z: A.z, kind: A.kind }; s.on('seaend', o); s.on('news', { key: win ? 'sea_won' : 'sea_lost', kind: 'sea', title: win ? `התקיפה בים נהדפה: ${A.tn} ללא פגיעה קשה` : `${A.tn}: הצוותים חולצו, מתקנים את הנזק`, text: win ? 'חיל הים שומר על הנתיבים' : 'ההכנסה מהים יורדת עד סוף התיקון', x: A.x, z: A.z, prio: 2 });
   }
 
