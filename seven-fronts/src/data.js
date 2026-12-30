@@ -172,7 +172,7 @@ export const PALS = {
 export const SIDES = Object.fromEntries([
   ['il', 'ישראל', '#1e6bff', '#ffffff'], ['us', 'ארה"ב', '#dfe8ff', '#1b2f6b'], ['gaza', 'עזה', '#18a83f', '#0d5a22'], ['leb', 'לבנון', '#f5c400', '#7a6200'],
   ['syr', 'סוריה', '#d9232e', '#6e1017'], ['cells', 'תאים בהרים', '#ff7a1a', '#85400d'], ['irq', 'עיראק', '#c03bb0', '#5f1d57'], ['yem', 'תימן', '#ff7a1a', '#85400d'],
-  ['irn', 'איראן', '#7b3fe0', '#3c1f70'], ['civ', 'אזרחי', '#d8d2bc', '#8f8a78'],
+  ['irn', 'איראן', '#e2186f', '#6d0c37'], ['civ', 'אזרחי', '#d8d2bc', '#8f8a78'],
 ].map(([k, n, c, c2]) => [k, { n, c, c2, hex: parseInt(c.slice(1), 16), hex2: parseInt(c2.slice(1), 16) }]));
 for (const k in PALS) PALS[k].accent = k === 'us' ? SIDES.us.hex2 : SIDES[k].hex;
 
@@ -260,7 +260,7 @@ export const MISSIONS = [
     goals: [{ t: 'survive', n: 'החזק מעמד 10 דקות' }, { t: 'town', n: 'שמור על הערים' }] },
   { id: 'irn', n: 7, name: 'איראן', place: 'הקו השלישי', lat: 33.7, lon: 51.7, foe: 'משמרות המהפכה', pal: 'irn', biome: 'mount', seed: 73, hills: 15, time: 'night', money: 10000,
     // an operation from afar, not a ground war: src/op.js. foes `late`: seconds until the site appears, `a`: way out of a tunnel; teams, caches: where they stand at the start
-    op: { teams: [[62, 116], [56, 52]], caches: [[70, 88], [132, 206]], first: [48, 88, 128, 168, 235, 290],
+    op: { look: [80, 72], teams: [[62, 116], [56, 52]], caches: [[70, 88], [132, 206]], first: [48, 88, 128, 168, 235, 290],
       patrols: [[[96, 96], [112, 80], [128, 126], [104, 118]], [[150, 60], [186, 52], [180, 96], [152, 90]], [[150, 150], [196, 150], [206, 116], [172, 124]], [[88, 206], [122, 190], [118, 158], [92, 150]]] },
     lv: {}, player: [62, 116], towns: [], vill: [], piles: [],
     foes: [{ ...E('ebunker', 206, 28), a: 0 }, { ...E('ebunker', 218, 144), a: 3.14 }, { ...E('tunnel', 112, 146), a: -1.2 }, { ...E('tunnel', 122, 34), a: -1.4 }, { ...E('tunnel', 164, 170), a: 3 }, { ...E('tunnel', 214, 88), a: -1.6 }, E('esam', 94, 66), E('esam', 100, 176), E('esam', 142, 106), E('esam', 172, 38), E('esam', 192, 124), { ...E('esam', 176, 76), late: 270 }, E('etower', 113, 82), E('etower', 142, 142), E('etower', 183, 183)],

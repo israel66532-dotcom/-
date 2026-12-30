@@ -128,16 +128,16 @@ export class Op {
     if (k === 'charge') { const u = this.crew().filter(e => !(e.drop > 0)).sort((a, b) => hyp(a.x - x, a.z - z) + (a.o === 'charge' ? 500 : 0) - hyp(b.x - x, b.z - z) - (b.o === 'charge' ? 500 : 0))[0]; if (u) this.job(u, 'charge', T); }
     if (k === 'cyber') { s.fx.ring(x, s.H(x, z) + .5, z, P.r, 0x58ffc8, 1.6); s.near(x, z, P.r, e => { if (e.team === 1 && (e.isB || e.kind === 'veh')) { e.off = s.t + 22; s.fx.ring(e.x, e.y + 1, e.z, e.r + 1, 0x58ffc8, 1.2); } }); s.snd('laser', x, z); }
     if (k === 'sat') { s.scans.push({ x, z, r: P.r, until: s.t + 25 }); s.fogT = 0; s.fx.ring(x, s.H(x, z) + .5, z, P.r, 0x9fe0ff, 1.6); }
-    if (k === 'shield') this.shieldT = s.t + 90;
+    if (k === 'shield') { this.shieldT = s.t + 90; this.say('תגבור חץ פעיל לדקה וחצי', 'good'); } if (k === 'tanker') this.say('המתדלק בדרך לעמדה במערב', 'good'); if (T) this.sent = { T, until: s.t + (k === 'charge' ? 4 : 13) }; this.hintT = 0;
     s.on('opsend', k, x, z); return null;
   }
   /** Order for one team: mark, open or charge. */
   job(u, o, T) { u.back = null; u.wq = null; u.o = o; u.goal = T; u.path = null; u.want = null; u.tgt = null; u.work = 0; u.stuck = 0; u.near0 = 0; }
   /** Right click of a player with teams selected. Returns what it became. */
   order(us, x, z, t, more) {
-    const s = this.s; us = us.filter(u => u.k === 'mossad' && !u.dead); if (!us.length) return null; for (const u of us) { u.brave = u.ctl ? s.t + 6 : 0; u.ctl = undefined; }
+    const s = this.s; us = us.filter(u => u.k === 'mossad' && !u.dead); if (!us.length) return null; this.sent = { T: s.ents.find(e => e.k === 'pilot' && !e.dead && hyp(e.x - x, e.z - z) < 8), u: us[0], until: s.t + 12 }; this.hintT = .6; for (const u of us) { u.brave = u.ctl ? s.t + 6 : 0; u.ctl = undefined; }
     if (t?.k === 'cache' && !t.used) { const u = [...us].sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; this.job(u, 'open', t); return 'open'; }
-    if (t && t.team === 1) { if (t.isB || t.k === 'tel') { const free = us.filter(u => u.hid && !(u.drop > 0)), u = (free.length ? free : us).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; this.job(u, 'mark', t); return 'mark'; } s.attack(us, t); return 'attack'; }
+    if (t && t.team === 1) { if (t.isB || t.k === 'tel') { const free = us.filter(u => u.hid && !(u.drop > 0)), u = (free.length ? free : us).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; this.job(u, 'mark', t); u.last = t; return 'mark'; } s.attack(us, t); return 'attack'; }
     s.move(us, x, z, 'move', more); return 'move';
   }
 
@@ -291,14 +291,32 @@ export class Op {
   pilot(u, dt) { const s = this.s; if (u.drop > 0) return; const c = this.crew().find(e => hyp(e.x - u.x, e.z - u.z) < 6); if (c) { this.gain(4, u); this.home = Math.min(100, this.home + 4); this.rescued = (this.rescued || 0) + 1; this.say('הטייס חולץ', 'good', u); this.cue('pilot_saved', u); s.remove(u); s.on('gone', u); return; } if (s.t > u.until || s.ents.some(e => e.team === 1 && !e.dead && !e.ctl && e.kind === 'inf' && hyp(e.x - u.x, e.z - u.z) < 5)) s.kill(u); }
 
   // ---------- what comes next ----------
-  /** One short sentence: the most useful thing to do now. */
+  /** Something is already on its way to this target. */
+  aimed(T) { const s = this.s; return s.ents.some(e => !e.dead && e.job?.T === T && (e.am > 0 || e.k === 'of35' && !T.isB)) || s.proj.some(p => p.cls === 'cruise' && hyp(p.tx - T.x, p.tz - T.z) < 12) || !!this.sent && this.sent.T === T && this.sent.until > s.t; }
+  can(k, keep = 0) { return !this.err(k) && this.pts >= PACK[k].cost + keep; }
+  /** One short sentence: the most useful order that can be given right now. `todo` holds the same as data: package or team order, target (it pulses on the field, the map and the card). */
   next() {
-    const s = this.s, C = this.crew(), tel = this.pads.map(c => c.tel).filter(u => u && !u.dead && u.left > 0).sort((a, b) => a.left - b.left)[0], P = s.ents.find(e => e.k === 'pilot' && !e.dead), M = s.ents.filter(e => e.team === 1 && !e.dead && this.marked(e)), hot = C.find(u => !u.hid); if (hot) return 'הצוות נחשף. הרחק אותו מהשומרים';
-    if (P) return 'טייס מחכה לחילוץ. שלח אליו צוות'; const mk = M.filter(e => e.k !== 'ebunker')[0], fly = s.ents.some(e => e.job && e.job.T && e.team === 0) || s.proj.some(p => p.cls === 'cruise');
-    if (!this.marks && !(tel && this.pts >= 3)) return 'בחר צוות מוסד (מקש 1 או 2), ולחץ לחיצה ימנית על סוללת נ"מ קרובה כדי לסמן אותה'; if (tel && !fly && tel.left > 7) return `משגר יורה בעוד ${Math.ceil(tel.left)} שניות. שלח F-35 או טילים`;
-    if (mk && !fly && this.pts >= 3) return mk.k === 'esam' ? 'הסוללה מסומנת. שלח אליה טילים (E) או F-35 (Q)' : mk.def.n + ' מסומן. שלח טילים (E) או F-15 (W)'; if (!this.opened && this.caches().length && this.sams().length) return 'שלח צוות אל מחסן הרחפנים. הנחיל יפיל סוללת נ"מ';
-    if (!C.length) return this.spare ? 'אין צוותים בשטח. הצנח צוות חדש (A)' : 'אין עוד צוותים. סמן מטרות בכטב"ם סיור (Y)'; const B = s.ents.filter(e => e.k === 'ebunker' && !e.dead); if (this.b2 && B.length) return M.some(e => e.k === 'ebunker') ? 'המתקן מסומן. שלח את ה-B-2 (R)' : 'ה-B-2 מוכן. סמן מתקן תת־קרקעי ופנה לו דרך מהנ"מ';
-    if (this.dead.esam && !this.tanker() && this.pts >= 6) return 'שלח מתדלק (T): המטוסים יחזרו מהר יותר'; const n = this.pads.filter(c => !c.o && !c.b.dead).length; if ((this.dead.esam || 0) < this.b2need) return 'השמד סוללות נ"מ ממערב למזרח, עד שהאמריקאים יאשרו B-2'; if (n) return 'סמן מתחם שיגור, ושלח אליו F-15 או מטען חבלה (D)'; return B.length ? 'סמן את המתקן התת־קרקעי ותקוף אותו ב-F-15, שוב ושוב' : '';
+    const s = this.s, say = (t, k, T, u) => { this.todo = k ? { k, T, u } : null; return t; }, all = s.ents.filter(e => !e.dead), foe = k => all.filter(e => e.team === 1 && e.k === k), C = this.crew(), D = (a, b) => hyp(a.x - b.x, a.z - b.z), near = (L, u) => [...L].sort((a, b) => D(a, u) - D(b, u))[0], sams = this.sams();
+    const hot = C.find(u => !u.hid && !(u.drop > 0)); if (hot) { const e = near(all.filter(e => e.team === 1 && !e.isB && !e.ctl), hot); return say(`צוות ${hot.num} נחשף. הרחק אותו מהשומרים`, 'away', e, hot); }
+    const P = all.find(e => e.k === 'pilot'), pu = P && near(C.filter(u => !(u.drop > 0)), P); if (pu && D(pu, P) < 110 && !(pu.want && pu.goal === undefined && this.sent?.T === P && this.sent.until > s.t)) return say(`טייס מחכה לחילוץ. שלח אליו את צוות ${pu.num}`, 'fetch', P, pu);
+    const tel = foe('tel').filter(T => T.left > 7 && !this.aimed(T)).sort((a, b) => a.left - b.left)[0], open = foe('tel').length > 0;
+    if (!this.marks && !tel) { const u = C.find(u => !(u.drop > 0)), T = u && near(foe('esam'), u); if (T && u.goal !== T) return say(`בחר את צוות ${u.num} (מקש ${u.num}), ולחץ לחיצה ימנית על סוללת הנ"מ המהבהבת כדי לסמן אותה`, 'mark', T, u); }
+    if (tel) { const n = `משגר יורה בעוד ${Math.ceil(tel.left)} שניות. `; if (this.marked(tel) && this.can('lrm')) return say(n + 'שלח אליו טילים (E)', 'lrm', tel); if (this.can('f35')) return say(n + 'שלח אליו F-35 (Q)', 'f35', tel); if (this.can('cyber') && tel.left < 12) return say(n + 'שתק אותו במתקפת סייבר (F)', 'cyber', tel); }
+    const F = foe('efight')[0], tank = this.tanker(); if (F && tank && !tank.job.away && !this.aimed(F) && this.can('f35')) return say('מיירטי אויב בדרך למתדלק. שלח אליהם F-35 (Q)', 'f35', F);
+    if (this.home < 78 && (open || this.volley.length) && this.shieldT < s.t && this.can('shield', this.home < 45 ? 0 : 2)) return say('העורף סופג. הפעל תגבור חץ (H)', 'shield');
+    const keep = open ? 4 : 1; for (const T of all) { if (T.team !== 1 || !this.marked(T) || this.aimed(T)) continue;
+      if (T.k === 'ebunker') { if (this.b2 && this.cover('b2', T) < 1) return say('המתקן מסומן והדרך פתוחה. שלח את ה-B-2 (R)', 'b2', T); if (!this.b2 && this.b2got > 1 && this.cover('f15', T) < 1 && this.can('f15', keep)) return say('המתקן מסומן. שלח אליו F-15 (W)', 'f15', T); }
+      else if (T.k === 'esam') { if (this.can('f35', keep)) return say('הסוללה מסומנת. שלח אליה F-35 (Q)', 'f35', T); if (this.can('lrm', keep)) return say('הסוללה מסומנת. שלח אליה טילים (E)', 'lrm', T); }
+      else if (T.k === 'tunnel') { if (this.can('f15', keep) && this.cover('f15', T) < 1) return say('מתחם השיגור מסומן. שלח אליו F-15 (W)', 'f15', T); if (this.can('lrm', keep) && this.cover('lrm', T) < 2) return say('מתחם השיגור מסומן. שלח אליו טילים (E)', 'lrm', T); } }
+    if (this.dead.esam && !tank && this.can('tanker', 1 + keep)) return say('שלח מתדלק (T). המטוסים יחזרו מהר יותר', 'tanker');
+    const goals = [...this.caches(), ...foe('esam'), ...foe('tunnel'), ...foe('ebunker')].filter(T => !this.marked(T) && !C.some(u => u.goal === T)), W = T => T.k === 'cache' ? -30 : T.k === 'esam' ? sams.length > 3 ? 0 : 25 : T.k === 'tunnel' ? 6 : this.b2 ? -10 : 60;
+    for (const u of C) { if (u.o !== 'idle' || !u.hid || u.drop > 0 || u.path || this.sent?.u === u && this.sent.until > s.t) continue; const g = u.last; if (g && !g.dead && this.marked(g) && g.k !== 'esam') continue; const T = goals.sort((a, b) => D(a, u) + W(a) - D(b, u) - W(b))[0]; if (T) return say(T.k === 'cache' ? `שלח את צוות ${u.num} אל מחסן הרחפנים. הנחיל יפיל סוללת נ"מ` : `צוות ${u.num} פנוי. לחיצה ימנית על ${T.k === 'esam' ? 'סוללת הנ"מ המהבהבת' : T.k === 'tunnel' ? 'מתחם השיגור המהבהב' : 'המתקן התת־קרקעי המהבהב'}`, T.k === 'cache' ? 'open' : 'mark', T, u); }
+    if (C.length < 2 && this.can('team', C.length ? keep : 0)) { const T = goals[0]; return say(C.length ? 'הצנח צוות נוסף (A), רחוק מהשומרים' : 'אין צוותים בשטח. הצנח צוות חדש (A)', 'team', T); }
+    if (!C.length && !this.spare && this.can('hermes')) { const T = [...foe('tunnel'), ...foe('ebunker')].find(T => !this.sams(T.x, T.z, 46).length); if (T) return say('סמן את המטרה המהבהבת בכטב"ם סיור (Y)', 'hermes', T); }
+    const b = sams.filter(b => !this.aimed(b) && this.cover('f35', b) < 1).sort((a, b) => a.x - b.x)[0]; if (b && this.can('f35', 5)) return say('יש די נקודות. שלח F-35 (Q) אל הסוללה המהבהבת', 'f35', b);
+    if (this.pts > 14) { const T = foe('tunnel').find(T => this.cover('f15', T) < 1 && !this.aimed(T)) || (this.b2got > 1 || !this.b2 && !sams.length) && foe('ebunker')[0]; if (T && this.can('f15')) return say('הדרך פתוחה. שלח F-15 (W) אל המטרה המהבהבת', 'f15', T); }
+    if (this.shieldT < s.t && this.pts > 22 && this.can('shield')) return say('יש עודף נקודות. הפעל תגבור חץ (H)', 'shield');
+    return say(this.pts < 4 ? 'הנקודות מצטברות. שמור על הצוותים מוסתרים' : C.some(u => u.o !== 'idle') ? 'הצוותים בעבודה. המתן לסימון המטרה' : 'השמד סוללות נ"מ ממערב למזרח, ופתח דרך למטוסים');
   }
   goals() {
     const s = this.s, n = (k, all) => { const l = s.ents.filter(e => e.k === k && !e.dead && e.team === 1).length; return [all - l, all]; }, all = k => s.m.foes.filter(f => f.k === k).length, [a, A] = n('ebunker', all('ebunker')), [b, B] = n('tunnel', all('tunnel')); const out = this.pads.some(c => c.tel && !c.tel.dead);

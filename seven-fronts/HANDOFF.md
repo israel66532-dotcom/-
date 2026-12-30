@@ -63,3 +63,9 @@ npm start
 - Still never checked: frame rate on a real graphics chip, real Windows, sound by ear.
 ## The Iran operation (`irn`)
 No base and no economy. A mission with an `op` block in `src/data.js` is run by `src/op.js` (rules, packages `PACK`, difficulty `LV`, no DOM and no three.js) and shown by `src/op-ui.js` (cards, gauges, rings, texts over the field). `sim.js`, `ui.js` and `main.js` only branch on `sim.op`. Units moved by op.js itself carry `ctl` ('air', 'tel', 'still', 'low'); a team with `hid` cannot be aimed at. `node test/op.mjs [levels] [seeds] [v] [seconds between orders]` plays it on the true terrain; aim: normal always won, hard about 7 of 12.
+
+## State after version 0.9.9 (30 December)
+- The hint in the operation is an order that can be given now: `Op.next()` in `src/op.js` also fills `todo` (package or team order, target), which pulses on the field, the minimap and the card. `test/op-hint.mjs` plays by the hints alone and must win on easy and normal.
+- Rows that are redrawn while numbers tick (economy panel) react to the press, not to the click (`press` in `src/ui.js`).
+- Iran's side colour is raspberry: purple turned into our blue under the night grade.
+- `HAS_FILM` (`build.mjs`) hides the film button in a build without the film.
