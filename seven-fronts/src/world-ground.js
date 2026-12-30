@@ -91,7 +91,7 @@ const SCANS = {
   mount: { rock: ['cliff', 22, 0.3, 1.4], alt: ['rubble', 10, 0.3, 1.3], altP: [0.66, 1.5, 0.3, 0] },
   isr: { rock: ['cliff', 22, 0.35, 1.3], alt: ['rubble', 10, 0.4, 1.2], altP: [0.8, 1.2, 0.2, 0.42] },
 };
-const ASPHALT = [0.118, 0.117, 0.12];
+const ASPHALT = [0.056, 0.057, 0.062];
 
 const TERRAIN_PARS = /* glsl */`
 #define NS ${NS}
@@ -277,7 +277,8 @@ const TERRAIN_COLOR = /* glsl */`
 	if ( rtype > 0.2 ) {
 		bool asph = rtype > 0.75;
 		float hw = asph ? 2.25 : 1.5;
-		float onRoad = ( 1.0 - smoothstep( hw - 0.22, hw + 0.2, rdist ) ) * ( 1.0 - yin );
+		if ( asph ) rdist = rawD + ( nC.g - 0.5 ) * 0.14;      // a clean edge on asphalt, a ragged one on tracks
+		float onRoad = ( 1.0 - smoothstep( hw - ( asph ? 0.08 : 0.22 ), hw + ( asph ? 0.1 : 0.2 ), rdist ) ) * ( 1.0 - yin );
 		float verge = ( 1.0 - smoothstep( hw, hw + 1.6, rdist ) ) * ( 1.0 - onRoad ) * 0.8 * ( 1.0 - yin );
 		C[ 4 ] = mix( C[ 4 ], mix( cGrav, cTrack, 0.5 ) * ( 0.9 + 0.2 * nC.r ), verge );
 		W_TO( 4, verge )
@@ -297,7 +298,7 @@ const TERRAIN_COLOR = /* glsl */`
 			float lane = abs( rdist );
 			rc *= 1.0 - 0.1 * ( 1.0 - smoothstep( 0.12, 0.42, abs( lane - 0.62 ) ) ) - 0.1 * ( 1.0 - smoothstep( 0.12, 0.42, abs( lane - 1.6 ) ) );   // wheel paths
 			rc *= 1.0 - 0.14 * smoothstep( 0.55, 0.9, nB.g ) * ( 1.0 - smoothstep( 0.2, 0.5, abs( lane - 1.1 ) ) );                                   // oil drip in the lane centre
-			float dusty = smoothstep( 0.5, 0.97, rdist / hw ) * ( 0.3 + 0.6 * nC.b );                                                                 // dust blown in from the verge
+			float dusty = smoothstep( 0.8, 1.0, rdist / hw ) * ( 0.1 + 0.4 * nC.b );                                                                 // dust blown in from the verge
 			C[ 6 ] = mix( rc, cTrack * 0.82, dusty );
 			W_TO( 6, onRoad )
 			// paint: white dashes on the centre line, yellow lines along the shoulders. The baked distance field is rounded where
@@ -310,9 +311,9 @@ const TERRAIN_COLOR = /* glsl */`
 			float wearP = smoothstep( 0.16, 0.5, nD.b * 0.7 + nC.a * 0.5 - 0.1 ) * smoothstep( 0.55, 0.9, length( d2 ) );
 			float dash = 1.0 - smoothstep( 0.2 - aa / 4.8, 0.2 + aa / 4.8, abs( fract( al / 4.8 ) - 0.5 ) );
 			float cLine = ( 1.0 - smoothstep( 0.075 - aa, 0.075 + aa, sOff ) ) * dash;
-			float eLine = 1.0 - smoothstep( 0.06 - aa, 0.06 + aa, abs( rawD - ( hw - 0.34 ) ) );
+			float eLine = 1.0 - smoothstep( 0.075 - aa, 0.075 + aa, abs( rawD - ( hw - 0.3 ) ) );
 			paintC = mix( vec3( 0.58, 0.58, 0.55 ), vec3( 0.52, 0.35, 0.04 ), step( cLine, eLine ) );
-			paintK = max( cLine, eLine ) * wearP * ( 1.0 - 0.75 * sealK ) * wTerrQ.x * onRoad * ( 1.0 - dusty );
+			paintK = max( cLine * wearP, eLine * ( 0.45 + 0.55 * wearP ) ) * ( 1.0 - 0.75 * sealK ) * wTerrQ.x * onRoad * ( 1.0 - dusty );
 		} else {
 			float rut = 1.0 - smoothstep( 0.14, 0.4, abs( abs( rdist ) - 0.72 ) );
 			C[ 7 ] = mix( C[ 7 ], cTrack * ( 0.92 + 0.2 * nC.r ), onRoad );
