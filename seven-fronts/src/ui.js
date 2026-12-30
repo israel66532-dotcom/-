@@ -74,7 +74,8 @@ export class Hud {
     }
     if (this.tb) { const c = A[+this.tb.dataset.i]; c && !this.tb.hidden ? this.tip(this.tb, c.tip) : this.tip(); }
   }
-  msg(t, c = '') { const last = this.msgsList[this.msgsList.length - 1]; if (last && last.t === t && performance.now() - last.at < 2500) return; const p = el(`<p class="${c}">${esc(t)}</p>`), o = { t, at: performance.now() }; this.msgsList.push(o); const m = this.q('.msgs'); m.append(p); while (m.children.length > 4) m.firstChild.remove(); setTimeout(() => p.remove(), 5200); }
+  // at: a place on the map; then the message is a button that takes the camera there
+  msg(t, c = '', at) { const last = this.msgsList[this.msgsList.length - 1]; if (last && last.t === t && performance.now() - last.at < 2500) return; const p = el(at ? `<p class="${c} go" role="button" title="קח אותי לשם (רווח)">${esc(t)} ⌖</p>` : `<p class="${c}">${esc(t)}</p>`), o = { t, at: performance.now() }; this.msgsList.push(o); const m = this.q('.msgs'); m.append(p); if (at) p.onpointerdown = e => { e.stopPropagation(); this.g.look(at[0], at[1]); this.g.audio.sfx('click'); }; while (m.children.length > 4) m.firstChild.remove(); setTimeout(() => p.remove(), at ? 9000 : 5200); }
   hint(t) { const h = this.q('.hint'); h.hidden = !t; if (t) h.textContent = t; }
   press(i, alt, shift) { const c = this.cards[i]; if (!c) return; if (c.off) { this.msg(c.off, 'bad'); this.g.audio.sfx('error'); return; } this.g.audio.sfx('click'); if (alt && c.alt) c.alt(); else for (let n = shift && c.multi ? 5 : 1; n--;) { const e = c.fn(); if (typeof e === 'string') { this.msg(e, 'bad'); this.g.audio.sfx('error'); break; } } this.refresh(true); }
   key(code, e) { const i = KEYS.indexOf(code); if (i >= 0 && this.cards[i]) { this.press(i, false, e.shiftKey); return true; } return false; }
@@ -101,6 +102,7 @@ export class Hud {
     if (first.team) return A;
     A.push(act('amove', 'תקיפה בתנועה', 'נעים ליעד ותוקפים כל אויב בדרך. אפשר גם Ctrl + לחיצה ימנית.', () => { G.setMode({ t: 'amove' }); }, G.mode?.t === 'amove'), act('stop', 'עצור', 'עוצר ומבטל פקודות.', () => { s.stop(sel); }), act('hold', 'החזק עמדה', 'נשארים במקום ויורים בטווח בלבד.', () => { s.stop(sel, true); }), act('home', 'חזרה לבסיס', 'חוזרים למפקדה.', () => { const h = s.hq; s.move(sel, h.x + 4, h.z + h.def.s[1] / 2 + 5); }));
     if (s.canCapture && sel.some(u => u.kind === 'inf')) A.push(act('cap', 'השתלט', 'כוחות חי"ר יכולים להשתלט על אתר של האויב. בחר אתר, או לחץ עליו לחיצה ימנית.', () => { G.setMode({ t: 'cap' }); }, G.mode?.t === 'cap'));
+    if (s.sea && sel.some(u => u.kind === 'ship')) A.push(act('cap', 'ליווי ושמירה', 'הספינות מלוות אוניית סוחר או שומרות על אסדת גז ועל נמל, ותוקפות לבד כל אויב שמתקרב. אפשר גם בלחיצה ימנית על האונייה או על האסדה.', () => { G.setMode({ t: 'guard' }); }, G.mode?.t === 'guard'));
     A.push(act('d9', 'תפריט בנייה', 'פותח את תפריט הבנייה (B).', () => { G.sel = []; }));
     return A;
   }
@@ -136,6 +138,7 @@ export class Hud {
     for (const e of s.ents) { if (e.team !== 0 && !this.g.view.visible(e)) continue; const k = kindOf(e); if (e.def.pile) at('#ffd54a', 1.5, e); else if (k === 'idf' || k === 'foe') at(sideOf(e).c, e.isB ? 2.9 : 1.7, e); else if (e.def.econ) at('#e9d3a0', 1.9, e); }
     const A = [...L.values()].sort((a, b) => b.r - a.r); c.fillStyle = '#0b0d09'; for (const l of A) dots(l, (l.r + .7) * z); for (const l of A) { c.fillStyle = l.col; dots(l, l.r * z); }
     if (s.op) opMap(c, s, z); c.fillStyle = (s.t * 4 | 0) % 2 ? '#fff' : '#ff7a2f'; dots({ P: s.proj.filter(p => p.cls && !p.dead) }, 1.7 * z);
+    const sn = s.sea?.now; if (sn && (s.t * 2.5 | 0) % 2) { c.strokeStyle = '#ff5a45'; c.lineWidth = 2 * z; c.beginPath(); c.arc(sn.x, sn.z, 7 * z, 0, 7); if (!sn.go) { c.moveTo(sn.from.x, sn.from.z); c.lineTo(sn.x, sn.z); } c.stroke(); }
     for (const a of this.g.pings) { const k = (performance.now() - a.at) / 2500; if (k < 1) { c.strokeStyle = '#ff5a45'; c.lineWidth = 2 * z; c.beginPath(); c.arc(a.x, a.z, (3 + (k * 3 % 1) * 14) * z, 0, 7); c.stroke(); } }
     if (corners) { c.strokeStyle = '#fff'; c.lineWidth = 1.5 * z; c.beginPath(); corners.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.stroke(); }
   }
