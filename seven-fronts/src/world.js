@@ -115,8 +115,8 @@ function yardGround(mat, keep, aniso, T, tier) {
 		}
 	}
 	if ( ySite.r + ySite.g + ySite.b > 0.02 ) {      // what stands there now: slabs and spurs of our buildings, the trodden dirt of an enemy camp
-		float wb = ( nC.g - 0.5 ) * 0.34 + ( nD.a - 0.5 ) * 0.22, dirt = smoothstep( 0.22, 0.8, ySite.b + ( nB.r - 0.5 ) * 0.75 + wb * 0.9 ) * step( 0.02, ySite.b ), spur = smoothstep( 0.4, 0.6, ySite.g + wb * 0.5 ), slab = smoothstep( 0.4, 0.58, ySite.r + wb * 0.42 );
-		if ( dirt > 0.01 ) { vec3 eE = mix( gE, vec3( 0.05, 0.038, 0.027 ), 0.4 ), dc = mix( eE * 1.5, eE * 2.6, smoothstep( 0.35, 0.75, nB.b * 0.6 + nC.r * 0.4 ) ); C[ 2 ] = mix( C[ 2 ], dc * ( 0.82 + 0.36 * nC.b ), dirt ); W_TO( 2, dirt * 0.74 ) paintK *= 1.0 - dirt; }
+		float wb = ( nC.g - 0.5 ) * 0.34 + ( nD.a - 0.5 ) * 0.22, dirt = smoothstep( 0.22, 0.8, ySite.b + ( nB.r - 0.5 ) * 0.95 + ( nA.r - 0.5 ) * 0.6 + wb * 0.9 ) * step( 0.02, ySite.b ), spur = smoothstep( 0.4, 0.6, ySite.g + wb * 0.5 ), slab = smoothstep( 0.4, 0.58, ySite.r + wb * 0.42 );
+		if ( dirt > 0.01 ) { vec3 eE = mix( gE, vec3( 0.15, 0.115, 0.075 ), 0.62 ), dc = mix( eE * 1.15, eE * 2.1, smoothstep( 0.35, 0.75, nB.b * 0.6 + nC.r * 0.4 ) ); C[ 2 ] = mix( C[ 2 ], dc * ( 0.82 + 0.36 * nC.b ), dirt ); W_TO( 2, dirt * 0.74 ) paintK *= 1.0 - dirt; }
 		if ( spur > 0.01 ) { C[ 6 ] = mix( vec3( 0.033, 0.0345, 0.038 ) * ( 0.84 + 0.32 * ( nB.r * 0.5 + nC.b * 0.5 ) ), gE * 2.0, ( 1.0 - smoothstep( 0.5, 0.95, ySite.g ) ) * 0.55 ); W_TO( 6, spur ) paintK *= 1.0 - spur; }
 		if ( slab > 0.01 ) { SP[ 4 ] = vec4( W_CONC, 1.0 / 6.0, 0.5, 0.35 ); C[ 4 ] = mix( vec3( 0.185, 0.177, 0.158 ) * ( 0.84 + 0.32 * nB.g ) * ( 0.92 + 0.16 * wHash2( floor( wxz / 2.9 ) ) ), gE * 1.8, ( 1.0 - smoothstep( 0.5, 0.95, ySite.r ) ) * 0.6 ); W_TO( 4, slab ) paintK *= 1.0 - slab; yB *= 1.0 - slab; }
 		yst = max( dirt, max( spur, slab ) );
@@ -490,7 +490,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     U.wCloudP.value.w = env.cloud; U.wCloudQ.value.x = 1 - env.cloudCover; U.wCloudQ.value.z = env.shadowI; U.wFowP.value.set(env.fow[0], env.fow[1], env.fow[2], U.wFowP.value.w);
     const l = env.lights, N = Math.max(0, l * 2 - 1); U.wFowTint.value.setRGB(0.95 - 0.15 * N, 0.99 - 0.04 * N, 1.06 + 0.24 * N); UU.wUnitP.value.x = env.glow; UU.wUnitP.value.w = l; TU.wTerrQ.value.w = env.land || 0;
     rgb(WU.wWaterDeep.value, env.water.deep); rgb(WU.wWaterShallow.value, env.water.shallow); rgb(WU.wFoamCol.value, env.water.foam); rgb(WU.wSkyTop.value, env.skyTop); rgb(WU.wSkyHor.value, env.skyHorizon); WU.wWaterP.value.set(env.water.amp, 240 + 180 * N, 1.3 - 1.14 * N, env.water.bed);
-    P.uA.value.z = g.vig; P.uA.value.x = env.bloom ?? 0.07; P.uB.value.x = g.sat; P.uB.value.y = g.contrast; P.uLift.value.fromArray(g.lift); P.uGain.value.fromArray(g.gain);
+    P.uA.value.z = g.vig; P.uA.value.x = env.bloom ?? 0.07; P.uB.value.x = g.sat; P.uB.value.y = g.contrast; P.uLift.value.fromArray(g.lift); P.uGain.value.fromArray(g.gain); P.uShade.value.fromArray(env.shade); P.uLight.value.fromArray(env.light);
     P.uRain.value.x = env.wet; U.wTimeV.value.y = env.wet; U.wVeilP.value.x = 0.32 * env.veil; U.wWindV.value.z = 0.022 + 0.03 * Math.max(env.wet, env.veil);
     const F = lampField(); if (F && F.shine) F.shine(l);
     if (skies[n]) { umats.relight(skies[n], env.envI, env.unit); if (n !== skyNo && canal) canal.material.envMap = skies[n]; skyNo = n; }

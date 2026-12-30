@@ -125,6 +125,8 @@ uniform vec4 uA;                // bloom strength, exposure, vignette, AO intens
 uniform vec4 uB;                // saturation, contrast, flash, time
 uniform vec3 uLift;
 uniform vec3 uGain;
+uniform vec3 uShade;            // tint of the shadows
+uniform vec3 uLight;            // tint of the lights
 uniform vec3 uSharp;            // texel, strength
 uniform vec2 uSize;
 uniform vec4 uRain;             // amount, slant, height of the picture in pixels, unused
@@ -157,7 +159,7 @@ void main() {
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = mix( vec3( l ), c, uB.x );
 	c = pow( max( c, 0.0 ) / 0.36, vec3( uB.y ) ) * 0.36;      // pivot above mid grey: shadows deepen, bright ground keeps its place
-	c = c * uGain + uLift * ( 1.0 - c );
+	c = c * uGain * mix( uShade, uLight, smoothstep( 0.06, 0.55, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ) ) + uLift * ( 1.0 - c );
 	vec2 q = vUv - 0.5; q.x *= 0.82;
 	c *= mix( 1.0, smoothstep( 0.92, 0.2, length( q ) * 1.25 ), uA.z );
 	if ( uRain.x > 0.01 ) {
@@ -221,7 +223,7 @@ export function createPost(renderer, tier, env) {
     tScene: { value: null }, tBloom: { value: null }, tAO: { value: null },
     uA: { value: new THREE.Vector4(env.bloom !== undefined ? env.bloom : 0.07, env.exposure, g.vig, 1.0) },
     uB: { value: new THREE.Vector4(g.sat, g.contrast, 0, 0) },
-    uLift: { value: new THREE.Vector3().fromArray(g.lift) }, uGain: { value: new THREE.Vector3().fromArray(g.gain) },
+    uLift: { value: new THREE.Vector3().fromArray(g.lift) }, uGain: { value: new THREE.Vector3().fromArray(g.gain) }, uShade: { value: new THREE.Vector3().fromArray(env.shade || [1, 1, 1]) }, uLight: { value: new THREE.Vector3().fromArray(env.light || [1, 1, 1]) },
     uRain: { value: new THREE.Vector4(env.wet || 0, 0.14, 0, 0) }, uSize: { value: size }, wTME: { value: 1 }, uSharp: { value: new THREE.Vector3() },
   };
   const fdef = {}; if (LEVELS) fdef.W_BLOOM = 1; if (useAO) fdef.W_AO = 1; if (useFXAA) fdef.W_LUMA = 1;

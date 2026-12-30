@@ -20,7 +20,7 @@ const TIMES = {
     hemiSky: [0.46, 0.66, 1.0], hemiGround: [0.9, 0.75, 0.45], hemiI: 1.0,
     haze: [0.60, 0.75, 0.93], hazeSun: [1.0, 0.88, 0.70],
     fogDensity: 0.0007, fogHeight: 0.045, fogBase: 0.0, fogMax: 0.86,
-    cloud: 0.4, cloudCover: 0.46, stars: 0, glow: 1.25, bloom: 0.07,
+    cloud: 0.32, cloudCover: 0.45, stars: 0, glow: 1.25, bloom: 0.07,
     shadowI: 0.92, exposure: 1.02, bounce: 0.85,
     grade: { lift: [0.0, 0.0, 0.002], gain: [1.01, 1.0, 0.985], sat: 1.38, contrast: 1.38, vig: 0.05 },
     water: { deep: [0.004, 0.05, 0.135], shallow: [0.02, 0.27, 0.31], foam: [0.92, 0.94, 0.95], bed: 1, amp: 0.42 }, fow: [0.9, 0.64, 0.3],
@@ -160,17 +160,17 @@ const MISSION_TWEAK = {
   // id: partial overrides merged on top (after weather)
   isr: { sun: [1.0, 0.875, 0.67], sunI: 6.5, hemiSky: [0.42, 0.63, 1.04], hemiI: 0.8, bounce: 0.7, shadowI: 0.96, land: 0.5, exposure: 1.09,
     grade: { lift: [0.002, 0.003, 0.007], gain: [1.012, 1.0, 0.985], sat: 1.3, contrast: 1.46, vig: 0.05 } },
-  gaza: { az: 232, el: 49, sun: [1.0, 0.875, 0.67], sunI: 6.5, hemiSky: [0.42, 0.63, 1.04], hemiI: 0.8, bounce: 0.7, shadowI: 0.96, land: 0.5, exposure: 1.09,
+  gaza: { shade: [0.95, 1.0, 1.07], light: [1.035, 1.0, 0.945], az: 232, el: 49, sun: [1.0, 0.875, 0.67], sunI: 6.5, hemiSky: [0.42, 0.63, 1.04], hemiI: 0.8, bounce: 0.7, shadowI: 0.96, land: 0.5, exposure: 1.09,
     grade: { lift: [0.002, 0.003, 0.007], gain: [1.012, 1.0, 0.985], sat: 1.3, contrast: 1.46, vig: 0.05 } },
-  leb: { az: 256, el: 21 },
+  leb: { shade: [0.93, 1.02, 1.05], az: 256, el: 21 },
   // the shower is passing: a low warm sun under broken cloud, wet ground, cool shade
-  syr: { az: 252, el: 19, sun: [1.0, 0.76, 0.50], sunI: 4.8, hemiSky: [0.50, 0.66, 1.0], hemiI: 1.15, haze: [0.52, 0.57, 0.66], hazeSun: [1.0, 0.76, 0.52], fogDensity: 0.0009,
+  syr: { shade: [0.94, 0.99, 1.08], light: [1.03, 1.0, 0.95], az: 252, el: 19, sun: [1.0, 0.76, 0.50], sunI: 4.8, hemiSky: [0.50, 0.66, 1.0], hemiI: 1.15, haze: [0.52, 0.57, 0.66], hazeSun: [1.0, 0.76, 0.52], fogDensity: 0.0009,
     skyTop: [0.17, 0.27, 0.46], skyHorizon: [0.80, 0.66, 0.54], cloud: 0.42, cloudCover: 0.5, shadowI: 0.92, exposure: 1.7, land: 1.0,
     grade: { lift: [0.0, 0.0, 0.004], gain: [1.02, 1.0, 0.975], sat: 1.26, contrast: 1.3, vig: 0.08 } },
-  irq: { az: 236, el: 40 },
-  yem: { az: 268, el: 15, sun: [1.0, 0.64, 0.38], hazeSun: [1.0, 0.56, 0.26] },
-  home: { az: 318, el: 46 },
-  irn: { az: 38, el: 42, sunI: 1.6 },
+  irq: { shade: [1.03, 0.99, 0.95], light: [1.03, 1.0, 0.94], az: 236, el: 40 },
+  yem: { shade: [0.95, 0.98, 1.08], light: [1.04, 1.0, 0.95], az: 268, el: 15, sun: [1.0, 0.64, 0.38], hazeSun: [1.0, 0.56, 0.26] },
+  home: { shade: [0.88, 0.99, 1.12], light: [1.06, 1.0, 0.92], az: 318, el: 46 },
+  irn: { shade: [0.86, 0.98, 1.14], light: [1.06, 1.0, 0.92], az: 38, el: 42, sunI: 1.6 },
 };
 
 function mul3(a, b) { return [a[0] * b[0], a[1] * b[1], a[2] * b[2]]; }
@@ -185,7 +185,7 @@ export function envAt(mission, time) {
   const e = JSON.parse(JSON.stringify(t));
   e.time = TIMES[time] ? time : 'day';
   e.weather = WEATHER[mission.weather] ? mission.weather : 'clear';
-  e.wet = 0;
+  e.wet = 0; e.shade = { day: [0.96, 1, 1.06], dusk: [0.92, 0.98, 1.12], night: [0.88, 0.99, 1.12] }[e.time]; e.light = { day: [1.02, 1, 0.965], dusk: [1.04, 1, 0.94], night: [1.06, 1, 0.92] }[e.time];
   const w = WEATHER[mission.weather];
   if (w) {
     e.sunI *= w.sunMul; e.sun = mul3(e.sun, w.sunTint);
