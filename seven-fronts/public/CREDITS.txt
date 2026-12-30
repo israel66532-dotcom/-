@@ -17,6 +17,7 @@ CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/). Every one was modi
 separated or re-posed, resized, repainted or re-graded, national and unit markings, numbers and lettering removed, textures re-baked into one
 sheet per model; soldier poses were baked from the rig. The names in brackets are the game units that use the model.
 "«Progress» motorboat" by isiosiusin, https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15, CC BY 4.0, modified (armed, repainted) [boat]
+"100STYLE dataset (motion capture)" by Mason, Starke, Komura, https://doi.org/10.5281/zenodo.8127870, CC BY 4.0, modified (one walk and one run cycle, fitted to the soldier) [commando, kornet, militant, rifle, spike]
 "9M133 Kornet" by XEPCOH_552, https://sketchfab.com/3d-models/8b1d8e081c9744598b2ec4127d1c72df, CC BY 4.0, modified (tubes only, as a rocket rack) [boat, kornet, spike]
 "9P117 Scud Launcher with R-17 Missile" by xFORTUNAx, https://sketchfab.com/3d-models/9p117-scud-launcher-with-r-17-missile-c96467e15eb94e818cd9b35ac2a0de98, CC BY 4.0, modified (the missile only, proportions changed, pictures re-baked) [ballistic]
 "Abrams M1" by Fri13Day, https://sketchfab.com/3d-models/abrams-m1-34fcc7e772724a1c810652171f1c506d, CC BY 4.0, modified (markings removed, repainted; gun thickened, repainted) [abrams]
@@ -386,6 +387,9 @@ Music: 'Goliath' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.c
 The people, names, ranks, offices and emblems are invented. The pictures are computer renderings and the voices are machine generated; nobody real is shown or imitated.
 Figures: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft Corporation, MIT License (text above), https://github.com/microsoft/Microsoft-Rocketbox , taken as GLB from the mirror https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb . Changed: heads and bodies combined, clothes and hair recoloured, lettering removed, hair strands added, rendered with Blender (Cycles).
 Speech: BlueTTS v3 (BlueV3-onnx v3.0.1, https://huggingface.co/notmax123/BlueV3-onnx , MIT License); its audio decoder derives from Supertonic-3 by Supertone Inc. (BigScience OpenRAIL-M). Every voice is a blend of two voice styles computed from the LibriTTS-R corpus (Y. Koizumi et al., "LibriTTS-R: A Restored Multi-Speaker Text-to-Speech Corpus", Interspeech 2023, CC BY 4.0, https://www.openslr.org/141/ , derived from LibriTTS and public domain LibriVox readings; speakers 340 to 8419 as listed in the BlueV3 licences), changed in pitch, tone and room. Hebrew reading: RenikudPlus (Apache-2.0); English reading: polyg2p (Apache-2.0) with the CMU Pronouncing Dictionary (BSD).
+Arabic speech: Supertonic 3 by Supertone Inc. (https://huggingface.co/Supertone/supertonic-3 , BigScience Open RAIL-M; machine generated, blends of its stock voices, changed in pitch, tone and room). All spoken lines were checked with Whisper (OpenAI, MIT License) and zipformer2-66m-streaming-he (ivrit.ai); neither is part of the game.
+Voices in the streets, the crowd, the chant, drums, steps and the opening sound of the news: made for this game from the speech above and by calculation.
+Street behind the reporter: "Palermo Sidewalk", Poly Haven, https://polyhaven.com/a/palermo_sidewalk , CC0.
 Rooms, screens, emblems, microphones and lettering were made for this game.
 
 ARCHIVE (menu item "ארכיון": authentic recordings, not part of the story)

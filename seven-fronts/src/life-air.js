@@ -22,6 +22,8 @@ function field() {
   // lamps: white along the runway, blue along the taxiway, green and red at the ends; brighter in the dark
   for (let x = 261; x <= 340; x += 5) for (const o of [-3.2, 3.2]) L.push([box(.16, .16, .16, x, .05, r + o), 0xfff3cf, 3, -2.4], [box(.12, .12, .12, x, .05, r + o), 0xfff3cf, 3, .4]); for (let x = 267; x < 336; x += 6) L.push([box(.16, .18, .16, x, .05, t - 1.95), 0x3f74ff, 3, -2.2]);
   for (let i = 0; i < 7; i++) for (const [x, c] of [[258.8, 0x46e070], [341.2, 0xff4330]]) L.push([box(.2, .2, .2, x, .05, r - 2.7 + i * .9), c, 3, -2.6]);
+  // the frame of the name board between the two halves of the hall
+  for (const o of [-3, 3]) L.push([box(.2, 5.8, .2, A.hall[0] + o, 0, A.hall[1]), 0x50575c, 1]); L.push([box(6.5, 1.7, .16, A.hall[0], 4.05, A.hall[1]), 0x0f8fa6, 0]);
   // masts over the apron and the windsock
   for (const x of [268.5, 294.5, 320.5]) L.push([cyl(.07, .11, 6.6, x, 0, 416.2, 6), 0xb9bdc0, 1], [box(1.6, .16, .4, x, 6.5, 416), 0xdfe2e3, 0], [box(1.4, .06, .3, x, 6.42, 415.9), 0xfff0cc, 3, -3]); L.push([cyl(.05, .06, 3, 262, 0, 406, 6), 0xe9e4d6, 1], [new THREE.CylinderGeometry(.12, .34, 1.7, 8, 1, true).rotateZ(PI / 2).translate(262.9, 2.8, 406), 0xf07a22, 5]);
   // a light fence all round, open at the gate behind the hall: this is a civil place, no wall and no wire
@@ -31,6 +33,8 @@ function field() {
 }
 const LAMPS = { nav: () => merge([[box(.14, .12, .2, -4.45, 1.55, -1.25), 0xff2a1c, 3, 2], [box(.14, .12, .2, 4.45, 1.55, -1.25), 0x28ff5a, 3, 2], [box(.12, .12, .12, 0, 1.6, -4.75), 0xffffff, 3, 1.2]]), blink: () => merge([[box(.2, .12, .2, 0, 2.02, -.2), 0xff2418, 3, 3], [box(.2, .1, .2, 0, .5, -.2), 0xff2418, 3, 3]]), beam: () => merge([[box(.3, .16, .12, -.95, 1.0, .5), 0xfff6dc, 3, 3.2], [box(.3, .16, .12, .95, 1.0, .5), 0xfff6dc, 3, 3.2]]),
   stairs: () => { const L = [[box(1, .3, 2.4, 0, .1, -.2), 0xf2efe6, 0]]; for (let i = 0; i < 7; i++) L.push([box(.8, .12, .36, 0, .3 + i * .2, 1.05 - i * .33), i & 1 ? 0xd7dad8 : 0x18a0b8, 0]); return merge(L); }, cart: () => merge([[box(.9, .5, 1.3, 0, .2, 1.6), 0xf2b417, 0], [box(.8, .5, .1, 0, .7, 1.9), 0x20262c, 3], [box(1, .16, 1.5, 0, .3, 0), 0x767c80, 1], [box(.4, .34, .6, -.22, .46, .3), 0x2a62b0, 5], [box(.4, .4, .5, .22, .46, -.2), 0xb03a2a, 5], [box(1, .16, 1.5, 0, .3, -1.8), 0x767c80, 1], [box(.5, .4, .7, 0, .46, -1.8), 0x3a3d42, 5]]) };
+// the company's colours are laid over the white model: fin and engines turquoise, a sand-coloured edge on the fin
+function livery(g) { const p = g?.attributes.position, c = g?.attributes.color; if (!c) return g; for (let i = 0; i < p.count; i++) { const X = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i); if (X < .3 && y > 1.62 && z < -2.9) c.setXYZ(i, ...(y > 2.62 ? [1, .55, .16] : [.03, .42, .55])); else if (X > .95 && X < 2 && y < .92 && y > .2 && z > -.9 && z < 1.6) c.setXYZ(i, .05, .5, .62); } c.needsUpdate = true; return g; }
 const PARTS = { plane: 'air_plane', hall: 'air_hall', tower: 'air_tower' };
 
 // ---------- a course through given points: place, heading and bend at a distance ----------
@@ -48,7 +52,7 @@ const LIFT = OUT.find(278, A.run), DOWN = IN.find(273, A.run), JOIN = IN.find(12
 export function createAirport(x) {
   const { world, sim, bat, C, seen } = x, H = world.heightAt, y0 = H((A.x0 + A.x1) / 2, (A.z0 + A.z1) / 2), geo = {}, lots = {}, planes = []; let quiet = 5, wait = 6 + R() * 6, turn = 0;
   for (let i = A.x0 + 3; i < A.x1; i += 7) for (let j = A.z0 + 3; j < A.z1; j += 7) world.clearDecor?.(i, j, 5.2);
-  const draw1 = (k, M, c = [1, 1, 1]) => { let g = geo[k]; if (g === undefined) { g = null; try { g = k === 'field' ? field() : PARTS[k] ? MODELS.buildProp(PARTS[k]) : LAMPS[k](); } catch {} geo[k] = g; } if (g) bat.push(lots[k] ||= bat.make(g, world.unitMat, 4), M, c[0], c[1], c[2]); };
+  const draw1 = (k, M, c = [1, 1, 1]) => { let g = geo[k]; if (g === undefined) { g = null; try { g = k === 'field' ? field() : PARTS[k] ? k === 'plane' ? livery(MODELS.buildProp(PARTS[k])) : MODELS.buildProp(PARTS[k]) : LAMPS[k](); } catch {} geo[k] = g; } if (g) bat.push(lots[k] ||= bat.make(g, world.unitMat, 4), M, c[0], c[1], c[2]); };
   // some stand at the hall from the beginning; two stands are kept free for those that arrive
   A.stands.forEach((s, i) => { if (i !== 1 && i !== 4) planes.push({ st: 'park', stand: i, t: 20 + i * 25, x: s, z: A.stand, y: 0, h: 0, p: 0, b: 0, v: 0 }); });
   const danger = () => { for (const a of sim.alerts || []) if (hyp(a.x - 300, a.z - 405) < 100) return true; return false; };
@@ -87,7 +91,7 @@ export function createAirport(x) {
   const mast = new THREE.Vector3();
   function draw(t) {
     const here = seen(300, 407, 50) && C.h < 260;
-    if (here) { draw1('field', at(0, y0, 0)); for (const d of [-8.3, 8.3]) draw1('hall', at(A.hall[0] + d, y0, A.hall[1], PI)); draw1('tower', at(A.tower[0], y0, A.tower[1])); x.board?.(at(A.hall[0], y0 + 5.3, A.hall[1] - 1.9, PI, 0, 0, 7, 1.75, 1), 'airport'); x.board?.(at(A.hall[0], y0 + 5.3, A.hall[1] + 1.9, 0, 0, 0, 7, 1.75, 1), 'airport'); }
+    if (here) { draw1('field', at(0, y0, 0)); for (const d of [-8.3, 8.3]) draw1('hall', at(A.hall[0] + d, y0, A.hall[1], PI)); draw1('tower', at(A.tower[0], y0, A.tower[1])); x.board?.(at(A.hall[0], y0 + 4.9, A.hall[1] - .12, PI, 0, 0, 6.4, 1.6, 1), 'airport'); x.board?.(at(A.hall[0], y0 + 4.9, A.hall[1] + .12, 0, 0, 0, 6.4, 1.6, 1), 'airport'); }
     for (const p of planes) { if (!seen(p.x, p.z, 10 + p.y)) continue; const y = y0 + UP + p.y, M = at(p.x, y, p.z, p.h, p.p, p.b, SCALE).clone(), live = p.st !== 'park';
       draw1('plane', M); if (live) { draw1('nav', M); if ((t * .9 + p.lvl * .4) % 1 < .16) draw1('blink', M); if (p.st === 'out' || p.st === 'line' || p.st === 'in' && p.s > JOIN) draw1('beam', M); }
       else if (here && p.t > 12) { draw1('stairs', at(p.x + 1.75, y0 + UP, p.z + 2.9, PI / 2 + PI)); draw1('cart', at(p.x - 2.3, y0 + UP, p.z - .6, .25)); } }

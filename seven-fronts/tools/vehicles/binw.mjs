@@ -17,8 +17,9 @@ export class BinWriter {
       for (let k = 0; k < 2; k++) U[v * 2 + k] = Math.round((m.uv[v * 2 + k] - un[k]) / us[k] * 65535);
     }
     const i32 = nv > 65535, I = i32 ? Uint32Array.from(m.idx) : Uint16Array.from(m.idx);
+    const J = m.jnt ? { j: this.add(m.jnt)[0], w: this.add(m.wgt)[0] } : {};
     const r4 = a => a.map(v => +v.toFixed(5));
-    return { nv, nt, p: this.add(P)[0], n: this.add(N)[0], u: this.add(U)[0], i: this.add(I)[0], i32: i32 ? 1 : 0, bmin: r4(mn), bsize: r4(sz), umin: r4(un), usize: r4(us) };
+    return { nv, nt, p: this.add(P)[0], n: this.add(N)[0], u: this.add(U)[0], i: this.add(I)[0], i32: i32 ? 1 : 0, ...J, bmin: r4(mn), bsize: r4(sz), umin: r4(un), usize: r4(us) };
   }
   write(file, header) {
     const hj = Buffer.from(JSON.stringify(header), 'utf8'), pad = (4 - (8 + hj.length) % 4) % 4, out = Buffer.alloc(8 + hj.length + pad + this.len);

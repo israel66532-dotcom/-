@@ -64,6 +64,8 @@ for o in parts:
             elif who == 'anchor':                      # hairline of this head, drawn by hand on its picture (900 px)
                 yl = np.interp(np.abs(x - .5) * 900, [0, 50, 110, 150, 165, 195, 215, 260, 300, 350, 450], [102, 117, 142, 182, 250, 288, 276, 262, 312, 342, 372]) / 900; hair = np.clip((yl - y) * 900 / 22 + .4, 0, 1) * np.clip((l - .12) / .1, 0, 1); hair = np.maximum(hair, ((y > .69) & (x > .49)).astype('f'))
             elif who == 'spox': yl = np.interp(np.abs(x - .5) * 900, [0, 60, 120, 150, 165, 185, 215, 260, 300, 360, 450], [82, 98, 128, 175, 238, 290, 276, 272, 320, 390, 410]) / 900; hair = np.clip((yl - y) * 900 / 16 - .7, 0, 1) * np.clip((.36 - l) / .1, 0, 1)
+            elif who == 'man': yl = np.interp(np.abs(x - .5) * 900, [0, 60, 110, 145, 158, 168, 178, 215, 262, 300, 350, 450], [114, 126, 130, 190, 250, 300, 285, 276, 330, 420, 445, 445]) / 900; hair = np.clip((yl - y) * 900 / 14 + .5, 0, 1) * np.clip((.46 - l) / .14, 0, 1)
+            elif who == 'field': yl = np.interp(np.abs(x - .5) * 900, [0, 77, 116, 135, 148, 167, 180, 240, 296, 370, 450], [120, 124, 138, 212, 263, 289, 280, 276, 385, 424, 430]) / 900; hair = np.clip((yl - y) * 900 / 16 - .2, 0, 1) * np.clip((.60 - l) / .14, 0, 1)
             else: hair = zone * np.clip((.42 - l) / .14, 0, 1)
             put_h = hair.astype('f')
             if C.get('grey'):
@@ -119,9 +121,9 @@ if C.get('hair'):
     pts = np.stack([p - nn * .001, p + (nn * lift + t * .6 + J * .5) * L * .45, p + (nn * lift * .8 + t + J) * L], 1)
     cu = bpy.data.hair_curves.new('hair'); cu.add_curves([3] * n); cu.attributes['position'].data.foreach_set('vector', pts.astype('f').ravel())
     ra = cu.attributes.get('radius') or cu.attributes.new('radius', 'FLOAT', 'POINT'); ra.data.foreach_set('value', np.tile(np.array([.00011, .00009, .00003], 'f'), n))
-    ca = cu.attributes.new('col', 'FLOAT_COLOR', 'CURVE'); col = hairtex[iy, ix].copy(); col[:, :3] = np.clip(col[:, :3], 0, 1) ** 2.2 * (.8 + .5 * rng.random((n, 1))) * (.62 if who == 'spox' else 1); ca.data.foreach_set('color', col.astype('f').ravel())
+    ca = cu.attributes.new('col', 'FLOAT_COLOR', 'CURVE'); col = hairtex[iy, ix].copy(); col[:, :3] = np.clip(col[:, :3], 0, 1) ** 2.2 * (.8 + .5 * rng.random((n, 1))) * (.62 if who in ('spox', 'field') else 1); ca.data.foreach_set('color', col.astype('f').ravel())
     ho = bpy.data.objects.new('hair', cu); bpy.context.collection.objects.link(ho); hmst = bpy.data.materials.new('strand'); hmst.use_nodes = True; nt = hmst.node_tree; b = nt.nodes['Principled BSDF']; at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'col'
-    nt.links.new(at.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .7 if who == 'spox' else .55; b.inputs['Specular IOR Level'].default_value = .12 if who == 'spox' else .35; cu.materials.append(hmst); ev.to_mesh_clear()
+    nt.links.new(at.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .7 if who in ('spox', 'field') else .55; b.inputs['Specular IOR Level'].default_value = .12 if who in ('spox', 'field') else .35; cu.materials.append(hmst); ev.to_mesh_clear()
 
 # ---------------- a full head of hair on the bald model, combed from a side parting; brows; glasses ----------------
 extra, rim_ = [], []

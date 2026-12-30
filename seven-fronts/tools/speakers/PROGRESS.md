@@ -29,3 +29,12 @@ What it is: `src/speakers.js` (window, queue, subtitles) + `assets/speakers/*.we
 - Silver-grey hair grown on the bald model (42,000 strands combed from a side parting), thicker grey brows, thin dark glasses, slightly darker skin. Same sound, subtitles and manifest; only aid_ok, aid_here, aid_late and truce_2 changed.
 - The glasses are carried as a stiff object when the head turns (`rim` in geo.npz).
 - 01:16-01:25 six clips for the operation from afar (`op_*`, only `{ m: 'irn' }`): same people and voices; 46 clips, 14.1 MB. op_launcher, op_jet_lost, op_home_low have priority 4 (ignore the 100 s gap), the other three 3. Two readings corrected by hand (`FIX`). For the alignment twelve older lines were voiced again as extra material and not used in any clip. Voice and recogniser models deleted again.
+
+## Round 10: Arabic, longer speeches, voices in the streets, the news channel
+- Arabic: `arabic.py` (vowelled text to phonemes for the lips), `voice.py arabic <supertonic-3 dir>`; Supertonic 3 (Open RAIL-M: say that it is machine generated: the label "הדמיה" and the credits do) with blends of its stock voices. Heard back by Whisper large-v3-turbo without a wrong word except spellings. Grammar read twice against the rules (cases, diptotes, jussive); no native speaker has heard it. `!m: irn`: not in the operation from afar.
+- Speeches (`SCENE`: pm2, usa2): wide room 1235 x 754, desk or lectern, two flags with the crest, the camera moves in by 30 %.
+- Street: `street.py chant|pack` makes `street.bin/json` (14 everyday lines, steps, loop of the demonstration with exact loop points); played by `src/street.js` through `talk*` of `src/audio.js`, placed in the world, only when the camera is near.
+- News channel "Migdalor" (invented; plum and amber, lighthouse): `BULLETIN` clips begin with 36 frames of opening (`anim.opening`, sound `make.sting`), carry `head` in the manifest (line under the picture, drawn by the page) and an empty first subtitle. The wall picture (`WALL`, `w_*.png`) is laid into the black screen of the room (`wall.json`: its corners) and moves slowly. The older clips of the presenter use the same room without the opening. Pictures of town, platform, ship and demonstration were taken in the game (`g_*.png`).
+- `cues.js`: bulletins wait in `desk` until no alert is running and are dropped when they are old news.
+
+Round 10 finished: 72 clips, 28.7 MB. Page check and the check inside the game (isr, gaza) pass. Nobody has listened by ear yet, and no native speaker of Arabic has read the lines.

@@ -2,7 +2,7 @@
 // cities, bases, fronts; map units) into the fields the terrain generator needs. No three.js; seeded and deterministic.
 // Generic landscape only: no real landmarks, no real base layouts. (Part of the terrain generator: world agent's file.)
 import { gnoise, fbm, smoothstep, clamp, lerp } from './world-noise.js';
-import { cityPlans } from './cities.js';
+import { cityPlans, houseTargets } from './cities.js';
 import { ELEV, TINT } from './world-mapdata.js';
 
 // real elevation (metres) and ground colour of the region, on the same projection as the map
@@ -48,33 +48,7 @@ function resample(p, step) {      // flat [x,z,...] -> flat, points `step` apart
 }
 const bl = (x, z, cx, cz, rx, rz, rot) => { const dx = x - cx, dz = z - cz, c = Math.cos(rot), s = Math.sin(rot), u = (dx * c + dz * s) / rx, v = (-dx * s + dz * c) / rz; return Math.exp(-(u * u + v * v)); };
 
-// Where the game stands the houses of its towns and villages (src/sim.js setup): a ring round the centre, each house slid
-// round the ring off the reserved airfields, then moved to the nearest free footprint if the headquarters, a supply pile or an
-// earlier house is in the way (ground itself is taken as free: the generator levels it afterwards).
-// Returns [x, z, 1 for a village, centre x, centre z] in the game's order, snapped like its 6 x 6 houses.
-export function houseTargets(mission) {
-  const out = [], F = mission.fields || [], TAU = Math.PI * 2, SIZE = mission.size || 240, N = SIZE / 2, occ = new Uint8Array(N * N);
-  const onField = (x, z) => F.some((f) => Math.abs(x - f[0]) < 17 && Math.abs(z - f[1]) < 13);
-  const snap = (v, w) => Math.min(SIZE - w / 2 - 2, Math.max(w / 2 + 2, Math.round((v - w / 2) / 2) * 2 + w / 2));
-  const each = (x, z, w, d, cb) => { for (let b = z - d / 2 + 1; b < z + d / 2; b += 2) for (let a = x - w / 2 + 1; a < x + w / 2; a += 2) if (cb(a, b)) return true; return false; };
-  const fits = (x, z) => !each(x, z, 6, 6, (a, b) => a < 2 || b < 2 || a > SIZE - 2 || b > SIZE - 2 || occ[(b / 2 | 0) * N + (a / 2 | 0)] === 1);
-  const take = (x, z, w, d) => { each(x, z, w, d, (a, b) => { if (a >= 0 && b >= 0 && a < SIZE && b < SIZE) occ[(b / 2 | 0) * N + (a / 2 | 0)] = 1; return false; }); };
-  if (mission.player) take(snap(mission.player[0], 12), snap(mission.player[1], 12), 12, 12);
-  for (const p of mission.piles || []) take(snap(p[0], 6), snap(p[1], 6), 6, 6);
-  const ring = (list, vill) => {
-    for (const [cx, cz, n] of list || []) for (let i = 0; i < n; i++) {
-      const a = i / n * TAU + (vill ? cz : cx), r = (vill ? 9 : 11) + (i % 2) * 3;
-      for (let j = 0; j < 24; j++) {
-        const b = a + Math.ceil(j / 2) * (j % 2 ? 0.3 : -0.3), hx = cx + Math.cos(b) * r, hz = cz + Math.sin(b) * r; if (onField(hx, hz)) continue;
-        let x = snap(hx, 6), z = snap(hz, 6);
-        for (let q = 0; q < 14 && !fits(x, z); q++) { const t = q * 2.4, X = snap(x + Math.cos(t) * q, 6), Z = snap(z + Math.sin(t) * q, 6); if (fits(X, Z)) { x = X; z = Z; break; } }
-        take(x, z, 6, 6); out.push([x, z, vill, cx, cz]); break;
-      }
-    }
-  };
-  ring(mission.towns, 0); ring(mission.vill, 1);
-  return out;
-}
+export { houseTargets };      // (src/cities.js: where the game stands the houses of its towns and villages)
 
 export function makeGeo(mission, seed, size = 240) {
   const g = mission.geo, B = g.borders; K = size / 240;

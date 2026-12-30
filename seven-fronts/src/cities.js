@@ -4,6 +4,7 @@
 // A city grows along a bent avenue: two streets follow it at a distance, skewed cross streets tie them together, buildings line the
 // streets from the middle outwards. No lot touches a street or another lot, and nothing stands in the sea. `open` are squares kept free.
 import { BLDS } from './data.js';
+import { borders, toBorder } from './borders.js';
 const rng = s => () => { let t = s = s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // what each kind of city is made of (mission.cities[].mix): middle, ring round it, outskirts; max: the most of a kind;
 // tall: the skyline, placed first. shore: how far from the coast these may stand (else: only on the southern edge)
@@ -78,14 +79,56 @@ function plan(m, city, i) {
 export const BELT = 12;
 const hull = P => { P = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = Q => { const h = []; for (const p of Q) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(P), ...half(P.reverse())]; };
 const grow = (P, r) => hull(P.flatMap(([x, z]) => Array.from({ length: 12 }, (_, k) => [r1(x + Math.cos(k * Math.PI / 6) * r), r1(z + Math.sin(k * Math.PI / 6) * r)])));
+/** the second row of a town on the small maps: houses outside the ring road, on the plots the ground lays along it (src/world-towns.js).
+ *  inner: [[x, z], ...] the houses of the first row where they really stand. Two on each side of the ring, a village one; the corners fill up what a
+ *  fence, a depot, a camp or the coast takes away. Returns [[x, z], ...] on the building grid. */
+export function outerHouses(m, cx, cz, vill, inner) {
+  if (m.grand || !inner.length) return []; const H = Math.max(...inner.map(h => Math.max(Math.abs(h[0] - cx), Math.abs(h[1] - cz)))) + 6.35, D = Math.max(1.42 * H, Math.max(...inner.map(h => Math.abs(h[0] - cx) + Math.abs(h[1] - cz))) + 11.2), R = H + 2.35 + 3 + 1.3, C = Math.max((D + 11) / 2, R - 7);   // (ring road as in townPlans)
+  const S = m.size || 240, B = borders(m), on = v => Math.round((v - 3) / 2) * 2 + 3, o = 5.4, want = vill ? 4 : 8, out = [];
+  const far = (l, x, z, d) => (l || []).every(q => Math.hypot(q[0] - x, q[1] - z) > d), foes = [...m.foes, ...(m.act2?.foes || []).flatMap(f => f.at.map(p => ({ x: p[0], z: p[1] })))].map(f => [f.x, f.z]);
+  const good = (x, z) => x > 12 && z > 12 && x < S - 12 && z < S - 12 && (!B || toBorder(B, x, z).d > 13) && far(m.piles, x, z, 15) && far(foes, x, z, 25) && far([m.player], x, z, 36) && far((m.start || []).map(q => [q[1], q[2]]), x, z, 18) && !(m.fields || []).some(f => Math.abs(x - f[0]) < 26 && Math.abs(z - f[1]) < 22) && !(m.sea && (m.sea.side === 'w' ? x : m.sea.side === 'e' ? S - x : m.sea.side === 'n' ? z : S - z) < m.sea.w + 14) && far([...inner, ...out], x, z, 8.4);
+  const side = vill ? [[R, -o], [o, R], [-R, o], [-o, -R], [R, o], [-o, R], [-R, -o], [o, -R]] : [[R, -o], [R, o], [o, R], [-o, R], [-R, o], [-R, -o], [-o, -R], [o, -R]];
+  for (const [a, b] of [...side, [C, C], [-C, -C], [C, -C], [-C, C]]) { const x = on(cx + a), z = on(cz + b); if (out.length < want && good(x, z)) out.push([x, z]); } return out;
+}
+// Where the game stands the houses of its towns and villages (src/sim.js setup): a ring round the centre, each house slid
+// round the ring off the reserved airfields, then moved to the nearest free footprint if the headquarters, a supply pile or an
+// earlier house is in the way (ground itself is taken as free: the generator levels it afterwards).
+// Then the second row of the small maps (outerHouses).
+// Returns [x, z, 1 for a village, centre x, centre z, 1 for the second row] in the game's order, snapped like its 6 x 6 houses.
+export function houseTargets(mission) {
+  const out = [], F = mission.fields || [], TAU = Math.PI * 2, SIZE = mission.size || 240, N = SIZE / 2, occ = new Uint8Array(N * N);
+  const onField = (x, z) => F.some((f) => Math.abs(x - f[0]) < 17 && Math.abs(z - f[1]) < 13);
+  const snap = (v, w) => Math.min(SIZE - w / 2 - 2, Math.max(w / 2 + 2, Math.round((v - w / 2) / 2) * 2 + w / 2));
+  const each = (x, z, w, d, cb) => { for (let b = z - d / 2 + 1; b < z + d / 2; b += 2) for (let a = x - w / 2 + 1; a < x + w / 2; a += 2) if (cb(a, b)) return true; return false; };
+  const fits = (x, z) => !each(x, z, 6, 6, (a, b) => a < 2 || b < 2 || a > SIZE - 2 || b > SIZE - 2 || occ[(b / 2 | 0) * N + (a / 2 | 0)] === 1);
+  const take = (x, z, w, d) => { each(x, z, w, d, (a, b) => { if (a >= 0 && b >= 0 && a < SIZE && b < SIZE) occ[(b / 2 | 0) * N + (a / 2 | 0)] = 1; return false; }); };
+  if (mission.player) take(snap(mission.player[0], 12), snap(mission.player[1], 12), 12, 12);
+  for (const p of mission.piles || []) take(snap(p[0], 6), snap(p[1], 6), 6, 6);
+  const ring = (list, vill) => {
+    for (const [cx, cz, n] of list || []) for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + (vill ? cz : cx), r = (vill ? 9 : 11) + (i % 2) * 3;
+      for (let j = 0; j < 24; j++) {
+        const b = a + Math.ceil(j / 2) * (j % 2 ? 0.3 : -0.3), hx = cx + Math.cos(b) * r, hz = cz + Math.sin(b) * r; if (onField(hx, hz)) continue;
+        let x = snap(hx, 6), z = snap(hz, 6);
+        for (let q = 0; q < 14 && !fits(x, z); q++) { const t = q * 2.4, X = snap(x + Math.cos(t) * q, 6), Z = snap(z + Math.sin(t) * q, 6); if (fits(X, Z)) { x = X; z = Z; break; } }
+        take(x, z, 6, 6); out.push([x, z, vill, cx, cz]); break;
+      }
+    }
+  };
+  ring(mission.towns, 0); ring(mission.vill, 1); const first = out.slice();
+  for (const [list, v] of [[mission.towns, 0], [mission.vill, 1]]) for (const [cx, cz] of list || []) for (const [x, z] of outerHouses(mission, cx, cz, v, first.filter((h) => h[2] === v && h[3] === cx && h[4] === cz))) { take(x, z, 6, 6); out.push([x, z, v, cx, cz, 1]); }
+  return out;
+}
 const zc = new WeakMap();
 // [{ n, poly: [[x, z], ...] }]: the cities of the country map; on the other maps the towns and the villages (a ring of houses each)
 export function cityZones(m) {
   let l = zc.get(m); if (l) return l;
   if (m.cities) l = cityPlans(m).map(c => ({ n: c.n, poly: grow([...c.streets.flatMap(s => s.pts), ...c.lots.flatMap(q => box(q.x, q.z, ...BLDS[q.k].s, q.rot))], BELT) }));
-  else l = m.towns.map(([x, z], i) => ({ n: m.towns.length > 1 ? 'יישוב ' + (i + 1) : 'היישוב', poly: grow([[x, z]], 18 + BELT) }));
-  // a village: its houses (placed as in Sim.setup) and a narrow belt; on the country map room is short, so the belt follows the houses
-  for (const [x, z, n] of m.vill || []) l.push({ n: 'כפר', poly: m.cities ? grow(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + z, r = 9 + (i % 2) * 3; return box(x + Math.cos(a) * r, z + Math.sin(a) * r, 7, 7, 0); }).flat(), 5) : grow([[x, z]], 21) });
+  else l = [];
+  // a village on the country map: room is short, so the belt follows the houses; on the small maps the ring road and every house with its garden
+  if (m.cities) for (const [x, z, n] of m.vill || []) l.push({ n: 'כפר', poly: grow(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + z, r = 9 + (i % 2) * 3; return box(x + Math.cos(a) * r, z + Math.sin(a) * r, 7, 7, 0); }).flat(), 5) });
+  else { const T = houseTargets(m), own = (x, z, v) => [...grow([[x, z]], v ? 21 : 30), ...grow(T.filter(h => h[5] && h[2] === v && h[3] === x && h[4] === z).flatMap(h => box(h[0], h[1], 6, 6, 0)), 5)];
+    (m.towns || []).forEach(([x, z], i) => l.push({ n: m.towns.length > 1 ? 'יישוב ' + (i + 1) : 'היישוב', poly: hull(own(x, z, 0)) })); for (const [x, z] of m.vill || []) l.push({ n: 'כפר', poly: hull(own(x, z, 1)) }); }
   zc.set(m, l); return l;
 }
 /** how far x, z lies outside the nearest zone (0 inside) */
