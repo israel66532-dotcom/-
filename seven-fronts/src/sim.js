@@ -6,6 +6,7 @@ import { Econ, Alerts } from './econ.js';
 import { Op } from './op.js';
 import { borders } from './borders.js';
 import { Fence } from './fence.js';
+import { Losses, INCOME } from './losses.js';
 
 const TAU = Math.PI * 2, hyp = Math.hypot;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -44,7 +45,7 @@ export class Sim {
     const m = this.m, [px, pz] = m.player; if (m.op) return void new Op(this);
     this.nav.batch = true; const hq = this.addB('hq', px, pz, 0); this.hq = hq;
     for (const [x, z] of m.piles) this.addB('pile', x, z, 2).amount = m.pile || 14000;
-    this.econ = m.econ ? new Econ(this) : null; this.alert = new Alerts(this); this.alerts = this.alert.list;
+    this.loss = new Losses(this); this.econ = m.econ ? new Econ(this) : null; this.alert = new Alerts(this); this.alerts = this.alert.list;
     if (m.cities) cityPlans(m).forEach((c, i) => { for (const l of c.lots) this.addT(l.k, l.x, l.z, l.rot, 0).city = i; });
     let hi = 0;
     // houses stay off the reserved airfields (m.fields, 34x24 each): slide outwards round the town until clear
@@ -230,7 +231,7 @@ export class Sim {
     if (t.isP) { t.hp -= amt * VS[vs].air; if (t.hp <= 0) this.popThreat(t, false); return; }
     let a = amt * VS[vs][t.ar === 'air' && t.kind === 'jet' && t.st === 'park' ? 'light' : t.ar];
     if (t.team === 0 && this.up.armor) a *= .8; if (t.team === 0 && this.econ && (t.def.civ || t.def.econ)) a *= this.econ.soft(t); if (t.def.hard && vs !== 'bomb') a *= t.def.hard; if (t.vet) a *= 1 - t.vet * .06;
-    if (a <= 0) return; if (t.def.econ || t.def.trade) { this.econ.hit(t, a, src); return; } t.hp -= a; const first = this.t - t.hitT > 12; t.hitT = this.t; this.heat = Math.min(1, this.heat + (t.team === 1 ? .012 : .02));
+    if (a <= 0) return; if (t.def.econ || t.def.trade) { this.econ.hit(t, a, src); return; } t.hp -= a; if (t.team === 0 && t.isB) { if (!this.econ) this.loss?.home(t, a, src); else if (t.def.civ) this.econ.homeHit(t, a); } const first = this.t - t.hitT > 12; t.hitT = this.t; this.heat = Math.min(1, this.heat + (t.team === 1 ? .012 : .02));
     if (t.team === 0 && first) this.on('hit', t);
     if (t.team === 0 && src && src.team === 1 && !src.dead) this.answer(t, src);
     if (t.team === 1 && src && !src.dead && !t.isB && t.def.w && src.team === 0) this.rouse(t, src);
@@ -478,7 +479,7 @@ export class Sim {
     else { const k = Math.min(b.mhp - b.hp, b.mhp * .035 * dt), c = k / b.mhp * b.def.cost * .3; if (this.money >= c) { this.money -= c; b.hp += k; } }
   }
   truck(u, dt) {
-    if (u.ht > 0) { u.ht -= dt; if (u.ht <= 0) { if (u.load) { this.money += u.load; this.stats.earned += u.load; this.on('cash', u, u.load); this.snd('cash', u.x, u.z, .5); u.load = 0; } else { const s = u.src; const max = this.m.load || 240; if (s && !s.dead && s.amount >= (this.econ ? 1 : max / 2)) { u.load = Math.min(max, s.amount); s.amount -= u.load; if (this.econ && s.amount <= 0) { s.dead = false; this.remove(s); this.on('gone', s); } } else u.src = null; } } return; }
+    if (u.ht > 0) { u.ht -= dt; if (u.ht <= 0) { if (u.load) { const v = Math.round(this.loss.pay(u.load)); this.money += v; this.stats.earned += v; this.on('cash', u, v); this.snd('cash', u.x, u.z, .5); u.load = 0; } else { const s = u.src; const max = Math.round((this.m.load || 240) * INCOME); if (s && !s.dead && s.amount >= (this.econ ? 1 : max / 2)) { u.load = Math.min(max, s.amount); s.amount -= u.load; if (this.econ && s.amount <= 0) { s.dead = false; this.remove(s); this.on('gone', s); } } else u.src = null; } } return; }
     let t; if (u.load) { t = u.dep; if (!t || t.dead) { t = null; let bd = 1e9; for (const e of this.ents) if (!e.dead && e.team === 0 && (e.k === 'supply' || e.k === 'hq') && e.built >= 1) { const d = hyp(e.x - u.x, e.z - u.z) + (e.k === 'hq' ? 15 : 0); if (d < bd) { bd = d; t = e; } } u.dep = t; } }
     else { t = u.src; if (!t || t.dead) { t = null; let bd = 1e9; const c = this.ents.find(e => e.k === 'supply' && !e.dead && e.team === 0) || u; for (const e of this.ents) if (!e.dead && e.def.pile && e.amount > 0) { const d = hyp(e.x - c.x, e.z - c.z) + (this.econ || e.amount >= (this.m.load || 240) / 2 ? 0 : 1e4 - e.amount); if (d < bd) { bd = d; t = e; } } u.src = t; } }
     if (!t) { u.path = null; return; } const s = t.def.s, dx = Math.max(0, Math.abs(t.x - u.x) - s[0] / 2), dz = Math.max(0, Math.abs(t.z - u.z) - s[1] / 2);
@@ -624,7 +625,7 @@ export class Sim {
         if (d.w && !(e.team === 0 && this.lowPower && this.rnd() < .5)) { this.gun(e, dt); if ((e.acq -= dt) <= 0) { e.acq = .4; e.tgt = this.acquire(e, d.w); } if (e.tgt) { if (this.okTgt(e, e.tgt)) this.engage(e, e.tgt, dt); else e.tgt = null; } }
         if (d.ad) this.defend(e, d.ad, dt); if (d.laser) this.laser(e, d.laser, dt);
       }
-      if (e.team) continue; if (d.income) { this.money += d.income * dt; this.stats.earned += d.income * dt; }
+      if (e.team) continue; if (d.income) { const v = d.income * INCOME * (1 - this.loss.now) * dt; this.money += v; this.stats.earned += v; }
       if (e.q.length) { const q = e.q[0]; q.t -= dt * (this.lowPower ? .5 : 1); if (q.t <= 0) { e.q.shift(); this.finish(e, q); } }
       if (d.heal && !(e.mt > this.t)) { e.mt = this.t + 1; this.near(e.x, e.z, d.r + 9, o => { if (o.team === 0 && o.kind === d.heal && o.hp < o.mhp) o.hp = Math.min(o.mhp, o.hp + o.mhp * .035); }); }
       if (e.rep && e.hp < e.mhp) { const c = d.cost * .006 * dt * 3; if (this.money > c) { this.money -= c; e.hp = Math.min(e.mhp, e.hp + e.mhp * .03 * dt); } } else e.rep = false;
@@ -633,7 +634,7 @@ export class Sim {
     for (let i = 0; i < this.proj.length; i++) if (!this.proj[i].dead) this.stepProj(this.proj[i], dt);
     let j = 0; for (const p of this.proj) if (!p.dead) this.proj[j++] = p; this.proj.length = j; j = 0; for (const e of this.ents) if (!e.dead) this.ents[j++] = e; this.ents.length = j;
     for (const f of this.flys) { if (f.land) { this.lander(f, dt); continue; } f.t += dt; f.x += Math.sin(f.h) * f.sp * dt; f.z += Math.cos(f.h) * f.sp * dt; f.tr?.add(f.x, f.y, f.z); while (f.drops.length && f.t * f.sp >= f.drops[0][0]) f.drops.shift()[1](f); if (f.t > f.T) { f.dead = true; f.tr?.end(); } } this.flys = this.flys.filter(f => !f.dead); if (this.pallets?.length && this.pallets[0].until < this.t) this.pallets.shift();
-    if (!this.ended) { this.op ? this.op.step(dt) : this.enemy(dt); this.econ?.step(dt); } this.alert.step(dt); this.siren = this.proj.some(p => p.cls && p.danger && p.team === 1 && (p.cls !== 'drone' || p.t < 10)) && this.danger > this.t - 6 || !!this.op && this.op.siren > this.t;
+    if (!this.ended) { this.op ? this.op.step(dt) : this.enemy(dt); this.econ ? this.econ.step(dt) : this.loss?.step(dt); } this.alert.step(dt); this.siren = this.proj.some(p => p.cls && p.danger && p.team === 1 && (p.cls !== 'drone' || p.t < 10)) && this.danger > this.t - 6 || !!this.op && this.op.siren > this.t;
     if ((this.fogT -= dt) <= 0) { this.fogT = .25; this.fog(); this.on('fog'); } if ((this.goalT -= dt) <= 0) { this.goalT = .5; this.goals(); }
   }
 }

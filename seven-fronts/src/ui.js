@@ -148,7 +148,7 @@ const SHIP = { sail: 'בדרך', wait: 'ממתינה', dock: 'פורקת', leave
 const num = v => Math.round(v || 0).toLocaleString('he'), signed = v => `<bdi dir="ltr">${v < 0 ? '−' : '+'}${num(Math.abs(v))}</bdi>`;
 /** The rows are redrawn while numbers tick, so a press counts, not a click that needs the same element twice. Keys still arrive as clicks. */
 const press = (box, f) => { box.onpointerdown = e => { if (e.button === 0) f(e); }; box.onclick = e => { if (!e.detail) f(e); }; };
-const COST = { bond: 'מחזירים 6,000', reserve: 'ההכנסה יורדת', rig: 'ההכנסה יורדת', aid: '5,000 לתקציב', aidm: '3 מטוסי תובלה' };
+const COST = { bond: 'מחזירים 6,000', reserve: 'ההכנסה יורדת', rig: 'ההכנסה יורדת', aid: '4,000 לתקציב', aidm: '3 מטוסי תובלה' };
 class EconPanel {
   constructor(hud, root) {
     this.h = hud; this.open = false; this.at = {}; this.btn = $('.mny', root); this.rate = $('.mny em', root);
