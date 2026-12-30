@@ -211,3 +211,11 @@ No: 16 radar off without power, 20 constant pressure between waves, 23 build but
 - Enemies who are hit from afar come at once for whoever shot, with those near them (`rouse`), also through a gate; they also notice from further away. What they merely see beyond the fence they leave alone: nobody runs over a border because he was just made.
 - Dead soldiers stay (`src/fallen.js`): fall at once, lie, take on the colour of the dust and sink slowly into the ground, about 24 seconds. No blood, no wounds, and no skeletons: the user found them too frightening.
 - From far, units keep their detail: finer picture and more light and dark from 45 units of distance (`models-ext-draw.js`), men up to 30 % and vehicles up to 8 % larger (`grow`), finer models (`lodOf`).
+
+## Effects sample (31 December, shown to the user, not yet released)
+Reference: pictures and timings of the user's other session; only principles and times, nothing copied. Everything is picture only, the rules are unchanged.
+- Tanks die in two ways (at once, or two seconds of burning first); the turret is thrown up, falls beside the hull and stays. Light vehicles jump and roll. Two small explosions follow. The wreck sinks after 12 s.
+- Helicopters spin faster and faster while sinking, lose the rotor after 1.5 s, crash, and blow up 1.5 s later.
+- Soldiers beside a burst are thrown; bodies lie 7 s and sink for 6 s.
+- Buildings have three states (60%, 30%); each step is a burst, then 2 smoke spots and 1 fire, then 5 and 3.
+- Guided missiles: a warm light line that goes out from its old end, a bright point at the head. Tank guns and explosions light the ground longer.

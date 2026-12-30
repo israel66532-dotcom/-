@@ -264,7 +264,10 @@ export class View {
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {
         o.fxT = .16 + Math.random() * .1; const f = e.hp / e.mhp;
-        if (e.isB && e.built >= 1 && f < .55) { const P = this.roofOf(o.rm), q = P[(e.id + (f < .18 ? o.fxN = (o.fxN | 0) + 1 : 0)) % P.length], S = Math.sin(e.h || 0), K = Math.cos(e.h || 0), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1], z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, 1.6 + (1 - f) * 2.4, .75, 2.6, 2.4); if (f < .33) fx.fire(x, y + .05, z, 1.5); }   // near the end it burns in several places
+        if (e.isB && e.built >= 1) {   // three states: whole, hurt, badly hurt. The step from one to the next is a burst with dust, not a slow change
+          const w = f < .3 ? 2 : f < .6 ? 1 : 0; if (o.worn !== undefined && w > o.worn) { const P = this.roofOf(o.rm), S = Math.sin(e.h || 0), K = Math.cos(e.h || 0); for (let i = 0; i < w; i++) { const q = P[(e.id + i * 3) % P.length], x = e.x + q[0] * K + q[2] * S, z = e.z - q[0] * S + q[2] * K; fx.explosion(x, e.y + q[1] + .3, z, 1.6 + w * .5, 'ground', 'concrete'); fx.debris(x, e.y + q[1] + .4, z, 4, 0x8a8478, 7); } } o.worn = w;
+        }
+        if (e.isB && e.built >= 1 && f < .6) { o.fxT = f < .3 ? .07 : .13; const n = o.fxN = (o.fxN | 0) + 1, spots = f < .3 ? 5 : 2, k = n % spots, P = this.roofOf(o.rm), q = P[(e.id + k) % P.length], S = Math.sin(e.h || 0), K = Math.cos(e.h || 0), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1], z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, (1.6 + (1 - f) * 2.4) * (k ? .75 : 1), .75, 2.6, 2.4); if (f < .3 ? k < 3 : k === 0 && f < .5) fx.fire(x, y + .05, z, k ? 1.1 : 1.5); }   // near the end it burns in several places
         else if (e.isB && o.rm.vents && e.built >= 1 && !(e.off > s.t) && Math.random() < .45) { const q = o.rm.vents[(Math.random() * o.rm.vents.length) | 0], S = Math.sin(e.h || 0), K = Math.cos(e.h || 0); fx.smokePuff(e.x + q[0] * K + q[2] * S, e.y + q[1], e.z - q[0] * S + q[2] * K, .7 * q[3], .3, 2.2, 1.6); }   // stacks of a running plant
         else if (!e.isB && e.kind !== 'inf' && f < .45) fx.smokePuff(e.x, e.y + 1.4, e.z, 1.1, .7, 1.4, 2);
         if (e.kind === 'veh' && e.sp > 2.5) fx.dust(e.x - Math.sin(e.h) * e.r, g(e), e.z - Math.cos(e.h) * e.r, 1.1 + e.sp * .06); else if (e.kind === 'ship' && e.sp > 1) fx.wake(e.x, e.z, e.h, e.r);
@@ -288,7 +291,7 @@ export class View {
     for (const p of list) {
       if (!p.model || p.dead) continue; const pal = p.pal || (p.team ? this.sim.m.pal : 'il'), k = p.model + '|' + pal; let l = this.pool.get(k); if (!l) this.pool.set(k, l = []);
       let m = p.mesh; if (!m) { m = l.find(q => !q.own); if (!m) { m = this.spawn(this.rmodel(p.model, pal)); l.push(m); } m.own = p; p.mesh = m; }
-      m.used = true; const g = m.g; g.position.set(p.x, p.y, p.z);
+      m.used = true; const g = m.g; g.position.set(p.x, p.y, p.z); if (p.type === 'homing' || p.type === 'int') this.fx.glint(p.x, p.y, p.z, p.type === 'int' ? 1.2 : .9);
       if (p.L) g.rotation.set(0, p.h, 0); else { V.set(p.vx || 0, p.vy || 0, p.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); } } }
       const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
@@ -297,7 +300,7 @@ export class View {
   die(e) {
     this.after.fall(e);
     const o = this.obs.get(e.id); if (!o) return; this.obs.delete(e.id); if (o.men && o.g.visible && !e.sold) this.fallen.all(o, e, e.hitBy); if (!o.g.visible || e.kind === 'inf' || o.quads || e.sold) return;
-    o.still = false; this.wrecks.push({ g: o.g, o, e, t: 0, h: o.h, air: !!e.def.alt && !(e.st === 'park'), v: [Math.sin(e.h) * e.sp * .7, 0, Math.cos(e.h) * e.sp * .7], sx: Math.random() * 3 - 1.5, y0: o.g.position.y, tilt: (Math.random() - .5) * .3, f: 0, ruin: e.isB && this.ruin(e, o.h) });
+    o.still = false; this.wrecks.push({ g: o.g, o, e, t: 0, h: o.h, air: !!e.def.alt && !(e.st === 'park'), v: [Math.sin(e.h) * e.sp * .7, 0, Math.cos(e.h) * e.sp * .7], sx: Math.random() * 3 - 1.5, y0: o.g.position.y, tilt: (Math.random() - .5) * .3, f: 0, ruin: e.isB && this.ruin(e, o.h), end: !e.isB && this.ending(e, o) });
   }
   // rubble of a destroyed building: a library ruin fitted to its footprint, shown while the dust of the collapse hides the change. It stays
   // until something new is built there; the oldest go when there are many. Units drive over it (the ground is free again).
@@ -307,11 +310,50 @@ export class View {
     g.add(b.g); g.position.set(e.x, e.y, e.z); g.rotation.y = e.h + (e.id & 2 ? Math.PI : 0); g.scale.set(q.sx, q.sy, q.sz); g.updateMatrixWorld(true);
     this.ruins.push({ g, rm, body: b, lod: 1, still: true, x: e.x, z: e.z, r: Math.max(w, d) / 2, t: this.sim.t + .9, burn: this.sim.t + 38 + Math.max(w, d) * 2, f: 0 }); if (this.ruins.length > 80) this.ruins.shift(); return true;
   }
+  // How a vehicle or a helicopter ends. Tanks in two ways, as chance has it: the turret is thrown up at once, or the hull burns for two seconds first.
+  // Only a picture: for the rules it is dead already.
+  ending(e, o) {
+    const n = o.n || {}, R = Math.random, s = R() < .5 ? -1 : 1;
+    if (e.kind === 'heli' && !e.def.swarm) return { heli: 1, yaw: 1.75 * s, side: s };
+    if (e.kind !== 'veh') return null; const T = n.turret, big = !!T && e.r > 1.5;
+    return { T: big ? T : null, y0: T ? T.position.y : 0, at: big && R() < .5 ? 1.7 + R() * .6 : .06, v: null, s, pops: big ? [.17 + R() * .25, .45 + R() * .25] : [], hop: 0, vh: big ? 1.6 : 4.2, big };
+  }
+  stepEnd(w, dt) {
+    const E = w.end, g = w.g, p = g.position, fx = this.fx, H = (x, z) => Math.max(this.world.heightAt(x, z), this.world.waterY);
+    if (E.heli) {
+      if (!E.down) {   // it spins faster and faster on a circle and sinks slowly; after a second and a half the blades are gone and nothing holds it any more
+        E.yaw = Math.sign(E.yaw) * Math.min(5.3, Math.abs(E.yaw) + 2.1 * dt); g.rotation.y += E.yaw * dt; g.rotation.z += (E.side * .38 - g.rotation.z) * dt * 1.4; g.rotation.x += (.3 - g.rotation.x) * dt; const c = Math.cos(E.yaw * dt * .5), d = Math.sin(E.yaw * dt * .5), vx = w.v[0] * c + w.v[2] * d; w.v[2] = w.v[2] * c - w.v[0] * d; w.v[0] = vx;
+        w.v[1] -= (E.cut ? 15 : 2.6) * dt; p.x += w.v[0] * dt; p.y += w.v[1] * dt; p.z += w.v[2] * dt; const n = w.o.n; if (n.rotor && !E.cut) n.rotor.rotation.y = (n.rotor.rotation.y + 26 * dt) % 6.283;
+        if (!E.cut && w.t > 1.5) { E.cut = 1; if (n.rotor) n.rotor.scale.setScalar(1e-3); fx.explosion(p.x, p.y + 1.6, p.z, 1.5, 'air'); fx.debris(p.x, p.y + 2, p.z, 7, 0x2a2c2e, 9); }
+        if ((w.f -= dt) < 0) { w.f = .05; fx.smokePuff(p.x, p.y + .6, p.z, 1.7, .92, 2.6, 1); fx.fire(p.x, p.y + .4, p.z, 1.1); }
+        const y = H(p.x, p.z); if (p.y <= y + .35) { E.down = w.t; E.wet = y <= this.world.waterY + .02; if (n.rotor) n.rotor.scale.setScalar(1e-3); p.y = y + (E.wet ? -.6 : .15); g.rotation.x = .16; g.rotation.z = E.side * .42; fx.explosion(p.x, y + .5, p.z, 2.4, 'ground'); fx.debris(p.x, y + 1, p.z, 9, 0x34383a, 8); }
+        return; }
+      const t = w.t - E.down; if (E.wet) { p.y -= dt * 1.2; if (t > 5) w.done = true; return; }
+      if (!E.last && t > 1.5) { E.last = 1; fx.explosion(p.x, p.y + .6, p.z, 4.2, 'ground', 'metal'); fx.debris(p.x, p.y + 1, p.z, 16, 0x2a2c2e, 12); g.rotation.z *= 1.5; p.y -= .25; }
+      this.burn(w, dt, t, 9); if (t > 9) p.y -= dt * .4; if (t > 15) w.done = true; return;
+    }
+    while (E.pops.length && w.t > E.pops[0]) { E.pops.shift(); const a = Math.random() * 6.3; fx.explosion(p.x + Math.cos(a) * 1.6, p.y + 1.1, p.z + Math.sin(a) * 1.6, 1.2, 'ground', 'metal'); }
+    if (E.at !== null && w.t >= E.at) {
+      if (E.at > 1) { fx.explosion(p.x, p.y + 1, p.z, 4, 'ground', 'metal'); fx.debris(p.x, p.y + 1.4, p.z, 12, 0x26282a, 12); }
+      fx.scrap(p.x, p.y + 1, p.z, E.big ? 9 : 5, E.big ? 11 : 9); E.at = null; if (!E.big) E.roll = E.s * (1.2 + Math.random()); E.hop = E.vh; if (E.T) { const a = Math.random() * 6.3, q = 1.6 + Math.random() * 2.2; E.v = [Math.sin(a) * q, 13 + Math.random() * 4, Math.cos(a) * q]; E.w = [E.s * (2.4 + Math.random() * 2), 1.5 * E.s, 1.4 - Math.random() * 2.8]; E.b = 0; }
+    }
+    // the hull jumps and comes down hard
+    if (E.hop !== null && E.at === null) { E.y = (E.y || 0) + E.hop * dt; E.hop -= 14 * dt; if (E.roll) g.rotation.z += E.roll * dt; if (E.y <= 0 && E.hop < 0) { E.y = 0; if (E.hop < -2.4) { E.hop *= -.25; if (E.roll) E.roll *= .3; } else E.hop = null; } p.y = w.y0 + (E.y || 0); }
+    // the turret with its gun: up, over, down beside the hull; it bounces, slides and stays
+    if (E.v) {
+      const T = E.T, q = T.position, s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y); E.v[1] -= 15 * dt; q.x += E.v[0] * dt; q.y += E.v[1] * dt; q.z += E.v[2] * dt; T.rotation.x += E.w[0] * dt; T.rotation.y += E.w[1] * dt; T.rotation.z += E.w[2] * dt; const x = p.x + q.x * c + q.z * s, z = p.z - q.x * s + q.z * c, gy = H(x, z) - p.y + .45;
+      if (E.v[1] > -3 && !E.b && (E.f = (E.f || 0) - dt) < 0) { E.f = .05; fx.smokePuff(x, p.y + q.y, z, .9, .85, 1.7, .5); fx.fire(x, p.y + q.y, z, .7); }
+      const over = Math.hypot(q.x, q.z) < 1.7, floor = over ? E.y0 + .1 : gy; if (q.y < floor && E.v[1] < 0) { q.y = floor; E.b++; fx.dust(x, H(x, z) + .1, z, 2.2); fx.debris(x, p.y + q.y, z, 4, 0x34363a, 4); if (E.b > 3 && !over) { E.v = null; this.rest(T); } else { E.v[1] = Math.max(over ? 3 : 0, -E.v[1] * .32); const k = over ? 1.7 : .5; E.v[0] = (E.v[0] || .5) * k; E.v[2] *= k; for (let i = 0; i < 3; i++) E.w[i] *= .4; } }
+    }
+    this.burn(w, dt, w.t, E.big ? 11 : 6); if (w.t > 12) p.y -= dt * .4; if (w.t > 18) w.done = true;
+  }
+  rest(T) { const r = T.rotation, up = Math.cos(r.x) * Math.cos(r.z) > 0; r.x = (up ? 0 : Math.PI) + .12; r.z = .16; }
+  burn(w, dt, t, secs) { const p = w.g.position; if (t > secs || (w.f -= dt) > 0) return; w.f = .14; const k = 1 - t / secs; this.fx.smokePuff(p.x, p.y + 1.3, p.z, 1 + 1.1 * k, .88, 3, 2.6); if (k > .4) this.fx.fire(p.x, p.y + 1, p.z, .8 + k * .6); }
   stepWrecks(dt) {
     // what has been destroyed burns on for a while: a dark column over the ruin, seen from far away
     for (let i = Math.max(0, this.ruins.length - 6); i < this.ruins.length; i++) { const r = this.ruins[i], left = r.burn - this.sim.t; if (left <= 0 || (r.f -= dt) > 0) continue; r.f = .3 + Math.random() * .12; const k = Math.min(1, left / 18), a = Math.random() * 6.3, q = r.r * .35 * Math.random(), x = r.x + Math.cos(a) * q, z = r.z + Math.sin(a) * q, y = r.g.position.y + .8; this.fx.smokePuff(x, y, z, (1.8 + r.r * .32) * (.5 + .5 * k), .85, 4.6, 3.1); if (left > 16) this.fx.fire(x, y - .4, z, 1 + r.r * .12); }
     for (const w of this.wrecks) {
-      w.t += dt; const g = w.g, p = g.position; if (w.air) { w.v[1] -= 14 * dt; p.x += w.v[0] * dt; p.y += w.v[1] * dt; p.z += w.v[2] * dt; g.rotation.z += w.sx * dt; g.rotation.x += dt * .8; if ((w.f -= dt) < 0) { w.f = .05; this.fx.smokePuff(p.x, p.y, p.z, 1.5, .8, 1.8, .6); this.fx.fire(p.x, p.y, p.z, 1); } if (p.y < Math.max(this.world.heightAt(p.x, p.z), this.world.waterY)) { this.fx.explosion(p.x, p.y + .5, p.z, 3.6, 'ground'); w.done = true; } continue; }
+      w.t += dt; const g = w.g, p = g.position; if (w.end) { this.stepEnd(w, dt); continue; } if (w.air) { w.v[1] -= 14 * dt; p.x += w.v[0] * dt; p.y += w.v[1] * dt; p.z += w.v[2] * dt; g.rotation.z += w.sx * dt; g.rotation.x += dt * .8; if ((w.f -= dt) < 0) { w.f = .05; this.fx.smokePuff(p.x, p.y, p.z, 1.5, .8, 1.8, .6); this.fx.fire(p.x, p.y, p.z, 1); } if (p.y < Math.max(this.world.heightAt(p.x, p.z), this.world.waterY)) { this.fx.explosion(p.x, p.y + .5, p.z, 3.6, 'ground'); w.done = true; } continue; }
       if (w.e.isB) { const k = Math.min(1, w.t / 2.6); p.y = w.y0 - k * k * (w.h * (w.ruin ? 1.05 : .82) + (w.ruin ? .5 : 0)); g.rotation.z = w.tilt * k * .5; g.rotation.x = w.tilt * k * .35; if (w.t < 2.6 && Math.random() < dt * 26) this.fx.smokePuff(p.x + (Math.random() - .5) * (w.e.fw || w.e.def.s[0]), w.y0 + .6, p.z + (Math.random() - .5) * (w.e.fd || w.e.def.s[1]), 4, .35, 3.4, 1); if (w.t > 24) p.y -= dt * .3; if (w.t > 34) w.done = true; if (w.t < 20 && (w.f -= dt) < 0) { w.f = .22; this.fx.smokePuff(p.x, w.y0 + 1, p.z, 3, .8, 4, 2.4); if (w.t < 11) this.fx.fire(p.x + (Math.random() - .5) * 4, w.y0 + .6, p.z + (Math.random() - .5) * 4, 1.8); } }
       else { if (w.e.kind === 'ship') { p.y -= dt * .7; g.rotation.x -= dt * .04; if (w.t > 9) w.done = true; } if (w.t > 13) p.y -= dt * .4; if (w.t > 18) w.done = true; if (w.t < 10 && (w.f -= dt) < 0) { w.f = .15; this.fx.smokePuff(p.x, p.y + 1.2, p.z, 1.5, .85, 2.6, 2.4); if (w.t < 6) this.fx.fire(p.x, p.y + 1, p.z, 1.1); } }
     }

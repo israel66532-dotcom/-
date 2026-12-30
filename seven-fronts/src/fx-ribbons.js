@@ -37,7 +37,7 @@ export const TRAIL_KINDS = {
 // rope, a guided missile a short white thread, a cruise missile a low pale line, a drone a wisp of exhaust
 const LIB_KINDS = {
   interceptor: { w0: 0.055, w1: 0.36, grow: 0.6, life: 7, hot: 0.75, hotI: 2.1, hotC: [1.0, 0.95, 0.88], alb: [1.15, 1.15, 1.17], op: 0.78, turb: 0.8 },
-  missile:     { w0: 0.06, w1: 0.5, grow: 1.1,  life: 4, hot: 0.14, hotI: 1.3, alb: [1.05, 1.05, 1.06], op: 0.85, turb: 0.5 },
+  missile:     { w0: 0.085, w1: 0.34, grow: 0.9,  life: 2.1, hot: 0.4, hotI: 1.5, hotC: [1.0, 0.86, 0.6], alb: [1.22, 1.12, 0.94], op: 0.95, turb: 0.3 },
   rocket:      { w0: 0.08, w1: 0.82, grow: 0.8,  life: 5.2, hot: 0.2, hotI: 1.4, alb: [0.82, 0.78, 0.72], op: 0.88, turb: 0.7 },
   ballistic:   { w0: 0.15, w1: 1.4, grow: 0.55,  life: 7.5, hot: 0.3, hotI: 1.5, alb: [1.0, 0.98, 0.95], op: 0.9, turb: 1.2 },
   drone:       { w0: 0.05, w1: 0.32, life: 2.6, alb: [0.42, 0.42, 0.43], op: 0.5 }, cruise: { w0: 0.07, w1: 0.5, hot: 0.09, life: 3.8, alb: [1.0, 1.0, 1.02], op: 0.62 }, jet: { w1: 0.5, hot: 0.05, life: 3.2, op: 0.16 },

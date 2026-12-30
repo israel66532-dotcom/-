@@ -20,7 +20,7 @@ const LAUNCH_CRUISE = { cls: 'cruise', n: 1, dmg: 420, splash: 5, speed: 24, sca
 // every field an entity may get later, so that all of them have the same shape (much faster to read)
 const CAPTURE = new Set(['ehq', 'ecamp', 'eworkshop', 'erocket', 'edrone', 'eballistic']);
 const TR = { k: 1, side: 0 };      // the answer of traffic(), one for all: nothing is made anew a hundred times a frame
-const BLANK = Object.fromEntries('hitBy wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE'.split(' ').map(k => [k, undefined]));
+const BLANK = Object.fromEntries('hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE'.split(' ').map(k => [k, undefined]));
 
 export class Sim {
   constructor({ mission, diff = 'normal', world, fx = nullFx, snd = () => {}, on = () => {}, seed = 1 }) {
@@ -266,7 +266,7 @@ export class Sim {
       u.back ||= [u.x, u.z]; u.o = 'attack'; u.tgt = src; u.path = null; u.rp = 0; u.stuck = 0; u.auto = 1;
     });
   }
-  splash(x, z, r, amt, vs, team, src) { const hit = []; this.near(x, z, r, (e, d) => { if (e.def.alt && !(e.kind === 'jet' && e.st === 'park')) return; if (e.team !== team || e.team === 2) hit.push([e, d]); }); for (const [e, d] of hit) if (e.team !== team) this.dmg(e, amt * (1 - .6 * Math.max(0, d) / r), vs, src); }
+  splash(x, z, r, amt, vs, team, src) { const hit = []; this.near(x, z, r, (e, d) => { if (e.def.alt && !(e.kind === 'jet' && e.st === 'park')) return; if (e.team !== team || e.team === 2) hit.push([e, d]); }); for (const [e, d] of hit) if (e.team !== team) { if (e.kind === 'inf') e.blast = [x, z, this.t]; this.dmg(e, amt * (1 - .6 * Math.max(0, d) / r), vs, src); } }
   // a vehicle that drives over an enemy soldier kills him. Own soldiers and civilians are never run over. Soldiers without an order step aside a little
   crush(u) {
     if (u.kind !== 'veh' || u.sp < 1.2 || u.team > 1) return; const fx = Math.sin(u.h), fz = Math.cos(u.h); let hit = null;
