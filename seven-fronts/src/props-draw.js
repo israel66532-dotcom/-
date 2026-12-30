@@ -27,6 +27,7 @@ export function createProps(T, tier, mats, look, ctx) {
   };
   let grass = null; const grassMat = () => { if (!grass) { grass = make({ set: 'prp', wind: 1 }, 'prop'); grass.name = 'prop-grass'; own.push(grass); } return grass; };
   function addLib(name) {
+    if (name === 'folk') return;      // the people of the beach and the promenade walk and run: src/life-town.js
     const a = T.props[name], n = a.length / PSTRIDE; if (!n) return;
     const meta = Object.assign({}, PROP_META[name], LIB_META[name]), vars = libVariants(name), nv = vars.length, count = new Uint32Array(nv), items = [];
     for (let i = 0; i < n; i++) { const o = i * PSTRIDE; if (a[o + 11] > tier.decor) continue; const v = ((i * 5 + Math.abs(a[o] * 2.3 | 0)) >>> 0) % nv; items.push(i, v); count[v]++; }
