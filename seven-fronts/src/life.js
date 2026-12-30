@@ -124,7 +124,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   }
 
   // ---------- road traffic ----------
-  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1 : 0.7) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
+  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1 : 0.76) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
   const along = (e, s) => { const D = e.D, n = D.length; let a = 0, b = n - 1; s = clamp(s, 0, e.len); while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= s) a = m; else b = m; } const p = e.pts[a], q = e.pts[b], l = D[b] - D[a] || 1, f = (s - D[a]) / l; P[0] = p[0] + (q[0] - p[0]) * f; P[1] = p[1] + (q[1] - p[1]) * f; P[2] = (q[0] - p[0]) / l; P[3] = (q[1] - p[1]) / l; return P; };
   // point of a traveller: s runs in his own direction, he keeps to the right (seen along +dir the right side is (-dz, dx))
   const spot = (c, s, o) => { const e = c.e, p = along(e, c.f ? s : e.len - s), k = c.f ? 1 : -1, dx = p[2] * k, dz = p[3] * k; c.tx = p[0] - dz * o; c.tz = p[1] + dx * o; c.dx = dx; c.dz = dz; };
@@ -135,7 +135,7 @@ export function createLife(scene, world, sim, quality = 'high') {
     for (let t = 0; t < 14; t++) { const e = near[R() * near.length | 0]; if (!e) return false; if (e.hot || e.cut || e.block || R() * 9 > e.w * (e.k === 'road' ? 1 : 1.3)) continue; const s = R() * e.len, p = along(e, s), x = p[0], z = p[1]; if (hyp(x - C.x, z - C.z) > C.r || !any && seen(x, z, 4)) continue;
       if (cars.some(o => o.on && o.e === e && hyp(o.x - x, o.z - z) < 7)) continue; const k = kindOf(); c.k = k && kinds[k] ? k : pickW(CARS.slice(0, Q.kinds)); if (!kinds[c.k]) return false; if ((c.k === 'bus' || c.k === 'refuse' || c.k === 'flat') && narrow(e)) continue;
       c.e = e; c.f = R() < 0.5; c.s = c.f ? s : e.len - s; c.x = x; c.z = z; c.on = true; c.v = 0; c.o = lane(e); c.tin = c.k === 'flat' || c.k === 'bus' || c.k === 'refuse' ? ONE : c.k === 'van' ? PAINT[R() < 0.7 ? 0 : 1][0] : pickW(PAINT); c.load = c.k === 'flat' && R() < 0.8 ? BOXES[R() * BOXES.length | 0] : null; c.top = 0.85 + R() * 0.35; aim(c);
-      if (c.g) { const D = c.g.D, A = D[e.a], B = D[e.b]; c.f = B < A; c.s = c.f ? s : e.len - s; } spot(c, c.s, c.o); c.x = c.tx; c.z = c.tz; c.h = Math.atan2(c.dx, c.dz); if (touching(c, 0, .5)) { c.on = false; continue; } c.v = 3; c.stop = c.jam = 0; c.wide = kinds[c.k].wide; c.big = c.k === 'bus' || c.k === 'refuse'; c.man = null; return true; }
+      if (c.g) { const D = c.g.D, A = D[e.a], B = D[e.b]; c.f = B < A; c.s = c.f ? s : e.len - s; } spot(c, c.s, c.o); c.x = c.tx; c.z = c.tz; c.h = Math.atan2(c.dx, c.dz); if (touching(c, 0, .5)) { c.on = false; continue; } leave(c); c.v = 3; c.stop = c.jam = 0; c.wide = kinds[c.k].wide; c.big = c.k === 'bus' || c.k === 'refuse'; c.man = null; return true; }
     return false;
   }
   function turn(c) {   // the next road at a crossing: mostly the way to the goal
@@ -147,10 +147,12 @@ export function createLife(scene, world, sim, quality = 'high') {
   const meets = (x, z, h, K, ahead, a, H2, W2, pad) => { const s = Math.sin(h), t = Math.cos(h), u = Math.sin(a.h), w = Math.cos(a.h), m = K.wide + W2 + pad, g = Math.max(0, K.half - K.wide), G = Math.max(0, H2 - W2); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const dx = x + s * (ahead + i * g) - a.x - u * j * G, dz = z + t * (ahead + i * g) - a.z - w * j * G; if (dx * dx + dz * dz < m * m) return true; } return false; };
   // streets with a house close to the kerb are no way for a bus or a lorry
   const narrow = e => e.k === 'street' && (e.slim ??= (() => { for (let s = 0; s <= e.len; s += 2) { const p = along(e, s); if (town.hit(p[0], p[1], 2.9)) return true; } return false; })());
+  let clock = 0; const leave = c => { if (c.node) { if (c.node.hold === c) c.node.hold = null; c.node = null; } };      // crossings: one vehicle at a time, the others wait at the line
   let near = [], full = new Set();   // full: road sides with a queue at their beginning
  
   function drive(dt) {
-    const h = hour(); let want = Math.round(total * (econ ? 0.14 + 0.5 * bump(h, 5.5, 8, 18, 22) + 0.36 * Math.max(bump(h, 6, 7, 8.5, 10), bump(h, 15.5, 16.5, 18, 19.5)) : 0.55 + 0.35 * sun) * Math.min(1, near.sum / 420 + 0.1)); want = Math.min(want, near.sum / 13 | 0); let n = 0; C.want = want;
+    clock += dt;
+    const h = hour(); let want = Math.round(total * (econ ? 0.14 + 0.5 * bump(h, 5.5, 8, 18, 22) + 0.36 * Math.max(bump(h, 6, 7, 8.5, 10), bump(h, 15.5, 16.5, 18, 19.5)) : 0.55 + 0.35 * sun) * Math.min(1, near.sum / 420 + 0.1)); want = Math.min(want, near.sum / (civil ? 13 : 19) | 0); let n = 0; C.want = want;
     while (cars.length < want) cars.push({ on: false, h: 0, x: 0, z: 0, n: cars.length });
     const by = new Map(); for (const c of cars) if (c.on) { const k = c.e.i * 2 + (c.f ? 1 : 0); let l = by.get(k); if (!l) by.set(k, l = []); l.push(c); } full.clear(); for (const [k, l] of by) { l.sort((a, b) => a.s - b.s); if (l[0].s < 4 && l[0].v < 1.5 || l.length * 6.5 > l[0].e.len) full.add(k); }
     for (const c of cars) {
@@ -161,16 +163,17 @@ export function createLife(scene, world, sim, quality = 'high') {
       const i = l.indexOf(c), q = i >= 0 && l[i + 1]; if (q) { const gap = q.s - c.s - K.half - kinds[q.k].half - 1; if (gap < v * 1.1) v = Math.max(0, Math.min(v, gap * 0.9)); }
       else { const left = e.len - c.s; if (left < 7) v = Math.min(v, 4.5 + left * 0.4); }
       if (e.block) { const a = c.f ? e.block[0] : e.len - e.block[1], b = c.f ? e.block[1] : e.len - e.block[0]; if (c.s < a && a - c.s < 7 + K.half) v = Math.max(0, Math.min(v, a - c.s - K.half - 0.8)); else if (c.s >= a && c.s <= b && !seen(c.x, c.z, 4)) { c.on = false; continue; } }   // the demonstration: a queue forms before it
+      { const n = c.f ? e.b : e.a, N = G.nodes[n], left = e.len - c.s; if (c.node && c.node !== N && c.s > K.half + 2.4) leave(c);
+        if (N.out.length > 2 && !e.calm && left < K.half + 8 && N.hold !== c) { const h = N.hold; if (!h || !h.on || h.node !== N || clock - N.since > 7) { if (left < K.half + 3.6) { leave(c); N.hold = c; N.since = clock; c.node = N; } } else if (left > K.half + 1.2) v = Math.min(v, Math.max(0, (left - K.half - 2.9) * 1.1)); } }
       // units have the right of way: slow down for them and give them room
       c.hold = false; for (const u of mob) { const dx = u.x - c.x, dz = u.z - c.z, f = dx * c.dx + dz * c.dz, r = Math.abs(-dx * c.dz + dz * c.dx); if (f > -2 && f < 9 && r < 3.2) { o += 0.9; v = Math.min(v, f < 5 ? 0 : 2); if (f < 3.4 && r < 2.2) c.hold = true; } }
       // at crossings: whoever has somebody close in front of him waits, but not for ever
-      if (v > 0.3 && c.jam < 7) for (const a of cars) if (a.on && a !== c) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 170) continue; const s = Math.sin(c.h), t = Math.cos(c.h), A = kinds[a.k]; if (dx * s + dz * t < 0.4) continue; const go = 0.7 + c.v * 0.4; if (!meets(c.x, c.z, c.h, K, go, a, A.half, A.wide, 0.12) && !meets(c.x, c.z, c.h, K, go / 2, a, A.half, A.wide, 0.12)) continue;
+      if (v > 0.3 && c.jam < 3 + (c.n % 5) * 0.5) for (const a of cars) if (a.on && a !== c) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 170) continue; const s = Math.sin(c.h), t = Math.cos(c.h), A = kinds[a.k]; if (dx * s + dz * t < 0.4 || a.e === e && a.f !== c.f && Math.abs(dx * t - dz * s) > 1.2) continue; const go = 0.7 + c.v * 0.4; if (!meets(c.x, c.z, c.h, K, go, a, A.half, A.wide, 0.12) && !meets(c.x, c.z, c.h, K, go / 2, a, A.half, A.wide, 0.12)) continue;
         if (c.v < 0.5 && a.v < 0.5 && c.n < a.n && meets(a.x, a.z, a.h, A, 1, c, K.half, K.wide, 0.12) && !meets(c.x, c.z, c.h, K, 0.5, a, A.half, A.wide, -0.05)) continue; v = 0; break; }      // both wait for each other: the first of the two goes
       // people on the crossing go first
-      if (v > 0.5 && c.jam < 2.2) for (const a of town.all) if (a.st !== 'in' && !a.car) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.9) { v = 0; break; } }
-      c.jam = clamp((c.jam || 0) + (c.v < 0.4 && !e.calm ? dt : -dt * 0.8), 0, 4);
+      if (v > 0.5 && c.jam < 2.2) for (const a of town.all) if (a.st !== 'in' && !a.car) { const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(c.h), t = Math.cos(c.h), f = dx * s + dz * t; if (f > 0.3 && f < K.half + 2.6 && Math.abs(dx * t - dz * s) < K.wide + 0.22) { v = 0; break; } }
+      c.jam = clamp((c.jam || 0) + (c.v < 0.4 && !e.calm ? dt : -dt * 0.8), 0, 6);
       if (c.hold && !seen(c.x, c.z, 4)) { c.on = false; continue; }
-      if (big && e.k === 'street' && !wide(e.w)) o = Math.min(o, 0.35);
       if (e.calm) { o = e.k === 'street' ? e.hr - (big ? 0.9 : 0.3) : e.w / 2 + (big ? 0 : 0.35); for (const p of town.parked) if (!p.hide && Math.abs(p.x - c.x) < 8 && Math.abs(p.z - c.z) < 8 && kinds[p.k] && meets(c.x - c.dz * (o - c.o), c.z + c.dx * (o - c.o), Math.atan2(c.dx, c.dz), K, 0.5, p, kinds[p.k].half, kinds[p.k].wide, 0.1)) { o = lane(e); break; } const mid = e.len < 14 || c.s > 6 && e.len - c.s > 6; v = c.stop > 0.8 && mid ? 0 : Math.min(v, 3); if (c.stop < 0.8 || mid) c.stop += dt * (0.6 + c.top * 0.4); } else if (c.stop > 0) { c.stop = c.man ? 1 : c.stop > 1 ? 1 : c.stop - dt * 0.5 * c.top; v = 0; }
       c.v += clamp(v - c.v, -9 * dt, 3.2 * dt); if (c.v < 0) c.v = 0; c.o += clamp(o - c.o, -1.2 * dt, 1.2 * dt); c.s += c.v * dt; if (c.s >= e.len) { turn(c); if (!c.on) continue; }
       spot(c, c.s, c.o); const k = 1 - Math.exp(-dt * (2.5 + c.v * 0.55)), ox = c.x, oz = c.z; c.x += (c.tx - c.x) * k; c.z += (c.tz - c.z) * k; const mx = c.x - ox, mz = c.z - oz;
@@ -236,9 +239,9 @@ export function createLife(scene, world, sim, quality = 'high') {
   let T = 0; const dir = new THREE.Vector3(); const out = { stats: C, graph: G, cars, kinds, town, air, spots: town.spots, boats, farms, bat,
     update(dt, cam) {
       T += dt; cam.updateMatrixWorld(); fr.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cam.getWorldDirection(dir); eye.x = cam.position.x; eye.y = cam.position.y; eye.z = cam.position.z; eye.k = cam.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * 0.5; const y = Math.max(5, cam.position.y - world.heightAt(clamp(cam.position.x, 0, S), clamp(cam.position.z, 0, S))), k = Math.min(y / Math.max(0.2, -dir.y), 260);
-      const x = clamp(cam.position.x + dir.x * k, 0, S), z = clamp(cam.position.z + dir.z * k, 0, S); if (hyp(x - C.x, z - C.z) > C.r * 0.9) warm = Math.min(warm, 1); C.x = x; C.z = z; C.h = k; C.r = clamp(k * 1.05 + 25, 60, 190); C.fr = clamp(k * 0.62 + 4, 22, 56);
+      const x = clamp(cam.position.x + dir.x * k, 0, S), z = clamp(cam.position.z + dir.z * k, 0, S); if (hyp(x - C.x, z - C.z) > Math.min(45, C.r * 0.6)) warm = 0; C.x = x; C.z = z; C.h = k; C.r = clamp(k * 1.05 + 25, 60, 190); C.fr = clamp(k * 0.62 + 4, 22, 56);
       if ((tick -= dt) <= 0 || warm < 3) { tick = 0.3; near = live.filter(e => hyp(e.x - C.x, e.z - C.z) < C.r + e.len / 2 && (civil || towns.some(t => hyp(e.x - t[0], e.z - t[1]) < 66 + e.len / 2))); near.sum = near.reduce((a, e) => a + e.len, 0); look(); kerbs = near.filter(e => (e.k === 'street' || e.foot) && !e.cut && hyp(e.x - C.x, e.z - C.z) < C.fr + e.len / 2); for (const e of loops) if (hyp(e.x - C.x, e.z - C.z) < 80) { e.calm = alert(e.x, e.z); e.hot = war(e.x, e.z); if (e.one) { if (!e.site.dead) kerbs.push(e); } else if (e.site.state !== 'closed') kerbs.push(e, e, e); } big = ships(); C.wet = false; for (let i = 0; i < 24 && !C.wet; i++) { const a = i * 2.4, r = C.r * Math.sqrt(i / 24); C.wet = wet(C.x + Math.cos(a) * r, C.z + Math.sin(a) * r); } }
-      for (let left = Math.min(dt, 0.5); left > 0; left -= 0.1) { const d = Math.min(left, 0.1); drive(d); town.update(d, kerbs, warm, econ ? 0.12 + 0.88 * bump(econ.hour, 5.8, 7.5, 19.5, 22.5) : Math.max(0.45, sun)); sail(d); plough(d); air?.update(d); if (warm < 3) warm++; } draw(T); C.calls = bat.calls + (C.lit ? 1 : 0) + C.fcalls; C.tris = bat.tris + C.ftris;
+      for (let left = Math.min(dt, 0.5); left > 0; left -= 0.1) { const d = Math.min(left, 0.1); drive(d); town.update(d, kerbs, warm, econ ? 0.42 + 0.58 * bump(econ.hour, 4.4, 5.8, 20.5, 23) : Math.max(0.45, sun)); sail(d); plough(d); air?.update(d); if (warm < 3) warm++; } draw(T); C.calls = bat.calls + (C.lit ? 1 : 0) + C.fcalls; C.tris = bat.tris + C.ftris;
     },
     dispose() { lamps?.dispose(); town.dispose(); air?.dispose(); bat.dispose(); for (const [t, m] of mats) { t.unbind?.(m); m.dispose(); } mats.length = 0; } };
   return out;
