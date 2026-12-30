@@ -3,7 +3,7 @@
 // synthesised version here that is used when its recording is missing. The siren, the interface tones and every note
 // of the score are generated here; the music is an original composition.
 //
-// Public API: initAudio, setVolumes, setListener, setListenerYaw, sfx, siren, ambient, music,
+// Public API: talkLoad, talkVolume, talkAt, talk (voices in the street), initAudio, setVolumes, setListener, setListenerYaw, sfx, siren, ambient, music,
 // setIntensity, pauseAudio, audioReady, SFX_NAMES, _test (offline render hooks for the harness).
 
 import { BANK, BANK_DATA } from './audio-bank.js';
@@ -765,6 +765,31 @@ export function sfx(name, x, z, gain = 1) {
 function killVoice(v, now) {
   try { v.gn.gain.cancelScheduledValues(now); v.gn.gain.setTargetAtTime(0, now, 0.035); v.src.stop(now + 0.2); } catch (e) { /* */ }
   v.end = 0; const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1);
+}
+
+// ───────────────────────────── voices in the street ─────────────────────────────
+// People near the camera and the crowd of a demonstration (src/street.js). They have their own volume, the one of the speakers, and close ears:
+// what is said is heard from a low camera only. bank: { name: [offset, length, loopStart?, loopEnd?] } in one block of Ogg Opus.
+const TALK = Object.create(null); let talkVol = 0, talkBus = null, talkBank = null;
+export function talkLoad(bank, data) {
+  if (!G || talkBank === bank) return; talkBank = bank;
+  talkBus = ctx.createGain(); talkBus.gain.value = talkVol; talkBus.connect(G.limiter); const send = ctx.createGain(); send.gain.value = 0.07; talkBus.connect(send); send.connect(G.rev);
+  for (const [name, [off, len, a, b]] of Object.entries(bank)) try { const p = ctx.decodeAudioData(data.slice(off, off + len).buffer, (buf) => { TALK[name] = { buf, a, b }; }, () => {}); if (p && p.catch) p.catch(() => {}); } catch (e) { /* stays silent */ }
+}
+export function talkVolume(v) { v = clamp(+v || 0, 0, 1); if (v === talkVol) return; talkVol = v; if (talkBus) talkBus.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
+/** how loud, where and how dull something at x, z sounds from the camera; reach: 1 for a voice, more for a crowd */
+export function talkAt(x, z, reach = 1) {
+  const dx = x - listener.x, dz = z - listener.z, d = Math.hypot(dx, dz), q = Math.hypot(d, listener.h * 0.5) / (26 * reach), cs = Math.cos(listener.yaw), sn = Math.sin(listener.yaw);
+  return { g: clamp(1.35 / (1 + 0.9 * q * q * q), 0, 1), pan: clamp((dx * cs - dz * sn) / (24 + 0.7 * listener.h), -1, 1) * 0.8, fc: Math.max(900, 16000 / (1 + 0.8 * q * q)) };
+}
+/** plays a clip of the bank at a place; returns { dur, move(), stop(fade) } or null when it cannot be heard */
+export function talk(name, x, z, { gain = 1, reach = 1, loop = false, fade = 0.02 } = {}) {
+  const T = TALK[name]; if (!T || !talkBus || paused || !talkVol || ctx.state !== 'running') return null; const w = talkAt(x, z, reach); if (w.g < 0.05 && !loop) return null;
+  const t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = G.pan ? ctx.createStereoPanner() : ctx.createGain(); src.buffer = T.buf; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = w.fc; g.gain.value = 0; g.gain.setTargetAtTime(gain * w.g, t, fade); if (p.pan) p.pan.value = w.pan;
+  src.connect(f); f.connect(g); g.connect(p); p.connect(talkBus); if (loop) { src.loop = true; src.loopStart = T.a || 0; src.loopEnd = T.b || T.buf.duration; } let on = true; src.onended = () => { on = false; try { p.disconnect(); } catch (e) { /* */ } }; src.start(t);
+  return { dur: T.buf.duration, get on() { return on; }, get pos() { const l = (T.b || T.buf.duration) - (T.a || 0), e = ctx.currentTime - t; return loop && e > (T.b || 0) ? (T.a || 0) + (e - (T.a || 0)) % l : e; },
+    move() { if (!on) return; const w = talkAt(x, z, reach), n = ctx.currentTime; g.gain.setTargetAtTime(gain * w.g, n, 0.15); f.frequency.setTargetAtTime(w.fc, n, 0.15); if (p.pan) p.pan.setTargetAtTime(w.pan, n, 0.15); },
+    stop(s = 0.4) { if (!on) return; const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, s / 3); try { src.stop(n + s * 1.6); } catch (e) { /* */ } } };
 }
 
 // ───────────────────────────── siren ─────────────────────────────
