@@ -20,7 +20,7 @@ export function createHeadlamps(scene) {
     let b = box.get(rm); if (b) return b; const n = rm.nodes.find(q => q.name === 'hull') || rm.nodes[0], g = n.lods[0], P = g.attributes.position; g.computeBoundingBox(); const q = g.boundingBox, y = q.min.y + Math.min((q.max.y - q.min.y) * .5, 1.1), zs = []; let w = 0;
     for (let i = 0; i < P.count; i++) if (Math.abs(P.getY(i) - y) < .35) { zs.push(P.getZ(i)); w = Math.max(w, Math.abs(P.getX(i))); }
     zs.sort((a, c) => a - c); const k = f => zs.length ? zs[Math.floor((zs.length - 1) * f)] : f > .5 ? q.max.z : q.min.z;
-    box.set(rm, b = { w: Math.min(w || q.max.x, q.max.x) * .7, f: k(.985) + .04, r: k(.03) - .04, h: y + (n.pos?.[1] || 0) }); return b;
+    box.set(rm, b = { w: Math.min(w || q.max.x, q.max.x) * .7, f: k(.97) + .04, r: k(.1) - .04, h: y + (n.pos?.[1] || 0) }); return b;
   };
   return {
     /** o: the drawn object ({ g, rm }), whose drawn direction and tilt count; foe: enemy side; on: 1 driving, less when it stands */
