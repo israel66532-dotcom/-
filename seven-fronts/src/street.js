@@ -19,7 +19,7 @@ export function createStreet(game, spk) {
   const near = (L, x, z, r) => { let b = null, bd = r; for (const q of L) { const d = hyp(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return b; };
   /** a caption over a place of the map */
   function caption(text, x, z, dur, lift = 3.2) { const e = document.createElement('div'); e.className = 'stv'; e.textContent = text; root.append(e); const o = { e, x, z, y: game.world.heightAt(x, z) + lift, end: t + dur }; caps.add(o); put(o); void e.offsetWidth; e.classList.add('on'); }
-  function put(o) { const z = +root.style.zoom || 1, p = game.proj(o.x, o.y, o.z); o.e.style.visibility = p ? '' : 'hidden'; if (p) o.e.style.transform = `translate(${(p[0] / z).toFixed(1)}px,${(p[1] / z - 9).toFixed(1)}px) translate(-50%,-100%)`; }
+  function put(o) { const z = +root.style.zoom || 1, p = game.proj(o.x, o.y, o.z), low = (innerHeight / z) - (parseFloat(getComputedStyle(root).getPropertyValue('--hh')) || 262) - 16; o.e.style.visibility = p ? '' : 'hidden'; if (p) o.e.style.transform = `translate(${(p[0] / z).toFixed(1)}px,${Math.min(p[1] / z - 9, low).toFixed(1)}px) translate(-50%,-100%)`; }
   /** one line of a kind, the one heard longest ago; false when nothing could be heard there */
   function line(kind, at) {
     if (gap > t) return false; const L = Object.entries(BANK.lines).filter(([, l]) => l.k === kind).sort((a, b) => (heard[a[0]] ?? -R()) - (heard[b[0]] ?? -R())), [name, l] = L[0] || []; if (!name || heard[name] > t - 150) return false;
