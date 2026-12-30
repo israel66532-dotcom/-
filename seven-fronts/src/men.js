@@ -72,7 +72,7 @@ export function drill(q, e, P, dt, ground, frame) {
   } else if (dt > 0) {
     // the squad's own place runs a little behind the sim's and comes to rest softly
     const a = 1 - Math.exp(-dt * 5), bx = (e.x - q.ax) * a, bz = (e.z - q.az) * a; q.ax += bx; q.az += bz; q.vx = bx / dt; q.vz = bz / dt; const v = Math.hypot(q.vx, q.vz); q.way += v * dt;
-    const to = v > .7 ? Math.atan2(q.vx, q.vz) : aim ?? q.h, d = near(to - q.h);
+    const to = v > .7 ? Math.atan2(q.vx, q.vz) : q.h, d = near(to - q.h);   // a squad that stands keeps its places: only the men turn to the target
     if (Math.abs(d) > 1.75 && v > .7) {                                              // back the way they came: nobody walks round the others, the places are given out anew
       q.h = to; const s = Math.sin(to), c = Math.cos(to); let best = null, bd = 1e9; for (const o of ORDERS) { let l = 0; for (let i = 0; i < 3; i++) { const p = S[o[i]]; l += (q.ax + c * p[0] + s * p[1] - men[i].x) ** 2 + (q.az + c * p[1] - s * p[0] - men[i].z) ** 2; } if (l < bd - .01) { bd = l; best = o; } } men.forEach((m, i) => { m.slot = best[i]; });
     } else q.h = near(q.h + d * (1 - Math.exp(-dt * (v > .7 ? 3 : 1.6))));
