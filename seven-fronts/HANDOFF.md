@@ -69,3 +69,7 @@ No base and no economy. A mission with an `op` block in `src/data.js` is run by 
 - Rows that are redrawn while numbers tick (economy panel) react to the press, not to the click (`press` in `src/ui.js`).
 - Iran's side colour is raspberry: purple turned into our blue under the night grade.
 - `HAS_FILM` (`build.mjs`) hides the film button in a build without the film.
+- Released from one build: the update inside the game, the full installer (three data parts beside it, `tools/updates/installer-split.nsi`) and the browser version (`tools/updates/web-split.mjs <dist> <out>` keeps every file under 20 MB).
+- Checked on it: smoke of all 8 theatres on low, update from 0.9.6 to 0.9.9 in Electron, download from the real address, installing and removing under Wine, the film played and skipped in Electron.
+- Never checked: frame rate on a real graphics chip, the installer on real Windows, voices and film sound by ear.
+- Known leftovers: calm moments on isr are 7 to 8% of a battle on normal (wanted 20%); a slow beginner loses syr and irq on normal; instructions address the player in the masculine.
