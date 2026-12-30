@@ -22,6 +22,11 @@ function body(n) {
   const L = [], a = (g, limb, slot, hex = 0xffffff, s = 5) => L.push([g, hex, s, 0, limb, slot]);
   for (const [k, x] of [[1, .105], [2, -.105]]) { a(cyl(.105, .085, .44, x, .47, 0, n), k, 2); a(cyl(.08, .055, .42, x, .06, 0, n), k, 3); a(box(.12, .09, .28, x, 0, .05), k, 0, 0x33302e, 4); }
   a(cyl(.17, .19, .2, 0, .84, 0, n + 2, 1.05, .78), 0, 2); a(cyl(.235, .165, .5, 0, .98, 0, n + 2, 1, .66), 0, 1); a(cyl(.07, .235, .06, 0, 1.48, 0, n + 2, 1, .66), 0, 1);
+  if (n < 5) {      // low and medium quality: the same figure from fewer faces
+    for (const [k, x] of [[3, .27], [4, -.27]]) { a(cyl(.052, .073, .34, x, 1.13, 0, 3), k, 1); a(cyl(.05, .05, .36, x * 1.06, .78, 0, 3), k, 4); }
+    a(box(.2, .29, .22, 0, 1.51, .015), 0, 4); a(box(.25, .13, .27, 0, 1.72, -.02), 0, 5); a(box(.24, .16, .08, 0, 1.6, -.12), 0, 5); a(cyl(.27, .27, .025, 0, 1.8, 0, 6), 5, 6); a(cyl(.12, .17, .12, 0, 1.82, 0, 5), 5, 6);
+    a(cyl(.17, .3, .5, 0, .5, 0, 5, 1, .85), 6, 1); a(cyl(.12, .1, .36, 0, 1.33, -.12, 3, 1, .6), 7, 5); return merge(L);
+  }
   for (const [k, x] of [[3, .27], [4, -.27]]) { a(cyl(.075, .065, .3, x, 1.16, 0, n), k, 1); a(cyl(.052, .042, .34, x * 1.06, .83, 0, n), k, 4); a(new THREE.IcosahedronGeometry(.055, 0).translate(x * 1.06, .8, 0), k, 4); }
   a(cyl(.055, .06, .1, 0, 1.5, 0, n), 0, 4); a(new THREE.IcosahedronGeometry(.135, 1).scale(.92, 1.08, 1).translate(0, 1.68, .01), 0, 4);
   a(new THREE.SphereGeometry(.152, n + 2, 4, 0, Math.PI * 2, 0, 1.75).rotateX(-.42).translate(0, 1.7, -.015), 0, 5);
@@ -76,7 +81,7 @@ function paint(cv) {
 export function createFolk(scene, world, max, fine) {
   const root = new THREE.Group(); root.name = 'folk'; scene.add(root);
   const mk = (geo, mat, cap, attrs) => { const m = new THREE.InstancedMesh(geo, mat, cap), A = {}; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (const [n, k] of attrs) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); A[n] = a; } m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.matrixAutoUpdate = false; root.add(m); return { m, A, n: 0, cap }; };
-  const gp = body(fine ? 7 : 5), mp = hook(world.makeUnitMat({ side: THREE.DoubleSide }), '|folk', joints), md = hook(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide }), '|folk', sh => { joints(sh); });
+  const gp = body(fine ? 7 : 4), mp = hook(world.makeUnitMat({ side: THREE.DoubleSide }), '|folk', joints), md = hook(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide }), '|folk', sh => { joints(sh); });
   const F = mk(gp, mp, max, [['aL', 4], ['aM', 4], ['aS', 3], ['aP', 3]]); F.m.customDepthMaterial = md;
   // boards: a picture on both sides; a flag waves, its free end the most
   const cv = document.createElement('canvas'); cv.width = cv.height = SZ; paint(cv); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
