@@ -48,8 +48,8 @@ export const UNITS = {
   rifle:   { n: 'לוחמי חי"ר', d: 'חוליית חי"ר זולה ויעילה נגד חי"ר אויב. נחותה מול שריון.', kind: 'inf', cost: 220, t: 5, hp: 190, ar: 'inf', sp: 5.6, sight: 26, r: 1.7, w: W.rifle, from: 'barracks' },
   spike:   { n: 'צוות ספייק', d: 'טיל נ"ט מונחה מדגם ספייק. קוטל טנקים מרחוק.', kind: 'inf', cost: 380, t: 8, hp: 150, ar: 'inf', sp: 5.2, sight: 30, r: 1.7, w: W.spike, from: 'barracks' },
   commando:{ n: 'יחידה מיוחדת', d: 'צלפים לטווח ארוך. האויב מבחין בהם רק מקרוב.', kind: 'inf', cost: 650, t: 13, hp: 210, ar: 'inf', sp: 6.6, sight: 36, r: 1.7, w: W.sniper, stealth: .45, from: 'barracks', req: 'tech' },
-  namer:   { mz: [1.85, 3.74], n: 'נגמ"ש נמ"ר', d: 'נגמ"ש כבד על בסיס המרכבה, עם תותח 30 מ"מ. מטפל בחי"ר שלידו.', kind: 'veh', cost: 800, t: 11, hp: 850, ar: 'heavy', sp: 8.5, sight: 26, r: 2.4, w: W.auto30, medic: 1, from: 'factory' },
-  merkava: { n: 'מרכבה סימן 4', d: 'טנק המערכה של צה"ל. "מעיל רוח" מיירט טילי נ"ט שנורים אליו.', kind: 'veh', cost: 1200, t: 16, hp: 1000, ar: 'heavy', sp: 7.6, sight: 27, r: 2.65, w: W.c120, aps: 7, from: 'factory' },
+  namer:   { mz: [1.85, 3.74], n: 'נגמ"ש נמ"ר', d: 'נגמ"ש כבד על בסיס המרכבה, עם תותח 30 מ"מ. מטפל בחי"ר שלידו, ודורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 800, t: 11, hp: 850, ar: 'heavy', sp: 8.5, sight: 26, r: 2.4, w: W.auto30, medic: 1, from: 'factory' },
+  merkava: { n: 'מרכבה סימן 4', d: 'טנק המערכה של צה"ל. "מעיל רוח" מיירט טילי נ"ט שנורים אליו. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 1000, ar: 'heavy', sp: 7.6, sight: 27, r: 2.65, w: W.c120, aps: 7, from: 'factory' },
   roem:    { mz: [6.78, 4.83], n: 'תומ"ת רועם', d: 'תותח 155 מ"מ מתנייע. טווח ארוך, פגיע מקרוב.', kind: 'veh', cost: 1100, t: 16, hp: 340, ar: 'light', sp: 7, sight: 22, r: 2.55, w: W.h155, from: 'factory' },
   lahak:   { mz: [0.95, 3.33], n: 'משגר רקטות "להב"', d: 'מטח של 6 רקטות לטווח ארוך מאוד. טעינה איטית.', kind: 'veh', cost: 1500, t: 20, hp: 500, ar: 'light', sp: 6.6, sight: 22, r: 2.4, w: W.mlrs, from: 'factory', req: 'tech' },
   ew:      { n: 'רכב לוחמה אלקטרונית', d: 'משבש ומפיל רחפנים וכטב"מים עוינים סביבו.', kind: 'veh', cost: 900, t: 14, hp: 320, ar: 'light', sp: 8, sight: 32, r: 2.15, jam: 24, from: 'factory' },
@@ -59,16 +59,19 @@ export const UNITS = {
   quad:    { mz: [0.9, 0.43], n: 'נחיל רחפנים', d: 'נחיל רחפני תקיפה אוטונומיים. מצוין לסיור ונגד חי"ר.', kind: 'heli', swarm: 7, cost: 350, t: 8, hp: 300, ar: 'air', sp: 13, sight: 34, r: 1.6, alt: 5.5, w: W.swarm, from: 'dronebase' },
   hermes:  { n: 'כטב"ם "כוכב" (הרמס 900)', d: 'חג מעל אזור, מגלה למרחקים ויורה טילים.', kind: 'uav', cost: 1000, t: 15, hp: 230, ar: 'air', sp: 13, sight: 52, r: 2.4, alt: 17, w: W.uavmsl, stealth: .75, from: 'dronebase' },
   harop:   { n: 'חימוש משוטט הארופ', d: 'משייט מעל השטח עד שתבחר לו מטרה, ואז צולל עליה. חד-פעמי.', kind: 'uav', cost: 420, t: 7, hp: 80, ar: 'air', sp: 15, sight: 34, r: 1.3, alt: 13, suicide: { dmg: 420, vs: 'atgm', splash: 3 }, stealth: .6, from: 'dronebase' },
-  saar:    { mz: [8.24, 2.33], n: 'סער 6', d: 'ספינת מגן: תותח 76 מ"מ, ו"כיפת ברזל ימית" שמיירטת רקטות וכטב"מים.', kind: 'ship', cost: 3000, t: 35, hp: 2000, ar: 'heavy', sp: 7, sight: 46, r: 4.9, w: W.navgun, ad: { cls: ['rocket', 'drone', 'cruise'], range: 66, cap: 10, reload: 2, gap: .3, speed: 60 }, from: 'hq', sea: 1 },
-  abrams:  { n: 'טנק אברמס (ארה"ב)', d: 'טנק אמריקאי שמגיע כתגבורת.', kind: 'veh', cost: 1200, t: 16, hp: 980, ar: 'heavy', sp: 7.8, sight: 27, r: 2.65, w: W.c120us, pal: 'us' },
+  saar:    { mz: [8.24, 2.33], n: 'סער 6', d: 'ספינת מגן: תותח 76 מ"מ, ו"כיפת ברזל ימית" שמיירטת טילים, רקטות וכטב"מים. לחיצה ימנית על אוניית סוחר או על אסדת גז: ליווי ושמירה.', kind: 'ship', cost: 3000, t: 35, hp: 2000, ar: 'heavy', sp: 7, sight: 46, r: 4.9, w: W.navgun, ad: { cls: ['rocket', 'drone', 'cruise'], range: 66, cap: 10, reload: 2, gap: .3, speed: 60 }, from: 'hq', sea: 1 },
+  abrams:  { n: 'טנק אברמס (ארה"ב)', d: 'טנק אמריקאי שמגיע כתגבורת. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 980, ar: 'heavy', sp: 7.8, sight: 27, r: 2.65, w: W.c120us, pal: 'us' },
 
-  patrol:  { mz: [4.6, 1.15], n: 'סירת סיור', d: 'סירה מהירה וזולה עם תותח 25 מ"מ. טובה מול סירות תקיפה, ומלווה אוניות סוחר.', kind: 'ship', cost: 900, t: 14, hp: 620, ar: 'light', sp: 11, sight: 36, r: 2.6, w: W.nav25, from: 'cport', sea: 1, model: 'patrol', icon: 'boat' },
+  patrol:  { mz: [4.6, 1.15], n: 'סירת סיור', d: 'סירה מהירה וזולה עם תותח 25 מ"מ. מכריעה סירות תקיפה וסירות נפץ, ומפילה גם טילי חוף-ים וכטב"מים. לחיצה ימנית על אוניית סוחר או על אסדת גז: ליווי ושמירה.', kind: 'ship', cost: 900, t: 14, hp: 620, ar: 'light', sp: 11, sight: 36, r: 2.6, w: W.nav25, from: 'cport', sea: 1, model: 'patrol', icon: 'boat' },
+
+  dboat:   { n: 'סירת נפץ ללא צוות', kind: 'ship', cost: 250, hp: 150, ar: 'light', sp: 11, sight: 20, r: 2, e: 1, sea: 1 },
+  mship:   { mz: [8.24, 2.33], n: 'ספינת טילים', kind: 'ship', cost: 1400, hp: 1300, ar: 'light', sp: 7, sight: 60, r: 4.9, w: W.c73, e: 1, sea: 1, model: 'saar', icon: 'saar' },
 
   // merchant shipping (src/econ.js): sails its lane by itself, cannot be given orders, is never lost with its crew
-  tcontainer: { n: 'אוניית מכולות', kind: 'ship', trade: 1, cost: 0, hp: 1800, ar: 'light', sp: 5.6, sight: 16, r: 5, len: 24, pay: 800 },
-  ttanker: { n: 'מכלית', kind: 'ship', trade: 1, cost: 0, hp: 1600, ar: 'light', sp: 5.2, sight: 16, r: 5, len: 22, pay: 720 },
-  tcargo: { n: 'אוניית מטען', kind: 'ship', trade: 1, cost: 0, hp: 1400, ar: 'light', sp: 6, sight: 16, r: 4, len: 17, pay: 560 },
-  tferry: { n: 'מעבורת נוסעים', kind: 'ship', trade: 1, cost: 0, hp: 1200, ar: 'light', sp: 7.5, sight: 16, r: 4, len: 16, pay: 220 },
+  tcontainer: { n: 'אוניית מכולות', kind: 'ship', trade: 1, cost: 0, hp: 1800, ar: 'light', sp: 5.6, sight: 30, r: 5, len: 24, pay: 800 },
+  ttanker: { n: 'מכלית', kind: 'ship', trade: 1, cost: 0, hp: 1600, ar: 'light', sp: 5.2, sight: 30, r: 5, len: 22, pay: 720 },
+  tcargo: { n: 'אוניית מטען', kind: 'ship', trade: 1, cost: 0, hp: 1400, ar: 'light', sp: 6, sight: 30, r: 4, len: 17, pay: 560 },
+  tferry: { n: 'מעבורת נוסעים', kind: 'ship', trade: 1, cost: 0, hp: 1200, ar: 'light', sp: 7.5, sight: 30, r: 4, len: 16, pay: 220 },
   tfishing: { n: 'סירת דיג', kind: 'ship', trade: 1, cost: 0, hp: 300, ar: 'light', sp: 6, sight: 14, r: 1.6, len: 5, pay: 50 },
 
   militant:{ n: 'חוליית חמושים', kind: 'inf', cost: 160, hp: 140, ar: 'inf', sp: 5.4, sight: 24, r: 1.7, w: W.ak, e: 1, from: 'ecamp' },
@@ -119,7 +122,7 @@ export const BLDS = {
   coffice: { n: 'בניין משרדים', s: [8, 8], hp: 960, sight: 14, civ: 1 }, cwork: { n: 'בית מלאכה', s: [8, 6], hp: 560, sight: 14, civ: 1 },
   // the economy (src/econ.js): sites of the civil economy, team 0. Never sold, never lost for good: they close when hit and are repaired
   cport: { n: 'נמל ימי', d: 'אוניות סוחר פורקות כאן ומכניסות תקציב. המספנה שבנמל בונה ספינות מגן.', s: [16, 12], hp: 2600, sight: 26, econ: 1, prod: 1, cost: 2400 },
-  crig: { n: 'אסדת גז', d: 'מפיקה גז מהים, יום ולילה.', s: [8, 8], hp: 1600, sight: 24, econ: 1, cost: 2000, sea: 1 },
+  crig: { n: 'אסדת גז', d: 'מפיקה גז מהים, יום ולילה. האויב תוקף אותה מהים: הצב לידה סירות סיור.', s: [8, 8], hp: 3200, sight: 44, econ: 1, cost: 2000, sea: 1 },
   cpower: { n: 'תחנת כוח חופית', d: 'מספקת חשמל לערים, וגם 10 יחידות חשמל לצבא.', s: [14, 10], hp: 1800, sight: 16, econ: 1, cost: 1800, pw: 10 },
   cdesal: { n: 'מתקן התפלה', d: 'הופך מי ים למי שתייה.', s: [12, 8], hp: 1300, sight: 16, econ: 1, cost: 1400 },
   chitech: { n: 'קריית היי-טק', d: 'הענף שמכניס הכי הרבה, כל עוד העובדים מגיעים לעבודה.', s: [10, 10], hp: 1400, sight: 16, econ: 1, cost: 1800 },
@@ -186,7 +189,8 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   player: [hub('המפקדה', 1), hub('המפקדה', 2)], labels: [...G.cities, ...G.yosh.towns],
   cities: [...G.cities, ...G.yosh.towns].map(([n, x, z]) => ({ n, x, z, axis: TOWN[n][0], len: TOWN[n][1], deep: TOWN[n][2], mix: TOWN[n][3], lots: ['חיפה', 'תל אביב', 'ירושלים', 'באר שבע'].includes(n) ? 30 : 25 })),
   towns: [...G.cities, ...G.yosh.towns].map(c => [c[1], c[2], 0]), vill: G.yosh.villages.map(p => [...p, 3]), areas: G.areas, armyRoads: G.armyRoads,
-  piles: [[314, 418], [366, 442], [270, 516], [366, 332], [516, 126], [566, 206], [447, 225], [226, 523], [366, 544]],
+  airport: [256, 342, 393, 421],   // x0, x1, z0, z1: civil, closed to the army
+  piles: [[358, 420], [366, 442], [270, 516], [366, 332], [516, 126], [566, 206], [447, 225], [226, 523], [366, 544]],
   econ: [
     { k: 'cport', n: 'נמל חיפה', x: 363.4, z: 155.4, h: -.2 }, { k: 'cport', n: 'נמל אשדוד', x: 191, z: 418, h: -.76 }, { k: 'cport', n: 'נמל אילת', x: 310, z: 690, h: Math.PI / 2 },
     { k: 'crig', n: 'אסדת הגז', x: 170, z: 236 }, { k: 'cpower', n: 'תחנת הכוח בשרון', x: 304, z: 274 }, { k: 'cdesal', n: 'מתקן ההתפלה', x: 296, z: 262 },
@@ -197,7 +201,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   // pts: from the edge of the map to the quay, water all the way; out: the way back. `astern`: too narrow to turn, ships back out along pts
   lanes: [{ to: 0, pts: [[-14, 90], [180, 100], [290, 106], [336, 116], [354.5, 134], [352, 153]], out: [[346, 166], [330, 176], [312, 170], [290, 146], [180, 122], [-14, 112]] }, { to: 1, pts: [[-14, 296], [80, 308], [140, 342], [166, 372], [190, 392], [180, 406]], out: [[165, 418], [148, 412], [124, 396], [70, 350], [-14, 322]] }, { to: 2, pts: [[322, 790], [314, 746], [310, 709]], astern: 1 }],
   fishing: [[262, 150], [96, 392]],
-  raids: [{ f: 'leb', x: 360, z: 20 }, { f: 'gaza', x: 60, z: 440 }],
+  naval: { first: 210, every: 280, from: [{ f: 'leb', x: 340, z: 24 }, { f: 'gaza', x: 50, z: 436 }] },   // attacks at sea: src/sea.js
   foes: [E('ehq', 456, 43, 'leb'), E('eworkshop', 415, 41, 'leb'), E('erocket', 512, 54, 'leb'), E('erocket', 410, 88, 'leb'), E('edrone', 565, 41, 'leb'), E('ecamp', 478, 79, 'leb'), E('esam', 530, 16, 'leb'), E('etower', 441, 95, 'leb'), E('etower', 509, 85, 'leb'), E('erocket', 545, 80, 'leb'), E('ecamp', 603, 65, 'leb'), E('edrone', 487, 16, 'leb'), E('eworkshop', 604, 21, 'leb'), E('etower', 577, 83, 'leb'),
     E('eworkshop', 677, 135, 'syr'), E('ecamp', 675, 216, 'syr'), E('esam', 691, 55, 'syr'), E('ehq', 693, 176, 'syr'), E('eworkshop', 647, 93, 'syr'), E('etower', 625, 161, 'syr'), E('etower', 646, 229, 'syr'), E('edrone', 700, 98, 'syr'), E('ecamp', 647, 49, 'syr'), E('erocket', 650, 180, 'syr'), E('esam', 704, 249, 'syr'), E('etower', 645, 133, 'syr'),
     E('ehq', 58, 500, 'gaza'), E('tunnel', 128, 482, 'gaza'), E('eworkshop', 18, 493, 'gaza'), E('erocket', 67, 469, 'gaza'), E('etower', 129, 515, 'gaza'), E('erocket', 119, 453, 'gaza'), E('erocket', 99, 519, 'gaza'), E('tunnel', 146, 446, 'gaza'), E('tunnel', 149, 499, 'gaza'), E('ecamp', 99, 484, 'gaza'), E('etower', 153, 472, 'gaza'),
@@ -205,7 +209,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   // truce: the war ends then, won if this share of the enemy sites is gone; comeback: help when a base falls or the HQ is in danger
   truce: { t: 2100, share: .55 }, comeback: { max: 3, cash: 4000, units: ['merkava', 'merkava', 'merkava', 'namer', 'spike', 'spike', 'rifle', 'rifle'] },
   fields: G.airfields,
-  start: [['power', 345, 451], ['irondome', 322, 392], ['irondome', 405, 239], ['irondome', 273, 471], ['irondome', 379, 415], ['rifle', 398, 244], ['spike', 402, 246], ['rifle', 280, 474], ['rifle', 368, 424], ['rifle', 344, 426], ['patrol', 322, 140], ['patrol', 130, 372]],
+  start: [['power', 345, 451], ['irondome', 352, 408], ['irondome', 405, 239], ['irondome', 273, 471], ['irondome', 374, 421], ['rifle', 398, 244], ['spike', 402, 246], ['rifle', 280, 474], ['rifle', 368, 424], ['rifle', 344, 426], ['patrol', 322, 140], ['patrol', 130, 372]],
   mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, ban: [],
   // every front fights with what it has: tanks only come from Syria
   mixBy: { gaza: { militant: 6, kornet: 3, technical: 3 }, leb: { militant: 4, kornet: 5, technical: 2, grad: 2 }, syr: { t72: 2, bmp: 2, militant: 4, technical: 3, kornet: 2 } },
@@ -213,27 +217,29 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   barrage: [[250, 'drone', 4, 'irq'], [260, 'ballistic', 1, 'yem'], [885, 'drone', 6, 'irq'], [890, 'drone', 6, 'irn'], [895, 'ballistic', 3, 'yem'], [900, 'ballistic', 4, 'irn'], [1525, 'drone', 6, 'irq'], [1530, 'drone', 8, 'irn'], [1540, 'ballistic', 6, 'irn']], repeat: 640,
   brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',
   goals: [{ t: 'front', f: 'leb', n: 'הכרע את חזית לבנון' }, { t: 'front', f: 'syr', n: 'הכרע את חזית סוריה' }, { t: 'front', f: 'gaza', n: 'הכרע את חזית עזה' }, { t: 'front', f: 'cells', n: 'נטרל את התאים ביהודה ושומרון' }, { t: 'town', n: 'שמור על הערים' }, { t: 'truce', n: 'הכרע לפני הפסקת האש' }] };
-// ---------- the seven theatres ---------- map is 240x240 unless the mission has a size, x east, z south
+// ---------- the seven theatres ---------- written on a grid of 240 x 240 and widened to 360 below, x east, z south
 export const MISSIONS = [
   { id: 'gaza', n: 1, name: 'עוטף עזה', place: 'גבול הרצועה', lat: 31.4, lon: 34.45, foe: 'חמאס', pal: 'gaza', biome: 'steppe', seed: 11, hills: 3.2, sea: { side: 'w', w: 30 }, time: 'day', money: 5000,
     lv: { hard: { dmg: 1.35, inc: 1.5, wave: 0.8, money: 0.85 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
-    foes: [E('ehq', 56, 122), E('erocket', 63, 57), E('erocket', 61, 190), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 124, 71), E('tunnel', 125, 179), E('tunnel', 115, 112), E('etower', 113, 90), E('etower', 104, 151), E('etower', 67, 99)],
+    foes: [E('ehq', 50, 122), E('erocket', 63, 57), E('erocket', 61, 190), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 124, 71), E('tunnel', 125, 179), E('tunnel', 121, 108), E('etower', 113, 90), E('etower', 109, 153), E('etower', 64, 95)],
     mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 120, xp: .3, bhp: 9, wave: [190, 130, 7], ban: ['arrow', 'sling'],
+    naval: { first: 260, every: 330, k: .7, home: [15, 226], pay: 110, from: [{ x: 10, z: 8 }], rigs: [[12, 208, 'אסדת הגז']] }, start: [['patrol', 16, 222], ['patrol', 8, 222]],
     brief: 'רקטות נורות על יישובי העוטף, ופירי מנהרות נפתחים מול הגדר. בנה בסיס, פרוס כיפת ברזל ליד היישובים, ואז השמד את מערכי הרקטות ואת הפירים.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'tunnel', n: 'השמד את פירי המנהרות' }, { t: 'town', n: 'שמור על היישובים' }],
     act2: { after: 'erocket', foes: [{ k: 'tunnel', at: [[140, 86], [132, 60], [112, 60]] }, { k: 'tunnel', at: [[140, 168], [130, 194], [108, 194]] }], goals: [{ t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }], title: 'הקרב עוד לא נגמר', text: 'שני פירי מנהרות נפתחו ליד הגדר. סגור אותם, ואז הפל את מפקדת האויב' } },
   { id: 'leb', n: 2, name: 'דרום לבנון', place: 'מצפון לגבול', lat: 33.25, lon: 35.4, foe: 'חיזבאללה', pal: 'leb', biome: 'green', seed: 27, hills: 11, sea: { side: 'w', w: 26 }, time: 'dusk', money: 6000,
     lv: { hard: { dmg: 1.14, inc: 1.31, wave: 0.9, money: 0.98 } },
     player: [126, 196], towns: [[66, 212, 5], [196, 208, 6]], vill: [[92, 92, 4], [176, 110, 5]], piles: [[92, 184], [162, 178], [126, 140]],
-    foes: [E('ehq', 129, 25), E('erocket', 63, 63), E('erocket', 195, 59), E('erocket', 158, 84), E('edrone', 91, 28), E('ecamp', 101, 64), E('ecamp', 210, 94), E('eworkshop', 166, 35), E('esam', 139, 62), E('etower', 121, 101), E('etower', 89, 119), E('etower', 171, 139), E('tunnel', 145, 113)],
+    foes: [E('ehq', 129, 25), E('erocket', 63, 63), E('erocket', 195, 59), E('erocket', 153, 80), E('edrone', 91, 28), E('ecamp', 102, 57), E('ecamp', 210, 94), E('eworkshop', 166, 35), E('esam', 139, 62), E('etower', 121, 101), E('etower', 89, 124), E('etower', 170, 142), E('tunnel', 145, 113)],
     mix: { militant: 4, kornet: 5, technical: 2, grad: 1 }, inc: 11, xp: .4, wave: [180, 130, 8], ban: ['arrow'],
+    naval: { first: 260, every: 330, k: .7, home: [12, 222], pay: 110, from: [{ x: 9, z: 8 }], rigs: [[11, 194, 'אסדת הגז']] }, start: [['patrol', 14, 208], ['patrol', 7, 208]],
     brief: 'כוחות מיומנים מתבצרים ברכסים, חמושים בטילי נ"ט, רקטות וכטב"מים. סוללת נ"מ מאיימת על המטוסים. נקה את המשגרים והפל את המפקדה.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הצפון' }] },
   { id: 'syr', n: 3, name: 'רמת הגולן', place: 'חזית סוריה', lat: 33.0, lon: 36.1, foe: 'מיליציות בסוריה', pal: 'syr', biome: 'basalt', seed: 35, hills: 7, time: 'day', weather: 'rain', money: 7000,
     lv: { normal: { dmg: .92, inc: .9, money: 1.05 }, hard: { dmg: 1.53, inc: 2.05, wave: 0.73, money: 0.73 } },
     player: [42, 124], towns: [[30, 60, 5], [34, 196, 5]], vill: [[140, 168, 4]], piles: [[70, 80], [72, 168], [104, 122]],
-    foes: [E('ehq', 215, 105), E('eworkshop', 180, 68), E('eworkshop', 199, 175), E('ecamp', 166, 103), E('ecamp', 172, 156), E('erocket', 216, 55), E('esam', 190, 133), E('etower', 147, 83), E('etower', 146, 121), E('etower', 149, 141)],
+    foes: [E('ehq', 215, 105), E('eworkshop', 180, 68), E('eworkshop', 199, 175), E('ecamp', 166, 103), E('ecamp', 178, 153), E('erocket', 216, 55), E('esam', 190, 133), E('etower', 147, 83), E('etower', 146, 121), E('etower', 149, 137)],
     mix: { t72: 5, bmp: 4, militant: 3, kornet: 2, grad: 1 }, inc: 17, xp: .4, load: 170, guard: 8, wave: [200, 130, 8], ban: ['arrow'],
     brief: 'טורי שריון מתרכזים ממזרח. זו חזית של טנקים: בנה מרכבות וצוותי ספייק, עצור את הגלים, ואז השמד את סדנאות השריון.',
     goals: [{ t: 'kill', k: 'eworkshop', n: 'השמד את סדנאות השריון' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הגולן' }] },
@@ -249,6 +255,7 @@ export const MISSIONS = [
     player: [92, 190], towns: [], vill: [[132, 120, 4]], piles: [[122, 206], [92, 150], [140, 172]], ships: [[34, 180], [30, 150]],
     foes: [E('ehq', 221, 45), E('eballistic', 224, 85), E('eballistic', 152, 21), E('eballistic', 223, 157), E('edrone', 119, 44), E('ecamp', 149, 71), E('ecamp', 206, 121), E('eworkshop', 184, 88), E('esam', 181, 48), E('esam', 183, 153), E('etower', 122, 81), E('etower', 165, 129), E('etower', 97, 85)],
     mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 160, bhp: 3.1, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
+    naval: { first: 170, every: 240, k: 1, home: [34, 180], toll: .35, from: [{ x: 44, z: 12 }], lanes: [[[13, -20], [15, 60], [11, 130], [13, 200], [11, 262]], [[25, 262], [24, 200], [27, 130], [27, 60], [25, -20]]] },
     brief: 'נתיב השיט מותקף. הקם ראש גשר על החוף, השתמש בספינות סער 6, ופגע במשגרים הבליסטיים שבהרים. הצי האמריקאי בסביבה.',
     goals: [{ t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'kill', k: 'edrone', n: 'השמד את אתר הכטב"מים' }, { t: 'base', n: 'שמור על המפקדה' }] },
   { id: 'home', n: 6, name: 'ליל הטילים', place: 'הגנת העורף', lat: 32.05, lon: 34.85, foe: 'מתקפה משולבת', pal: 'irn', biome: 'coast', seed: 66, hills: 3, sea: { side: 'w', w: 40 }, time: 'night', money: 11000,
@@ -269,6 +276,20 @@ export const MISSIONS = [
     goals: [{ t: 'kill', k: 'ebunker', n: 'השמד את המתקנים התת־קרקעיים' }, { t: 'kill', k: 'tunnel', n: 'חסום את מתחמי השיגור' }, { t: 'op', n: 'שמור על חוסן העורף' }] },
   ISR,
 ];
+
+// ---------- the seven small theatres are written down on a grid of 240 and played on 360 ----------
+// Every CENTRE (base, town, camp, depot, coast, lane, patrol) moves away by WIDE; what stands round a centre keeps its size, and so do ranges and
+// buildings. src/borders.js does the same with fences, gates and gate roads. Everybody else reads finished numbers from the mission.
+export const WIDE = 1.5;
+const wide = m => {
+  const w = v => Math.round(v * WIDE * 10) / 10, p = q => [w(q[0]), w(q[1]), ...q.slice(2)], L = l => l && l.map(p), xz = o => ({ ...o, x: w(o.x), z: w(o.z) });
+  m.size = 240 * WIDE; m.wide = WIDE; m.player = p(m.player); for (const k of ['towns', 'vill', 'piles', 'ships', 'edge']) if (m[k]) m[k] = L(m[k]); if (m.boats) m.boats = p(m.boats); if (m.sea) m.sea = { ...m.sea, w: w(m.sea.w) };
+  m.foes = m.foes.map(xz); if (m.act2) m.act2 = { ...m.act2, foes: m.act2.foes.map(f => ({ ...f, at: L(f.at) })) }; if (m.start) m.start = m.start.map(([k, x, z]) => [k, w(x), w(z)]);
+  if (m.op) m.op = { ...m.op, look: p(m.op.look), teams: L(m.op.teams), caches: L(m.op.caches), patrols: m.op.patrols.map(L) };
+  if (m.naval) { const n = m.naval; m.naval = { ...n, from: n.from.map(xz), ...(n.home && { home: p(n.home) }), ...(n.rigs && { rigs: L(n.rigs) }), ...(n.lanes && { lanes: n.lanes.map(L) }) }; }
+};
+for (const m of MISSIONS) if (!m.grand) wide(m);
+
 
 export const DIFF = {
   easy: { n: 'קל', field: 10, dmg: .7, inc: .65, wave: 1.35, money: 1.5, bar: .7 },
