@@ -8,7 +8,7 @@ const off = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
 
 // ---------- what flies, walks and drives only here ----------
 const OWN = {
-  mossad: { n: 'צוות מוסד', d: 'לחיצה ימנית על אתר או משגר: סימון למטוסים ולטילים. על מחסן רחפנים: פתיחה. על חייל: ירי, והצוות נחשף. בעמידה קשה יותר להבחין בו.', kind: 'inf', model: 'commando', cost: 600, hp: 760, ar: 'inf', sp: 6.4, sight: 19, r: 1.7, w: { type: 'bullet', vs: 'mg', dmg: 23, cd: .55, burst: 3, range: 19, gnd: 1, snd: 'rifle' } },
+  mossad: { n: 'צוות מוסד', d: 'לחיצה ימנית על אתר מסמנת אותו לתקיפה, ועל מחסן רחפנים פותחת אותו. ירי חושף את הצוות.', kind: 'inf', model: 'commando', cost: 600, hp: 760, ar: 'inf', sp: 6.4, sight: 19, r: 1.7, w: { type: 'bullet', vs: 'mg', dmg: 23, cd: .55, burst: 3, range: 19, gnd: 1, snd: 'rifle' } },
   pilot: { n: 'טייס שנטש', d: 'שלח אליו צוות לפני שהאויב ימצא אותו.', kind: 'inf', model: 'commando', cost: 0, hp: 90, ar: 'inf', sp: 0, sight: 6, r: 1.2 },
   cache: { n: 'מחסן רחפנים', d: 'משאית תמימה למראה. צוות מוסד שמגיע אליה משגר ממנה נחיל אל סוללות הנ"מ הקרובות.', kind: 'veh', model: 'truck', cost: 400, hp: 160, ar: 'light', sp: 0, sight: 7, r: 1.9 },
   of35: { ...UNITS.f35, sp: 35, hp: 300, sight: 15, req: null, from: null, n: 'F-35I אדיר' },
@@ -72,7 +72,7 @@ export class Op {
     const n = f.k === 'etower' ? 0 : f.k === 'esam' ? this.L.guard - 1 : this.L.guard; for (let i = 0; i < n; i++) { const a = i * TAU / n + b.id, r = b.def.r + 3.5; const u = s.addU(i === 2 ? 'kornet' : 'militant', b.x + Math.cos(a) * r, b.z + Math.sin(a) * r, 1); u.home = [u.x, u.z]; }
     return b;
   }
-  addTeam(x, z) { const u = this.s.addU('mossad', x, z, 0); u.hid = 1; u.sus = 0; u.hot = 0; u.o = 'idle'; return u; }
+  addTeam(x, z) { const u = this.s.addU('mossad', x, z, 0); u.hid = 1; u.sus = 0; u.hot = 0; u.o = 'idle'; const L = this.crew(); for (u.num = 1; L.some(o => o !== u && o.num === u.num);) u.num++; return u; }
   addCache(x, z) { const u = this.s.addU('cache', x, z, 0); u.hid = 1; u.sus = 0; u.h = x * 3 + z; u.hot = 0; u.ctl = 'still'; u.pal = 'civ'; return u; }
   crew() { return this.s.ents.filter(e => e.k === 'mossad' && !e.dead); }
   caches() { return this.s.ents.filter(e => e.k === 'cache' && !e.dead && !e.used); }
@@ -135,7 +135,7 @@ export class Op {
   order(us, x, z, t, more) {
     const s = this.s; us = us.filter(u => u.k === 'mossad' && !u.dead); if (!us.length) return null; for (const u of us) { u.brave = u.ctl ? s.t + 6 : 0; u.ctl = undefined; }
     if (t?.k === 'cache' && !t.used) { const u = [...us].sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; this.job(u, 'open', t); return 'open'; }
-    if (t && t.team === 1) { if (t.isB || t.k === 'tel') { for (const u of us) this.job(u, 'mark', t); return 'mark'; } s.attack(us, t); return 'attack'; }
+    if (t && t.team === 1) { if (t.isB || t.k === 'tel') { const free = us.filter(u => u.hid && !(u.drop > 0)), u = (free.length ? free : us).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; this.job(u, 'mark', t); return 'mark'; } s.attack(us, t); return 'attack'; }
     s.move(us, x, z, 'move', more); return 'move';
   }
 
@@ -293,8 +293,8 @@ export class Op {
   next() {
     const s = this.s, C = this.crew(), tel = this.pads.map(c => c.tel).filter(u => u && !u.dead && u.left > 0).sort((a, b) => a.left - b.left)[0], P = s.ents.find(e => e.k === 'pilot' && !e.dead), M = s.ents.filter(e => e.team === 1 && !e.dead && this.marked(e)), hot = C.find(u => !u.hid); if (hot) return 'הצוות נחשף. הרחק אותו מהשומרים';
     if (P) return 'טייס מחכה לחילוץ. שלח אליו צוות'; const mk = M.filter(e => e.k !== 'ebunker')[0], fly = s.ents.some(e => e.job && e.job.T && e.team === 0) || s.proj.some(p => p.cls === 'cruise');
-    if (!this.marks && !(tel && this.pts >= 3)) return 'בחר צוות מוסד (F2) ולחץ לחיצה ימנית על סוללת נ"מ קרובה, כדי לסמן אותה'; if (tel && !fly && tel.left > 7) return `משגר יורה בעוד ${Math.ceil(tel.left)} שניות. שלח F-35 או טילים`;
-    if (mk && !fly && this.pts >= 3) return mk.k === 'esam' ? 'הסוללה מסומנת. שלח אליה טילים (E) או F-35 (Q)' : mk.def.n + ' מסומן. שלח טילים (E) או F-15 (W)'; if (!this.opened && this.caches().length) return 'שלח צוות אל מחסן הרחפנים. הנחיל יפיל סוללת נ"מ';
+    if (!this.marks && !(tel && this.pts >= 3)) return 'בחר צוות מוסד (מקש 1 או 2), ולחץ לחיצה ימנית על סוללת נ"מ קרובה כדי לסמן אותה'; if (tel && !fly && tel.left > 7) return `משגר יורה בעוד ${Math.ceil(tel.left)} שניות. שלח F-35 או טילים`;
+    if (mk && !fly && this.pts >= 3) return mk.k === 'esam' ? 'הסוללה מסומנת. שלח אליה טילים (E) או F-35 (Q)' : mk.def.n + ' מסומן. שלח טילים (E) או F-15 (W)'; if (!this.opened && this.caches().length && this.sams().length) return 'שלח צוות אל מחסן הרחפנים. הנחיל יפיל סוללת נ"מ';
     if (!C.length) return this.spare ? 'אין צוותים בשטח. הצנח צוות חדש (A)' : 'אין עוד צוותים. סמן מטרות בכטב"ם סיור (Y)'; const B = s.ents.filter(e => e.k === 'ebunker' && !e.dead); if (this.b2 && B.length) return M.some(e => e.k === 'ebunker') ? 'המתקן מסומן. שלח את ה-B-2 (R)' : 'ה-B-2 מוכן. סמן מתקן תת-קרקעי ופנה לו דרך מהנ"מ';
     if (this.dead.esam && !this.tanker() && this.pts >= 6) return 'שלח מתדלק (T): המטוסים יחזרו מהר יותר'; const n = this.pads.filter(c => !c.o && !c.b.dead).length; if ((this.dead.esam || 0) < this.b2need) return 'השמד סוללות נ"מ ממערב למזרח, עד שהאמריקאים יאשרו B-2'; if (n) return 'סמן מתחם שיגור, ושלח אליו F-15 או מטען חבלה (D)'; return B.length ? 'סמן את המתקן התת-קרקעי ותקוף אותו ב-F-15, שוב ושוב' : '';
   }

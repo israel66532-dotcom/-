@@ -11,7 +11,8 @@ export function opCards(hud) {
 }
 /** The gauge along the console: how the home front holds. The plate shows the operation points. */
 export function opBar(hud) {
-  const O = hud.g.sim.op, q = hud.q('.pwr'), h = Math.ceil(O.home); if (!hud.opOn) {
+  const O = hud.g.sim.op, q = hud.q('.pwr'), h = Math.ceil(O.home), R = hud.g.groups; for (const u of O.crew()) if (u.num < 10 && !R[u.num]?.some(e => !e.dead)) R[u.num] = [u];   // the number on a team is its key
+  if (!hud.opOn) {
     hud.opOn = 1; hud.root.classList.add('op'); q.title = 'חוסן העורף. כל טיל שפוגע בישראל מוריד אותו, ובאפס המבצע נכשל'; hud.q('.mny').title = 'נקודות מבצע: מצטברות עם הזמן, ועם כל הצלחה בשטח'; hud.q('.mny').disabled = true; hud.q('.arm').title = 'כל הצוותים (F2)'; hud.q('.arm').innerHTML = ico('target'); hud.q('.pwr span').firstChild.replaceWith(document.createTextNode('העורף'));
   }
   if (q._v !== h) { q._v = h; hud.q('.pwr b').textContent = h + '%'; hud.q('.pwr u').style.width = h + '%'; hud.q('.pwr s').style.display = 'none'; q.classList.toggle('low', h < 30); q.classList.toggle('tight', h >= 30 && h < 60); }
@@ -38,7 +39,7 @@ export function opOverlay(g, c, Z) {
   for (const e of s.ents) {
     if (e.dead || !(e.k === 'tel' || e.k === 'mossad' || e.k === 'pilot' || e.k === 'cache') || !g.view.visible(e)) continue; const p = g.proj(e.x, e.y + (e.vh || 2) + 2.4, e.z); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue;
     if (e.k === 'tel') txt(e.left > 0 ? `שיגור בעוד ${Math.ceil(e.left)}` : 'משגר', p[0], p[1], e.left > 0 && e.left < 6 ? '#ff7a62' : '#ffd0a0', 16); if (e.k === 'pilot') txt(`טייס, ${Math.max(0, Math.ceil(e.until - s.t))}`, p[0], p[1], '#9fd8ff'); if (e.k === 'cache' && !e.used && (g.hover === e || s.t < 40)) txt('מחסן רחפנים', p[0], p[1], '#9fd8ff');
-    if (e.k === 'mossad') { const n = O.crew().indexOf(e) + 1, w = 46 * Z, y = p[1] - 4 * Z; if (e.drop > 0) continue; const k = { mark: 'מסמן', open: 'פותח', charge: 'מטמין' }[e.o]; txt(!e.hid ? 'נחשף' : e.ctl === 'low' ? 'שוכב, סיור קרוב' : e.work > 0 && k ? k : `צוות ${n}`, p[0], y - 4 * Z, !e.hid ? '#ff7a62' : e.ctl === 'low' ? '#ffd98a' : '#dff3d8'); const f = e.work > 0 && k ? [e.work, '#ffe08a'] : e.sus > .02 ? [e.sus, e.sus > .6 ? '#ff7a62' : '#ffb25a'] : null; if (f) { c.fillStyle = '#000b'; c.fillRect(p[0] - w / 2 - 1, y, w + 2, 6 * Z); c.fillStyle = f[1]; c.fillRect(p[0] - w / 2, y + Z, w * Math.min(1, f[0]), 4 * Z); } }
+    if (e.k === 'mossad') { const n = e.num, w = 46 * Z, y = p[1] - 4 * Z; if (e.drop > 0) continue; const k = { mark: 'מסמן', open: 'פותח', charge: 'מטמין' }[e.o]; txt(!e.hid ? 'נחשף' : e.ctl === 'low' ? 'שוכב, סיור קרוב' : e.work > 0 && k ? k : `צוות ${n}`, p[0], y - 4 * Z, !e.hid ? '#ff7a62' : e.ctl === 'low' ? '#ffd98a' : '#dff3d8'); const f = e.work > 0 && k ? [e.work, '#ffe08a'] : e.sus > .02 ? [e.sus, e.sus > .6 ? '#ff7a62' : '#ffb25a'] : null; if (f) { c.fillStyle = '#000b'; c.fillRect(p[0] - w / 2 - 1, y, w + 2, 6 * Z); c.fillStyle = f[1]; c.fillRect(p[0] - w / 2, y + Z, w * Math.min(1, f[0]), 4 * Z); } }
   }
   if (g.mode?.t === 'op' && g.mouse.over) { const p = g.ground(g.mouse.x, g.mouse.y), f = p && O.forecast(g.mode.p, ...p); if (f) txt(f[0], g.mouse.x, g.mouse.y - 26 * Z, f[1] ? '#a8f0ae' : '#ffb27a', 16); }
 }

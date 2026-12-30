@@ -61,3 +61,5 @@ npm start
 - American aid is a choice: `aid` money, or `aidm` interceptors by airlift. National stock for Arrow and David's Sling, four levels of home-front activity, early warning before far barrages: `src/econ.js`.
 - Waves come on the small maps too, large attacks after ten minutes, a second act in Gaza (`act2` in `src/sim.js`); `test/fun.mjs` checks them.
 - Still never checked: frame rate on a real graphics chip, real Windows, sound by ear.
+## The Iran operation (`irn`)
+No base and no economy. A mission with an `op` block in `src/data.js` is run by `src/op.js` (rules, packages `PACK`, difficulty `LV`, no DOM and no three.js) and shown by `src/op-ui.js` (cards, gauges, rings, texts over the field). `sim.js`, `ui.js` and `main.js` only branch on `sim.op`. Units moved by op.js itself carry `ctl` ('air', 'tel', 'still', 'low'); a team with `hid` cannot be aimed at. `node test/op.mjs [levels] [seeds] [v] [seconds between orders]` plays it on the true terrain; aim: normal always won, hard about 7 of 12.
