@@ -1,6 +1,7 @@
 // The living country behind the army: people go to work, ships trade, sirens stop it all. Also the list of areas under alert (every theatre).
 // Rules only, no graphics. Uses the sim's own random generator, so battles stay repeatable.
 import { UNITS } from './data.js';
+import { cityPlan } from './cities.js';
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, angd = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 export const DAY = 720, START_HOUR = 6.5;   // seconds of a day and night, hour at which the battle begins
 const DAWN = 5.5, EVE = 19.5, LIGHT = 540;   // nine minutes of daylight, then three of night: the clock runs faster while it is dark
@@ -47,7 +48,7 @@ const PRICE = { arrow: 200, sling: 90, irondome: 12 };   // of one interceptor; 
 export class Econ {
   constructor(sim) {
     const m = sim.m; this.s = sim; this.k = LEVEL[sim.diff] || 1; this.hour = START_HOUR; this.perMin = 0; this.work = 0; this.sheltered = 0; this.ledger = []; this.ships = []; this.loss = { siren: 0, damage: 0, sea: 0, reserve: 0 };
-    this.quiet = 0; this.reserveT = 0; this.debt = 0; this.ready = {}; this.by = {}; this.acc = 0; this.sea = []; this.tick = 0; this.raidN = 0; this.raidT = 250 * sim.D.wave; this.fishT = 30; this.level = 0; this.levelT = 0; this.rigOff = false; this.shots = 0; this.stock = {}; for (const k in STOCK) this.stock[k] = { n: STOCK[k].n, max: STOCK[k].max, t: STOCK[k].every, low: 0 };
+    this.quiet = 0; this.reserveT = 0; this.debt = 0; this.ready = {}; this.by = {}; this.acc = 0; this.sea = []; this.tick = 0; this.raidN = 0; this.raidT = 250 * sim.D.wave; this.fishT = 30; this.demo = null; this.demoT = 200 + sim.rnd() * 150; this.level = 0; this.levelT = 0; this.rigOff = false; this.shots = 0; this.stock = {}; for (const k in STOCK) this.stock[k] = { n: STOCK[k].n, max: STOCK[k].max, t: STOCK[k].every, low: 0 };
     this.sites = m.econ.map(q => { const e = sim.addT(q.k, q.x, q.z, q.h || 0, 0); e.name = q.n; e.wrk = 1; return { e, k: q.k, n: q.n, share: 0, state: 'open', fix: 0 }; });
     this.lanes = (m.lanes || []).map((l, i) => ({ i, site: this.sites[l.to], in: curve(l.pts), out: l.out ? curve(l.out) : null, astern: l.astern, next: 12 + i * 34, n: i, danger: -99, busy: null }));
     // the harbour part of a lane is for one ship at a time; the others wait before it
@@ -158,6 +159,15 @@ export class Econ {
     }
   }
 
+  // a demonstration in the middle of Tel Aviv: now and then in working hours, while it is quiet. Some people leave work for it (a small loss);
+  // it ends by itself after a minute and a half, or at once when a siren sounds near it or a big attack comes
+  protest(hot) {
+    const s = this.s, c = s.m.cities?.[2], D = this.demo, war = s.ai?.big || s.ai?.preT > s.t; if (!c) return;
+    if (D) { const alarm = war || hot && s.alerts.some(a => hyp(a.x - D.x, a.z - D.z) < 62); if (s.t < D.until && !alarm) return; this.demo = null; this.demoT = s.t + 700 + s.rnd() * 400; s.on('demo', 'end', { x: D.x, z: D.z, until: s.t }); this.news('demoEnd', 'civil', 'ההפגנה בתל אביב הסתיימה', alarm ? 'המפגינים התפזרו למרחבים המוגנים' : 'העובדים חוזרים לעבודה וההכנסה מתאוששת', D, 0); return; }
+    if (s.t < this.demoT || hot || war || this.quiet < 25 || this.hour < 9 || this.hour > 17.5 || (this.cities?.[2]?.wrk ?? 1) < .9) return;
+    const o = cityPlan(s.m, 2).open[0]; this.demo = { x: o.x, z: o.z, t0: s.t, until: s.t + 70 + s.rnd() * 30 }; s.on('demo', 'start', { x: o.x, z: o.z, until: this.demo.until }); this.news('demo', 'civil', 'הפגנה במרכז תל אביב', 'המפגינים קוראים למרי אזרחי. חלק מהעובדים איתם, וההכנסה יורדת מעט לדקה וחצי', o, 1);
+  }
+
   // ---------- once every quarter second ----------
   shelter(e) { return (e.wrk ?? 1) < .5; }
   step(dt) {
@@ -166,10 +176,10 @@ export class Econ {
     if ((this.acc += dt) < .25) return; const d = this.acc; this.acc = 0; this.boats();
     const A = s.alerts, hot = A.length > 0; this.quiet = hot ? 0 : this.quiet + d; const bonus = 1 + .15 * clamp((this.quiet - 150) / 120, 0, 1), res = this.reserveT > s.t ? .75 : 1, L = { siren: 0, damage: 0, sea: 0, reserve: 0, limits: 0 }, S = {}, h = this.hour, open = LEVELS[this.level].work;
     for (const k in STOCK) { const q = this.stock[k]; if (q.n < q.max && (q.t -= d) <= 0) { q.t = STOCK[k].every; q.n++; } }
-    let work = 0, wn = 0, shut = 0;
+    this.protest(hot); const away = this.demo ? .94 : 1; L.demo = 0; let work = 0, wn = 0, shut = 0;
     for (const c of this.sectors) S[c.k] = { v: 0, f: 0, st: 'open', rank: 0 };
     const RANK = { open: 0, stopped: 1, shelter: 1, hit: 2, blocked: 3, closed: 4 }, near = (x, z) => A.some(a => hyp(a.x - x, a.z - z) < 62), ramp = (o, on) => { o.wrk = clamp((o.wrk ?? 1) + (on ? -d / 3 : d / 12), 0, 1); return o.wrk; };
-    const add = (k, w, f, people, hurt, st, n, idle) => { const rate = w.rate * this.k, sh = share(w, h), full = rate * sh, o = idle ? 0 : w.auto ? 1 : open, r = (w.auto ? 1 : res) * o, v = full * people * hurt * r * bonus, c = S[k]; c.v += v; c.f += rate; if (RANK[st] > c.rank) { c.rank = RANK[st]; c.st = st; } L.damage += full * (1 - hurt); L.siren += full * hurt * (1 - people); L.reserve += full * hurt * people * (o - r); L.limits += full * hurt * people * (1 - o); if (!w.auto) { work += sh * people * r * n; wn += n; shut += (1 - people) * n; } return v; };
+    const add = (k, w, f, people, hurt, st, n, idle) => { const rate = w.rate * this.k, sh = share(w, h), full = rate * sh, o = idle ? 0 : w.auto ? 1 : open, r = (w.auto ? 1 : res) * o, dm = w.auto ? 1 : away, v = full * people * hurt * r * dm * bonus, c = S[k]; c.v += v; c.f += rate; if (RANK[st] > c.rank) { c.rank = RANK[st]; c.st = st; } L.damage += full * (1 - hurt); L.siren += full * hurt * (1 - people); L.reserve += full * hurt * people * (o - r); L.limits += full * hurt * people * (1 - o); L.demo += full * hurt * people * r * (1 - dm); if (!w.auto) { work += sh * people * r * n; wn += n; shut += (1 - people) * n; } return v; };
     for (const q of this.sites) {
       const e = q.e, w = WORK[q.k], under = near(e.x, e.z), p = ramp(e, under), f = e.hp / e.mhp, hurt = f < .3 ? 0 : clamp((f - .1) / .8, 0, 1), l = this.lanes.find(l => l.site === q); if (f < .3) q.down = 1; else if (f > .55) q.down = 0;
       // repair crews: slowly by themselves once it is quiet, fast when the player sends them

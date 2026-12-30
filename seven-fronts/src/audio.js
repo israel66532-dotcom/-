@@ -288,6 +288,7 @@ const R = {
     return norm(fade(o, sr, 0.01, 0.4), 0.92);
   },
   explosion_s(sr, r) { return norm(fade(boom(sr, r, 0.6), sr, 0, 0.3), 0.88); },
+  crush(sr, r) { const o = buf(sr, .5); mix(o, tn(sr, .3, 90 + 20 * r(), 45, 0, .004, .07), .9, 0, sr); mix(o, flt(nz(sr, r, .28, .002, .07), sr, 'lp', 1100), .6, .02, sr); return norm(fade(o, sr, 0, .15), .8); },   // a dull thud under the tracks
   explosion_m(sr, r) { return norm(fade(boom(sr, r, 1.0), sr, 0, 0.4), 0.92); },
   explosion_l(sr, r) { return norm(fade(boom(sr, r, 1.65), sr, 0, 0.5), 0.95); },
   collapse(sr, r) {
@@ -530,7 +531,7 @@ const SFX = {
   rifle: [3, 0.045, 7, 0.05, 1, 0.5], mg: [3, 0.09, 5, 0.04, 1.1, 0.55], autocannon: [3, 0.1, 5, 0.04, 1.3, 0.65],
   cannon: [3, 0.07, 5, 0.05, 1.8, 0.85], artillery: [2, 0.1, 4, 0.05, 2.4, 0.9], missile: [3, 0.08, 4, 0.06, 1.4, 0.45],
   rocket: [3, 0.07, 5, 0.07, 1.5, 0.5], interceptor: [3, 0.1, 4, 0.05, 2.0, 0.6], intercept: [3, 0.1, 4, 0.06, 3.0, 0.7],
-  laser: [2, 0.08, 3, 0.03, 1.2, 0.4], bomb: [2, 0.12, 3, 0.04, 2.4, 0.9], explosion_s: [3, 0.06, 5, 0.08, 1.3, 0.6],
+  laser: [2, 0.08, 3, 0.03, 1.2, 0.4], bomb: [2, 0.12, 3, 0.04, 2.4, 0.9], explosion_s: [3, 0.06, 5, 0.08, 1.3, 0.6], crush: [2, 0.12, 2, 0.08, 0.9, 0.5],
   explosion_m: [3, 0.08, 4, 0.07, 1.8, 0.8], explosion_l: [2, 0.12, 3, 0.06, 2.6, 1.0], collapse: [2, 0.25, 2, 0.06, 2.2, 0.85],
   jet: [2, 0.4, 2, 0.06, 2.5, 0.6], drone: [3, 0.15, 3, 0.08, 1.0, 0.35], build: [1, 0.15, 2, 0.04, 1, 0.5],
   ready: [1, 0.2, 2, 0, 1, 0.6], place: [1, 0.05, 2, 0.03, 1, 0.6], click: [1, 0.02, 3, 0.02, 1, 0.6], hover: [1, 0.03, 2, 0.02, 1, 0.6],

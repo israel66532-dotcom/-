@@ -144,7 +144,7 @@ export class Hud {
 // ---------------- the civil economy: income beside the money, and the panel behind it ----------------
 const SEC_ICO = { cport: 'ship', crig: 'flame', cpower: 'bolt', cdesal: 'drop', chitech: 'chip', cindustry: 'factory', cfarm: 'farm', cmarket: 'store', cminerals: 'mine', cairport: 'plane', fishing: 'fish', cities: 'city' };
 const STATE = { open: ['פעיל', 'check'], stopped: ['מושבתת בהוראתך', 'lock'], shelter: ['במרחב המוגן', 'shelter'], hit: ['נפגע', 'flame'], closed: ['סגור', 'lock'], blocked: ['הנתיב חסום', 'ban'] };
-const SHIP = { sail: 'בדרך', wait: 'ממתינה', dock: 'פורקת', leave: 'יוצאת' }, LOSS = [['siren', 'אזעקות', 'shelter'], ['damage', 'נזק', 'flame'], ['sea', 'נתיבי שיט', 'ship'], ['reserve', 'מילואים', 'lock'], ['limits', 'הגבלות', 'lock']];
+const SHIP = { sail: 'בדרך', wait: 'ממתינה', dock: 'פורקת', leave: 'יוצאת' }, LOSS = [['siren', 'אזעקות', 'shelter'], ['damage', 'נזק', 'flame'], ['sea', 'נתיבי שיט', 'ship'], ['reserve', 'מילואים', 'lock'], ['demo', 'הפגנה', 'city'], ['limits', 'הגבלות', 'lock']];
 const num = v => Math.round(v || 0).toLocaleString('he'), signed = v => `<bdi dir="ltr">${v < 0 ? '−' : '+'}${num(Math.abs(v))}</bdi>`;
 /** The rows are redrawn while numbers tick, so a press counts, not a click that needs the same element twice. Keys still arrive as clicks. */
 const press = (box, f) => { box.onpointerdown = e => { if (e.button === 0) f(e); }; box.onclick = e => { if (!e.detail) f(e); }; };
