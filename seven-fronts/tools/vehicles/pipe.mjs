@@ -96,7 +96,7 @@ export async function emit(cfg, lods, ex = {}) {
   log('textures', S, 'albedo', wa.length, 'normal', wn ? wn.length : 0, 'orm', wo ? wo.length : 0, 'paint', r3(pc.dominant), 'mean', r3(pc.mean));
   // nodes
   const nodes = cfg.nodes.map((n, ni) => {
-    const meshes = lods.map(L => { const m = L[ni].mesh, p = Float32Array.from(m.pos); for (let v = 0; v < p.length; v += 3) { p[v] -= n.pos[0]; p[v + 1] -= n.pos[1]; p[v + 2] -= n.pos[2]; } return W.mesh({ pos: p, nrm: m.nrm, uv: m.uv, idx: m.idx }); });
+    const meshes = lods.map(L => { const m = L[ni].mesh, p = Float32Array.from(m.pos); for (let v = 0; v < p.length; v += 3) { p[v] -= n.pos[0]; p[v + 1] -= n.pos[1]; p[v + 2] -= n.pos[2]; } return W.mesh({ pos: p, nrm: m.nrm, uv: m.uv, idx: m.idx, jnt: m.jnt, wgt: m.wgt }); });
     const o = { name: n.name, pos: r3(n.pos), lods: meshes }; if (n.parent) o.parent = n.parent; if (n.spin) o.spin = n.spin; return o;
   });
   let rad = 0; for (let v = 0; v < all.pos.length; v += 3) rad = Math.max(rad, Math.hypot(all.pos[v], all.pos[v + 1] - b.size[1] / 2, all.pos[v + 2]));

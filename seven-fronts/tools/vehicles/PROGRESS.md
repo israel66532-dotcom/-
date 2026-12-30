@@ -141,3 +141,12 @@ Owned files: src/view.js, src/models-ext*.js, assets/models/, vehicle section of
 - left: night picture, headlight strength (world-glsl.js line ~373, 0.6), smoke home/syr/isr/gaza (dev/smoke4.log), final report.
 - view.js roofOf(rm): fires and smoke stand on real roof points (checked on hq, factory, city block: dev/burn_*.png). Headlights 0.6 -> 1.05 in world-glsl.js. Final smoke running: dev/smoke5.log; then only the report is left.
 - all done; final report sent
+
+## Soldiers that walk (squad.mjs, gait.mjs, bvh.mjs)
+- rifle, spike, commando, militant, kornet: one skinned mesh per set of weapons (`set0`…) with five levels of detail and a skeleton of 21 bones in
+  `header.rig` (rest, poses stand/kneel/guard/fire, 24 frames of walk and of run with their stride). The game mixes the poses (src/men-rig.js, src/men.js)
+  and moves the vertices in the shader; there are no baked walk poses any more.
+- Walk and run: 100STYLE motion capture (Mason, Starke, Komura; CC BY 4.0, https://doi.org/10.5281/zenodo.8127870), files Rushed_FW.bvh and Rushed_FR.bvh.
+  gait.mjs averages the steps of a clip into one cycle, mirrors it, holds the standing foot to the ground at exactly the walking speed and puts both hands on the rifle.
+- squad.mjs is a model script: it lies in the working copy's models/ folder next to hq_soldier.mjs, with the tools beside it in tools/.
+- Check: `node test/men.mjs` (feet that slide, men that jump, weights).

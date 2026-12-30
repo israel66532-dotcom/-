@@ -27,7 +27,7 @@ function geometry(file, m) {
   g.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(d.normal, 3, true));
   g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2));
-  g.setIndex(new THREE.BufferAttribute(d.index, 1));
+  g.setIndex(new THREE.BufferAttribute(d.index, 1)); if (d.bones) { g.setAttribute('aJ', new THREE.BufferAttribute(d.bones, 4)); g.setAttribute('aW', new THREE.BufferAttribute(d.weights, 4, true)); }
   g.boundingBox = new THREE.Box3(new THREE.Vector3(m.bmin[0], m.bmin[1], m.bmin[2]), new THREE.Vector3(m.bmin[0] + m.bsize[0], m.bmin[1] + m.bsize[1], m.bmin[2] + m.bsize[2]));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
   return g;

@@ -14,6 +14,7 @@ import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
+import { SQUAD, WIDE, squadPose, Bones, muster, drill, pose, statue } from './men.js';
 import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
@@ -39,7 +40,7 @@ const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                          
 const FACE = { stone: new THREE.Color(1.04, .955, .82), desert: new THREE.Color(1.03, .93, .79), small: new THREE.Color(1, .985, .95) };   // Jerusalem in pale stone, Be'er Sheva in the colour of sand
 const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
 const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
-const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]], WIDE = [[.1, 1.25], [-1.55, .1], [1.5, -.75]], TURN = [0, -.12, .3], MIX = [[1, 1, 1], [.74, .82, .92], [1.12, .92, .7]];   // WIDE: the large, finely made soldiers stand further apart, every man with a pose of his own. MIX: men without a uniform differ in the shade of their clothes
+const MIX = [[1, 1, 1], [.74, .82, .92], [1.12, .92, .7]];   // MIX: men without a uniform differ in the shade of their clothes
 // projected radius in pixels above which the fine / middle level of detail is used
 const LOD_BLD = { low: [230, 74], med: [150, 52], high: [112, 40], ultra: [88, 30] };        // the same for buildings
 const LOD_PX = { low: [1e9, 170, 60, 13], med: [96, 40, 22, 9], high: [92, 21, 11, 5], ultra: [78, 18, 9, 4] };   // third and fourth: the two lightest levels of downloaded models
@@ -68,7 +69,7 @@ export class View {
     // instanced units
     this.lean = world.quality === 'low' || world.quality === 'med';   // weak graphics chips: shadows from the coarsest level, only around the point the camera looks at
     this.tgt = new THREE.Vector3(); this.tgtR = 0; this.cb = new Map(); this.minPx = world.quality === 'low' ? 2 : 1;
-    this.bat = new Batches(this.scene, this.lean); this.gb = new Map(); this.nb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
+    this.bat = new Batches(this.scene, this.lean); this.bones = new Bones(); this.ground = (x, z) => this.world.heightAt(x, z); this.gb = new Map(); this.nb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
     this.cam = null; this.fr = new THREE.Frustum(); this.cp = new THREE.Vector3(); this.K = 0; this.lodPx = LOD_PX[world.quality] || LOD_PX.high; this.lodBld = LOD_BLD[world.quality] || LOD_BLD.high; this.uMax = UNIT_TRIS[world.quality] || UNIT_TRIS.high; this.uTri = 0; this.uK = 1; this.tone = new THREE.Color(); this.regs = new Map(); this.frame = 0;
     // the game hands the view no camera: a probe that is drawn first each frame remembers the one the scene is rendered with
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
@@ -110,7 +111,7 @@ export class View {
       if (xm && tex) {
         try {
           const mat = this.world.makeUnitMat({ map: tex.map, normalMap: tex.normalMap, ormMap: tex.ormMap, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide });
-          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, side: !!xm.side, nodes: xm.nodes, mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: poseOf(xm.nodes), lodK: xm.header.lodScale || 1 }; if (x.pose) x.pose.mix = !!xm.header.mix; }
+          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5); if (xm.header.rig) this.bones.patch(mat); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, side: !!xm.side, nodes: xm.nodes, mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: squadPose(xm.nodes, xm.header.rig), lodK: xm.header.lodScale || 1 }; if (x.pose) x.pose.mix = !!xm.header.mix; }
         } catch (e) { console.warn('view: downloaded model ' + key + ' not usable, built-in model instead', e); x = null; }
       }
       this.xms.set(key, x);
@@ -119,7 +120,7 @@ export class View {
     else {
       const md = model(key, pal), nodes = md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, p.geo, p.geo] })); let rad = .5;
       for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
-      r = { key, ext: false, nodes, mat: this.mat, radius: rad, height: md.height, pose: md.walk ? { stand: nodes[0].lods, walk: md.walk.map(g => [g, g, g]), fire: null } : null, tint: WHITE };
+      r = { key, ext: false, nodes, mat: this.mat, radius: rad, height: md.height, pose: md.walk ? { stand: nodes[0].lods, walk: md.walk.map(g => [g, g, g]) } : null, tint: WHITE };
     }
     this.rms.set(k, r); return r;
   }
@@ -188,7 +189,7 @@ export class View {
   }
   // does something at this place (matrix elements) throw a shadow? Tall things a little further out than small ones
   casts(e, r) { if (!this.lean) return false; const R = this.tgtR + r * 2; return (e[12] - this.tgt.x) ** 2 + (e[14] - this.tgt.z) ** 2 < R * R; }
-  cast(lods, rm, m, i = 3) { const g = lods[i] || lods[2] || lods[1] || lods[0]; if (!g) return; let b = this.cb.get(g); if (!b) this.cb.set(g, b = this.bat.make(g, rm.mat, 8, true)); this.bat.push(b, m, 1, 1, 1); }
+  cast(lods, rm, m, i = 3, man = 0) { const g = lods[i] || lods[2] || lods[1] || lods[0]; if (!g) return; let b = this.cb.get(g); if (!b) this.cb.set(g, b = this.bat.make(g, rm.mat, 8, true)); this.bat.push(b, m, 1, 1, 1, null, man); }
   // plain meshes (ghosts)
   mesh(geo, mat = this.mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m; }
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
@@ -197,7 +198,7 @@ export class View {
     if (e.isB) { if (this.ruins.length && !e.dead) this.ruins = this.ruins.filter(r => Math.max(Math.abs(r.x - e.x), Math.abs(r.z - e.z)) > r.r + Math.max(e.fw || d.s[0], e.fd || d.s[1]) / 2 - .5); const rm = o.rm = this.bmodel(d.model, isCivil(d) ? 'civ' : e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.h = rm.height; if (d.pile) o.piles = 1; }
     else {
       const rm = o.rm = this.rmodel(d.swarm ? 'quad' : d.model, isCivil(d) ? 'civ' : e.pal); o.lod = 1;
-      if (e.kind === 'inf' && rm.pose) { o.men = (rm.pose.own ? WIDE : SQUAD).map(([x, z], i) => { const m = new THREE.Object3D(); m.position.set(x, 0, z); m.userData.ph = i * .37; m.userData.P = rm.pose.rest[i]; o.g.add(m); return m; }); o.h = rm.pose.own ? 2.95 : 1.7; }
+      if (e.kind === 'inf' && rm.pose) { o.squad = muster(e, rm.pose); o.men = o.squad.men; o.h = rm.pose.own ? 2.95 : 1.7; }
       else if (d.swarm) { o.quads = []; for (let i = 0; i < d.swarm; i++) { const q = this.spawn(rm); q.g.userData.ph = i * 2.4; o.g.add(q.g); o.quads.push(q); } o.h = 1.2; }
       else { const h = this.spawn(rm); o.g.add(h.g); o.body = h; o.n = h.n; o.h = rm.height; }
     }
@@ -217,7 +218,7 @@ export class View {
   // write one instanced entity (or its wreck) into the batches
   draw(o, c, side = o.rm.paint) {
     const g = o.g, rm = o.rm; if (!this.inView(g.position, rm.bld ? rm.radius + 6 : rm.radius)) return; if (this.K && rm.radius * this.K < this.minPx * this.cp.distanceTo(g.position)) return; if (rm.bld) this.freshLods(rm); if (!o.still) g.updateMatrixWorld(true); const sun = this.casts(g.matrixWorld.elements, rm.radius), L = o.lod = this.lodOf(rm, g.position, o.lod);
-    if (o.men) { for (let i = 0; i < o.men.length; i++) { const m = o.men[i], q = rm.pose.mix ? MIX[i] : MIX[0]; if (!m.visible) continue; const geo = m.userData.P[L] || m.userData.P[2] || m.userData.P[1] || m.userData.P[0]; if (geo) { this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r * q[0], c.g * q[1], c.b * q[2], side); if (rm.ext) this.uTri += geo.index.count / 3; } if (sun) this.cast(m.userData.P, rm, m.matrixWorld, 4); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
+    if (o.men) { for (let i = 0; i < o.men.length; i++) { const m = o.men[i], q = rm.pose.mix ? MIX[i] : MIX[0]; if (!m.visible) continue; const P = rm.pose, G = P.rig ? P.nodes[m.set].lods : m.g ? P.walk[m.ph * P.walk.length | 0] : P.stand, geo = G[L] || G[2] || G[1] || G[0], k = P.rig ? pose(this.bones, P, m, this.time) : 0; if (geo) { this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r * q[0], c.g * q[1], c.b * q[2], side, k); if (rm.ext) this.uTri += geo.index.count / 3; } if (sun) this.cast(G, rm, m.matrixWorld, 4, k); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
     else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c, side, sun); } }
     else { o.body.lod = L; this.drawHolder(o.body, c, side, sun); }
   }
@@ -234,14 +235,15 @@ export class View {
   update(dt, cam) {
     const s = this.sim, fx = this.fx, t = this.time += dt; if (cam) this.cam = cam;
     const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; this.aim(C); }
-    this.bat.begin(); this.frame++;
+    this.bat.begin(); this.bones.begin(); this.frame++;
     { const f = this.uTri / this.uMax; this.uTri = 0; if (f > 1) this.uK = Math.min(6, this.uK * Math.min(1.25, 1 + (f - 1) * .5 + .01)); else if (f < .7 && this.uK > 1) this.uK = Math.max(1, this.uK * .985); }
     for (const e of s.ents) {
       let o = this.obs.get(e.id); if (!o) o = this.add(e); const vis = this.visible(e); o.g.visible = vis; if (!vis || o.still && !this.regionIn(e)) continue;
       // a finished building without moving parts is placed once; its matrices are reused until it is hit out of the world
       if (o.still && (e.built < 1 || o.sx !== e.x || o.sz !== e.z || o.sy !== e.y || o.sh !== e.h)) { o.still = false; o.g.rotation.y = e.h; } if (!o.still) this.place(o, e, dt);
-      if (o.men) { const alive = Math.max(1, Math.ceil(e.hp / e.mhp * 3)), mv = e.sp > .6, P = o.rm.pose; o.men.forEach((m, i) => { m.visible = i < alive; if (mv && P.walk) { const f = (t * e.def.sp * .62 + m.userData.ph) % 1; m.userData.P = P.walk[Math.min(P.walk.length - 1, f * P.walk.length | 0)]; m.position.y = Math.abs(Math.sin(f * Math.PI * 2)) * .09; } else { m.userData.P = e.tgt && P.fire ? P.act[i] : P.rest[i]; m.position.y = 0; } if (!mv && e.tgt) m.rotation.y = (e.th || 0) - e.h; else m.rotation.y = !mv && P.own ? TURN[i] : 0; const wx = e.x + Math.cos(e.h) * m.position.x + Math.sin(e.h) * m.position.z, wz = e.z - Math.sin(e.h) * m.position.x + Math.cos(e.h) * m.position.z; if (!(e.drop > 0)) m.position.y += this.world.heightAt(wx, wz) - e.y; });
-        if (e.chute && !o.ch) { o.ch = new THREE.Group(); for (const [x, z] of o.rm.pose.own ? WIDE : SQUAD) { const c = new THREE.Object3D(); c.position.set(x * 2.2, 1.15, z * 2.2); c.rotation.y = x * 7 + z; o.ch.add(c); } for (const m of o.men) { m.position.x *= 2.2; m.position.z *= 2.2; } o.g.add(o.ch); } if (o.ch && !(e.drop > 0)) { o.g.remove(o.ch); o.ch = null; e.chute = 0; for (const m of o.men) { m.position.x /= 2.2; m.position.z /= 2.2; } } }
+      if (o.men) {
+        drill(o.squad, e, o.rm.pose, dt, this.ground, this.frame);
+        if (e.chute && !o.ch) { o.ch = new THREE.Group(); for (const [x, z] of o.squad.S) { const c = new THREE.Object3D(); c.position.set(x * 2.2, 1.15, z * 2.2); c.rotation.y = x * 7 + z; o.ch.add(c); } o.g.add(o.ch); } if (o.ch && !(e.drop > 0)) { o.g.remove(o.ch); o.ch = null; e.chute = 0; } }
       else if (o.quads) { const alive = Math.max(1, Math.ceil(e.hp / e.mhp * o.quads.length)); o.quads.forEach((h, i) => { const q = h.g; q.visible = i < alive; const a = t * (.5 + (i % 3) * .2) + q.userData.ph, r = i ? 1.1 + (i % 3) * .55 : 0; q.position.set(Math.cos(a) * r, Math.sin(t * 2 + i * 1.3) * .4 + (i % 2) * .5, Math.sin(a) * r); q.rotation.set(Math.sin(a) * .12, 0, Math.cos(a) * .12); if (h.n.rotor) h.n.rotor.rotation.y = t * 30 % 6.283; }); }
       else {
         const n = o.n, on = !(e.off > s.t) && !(e.isB && (e.built < 1 || noPower(e, s)));
@@ -268,7 +270,7 @@ export class View {
     this.projectiles(s.proj); this.projectiles(s.flys); this.after.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
-    this.bat.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); }
+    this.bat.end(); this.bones.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); }
     function g(e) { return e.y + .1; }
   }
   // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles
@@ -336,15 +338,8 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.gone = true; this.hl.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
+  dispose() { this.gone = true; this.hl.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
-// soldiers: the nodes of a downloaded squad model are its poses (stand, walk0..n, fire)
-function poseOf(nodes) {
-  const by = {}; for (const n of nodes) by[n.name] = n.lods; if (!by.stand || !by.walk0) return null;
-  const walk = []; for (let i = 0; by['walk' + i]; i++) walk.push(by['walk' + i]); const own = !!(by.kneel && by.guard), S = by.stand, F = by.fire || S;   // a man at rest and a man in a fight: the second one kneels, the third covers
-  return { stand: S, walk, fire: by.fire || null, own, rest: own ? [S, by.kneel, by.guard] : [S, S, S], act: own ? [F, by.kneel, by.guard] : [F, F, F] };
-}
-
 // a plain mesh has no per-instance colours: the attributes become constants
 function iconPaint(m, s) { const f = m.onBeforeCompile, v = q => q.toArray().map(x => x.toFixed(4)).join(', '); m.onBeforeCompile = function (sh, r) { f.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSide;', '').replace('attribute vec3 aTrim;', '').replace('vSide = aSide; vTrim = aTrim;', `vSide = vec4( ${v(s.c)}, ${s.k.toFixed(1)} ); vTrim = vec3( ${v(s.t)} );`); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return k.call(this) + s.css; }; return m; }
 
@@ -367,11 +362,11 @@ export function renderIcons(keys, set) {
     if (!got.length) return; const st2 = stage();
     for (const [k, pal, t] of got) {
       const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal)); if (xm.side) iconPaint(sidePaint(m, xm.side), sideOf(pal));
-      const g = new THREE.Group(), pose = poseOf(xm.nodes);
-      if (pose) (pose.own ? WIDE : SQUAD).forEach(([x, z], i) => { const w = pose.rest[i], q = new THREE.Mesh(w[0] || w[1], m); q.position.set(x * .8, 0, z * .8); g.add(q); });
+      const g = new THREE.Group(), P = squadPose(xm.nodes, xm.header.rig), made = [];
+      if (P) WIDE.forEach(([x, z], i) => { const w = statue(P, P.rest[i]), q = new THREE.Mesh(w, m); made.push(w); q.position.set(x * .8, 0, z * .8); g.add(q); });
       else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo || n.mark && xm.side) continue; const q = new THREE.Mesh(geo, m); q.position.set(...n.pos); g.add(q); }
       try { shoot(st2, k, g); } catch (e) { /* keep the procedural icon */ }
-      m.dispose(); t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose();
+      for (const w of made) w.dispose(); m.dispose(); t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose();
     }
     set?.done?.(st2.sc); st2.r.dispose(); st2.r.forceContextLoss();
   })();

@@ -1,0 +1,24 @@
+// The soldiers' walk (src/men.js) without a browser: a squad marches, rounds a corner, stops, rests and goes back.
+// Fails when feet slide over the ground, a man jumps, or a model file does not fit the code.     usage: node test/men.mjs
+import fs from 'node:fs';
+import { Vector3 } from 'three';
+import { parseModelFile, decodeMesh } from '../src/models-ext-parse.js';
+import { squadPose, muster, drill, pose } from '../src/men.js';
+const DT = 1 / 60, TOES = ['lToeBase', 'rToeBase'], SPEED = { rifle: 5.6, spike: 5.2, commando: 6.6, militant: 5.4, kornet: 4.8 }; let bad = 0;
+const files = {}; for (const k in SPEED) files[k] = parseModelFile(new Uint8Array(fs.readFileSync(new URL(`../assets/models/${k}.bin`, import.meta.url))));
+function march(k, sp) {
+  const F = files[k], H = F.header, P = squadPose(H.nodes, H.rig), B = { a: new Float32Array(168), take: () => 0, at: () => 0 }, V = new Vector3(), toe = TOES.map(n => H.rig.b.indexOf(n));
+  for (const n of H.nodes) for (const l of n.lods) { const d = decodeMesh(F, l); for (let v = 0; v < d.nv; v++) { let s = 0; for (let i = 0; i < 4; i++) { s += d.weights[v * 4 + i]; if (d.bones[v * 4 + i] >= P.rig.nb) throw Error(k + ': bone'); } if (s !== 255) throw Error(k + ': weights ' + s); } }
+  const e = { id: 7, x: 0, z: 0, h: 0, sp: 0, hp: 100, mhp: 100, def: { sp }, tgt: null, th: 0 }, q = muster(e, P), way = [[0, 40], [40, 40], null, [10, 40]]; let i = 0, wait = 0, f = 0, slip = 0, on = 0, all = 0, allOn = 0, jump = 0, far = 0, last = null;
+  while (i < way.length) {
+    const p = way[i]; f++; if (!p) { e.sp = 0; if ((wait += DT) > 1.5) i++; } else { const dx = p[0] - e.x, dz = p[1] - e.z, d = Math.hypot(dx, dz); if (d < .5 + e.sp * DT) { i++; if (!way[i]) e.sp = 0; } else { const a = Math.atan2(dx, dz), t = Math.atan2(Math.sin(a - e.h), Math.cos(a - e.h)); e.h += Math.max(-9 * DT, Math.min(9 * DT, t)); e.sp = Math.min(sp, e.sp + sp * 6 * DT); e.x += Math.sin(a) * e.sp * DT; e.z += Math.cos(a) * e.sp * DT; } }
+    const was = q.men.map(m => [m.x, m.z]); drill(q, e, P, DT, () => 0, f); const now = [];
+    q.men.forEach((m, j) => {
+      if (f > 1) jump = Math.max(jump, Math.hypot(m.x - was[j][0], m.z - was[j][1]) / DT); far = Math.max(far, Math.hypot(m.x - e.x, m.z - e.z)); pose(B, P, m, f * DT); const feet = toe.map(b => { const a = B.a, o = b * 8, r = H.rig.r[b]; V.set(...r); const x = a[o], y = a[o + 1], z = a[o + 2], w = a[o + 3], X = 2 * (y * r[2] - z * r[1]), Y = 2 * (z * r[0] - x * r[2]), Z = 2 * (x * r[1] - y * r[0]); V.set(r[0] + w * X + y * Z - z * Y + a[o + 4], r[1] + w * Y + z * X - x * Z + a[o + 5], r[2] + w * Z + x * Y - y * X + a[o + 6]).applyMatrix4(m.matrixWorld); if (!Number.isFinite(V.x + V.y + V.z)) throw Error(k + ': not a number'); return [V.x, V.z, V.y - r[1] * m.s]; });
+      const s = feet[0][2] <= feet[1][2] ? 0 : 1, c = [s, feet[s], Math.hypot(m.vx, m.vz), m.g > .98 && Math.abs(m.yr) < .6]; now.push(c); const l = last && last[j]; if (!l || l[0] !== s || c[1][2] > .02 || l[1][2] > .02 || c[2] < .5) return; const d = Math.hypot(c[1][0] - l[1][0], c[1][1] - l[1][1]); all += d; allOn += c[2] * DT; if (c[3]) { slip += d; on += c[2] * DT; }
+    }); last = now;
+  }
+  return { straight: slip / on, all: all / allOn, top: jump, far };
+}
+for (const k in SPEED) for (const sp of [SPEED[k], 2.5]) { const r = march(k, sp), ok = r.straight < .05 && r.all < .1 && r.top < sp * 1.6 + 2 && r.far < 4; if (!ok) bad++; console.log((ok ? 'ok   ' : 'BAD  ') + k.padEnd(9), 'speed', sp, ' feet slide', (r.straight * 100).toFixed(1) + '% of the way,', (r.all * 100).toFixed(1) + '% with corner, start and stop;  fastest man', r.top.toFixed(1), ' farthest from the squad', r.far.toFixed(1)); }
+process.exit(bad ? 1 : 0);
