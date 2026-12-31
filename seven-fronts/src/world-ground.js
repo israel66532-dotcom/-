@@ -246,7 +246,7 @@ const TERRAIN_COLOR = /* glsl */`
 	// W_YARD_LAND
 	// --- settlements: trodden earth around buildings; worn paths and pale debris from the mark map
 	float padK = max( rd.a * wRoadFade, 0.0 ) * ( 1.0 - yin ); mk.ba *= 1.0 - yin;
-	float trod = smoothstep( 0.2, 1.1, padK * 0.8 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.6 + ( nC.g - 0.5 ) * 0.25 ) * 0.56 * ( 1.0 - farmK * 0.5 ) * ( 1.0 - 0.8 * hl.b * ( 1.0 - smoothstep( 0.1, 0.4, z2.r ) ) );
+	float trod = smoothstep( 0.2, 1.1, padK * 0.8 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.6 + ( nC.g - 0.5 ) * 0.25 ) * 0.56 * ( 1.0 - farmK * 0.5 ) * ( 1.0 - 0.85 * max( hl.b, wRegionP.x ) * ( 1.0 - smoothstep( 0.1, 0.4, z2.r ) ) );
 	trod = max( trod, mk.b * ( 0.55 + 0.45 * nC.b ) );
 	C[ 7 ] = mix( C[ 7 ], mix( mix( cTrack, cGrav, nC.g * 0.6 ), mix( cDry, cSoil, 0.4 ), 0.6 ) * ( 0.9 + 0.2 * nB.r ), trod );      // worn ground is the land itself, trodden: a soft patch, no disc
 	W_TO( 7, trod )
