@@ -25,7 +25,7 @@ export class Tactics {
     // shells first, and the column holds until they have fallen; tanks lead, soldiers follow
     if (F.prep) { s.barrage('rocket', 3 + Math.min(5, s.ai.wave >> 1), u0.x, u0.z, u0.y + 3, u0.pal); s.on('tactic', 'prep', T); }
     if (F.column) { const soft = land.filter(u => u.kind === 'inf'); if (soft.length < land.length) for (const u of soft) { const o = [T.x, T.z]; u.o = 'hold'; u.path = null; s.later(7, () => { if (!u.dead && u.o === 'hold') s.go(u, o[0], o[1], 'amove'); }); } }
-    if (F.cover && s.ents.some(e => e.team === 1 && e.k === 'edrone' && !e.dead)) { s.barrage('drone', 2 + (s.ai.wave >> 2), u0.x, u0.z, u0.y + 3, u0.pal); s.on('tactic', 'cover', T); }
+    if (F.cover && s.ents.some(e => e.team === 1 && e.k === 'edrone' && !e.dead && e.built >= 1)) { s.barrage('drone', 2 + (s.ai.wave >> 2), u0.x, u0.z, u0.y + 3, u0.pal); s.on('tactic', 'cover', T); }
     // half of them goes round and falls on the other side; the large attacks do so anyway
     if (F.pincer && !big && land.length > 3) {
       const a = Math.atan2(T.x - u0.x, T.z - u0.z), half = land.filter((u, i) => i % 2), side = s.rnd() < .5 ? 1 : -1;

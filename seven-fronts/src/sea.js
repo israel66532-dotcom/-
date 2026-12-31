@@ -32,7 +32,7 @@ export class Sea {
 
   // ---------- attacks ----------
   // a front sends boats only while it still fights; where the attack starts, in open water
-  sources() { const s = this.s; return (this.v.from || []).filter(r => s.ents.some(e => e.team === 1 && e.isB && !e.dead && (!r.f || e.front === r.f) && !e.k.startsWith('etower'))); }
+  sources() { const s = this.s; return (this.v.from || []).filter(r => s.ents.some(e => e.team === 1 && e.isB && !e.dead && !e.extra && (!r.f || e.front === r.f) && !e.k.startsWith('etower'))); }
   // the largest ground attack and an attack at sea never come together: none starts from three minutes before to a minute after it
   ground() { const s = this.s, A = s.ai, W = s.m.wave; if (A.big) this.big = 1; else if (this.big) { this.big = 0; this.calm = s.t + 60; } return !!A.big || s.t < this.calm || A.preT > s.t || !s.m.survive && !!W[2] && (A.wave + 1) % 3 === 0 && A.next > 600 && A.next - s.t < 190; }
   // the lane to a port that is nearest to where the attack starts, while its port is open

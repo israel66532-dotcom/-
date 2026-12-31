@@ -125,6 +125,10 @@ export const UNITS = {
   shilka:  { twin: 1, mz: [3.23, 2], n: 'נ"מ נייד זחלי', kind: 'veh', cost: 700, hp: 380, ar: 'light', sp: 7.5, sight: 30, r: 2.4, w: W.zsu, e: 1, from: 'eworkshop' },
   carbomb: { n: 'מכונית נפץ', kind: 'veh', cost: 350, hp: 200, ar: 'light', sp: 10, sight: 22, r: 1.9, suicide: { dmg: 413, vs: 'bomb', splash: 6, max: 1, gap: 150, from: 480, boom: 5, say: 'רכב נפץ מתקרב' }, e: 1, from: 'eworkshop' },
   grad:    { bang: 1.4, mz: [-0.09, 3.21], pv: -2.07, tubes: [.45, 3.5, 1], n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2.4, w: W.grad, e: 1, from: 'eworkshop' },
+  // the engineers of the other side (src/foe-works.js): no weapon, never part of an attack
+  edozer:  { n: 'דחפור הנדסה', kind: 'veh', cost: 350, hp: 420, ar: 'light', sp: 6, sight: 24, r: 2.3, e: 1, works: 1, model: 'd9', icon: 'd9' },
+  eflat:   { n: 'משאית הנדסה', kind: 'veh', cost: 180, hp: 220, ar: 'light', sp: 8.5, sight: 20, r: 1.9, e: 1, works: 1, model: 'truck', icon: 'truck' },
+  ework:   { n: 'חיילי הנדסה', kind: 'inf', cost: 120, hp: 120, ar: 'inf', sp: 4.6, sight: 22, r: 1.7, e: 1, works: 1, model: 'engineer', icon: 'engineer' },
   boat:    { mz: [0.6, 1.96], gun: -.45, n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 2.3, w: W.boatrkt, e: 1, sea: 1 },
 };
 for (const k in UNITS) { UNITS[k].k = k; UNITS[k].model ||= k; }
