@@ -344,8 +344,10 @@ export class Sim {
   shoot(e, w, t) {
     const tur = e.isB || e.kind === 'veh' || e.kind === 'ship', a = tur ? e.th : Math.atan2(t.x - e.x, t.z - e.z), L = e.kind === 'inf' ? .9 : e.isB ? 2 : e.kind === 'ship' ? 6 : e.def.alt ? 1 : 3.2;
     const mx = e.x + Math.sin(a) * L, mz = e.z + Math.cos(a) * L, my = e.y + (e.isB ? 3.4 : e.def.alt ? -.4 : e.kind === 'inf' ? 1.05 : 1.75), ty = this.aim(t), m = this.mult(e), vis = this.see(e.x, e.z) || this.see(t.x, t.z);
-    if (w.type !== 'bullet' || e.burst === (w.burst || 1) - 1) this.snd(w.snd, e.x, e.z, vis ? 1 : .4); this.heat = Math.min(1, this.heat + .004);
-    e.fireT = this.t; if (e.def.raider) this.away(e, t);
+    // guns ordered to fire together: flash, smoke and thunder follow one another by a tenth of a second or two, never all at once. The shell itself is on its way (nothing in the rules waits)
+    const late = w.type === 'shell' && !w.tube && vis ? this.apart(e, hyp(t.x - e.x, t.z - e.z) / w.speed) : 0;
+    if (!late && (w.type !== 'bullet' || e.burst === (w.burst || 1) - 1)) this.snd(w.snd, e.x, e.z, vis ? 1 : .4); this.heat = Math.min(1, this.heat + .004);
+    if (!late) e.fireT = this.t; if (e.def.raider) this.away(e, t);
     // where the flash is drawn: the end of the barrel of the enlarged models (def.mz: [forward, up, side], measured from the model). The shot itself still starts at mx/mz, so ranges and hits stay as they were
     const mz0 = e.def.mz, F = mz0 ? mz0[0] : Math.min(Math.max(L, hyp(t.x - e.x, t.z - e.z) - 1), e.kind === 'inf' ? 1.35 : e.kind === 'veh' ? w.arty ? 7.6 : w.type === 'shell' ? 6.2 : 3.4 : L), fy = mz0 ? e.y + mz0[1] : my + (e.kind === 'inf' ? .45 : e.kind === 'veh' ? .35 : 0), o = mz0?.[2] ? mz0[2] * ((e.pod = !e.pod) ? 1 : -1) : 0, pv = e.def.pv || 0, fx = e.x + Math.sin(e.h) * pv + Math.sin(a) * (F - pv) + Math.cos(a) * o, fz = e.z + Math.cos(e.h) * pv + Math.cos(a) * (F - pv) - Math.sin(a) * o; /* pv: so far in front of the middle of the vehicle the gun turns */ // a third number: pods left and right, in turn
     if (w.type === 'bullet') {
@@ -364,15 +366,20 @@ export class Sim {
       if (hit) { if (w.slow && t.kind === 'inf') { t.slT = this.t + 1.5; t.slK = 1 - w.slow; } this.dmg(t, w.dmg * m, w.vs, e); } return;
     }
     const g = e.kind === 'inf' ? this.fx.from?.(e, e.gun = ((e.gun || 0) + 1) % 6, a) : null;
-    if (vis && e.def.tubes) this.fx.ripple(fx, fy, fz, a, ...e.def.tubes); else if (vis) { if (w.type === 'drone') this.fx.dust(g ? g.x : fx, this.H(e.x, e.z), g ? g.z : fz, 1.2); else if (w.tube) this.fx.mortar(g ? g.x : fx, g ? g.y : e.y + 1.9, g ? g.z : fz, a); else if (g && g.kind) this.fx.backblast(g, a, g.kind); else if (w.type !== 'sam') this.fx.muzzle(fx, fy, fz, a, w.type === 'shell' ? w.arty ? 3.4 : 2.6 : 1.2, e.def.mzp, w.cal); if (g) g.m.kick = w.tube ? -.16 : w.type === 'drone' ? 0 : .08; }
+    if (vis && e.def.tubes) this.fx.ripple(fx, fy, fz, a, ...e.def.tubes); else if (vis && !late) { if (w.type === 'drone') this.fx.dust(g ? g.x : fx, this.H(e.x, e.z), g ? g.z : fz, 1.2); else if (w.tube) this.fx.mortar(g ? g.x : fx, g ? g.y : e.y + 1.9, g ? g.z : fz, a); else if (g && g.kind) this.fx.backblast(g, a, g.kind); else if (w.type !== 'sam') this.fx.muzzle(fx, fy, fz, a, w.type === 'shell' ? w.arty ? 3.4 : 2.6 : 1.2, e.def.mzp, w.cal); if (g) g.m.kick = w.tube ? -.16 : w.type === 'drone' ? 0 : .08; }
     const p = { team: e.team, pal: e.pal, src: e, x: mx, y: my, z: mz, dmg: w.dmg * m, vs: w.vs, splash: w.splash || 0, model: w.model || null, t: 0 }; if (g) { p.off = [g.x - mx, g.y - my, g.z - mz]; p.lit = g.kind === 'spike' ? .18 : g.kind === 'rpg' ? .13 : 0; }      // only for the picture: off, from the barrel over to the way the rules know; lit, when the motor of the missile lights and its trail begins
     if (w.type === 'drone') {      // no goal for the air defence and no alarm: it is shot at by whoever is near, or jammed
       Object.assign(p, { type: 'homing', tgt: t, sp: w.speed, vx: Math.sin(a) * 5, vz: Math.cos(a) * 5, vy: 9, cls: 'drone', isP: true, r: 1, ar: 'air', def: {}, locks: 0, slip: true, hp: w.hp, danger: false, long: 1, tr: this.fx.trail('drone', e.team) }); this.proj.push(p); return; }
     if (w.type === 'missile' || w.type === 'sam') { p.type = 'homing'; p.tgt = t; p.sp = w.speed; const up = w.type === 'sam' ? .9 : .25; p.vx = Math.sin(a) * p.sp * .6; p.vz = Math.cos(a) * p.sp * .6; p.vy = p.sp * up; p.tr = this.fx.trail(w.type === 'sam' ? 'interceptor' : 'missile', e.team); p.sam = w.type === 'sam'; const m = p.sam && mouth(e, a, 0); if (m) { leave(p, m, hyp(t.x - e.x, t.z - e.z) / p.sp, this.t, () => this.fx.launch(m.x, m.y, m.z, a, m.pitch, m.s, p.tr, m)); }
       e.fan = e.fan > 0 ? -1 : 1; const f = e.fan * p.sp * (e.kind === 'inf' ? .12 : .34); p.vx += Math.cos(a) * f; p.vz -= Math.sin(a) * f; }      // one to the left, one to the right: a salvo fans out and closes on the target
-    else { const s = (w.scatter || 0), q = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * s; this.arc(p, t.x + Math.cos(q) * r + (w.arty ? 0 : 0), ty - .6, t.z + Math.sin(q) * r, w.speed, w.arc || .012); if (!s) p.hitE = t; if (w.type === 'rocket') { p.tr = this.fx.trail('rocket', e.team); if (e.def.tubes) { p.y0 = fy + (L - F) * .5; if (vis) p.tr?.add?.(fx, fy, fz); } } else if (w.type === 'shell' && vis && (!w.arty || w.tube || e.def.mzp)) { p.tr = this.fx.trail('shell', e.team); if (w.arty && !w.tube) p.trT = .8; } if (w.threat) this.threat(p, w.threat); }
+    else { const s = (w.scatter || 0), q = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * s; this.arc(p, t.x + Math.cos(q) * r + (w.arty ? 0 : 0), ty - .6, t.z + Math.sin(q) * r, w.speed, w.arc || .012); if (!s) p.hitE = t; if (w.type === 'rocket') { p.tr = this.fx.trail('rocket', e.team); if (e.def.tubes) { p.y0 = fy + (L - F) * .5; if (vis) p.tr?.add?.(fx, fy, fz); } } else if (w.type === 'shell' && vis && (!w.arty || w.tube || e.def.mzp)) { if (w.tube) p.tr = this.fx.trail('shell', e.team); else { if (w.arty) p.trT = .8; p.mz = [fx, fy, fz]; p.trA = Math.max(0, F - L) / w.speed; if (late) p.late = [this.t + late, a, w.arty ? 3.4 : 2.6, e.def.mzp, w.cal, w.snd]; else p.tr = this.fx.trail('shell', e.team); } } if (w.threat) this.threat(p, w.threat); }
     if (e.team === 1 && w.type === 'missile') { e.shots = (e.shots || 0) + 1; e.shotT = this.t; e.shotAt = [t.x, t.z]; }
     this.proj.push(p);
+  }
+  // how long the picture of this shot waits for that of its neighbour (seconds; at most a good part of the shell's flight)
+  apart(e, fly) {
+    const v = this.volley ||= [], q = v[e.team] ||= { t: -9, n: 0, x: 0, z: 0 }; if (this.t > q.t + .05 || hyp(e.x - q.x, e.z - q.z) > 34) { q.n = 0; q.t = this.t; } else q.n++;
+    q.x = e.x; q.z = e.z; if (!q.n) return 0; const cap = Math.min(.32, fly * .85), d = q.n * Math.min(.1, cap / 3.1); return d < cap ? d : cap * (.3 + .7 * (q.n * .618 % 1));
   }
   // one shot, then away from the enemy; he comes back when he has loaded
   away(e, t) {
@@ -435,6 +442,7 @@ export class Sim {
       }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.type === 'homing' && p.y < this.H(p.x, p.z) + .4) p.y = this.H(p.x, p.z) + .4;
     }
+    if (p.late && (this.t >= p.late[0] || p.dead)) { const [, a, k, up, cal, snd] = p.late, m = p.mz; p.late = null; if (p.src) p.src.fireT = this.t; this.snd(snd, m[0], m[2]); this.fx.muzzle(...m, a, k, up, cal); p.tr = this.fx.trail('shell', p.team); if (p.dead) { p.tr.add(...m); p.tr.add(p.x, p.y, p.z); p.tr.end(); p.tr = null; } }
     if (p.lit && p.t >= p.lit) { p.lit = 0; const o = p.off, k = 1 - p.t / .6; const n = .8 / (Math.hypot(p.vx, p.vy, p.vz) || 1); this.fx.ignite(p.x + o[0] * k - p.vx * n, p.y + o[1] * k - p.vy * n, p.z + o[2] * k - p.vz * n); }
     if (!p.dead) trace(p, dt);
   }
