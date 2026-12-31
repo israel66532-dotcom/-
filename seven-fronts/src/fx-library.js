@@ -4,6 +4,7 @@
 import { P_BOOK, P_CLOD, P_MIST } from './fx-particles.js';
 import { S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
 import { D_SHOCK, D_GLOW } from './fx-decals.js';
+import { makeTankFx } from './fx-tanks.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 
@@ -182,7 +183,7 @@ export function makeLibraryFx(c) {
 
   // Scales the simulation uses: 0.55 rifle, 1.1 heavy machine gun, 1.2 missile or rocket off a rail, 2.4 interceptor off
   // its launcher, 2.6 tank gun, 3.4 howitzer
-  function muzzle(x, y, z, dx, dy, dz, scale, h = 1) {
+  function muzzle(x, y, z, dx, dy, dz, scale, h = 1, cal) {
     const gh = groundAt(x, z), low = gh >= waterY && y - gh < 5, k = thin();
     if (scale >= 1.15) scale *= Math.pow(h, 0.3);
     if (scale < 1.15) {
@@ -207,25 +208,9 @@ export function makeLibraryFx(c) {
       flash(x, y + 0.3, z, 1, 0.74, 0.44, 1.8, 5 + 3 * scale, 0.02, 0.12, 9 * scale * scale, 0);
       return;
     }
-    // guns: a hard forked flash, a rolling ball of lit smoke, dust slapped off the ground on both sides of the barrel
-    const s = scale / 2.1, jx = dz, jz = -dx;
-    jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.15, 1.0 * s, 1.45 * s, 2.0, 1.12, 1, 1.8);
-    // the light: at once at its full strength, then it only fades, round and soft
-    glow(x + dx * 1.5 * s, y + dy * 1.5 * s, z + dz * 1.5 * s, 2.5 * s, 1, 0.7, 0.36, 3.2, 0.3, 1.8, 0, 6);
-    for (let q = -1; q <= 1; q += 2) jet(BOOK.mz0, x, y, z, jx * q + dx * 0.25, 0.05, jz * q + dz * 0.25, 0, 0.07, 0.34 * s, 0.48 * s, 1.8, 0.9, 2, 1.1);
-    sheet(BOOK.sm1, x + dx * 1.1 * s, y + dy * 1.1 * s, z + dz * 1.1 * s, dx * 8, dy * 8 + 0.3, dz * 8, 0, (0.95 + 0.25 * rnd()) * LIFE, 0.8 * s, 1.9 * s, 4, 0.5, 0.1, 0.095, 0.09, 0.78 * (0.4 + 0.6 * k), 0, 0, 0);      // dark behind the flash
-    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.4 * s, 3.4, 0.5, 0.36, 0.35, 0.34, 0.4 * k, 0, 0, 0);
-    glow(x + dx * 0.6, y + dy * 0.6, z + dz * 0.6, 1.9 * s, 1, 0.8, 0.5, 9, 0.14, 2, 0, 26);
-    const n = cnt(4);
-    for (let i = 0; i < n; i++) { const sp = 14 + 24 * rnd(), j = 0.25; streaks.spawn(S_SPARK, x, y, z, (dx + (rnd() - 0.5) * j) * sp, (dy + (rnd() - 0.5) * j) * sp, (dz + (rnd() - 0.5) * j) * sp, 0, 0.08 + rnd() * 0.15, 2.5, -6, 0.03, 0.03, 1, 0.9, 0.78, 1, 1.2, 0); }
-    if (low) {
-      const gx = x + dx * 1.6 * s, gz = z + dz * 1.6 * s;
-      skirt(gx, gh, gz, 1.6 * s, Math.max(4, cnt(6 * k)), 0.85 * k, 1.5 * LIFE, dx * 4, dz * 4);
-      decals.spawn(D_SHOCK, false, gx, gz, 0.8 * s, 4.4 * s, 0, 0.36, rnd() * TAU, dustCol.r * 1.25, dustCol.g * 1.25, dustCol.b * 1.25, 0.42, DRAPE, 0, 1);
-      decals.spawn(D_GLOW, false, gx, gz, 6.5 * s, 6.5 * s, 0, 0.42, 0, 1, 0.72, 0.38, 0.7, DRAPE, 2, 0);
-    }
-    flash(x + dx * 0.5, y + 0.3, z + dz * 0.5, 1, 0.74, 0.44, 3, 6 + 4 * scale, 0.01, 0.16, 8 * scale * scale, 0);
-    addShake(x, y, z, 0.02 * scale);
+    // guns (fx-tanks.js). cal: the calibre against a 120 mm gun; a barrel that points up is a howitzer's
+    const s = scale / 2.1 * (cal || 1);
+    if (dy > 0.25) tank.howitzer(x, y, z, dx, dy, dz, s, scale, gh, gh < waterY); else tank.gun(x, y, z, dx, dy, dz, s, scale * (cal || 1), low, gh);
   }
 
   // ---- shoulder weapons and crews on foot. Each has a sign of its own, so that one learns from above who has fired
@@ -434,5 +419,6 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  const tank = makeTankFx(c, { sheet, jet, skirt, thin, EX, SM, hang });
+  return { tank, explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }

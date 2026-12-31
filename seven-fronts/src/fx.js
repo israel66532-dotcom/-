@@ -675,13 +675,13 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   // weapons
   // ----------------------------------------------------------------------------------------
-  function muzzle(x, y, z, yaw, scale, pitch) {
+  function muzzle(x, y, z, yaw, scale, pitch, cal) {
     if (disposed || !ok(x, y, z)) return;
     scale = pos(scale, 8, 1); if (!seen(x, y, z, 6 + scale * 4, scale < 1.15 ? FINE : WIDE)) return;
     yaw = fin(yaw, 1e6, 0); pitch = fin(pitch, 1e6, 0);
     const cp = Math.cos(pitch), fx_ = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw), ss = Math.sqrt(scale);
-    if (lib) { lib.muzzle(x, y, z, fx_, fy, fz, scale, high(x, y, z)); return; }
+    if (lib) { lib.muzzle(x, y, z, fx_, fy, fz, scale, high(x, y, z), cal); return; }
     if (scale < 0.85) {
       glow(x + fx_ * 0.15, y + fy * 0.15, z + fz * 0.15, 0.32 + scale * 0.5, 1, 0.8, 0.5, 11, 0.055, 2, 0);
       streaks.spawn(S_TRACER, x, y, z, fx_ * 55, fy * 55, fz * 55, 0, 0.045, 0, 0, 0.07 + 0.05 * scale, 0.02, 1, 0.72, 0.36, 5, 0, 0.5 + scale);
@@ -743,6 +743,14 @@ export function createFx(scene, world, quality) {
   function mortar(x, y, z, yaw) { if (disposed || !ok(x, y, z)) return; if (!lib) { muzzle(x, y, z, yaw, 1.4, 1.3); return; } if (!seen(x, y, z, 12, WIDE)) return; yaw = fin(yaw, 1e6, 0); lib.mortar(x, y, z, Math.sin(yaw), Math.cos(yaw), high(x, y, z)); }
   /** what a machine gun or a sniper's rifle does to the ground under its muzzle; first: first round of a burst */
   function under(x, y, z, yaw, first, power = 1) { if (disposed || !lib || !ok(x, y, z) || !seen(x, y, z, 6, FINE)) return; yaw = fin(yaw, 1e6, 0); lib.under(x, y, z, Math.sin(yaw), Math.cos(yaw), first, power, high(x, y, z)); }
+
+  // heavy vehicles (fx-tanks.js): active protection, a blow on the armour, burning ammunition, exhaust, flak. Without the library only the first one is drawn
+  const tk4 = (x, y, z, r, f) => { if (!disposed && lib && ok(x, y, z) && seen(x, y, z, r, WIDE)) f(lib.tank); };
+  const aps = (tx, ty, tz, x, y, z, vx, vz) => { if (!lib) { intercept(x, y, z); return; } tk4(x, y, z, 14, t => t.aps(tx, ty, tz, x, y, z, fin(vx, 1e3, 0), fin(vz, 1e3, 0))); };
+  const jolt = (x, y, z, r, ux, uz, ap) => tk4(x, y, z, 8, t => t.jolt(x, y, z, r, ux, uz, ap));
+  const roofJet = (x, y, z, k) => tk4(x, y, z, 12, t => { t.roofJet(x, y, z, k); flashKeep(x, y + 1, z, 1, 0.66, 0.3, 2.2 * k, 14, 0.2, 60 * k); });
+  const exhaust = (x, y, z, dx, dz, dark, size) => { if (st[LOAD] > 0.6) tk4(x, y, z, 4, t => t.exhaust(x, y, z, dx, dz, dark, size)); };
+  const flak = (x, y, z) => { if (st[LOAD] > 0.5) tk4(x, y, z, 4, t => t.flak(x, y, z)); };
 
   function tracer(ax, ay, az, bx, by, bz, colorHex, heavy) {
     if (disposed || !ok(ax, ay, az) || !ok(bx, by, bz)) return;
@@ -1029,7 +1037,7 @@ export function createFx(scene, world, quality) {
   }
   let stepT = 0.016;      // length of the last frame
 
-  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
   // ----------------------------------------------------------------------------------------
   // per frame
@@ -1110,7 +1118,7 @@ export function createFx(scene, world, quality) {
 
   const api = {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
-    debris: debrisBurst, scrap, glint, decoy, ring, wake, weld,
+    debris: debrisBurst, scrap, glint, decoy, ring, wake, weld, aps, jolt, roofJet, exhaust, flak,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
