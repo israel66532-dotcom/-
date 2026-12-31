@@ -10,6 +10,7 @@ import { Fence } from './fence.js';
 import { Losses, INCOME } from './losses.js';
 import { Sea } from './sea.js';
 import { Tactics } from './tactics.js'; import { Charges } from './charges.js'; import { transport, fly, ARRIVE } from './transport.js';
+import { sightOf, notice } from './sight.js';
 
 const TAU = Math.PI * 2, hyp = Math.hypot;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -550,7 +551,7 @@ export class Sim {
     if (u.kind === 'jet') return this.jet(u, dt);
     if (w?.setup && u.sp > .5) u.mvT = this.t; if (d.stealth && u.team === 1) this.hide(u);
     this.gun(u, dt);
-    if (w && (u.acq -= dt) <= 0 && u.o !== 'attack') { u.acq = .35 + this.rnd() * .2; u.tgt = this.acquire(u, w, u.team === 1 ? u.o === 'idle' ? 16 : u.o === 'amove' ? 10 : 0 : u.o === 'amove' ? 6 : u.o === 'idle' && !d.alt && !d.stealth && !w.min ? 8 : 0); }
+    if (w && (u.acq -= dt) <= 0 && u.o !== 'attack') { u.acq = .35 + this.rnd() * .2; u.tgt = this.acquire(u, w, notice(u.k, d, u.team, u.o)); }
     if (u.tgt && w && u.o !== 'attack' && !this.okTgt(u, u.tgt)) u.tgt = null;
     let mv = false;
     switch (u.o) {
@@ -734,11 +735,9 @@ export class Sim {
     for (let k = 0, L = this.cityL; k < L.length; k++) V[L[k]] = 2;
   }
   fog() {
-    // our soldiers, vehicles, ships and army buildings see twice as far as their table value, aircraft half as far again: nobody is shot at from the dark
-    const eye = d => d.civ || d.econ || d.trade || d.neutral ? 1 : d.alt ? 1.5 : 2;
-    const V = this.vis, N = this.nav.N; V.set(this.seen); this.fogCity(); const sand = this.m.weather === 'sand' ? .85 : 1;
-    const disc = (x, z, r) => { r /= CELL; const X = x / CELL, Z = z / CELL, z0 = Math.max(0, Math.ceil(Z - r - .5)), z1 = Math.min(N - 1, Math.floor(Z + r - .5)); for (let b = z0; b <= z1; b++) { const w = Math.sqrt(Math.max(0, r * r - (b + .5 - Z) ** 2)), a0 = Math.max(0, Math.ceil(X - w - .5)), a1 = Math.min(N - 1, Math.floor(X + w - .5)); for (let a = a0; a <= a1; a++) { V[b * N + a] = 2; this.seen[b * N + a] = 1; } } };
-    for (const e of this.ents) if (e.team === 0 && !e.dead && e.city === undefined) disc(e.x, e.z, e.built < 1 ? 8 : (e.def.sight || 14) * eye(e.def) * sand); this.scans = this.scans.filter(q => q.until > this.t); for (const q of this.scans) disc(q.x, q.z, q.r);
+    const V = this.vis, N = this.nav.N, seen = this.seen; V.set(seen); this.fogCity(); const sand = this.m.weather === 'sand' ? .85 : 1;
+    const disc = (x, z, r) => { r /= CELL; const X = x / CELL, Z = z / CELL, z0 = Math.max(0, Math.ceil(Z - r - .5)), z1 = Math.min(N - 1, Math.floor(Z + r - .5)); for (let b = z0; b <= z1; b++) { const w = Math.sqrt(Math.max(0, r * r - (b + .5 - Z) ** 2)), a0 = Math.max(0, Math.ceil(X - w - .5)), a1 = Math.min(N - 1, Math.floor(X + w - .5)); if (a1 >= a0) { V.fill(2, b * N + a0, b * N + a1 + 1); seen.fill(1, b * N + a0, b * N + a1 + 1); } } };
+    for (const e of this.ents) if (e.team === 0 && !e.dead && e.city === undefined) disc(e.x, e.z, e.built < 1 ? 8 : sightOf(e.k, e.def) * sand); this.scans = this.scans.filter(q => q.until > this.t); for (const q of this.scans) disc(q.x, q.z, q.r);
     for (const e of this.ents) if (e.isB && !e.spot && V[this.nav.cell(e.x, e.z)] === 2) e.spot = true;
   }
   goals() {
