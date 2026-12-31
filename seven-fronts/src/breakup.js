@@ -67,26 +67,28 @@ export class Breakup {
   /** the model rm in pieces: { pl, lods:[near, far] }; now: wait for it */
   model(rm, now) {
     let c = this.cuts.get(rm); if (!c) { let seed = 0; for (const ch of rm.key) seed = (seed * 31 + ch.charCodeAt(0)) % 9973; this.cuts.set(rm, c = { rm, seed, pl: undefined, at: null, lods: [null, null], step: 0 }); this.jobs.push(c); }
-    const at = rm.nodes[0].lods[0].attributes.position; if (c.at && c.at !== at && c.step) { for (const g of new Set(c.lods)) if (g) this.drop(g); c.lods = [null, null]; c.run = null; c.step = 1; if (!this.jobs.includes(c)) this.jobs.push(c); }   // the textures have arrived: cut again along the same lines
+    const at = rm.nodes[0].lods[0].attributes.position; if (c.at && c.at !== at && c.step) { c.run = null; c.step = 1; if (!this.jobs.includes(c)) this.jobs.push(c); }   // the textures have arrived: cut again along the same lines, the old cut stays until then
     c.at = at; if (now) while (c.step < 2) this.work(c); return c;
   }
   work(c, ms = 1e9) {
     const rm = c.rm, v = this.v, bad = e => { console.warn('breakup: ' + rm.key + ' stays in one piece', e); c.pl = null; c.run = null; c.step = 9; };
     try {
       if (c.step === 0) { c.pl = plan(this.src(rm), c.seed); c.step = c.pl ? 1 : 9; return; }
-      if (!c.run) { v.freshLods(rm); const near = c.step === 1, n = rm.nodes[0].lods[0].attributes.position.count / 3, l = near ? (n > 9000 && rm.nodes[0].lods[1] ? 1 : 0) : 2; c.run = cutting(rm.nodes.map(q => ({ pos: q.pos, geo: q.lods[l] || q.lods[0] })), c.pl, !near); }
-      const t = performance.now(); do { const r = c.run.next(); if (r.done) { c.lods[c.step - 1] = r.value; if (c.step === 1) c.pts = corners(r.value, c.pl.parts.length); c.run = null; c.step = c.step === 1 ? 2 : 9; return; } } while (performance.now() - t < ms);
+      if (!c.run) { v.freshLods(rm); const near = c.step === 1, n = rm.nodes[0].lods[0].attributes.position.count / 3, l = near ? (n > 5000 && rm.nodes[0].lods[1] ? 1 : 0) : 2; c.run = cutting(rm.nodes.map(q => ({ pos: q.pos, geo: q.lods[l] || q.lods[0] })), c.pl, !near); }
+      const t = performance.now(); do { const r = c.run.next(); if (r.done) { const old = c.lods[c.step - 1]; c.lods[c.step - 1] = r.value; if (old && !c.lods.includes(old)) this.drop(old); if (c.step === 1) c.pts = corners(r.value, c.pl.parts.length); c.run = null; c.step = c.step === 1 ? 2 : 9; return; } } while (performance.now() - t < ms);
     } catch (e) { bad(e); }
   }
+  // this one is under fire: it is cut next
+  first(rm) { const c = this.cuts.get(rm), i = this.jobs.indexOf(c); if (i > 0) { this.jobs.splice(i, 1); this.jobs.unshift(c); } }
   idle(dt) {
     if (this.busy || (this.wait = (this.wait || 0) - dt) > 0) return;
-    if (!this.jobs.length) { this.wait = 1; if (this.t > 3) for (const e of this.v.sim.ents) if (e.isB && this.fits(e)) { const o = this.v.obs.get(e.id); if (o?.rm && !this.cuts.has(o.rm)) { this.model(o.rm); break; } } if (!this.jobs.length) return; }
+    if (!this.jobs.length) { this.wait = 1; if (this.t > 3) for (const e of this.v.sim.ents) if (e.isB && this.fits(e)) { const o = this.v.obs.get(e.id); if (o?.rm && this.cuts.get(o.rm)?.at !== o.rm.nodes[0].lods[0].attributes.position) { this.model(o.rm); break; } } if (!this.jobs.length) return; }
     this.busy = true; this.wait = .05; const go = () => { this.busy = false; if (this.gone) return; const c = this.jobs[0]; if (!c) return; if (c.step < 9) this.work(c, 5); if (c.step >= 9) this.jobs.shift(); }; typeof requestIdleCallback === 'function' ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 30);
   }
   fits(e) { return e.built >= 1 && !e.def.pile && e.k !== 'tunnel' && !e.def.sea && this.v.world.heightAt(e.x, e.z) > this.v.world.waterY; }
   // ---- one building in pieces
   take(e, o, now) {
-    let s = this.st.get(e.id); if (s) return s; if (!this.fits(e) || !o?.rm?.bld || !o.g) return null; const c = this.model(o.rm, now); if (!c.pl || c.step < 2) return null; if (!this.free.length) this.retire(true); if (!this.free.length) return null;
+    let s = this.st.get(e.id); if (s) return s; if (!this.fits(e) || !o?.rm?.bld || !o.g) return null; const c = this.model(o.rm, now); if (!c.pl || !c.lods[0]) return null; if (!this.free.length) this.retire(true); if (!this.free.length) return null;
     const P = c.pl.parts, row = this.free.pop(); s = { e, o, c, pl: c.pl, row, g: o.g, k: o.k || 1, h: e.h || 0, R: rng(e.id * 13 + 5), m: P.map(() => new THREE.Matrix4()), dust: new Float32Array(P.length), sh: new Float32Array(P.length).fill(1), out: new Map(), scars: [], lod: 0, rm: { radius: o.rm.radius, bld: true }, t: -1 };
     this.st.set(e.id, s); this.write(s); return s;
   }
@@ -102,7 +104,7 @@ export class Breakup {
   hit(x, y, z, size, on, dx, dz) {
     const v = this.v; if (v.sim !== this.sim) return; let best = null, bd = 1e9;
     for (const e of v.sim.ents) { if (!e.isB || e.dead || Math.abs(e.x - x) > 30 || Math.abs(e.z - z) > 30 || !this.fits(e)) continue; const c = Math.cos(e.h || 0), n = Math.sin(e.h || 0), X = (x - e.x) * c - (z - e.z) * n, Z = (x - e.x) * n + (z - e.z) * c, d = Math.max(Math.abs(X) - (e.fw || e.def.s[0]) / 2, Math.abs(Z) - (e.fd || e.def.s[1]) / 2); if (d < (on === 'concrete' ? 2 : .8) && d < bd) { bd = d; best = e; } }
-    if (!best || !v.visible(best)) return; const o = v.obs.get(best.id); if (!o || !o.g.visible) return; const s = this.take(best, o, true); if (!s || s.t >= 0) return; s.y0 = best.y;
+    if (!best || !v.visible(best)) return; const o = v.obs.get(best.id); if (!o || !o.g.visible) return; const s = this.take(best, o, false); if (!s) { this.first(o.rm); return; } if (s.t >= 0) return; s.y0 = best.y;
     const [lx, lz] = this.local(s, x, z), ly = (y - best.y) / s.k, B = s.pl.blocks; let b = B[0], q = 1e9; for (const k of B) { const d = Math.max(k.x0 - lx, lx - k.x1, k.z0 - lz, lz - k.z1); if (d < q) { q = d; b = k; } }
     // the wall it struck: the one that faces the shot, or the nearest
     let side = 0, w = -1e9; const [sx, sz] = [Math.cos(s.h) * dx - Math.sin(s.h) * dz, Math.sin(s.h) * dx + Math.cos(s.h) * dz]; for (let i = 0; i < 4; i++) { const [nx, nz] = SIDES4[i], f = nx * lx + nz * lz - (nx > 0 ? b.x1 : nx < 0 ? -b.x0 : nz > 0 ? b.z1 : -b.z0) - (nx * sx + nz * sz) * 6; if (f > w) { w = f; side = i; } }
@@ -148,18 +150,23 @@ export class Breakup {
     if (s.scars.length) s.scars = s.scars.filter(q => !(f > q.f + .1 && f > .62));
     if (!s.out.size && !s.scars.length) { this.release(s); return false; }
     s.pl.moving.forEach((i, n) => { if (!i || s.out.has(i)) return; const q = o.body.parts[n + 1], p = o.rm.nodes[n + 1].pos; if (!q) return; q.updateMatrix(); s.m[i].copy(q.matrix).multiply(A.makeTranslation(-p[0], -p[1], -p[2])); move = true; });
+    // only holes in the wall: the building itself is drawn as always
+    if (!s.out.size) { if (move) this.write(s); if (!o.still) o.g.updateMatrixWorld(true); this.holes(s, o.g.matrixWorld); return false; }
     // what hangs on another piece goes where that goes
     if (move) this.write(s); if (!o.still) o.g.updateMatrixWorld(true); this.show(s, o.g.matrixWorld, c, o.body.off ? this.v.world.unitMat : o.rm.mat); return true;
   }
   show(s, mw, c, like) {
-    const v = this.v; V.setFromMatrixPosition(mw); if (!v.inView(V, s.rm.radius + 7)) return; s.lod = v.lodOf(s.rm, V, s.lod); const L = this.model(s.o.rm, true).lods, geo = s.lod > 1 ? L[1] || L[0] : L[0]; if (!geo) return;
-    v.bat.push(this.batch(geo, this.matOf(like)), mw, c.r, c.g, c.b, null, s.row); if (v.casts(mw.elements, s.rm.radius)) v.bat.push(this.batch(L[1] || L[0], this.matOf(like), true), mw, 1, 1, 1, null, s.row); else if (!v.lean) { /* the batch throws its own shadow */ }
-    if (s.scars.length && s.lod < 2 || s.t < 0) for (const q of s.scars) { A.multiplyMatrices(mw, s.m[q.own]).multiply(q.m); v.bat.push(v.batch(this.hole ||= holeGeo(), v.mat), A, 1, 1, 1, null); }
+    const v = this.v; V.setFromMatrixPosition(mw); if (!v.inView(V, s.rm.radius + 7)) return; s.lod = v.lodOf(s.rm, V, s.lod); const L = s.c.lods, geo = s.lod > 1 || s.lod === 1 && s.t > 12 ? L[1] || L[0] : L[0]; if (!geo) return;      // an old ruin is light: many of them stay lying
+    v.bat.push(this.batch(geo, this.matOf(like)), mw, c.r, c.g, c.b, null, s.row); if (v.casts(mw.elements, s.rm.radius)) v.bat.push(this.batch(L[1] || L[0], this.matOf(like), true), mw, 1, 1, 1, null, s.row);
+    if (s.lod < 2) this.holes(s, mw);
+  }
+  holes(s, mw) {
+    const v = this.v; V.setFromMatrixPosition(mw); if (!s.scars.length || !v.inView(V, s.rm.radius)) return; for (const q of s.scars) { A.multiplyMatrices(mw, s.m[q.own]).multiply(q.m); v.bat.push(v.batch(this.hole ||= holeGeo(), v.mat), A, 1, 1, 1, null); }
   }
   // ---- the fall
   /** the building e with the picture o is lost. False: this one cannot be broken, the old way has to do */
   fall(e, o, face) {
-    if (this.v.sim !== this.sim) return false; if (e.sold || !o.g.visible || !this.fits(e)) { const s = this.st.get(e.id); if (s) this.release(s); return false; } const s = this.take(e, o, true); if (!s) return false;
+    if (this.v.sim !== this.sim) return false; if (e.sold || !o.g.visible || !this.fits(e)) { const s = this.st.get(e.id); if (s) this.release(s); return false; } const s = this.take(e, o, false); if (!s) { this.first(o.rm); return false; }       // not cut yet (the first moments of a battle): better the old way than a picture that stands still
     s.y0 = e.y; s.h = e.h || 0; o.g.updateMatrixWorld(true); s.mw = o.g.matrixWorld.clone(); s.t = 0; s.go = []; s.puffs = []; s.x = e.x; s.z = e.z; s.r = Math.max(e.fw || e.def.s[0], e.fd || e.def.s[1]) / 2; s.mul = this.v.wash(e).clone(); const f = clamp(e.hp / e.mhp, 0, 1); s.c0 = this.v.worn(Object.create(e, { hp: { value: Math.max(e.hp, e.mhp * .25) } }), false).clone(); if (face) { s.mul.multiply(face); s.c0.multiply(face); } s.civ = !!(e.def.civ || e.def.econ || e.def.neutral); s.f = f; this.fallen.push(s); this.st.delete(e.id); this.script(s);
     if (this.fallen.length > this.max) this.retire(); return true;
   }
@@ -239,7 +246,7 @@ export class Breakup {
     for (const [id, s] of this.st) if (!v.obs.has(id)) this.release(s);
     // too many pieces about: the oldest sink into the ground, their holes stay
     let n = 0, old = null; for (const s of this.st.values()) for (const f of s.out.values()) if (!f.sink) { n++; if (f.rest && (!old || f.born < old.born)) old = f; } if (n > this.loose && old) { old.sink = .01; old.rest = false; }
-    const hp = this.heap ||= (() => { try { return v.bmodel('ruin_brk', 'civ'); } catch { return null; } })();
+    const hp = this.heap ||= (() => { try { const h = v.bmodel('ruin_brk', 'civ'); v.freshLods(h); return h; } catch { return null; } })();
     for (const s of this.fallen) {
       this.step(s, dt); const k = clamp(s.t / 2.2, 0, 1); C.copy(s.c0).lerp(S1.copy(s.mul).multiply(DUSTY), k); this.show(s, s.mw, C, v.world.unitMat);
       if (hp && s.t > s.heapT) for (const b of s.pl.blocks) { if (b.on) continue; const sk = b.tall ? 4 : 1.7, T = b.tower, u = soft(clamp(T ? (s.t - T.t0 - T.T * .4) / T.T : (s.t - s.heapT) / 1.5, 0, 1)), top = (b.tall ? 1 + Math.min(b.rise, 20) * .09 : .6 + .17 * Math.min(b.rise, 6)) * (.35 + .65 * u); for (const w of [0, 1]) { pose(M, [0, 0, 0], [b.cx, .12 - (1 - u) * .8, b.cz], Q.set(0, w, 0, 1 - w), (b.w + sk) / 6, top * (w ? .8 : 1), (b.d + sk) / 6); A.multiplyMatrices(s.mw, M); V.setFromMatrixPosition(A); if (!v.inView(V, 8)) continue; v.freshLods(hp); const q = s.lod > 1 ? 2 : 1, geo = hp.nodes[0].lods[q] || hp.nodes[0].lods[0]; v.bat.push(v.batch(geo, hp.mat), A, .62 * s.tone, .6 * s.tone, .56 * s.tone, null); } }
