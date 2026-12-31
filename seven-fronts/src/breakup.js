@@ -5,7 +5,7 @@
 // Only a picture: the rules know nothing of it, no random number of the sim is used. The pieces are cut ahead of time (breakup-cut.js); all pieces
 // of a building are one draw call, a texture holds the place of each piece: four texels, three rows of a matrix, then light, whose piece it hangs on, and dust.
 import * as THREE from 'three';
-import { plan, cutting, flat, rng, MAXP, SIDES4 } from './breakup-cut.js';
+import { plan, cutting, corners, flat, rng, MAXP, SIDES4 } from './breakup-cut.js';
 import { BX } from './models-bext.js';
 import { heap } from './models-bext-ruin.js';
 import { G } from './models-core.js';
@@ -29,7 +29,10 @@ void brkMove( inout vec3 p, inout vec3 n ) {
 `;
 // ground concrete lies on everything that has come down, most of it on what faces the sky; no light behind windows that are not there
 const DUST = /* glsl */`
-	{ float bK = clamp( vBrk.a * ( 0.42 + 0.5 * max( vBrkUp, 0.0 ) + 0.5 * ( gB - 0.5 ) ), 0.0, 0.9 ); diffuseColor.rgb = mix( diffuseColor.rgb * vBrk.r, vec3( 0.55, 0.51, 0.445 ) * ( 0.72 + 0.4 * gB + 0.16 * gC ), bK ); wLitC *= max( 0.0, 1.0 - vBrk.a * 6.0 ); wGlz *= 1.0 - bK; wMetalS *= 1.0 - bK; wRoughS = mix( wRoughS, 0.95, bK ); }
+	{ float bK = clamp( vBrk.a * ( 0.42 + 0.5 * max( vBrkUp, 0.0 ) + 0.5 * ( gB - 0.5 ) ), 0.0, 0.9 ), bG = wN3( op * 9.0 + 3.0 ), bC = abs( wN3( op * 1.15 + 31.0 ) - 0.5 ), bW = clamp( vBrk.a * 3.0, 0.0, 1.0 );
+	diffuseColor.rgb = mix( diffuseColor.rgb * vBrk.r, mix( vec3( 0.43, 0.41, 0.375 ), vec3( 0.47, 0.385, 0.285 ), smoothstep( 0.35, 0.7, gC ) ) * ( 0.62 + 0.34 * gB + 0.36 * bG ), bK );
+	diffuseColor.rgb *= 1.0 - bW * ( 0.6 * ( 1.0 - smoothstep( 0.0, 0.03, bC ) ) + 0.42 * smoothstep( 0.55, 0.8, wN3( op * 0.55 + 11.0 ) ) );      // cracks, and soot in patches
+	wLitC *= max( 0.0, 1.0 - vBrk.a * 6.0 ); wGlz *= 1.0 - bK; wMetalS *= 1.0 - bK; wRoughS = mix( wRoughS, 0.95, bK ); }
 `;
 const M = new THREE.Matrix4(), A = new THREE.Matrix4(), I = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QI = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), AX = new THREE.Vector3(), C = new THREE.Color(), DUSTY = new THREE.Color(.96, .93, .88);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = u => u * u * (3 - 2 * u), WHITE = new THREE.Color(1, 1, 1);
@@ -72,7 +75,7 @@ export class Breakup {
     try {
       if (c.step === 0) { c.pl = plan(this.src(rm), c.seed); c.step = c.pl ? 1 : 9; return; }
       if (!c.run) { v.freshLods(rm); const near = c.step === 1, n = rm.nodes[0].lods[0].attributes.position.count / 3, l = near ? (n > 9000 && rm.nodes[0].lods[1] ? 1 : 0) : 2; c.run = cutting(rm.nodes.map(q => ({ pos: q.pos, geo: q.lods[l] || q.lods[0] })), c.pl, !near); }
-      const t = performance.now(); do { const r = c.run.next(); if (r.done) { c.lods[c.step - 1] = r.value; c.run = null; c.step = c.step === 1 ? 2 : 9; return; } } while (performance.now() - t < ms);
+      const t = performance.now(); do { const r = c.run.next(); if (r.done) { c.lods[c.step - 1] = r.value; if (c.step === 1) c.pts = corners(r.value, c.pl.parts.length); c.run = null; c.step = c.step === 1 ? 2 : 9; return; } } while (performance.now() - t < ms);
     } catch (e) { bad(e); }
   }
   idle(dt) {
@@ -91,7 +94,10 @@ export class Breakup {
   write(s) { const a = this.a, P = s.pl.parts, o = s.row * W * 4; s.m.forEach((m, i) => { const e = m.elements, j = o + i * 16, h = s.sh[i]; a[j] = e[0]; a[j + 1] = e[4]; a[j + 2] = e[8]; a[j + 3] = e[12]; a[j + 4] = e[1]; a[j + 5] = e[5]; a[j + 6] = e[9]; a[j + 7] = e[13]; a[j + 8] = e[2]; a[j + 9] = e[6]; a[j + 10] = e[10]; a[j + 11] = e[14]; a[j + 12] = h; a[j + 13] = P[i].own || 0; a[j + 15] = s.dust[i]; }); this.dirty.add(s.row); }
   local(s, x, z) { const e = s.e, c = Math.cos(s.h), n = Math.sin(s.h), dx = x - e.x, dz = z - e.z; return [(dx * c - dz * n) / s.k, (dx * n + dz * c) / s.k]; }
   world(s, x, z) { const e = s.e, c = Math.cos(s.h) * s.k, n = Math.sin(s.h) * s.k; return [e.x + x * c + z * n, e.z - x * n + z * c]; }
-  floor(s, x, z) { const [X, Z] = this.world(s, x, z); return clamp((this.v.world.heightAt(X, Z) - s.y0) / s.k, -2, 2); }
+  // the ground there, or the paved plot of the building
+  floor(s, x, z) { const [X, Z] = this.world(s, x, z), g = clamp((this.v.world.heightAt(X, Z) - s.y0) / s.k, -2, 2), d = s.e.def.s; return Math.abs(x) < d[0] / 2 / s.k - .3 && Math.abs(z) < d[1] / 2 / s.k - .3 ? Math.max(g, .3) : g; }
+  // the lowest corner of the piece i under the matrix m
+  low(s, i, m) { let y = 1e9; for (const p of s.c.pts[i] || []) y = Math.min(y, V.set(p[0], p[1], p[2]).applyMatrix4(m).y); return y; }
   // ---- hits
   hit(x, y, z, size, on, dx, dz) {
     const v = this.v; if (v.sim !== this.sim) return; let best = null, bd = 1e9;
@@ -115,11 +121,10 @@ export class Breakup {
   // a piece leaves the building: thrown out, one bounce, rolls out and lies
   fly(s, p, dx, dz, size, late, from = p.piv) {
     const R = s.R, b = s.pl.blocks[p.b], [cx, cz] = [b.cx, b.cz], out = p.kind === 'chunk' ? SIDES4[p.side] : (() => { const a = p.piv[0] - cx, c = p.piv[2] - cz, l = Math.hypot(a, c); return l > .3 ? [a / l, c / l] : SIDES4[R() * 4 | 0]; })();
-    const a = Math.atan2(out[0], out[1]) + (R() - .5) * 1.1, ux = Math.sin(a), uz = Math.cos(a), wide = Math.min(b.w, b.d), edge = p.kind === 'chunk' ? 0 : Math.max(0, wide / 2 - Math.abs((p.piv[0] - cx) * out[0] + (p.piv[2] - cz) * out[1])), dist = edge + clamp(wide * (.35 + .5 * R()) + size * .25, 2.2, 7.5), up = (from === p.piv ? 1 : .3) * 3.2 + 2.6 * R() + size * .3, g0 = this.floor(s, from[0] + ux * dist, from[2] + uz * dist), lie = p.kind === 'chunk' ? .3 : Math.min(p.w, p.high) * .35, drop = from[1] - g0 - lie, T = (up + Math.sqrt(up * up + 2 * 15 * Math.max(.5, drop))) / 15;
-    const D2 = dist * .24, T2 = .42 + .1 * R(), D3 = dist * .1, X = from[0] + ux * (dist + D2 + D3), Z = from[2] + uz * (dist + D2 + D3), g1 = this.floor(s, X, Z), turns = (1 + (R() * 2 | 0)) * Math.PI * 2;
+    const a = Math.atan2(out[0], out[1]) + (R() - .5) * 1.1, ux = Math.sin(a), uz = Math.cos(a), wide = Math.min(b.w, b.d), edge = p.kind === 'chunk' ? 0 : Math.max(0, wide / 2 - Math.abs((p.piv[0] - cx) * out[0] + (p.piv[2] - cz) * out[1])), dist = edge + clamp(wide * (.35 + .5 * R()) + size * .25, 2.2, 7.5), up = (from === p.piv ? 1 : .3) * 3.2 + 2.6 * R() + size * .3, g0 = this.floor(s, from[0] + ux * dist, from[2] + uz * dist), turns = (1 + (R() * 2 | 0)) * Math.PI * 2 + Math.PI / 2 + (R() - .5) * .16, yaw = (R() - .5) * 1.8, ax = p.kind === 'chunk' ? [SIDES4[p.side][1], 0, -SIDES4[p.side][0]] : [uz, 0, -ux], lie = p.piv[1] - .06 - this.low(s, p.i, pose(M, p.piv, [0, 0, 0], Q.setFromAxisAngle(AX.set(...ax), turns).premultiply(Q2.setFromAxisAngle(AX.set(0, 1, 0), yaw)))), drop = from[1] - g0 - lie, T = (up + Math.sqrt(up * up + 2 * 15 * Math.max(.5, drop))) / 15;
+    const D2 = dist * .24, T2 = .42 + .1 * R(), D3 = dist * .1, X = from[0] + ux * (dist + D2 + D3), Z = from[2] + uz * (dist + D2 + D3), g1 = this.floor(s, X, Z);
     // the axis lies across the way; at the end the broad face looks up
-    const [nx, nz] = p.kind === 'chunk' ? SIDES4[p.side] : [ux, uz], ax = p.kind === 'chunk' ? [nz, 0, -nx] : [uz, 0, -ux]; this.busyN = 1;
-    s.out.set(p.i, { p, t: -late, T, T2, T3: .55, up, dist, D2, D3, ux, uz, y0: from[1], from,  y1: g0 + lie, y2: g1 + lie, ax, turn: turns + Math.PI / 2 + (R() - .5) * .16, yaw: (R() - .5) * 1.8, f: s.e.hp / s.e.mhp, born: this.n++, rest: false, back: 0, puff: 0 });
+    s.out.set(p.i, { p, t: -late, T, T2, T3: .55, up, dist, D2, D3, ux, uz, y0: from[1], from,  y1: g0 + lie, y2: g1 + lie, ax, turn: turns, yaw, f: s.e.hp / s.e.mhp, born: this.n++, rest: false, back: 0, puff: 0 });
   }
   // place of a piece that has left; true while it moves
   way(s, f, dt) {
@@ -167,17 +172,17 @@ export class Breakup {
     B.forEach((b, bi) => {
       const t0 = start[bi], low = b.on ? b.y0 - pile(b.on) : 0, first = s.side ?? (R() * 4 | 0);
       if (b.tall) {
-        const n = b.floors, keep = [...Array(n)].map((_, k) => (k === n - 1 ? .36 : k === n - 2 ? .22 : .1 + .07 * R())), a = Math.atan2(...SIDES4[first]) + (R() - .5) * .9, reach = Math.min(3.4, .7 + b.rise * .13); let sum = 0; for (const k of keep) sum += b.sh * (1 - k);
-        const T = b.tower = { t0, n, keep, sum, g: 6.4 + 1.4 * R(), low, dir: [Math.sin(a), Math.cos(a)], lean: .07 + .05 * R(), reach, end: [] }; T.T = Math.sqrt(2 * sum / T.g); last[bi] = t0 + T.T;
-        for (let k = 0; k < n; k++) for (let h = 0; h < b.halves; h++) { const u = n > 1 ? k / (n - 1) : 1, q = k === n - 1 ? .26 + .24 * R() : .07 + .17 * R() * (.4 + u), w = a + (R() - .5) * 1.4 + (k === n - 1 ? 0 : R() * 6), l = reach * Math.pow(u, 1.2) * (.6 + .8 * R()) + R() * .6, out = b.halves > 1 ? (h ? .5 : -.5) * u * (.3 + 1.6 * R()) : 0, j = (R() - .5) * 1.5; T.end.push({ i: b.storeys[k * b.halves + h], k, d: [T.dir[0] * l + b.split[0] * out - T.dir[1] * j, T.dir[1] * l + b.split[1] * out + T.dir[0] * j], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(w), 0, -Math.sin(w)), q).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .5 * u)), hit: 0 }); }
+        const n = b.floors, keep = [...Array(n)].map((_, k) => (k === n - 1 ? .36 : k === n - 2 ? .22 : .1 + .07 * R())), a = Math.atan2(...SIDES4[first]) + (R() - .5) * .9, reach = Math.min(2.4, .5 + b.rise * .09); let sum = 0; for (const k of keep) sum += b.sh * (1 - k);
+        const T = b.tower = { t0, n, keep, sum, g: 6.4 + 1.4 * R(), low, dir: [Math.sin(a), Math.cos(a)], lean: .07 + .05 * R(), reach, end: [] }; T.T = Math.sqrt(2 * sum / T.g); T.late = R() * 2 | 0; T.lag = b.halves > 1 ? T.T * (.22 + .2 * R()) : 0; last[bi] = t0 + T.T + T.lag;     // one half goes first, the other follows it
+        for (let k = 0; k < n; k++) for (let h = 0; h < b.halves; h++) { const u = n > 1 ? k / (n - 1) : 1, q = k === n - 1 ? .07 + .1 * R() : .015 + .06 * R(), w = a + (R() - .5) * 1.4 + (k === n - 1 ? 0 : R() * 6), l = reach * Math.pow(u, 1.2) * (.6 + .8 * R()) + R() * .6, out = b.halves > 1 ? (h ? .5 : -.5) * u * (.3 + 1.6 * R()) : 0, j = (R() - .5) * 1.5; T.end.push({ i: b.storeys[k * b.halves + h], k, h, d: [T.dir[0] * l + b.split[0] * out - T.dir[1] * j, T.dir[1] * l + b.split[1] * out + T.dir[0] * j], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(w), 0, -Math.sin(w)), q).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .5 * u)), hit: 0 }); }
         // the roof comes apart on the last stretch and slides over the edge of the heap
-        T.roof = b.roof.map(i => { const p = P[i], dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz) || 1, o = .5 + 1.5 * R(); return { i, own: p.own, d: [dx / l * o, -.12 * o - .25 * R(), dz / l * o], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / l, 0, -dx / l), .16 + .34 * R()).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .6)) }; });
+        T.roof = b.roof.map(i => { const p = P[i], dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz) || 1, o = .2 + .9 * R(); return { i, own: p.own, d: [dx / l * o, -.1 - .1 * o, dz / l * o], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / l, 0, -dx / l), .05 + .13 * R()).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .6)) }; });
       } else {
         const top = pile(b), order = [0, 1, 2, 3].map(i => (first + [0, 1, 3, 2][i]) % 4); go.push({ i: b.core, kind: 'gone', t: t0 + .06 });
         b.roof.forEach((i, j) => { const p = P[i], dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz) || 1, r = clamp(l / Math.max(b.w, b.d) * 2, 0, 1), y = under(b) + top * (1 - .5 * r) + .32, a = (R() < .72 ? 1 : -1) * (.12 + .26 * R()), out = .25 + .7 * R(); go.push({ i, kind: 'drop', t: t0 + j * .075 + R() * .05, T: Math.sqrt(2 * Math.max(.6, p.piv[1] - y) / 15) + .1, d: [dx / l * out, y - p.piv[1], dz / l * out], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / l, 0, -dx / l), a).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .3)), dust: 1.6 }); });
         let k = 0, stood = false; for (const side of order) for (const g of b.walls[side].segs) {
           const p = P[g.part], [nx, nz] = SIDES4[side], L = p.high, len = b.walls[side].len, foot = p.piv[1] - b.y0, t = t0 + .22 + k * (.85 / Math.max(4, b.walls.reduce((q, v) => q + v.segs.length, 0))) + R() * .06; k++;
-          const far = b.on ? 1 : L * .85, open = !this.blocked(s, p.piv[0] + nx * far, p.piv[2] + nz * far) && !this.blocked(s, p.piv[0] + nx * far * .5, p.piv[2] + nz * far * .5), gy = this.floor(s, p.piv[0] + nx * L * .9, p.piv[2] + nz * L * .9), ax = new THREE.Vector3(nz, 0, -nx), yaw = Q2.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .42).clone(); let how = open && R() < .6 ? 'out' : 'in'; if (!stood && !b.on && k > 2 && R() < .3 && L > 1.6) { how = 'lean'; stood = true; }
+          const far = b.on ? 1 : L * .85, open = !this.blocked(s, p.piv[0] + nx * far, p.piv[2] + nz * far) && !this.blocked(s, p.piv[0] + nx * far * .5, p.piv[2] + nz * far * .5), gy = this.floor(s, p.piv[0] + nx * L * .9, p.piv[2] + nz * L * .9), ax = new THREE.Vector3(nz, 0, -nx), yaw = Q2.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .42).clone(); let how = open && R() < .6 ? 'out' : 'in'; if (!stood && !b.on && k > 2 && R() < .3 && L > 1.6 && L < 3.6) { how = 'lean'; stood = true; }
           let ang, d; if (how === 'out') { const sink = -foot * .35 - low, y = p.piv[1] + sink - (b.on ? pile(b.on) : gy) - .16; ang = Math.PI / 2 + Math.asin(clamp(y / L, -.35, .6)); d = [nx * (.2 + .4 * R()), sink, nz * (.2 + .4 * R())]; }
           else if (how === 'in') { ang = -(Math.PI / 2 - Math.asin(clamp((under(b) + top + .15 - (p.piv[1] - foot * .3 - low)) / L, -.2, .75))) * (.82 + .14 * R()); d = [-nx * .25, -foot * .3 - low, -nz * .25]; }
           else { ang = (R() < .5 ? -1 : 1) * (.16 + .16 * R()); d = [0, -L * .42, 0]; }
@@ -186,13 +191,15 @@ export class Breakup {
       }
     });
     // pieces of the edge that nobody hit yet tear off on the way down
-    s.loose = []; for (const p of P) if (p.kind === 'chunk' && !s.out.has(p.i) && R() < (B[p.b].tall ? (p.low ? .6 : 1) : .4)) s.loose.push([start[p.b] + (B[p.b].tall ? B[p.b].tower.T * (.25 + .6 * R()) : .2 + .5 * R()), p]);
+    s.loose = []; for (const p of P) if (p.kind === 'chunk' && !s.out.has(p.i) && R() < (B[p.b].tall ? (p.low ? .6 : 1) : go.find(g => g.i === p.own)?.land ? .4 : 1)) s.loose.push([start[p.b] + (B[p.b].tall ? B[p.b].tower.T * (.25 + .6 * R()) : .2 + .5 * R()), p]);
     // what stands on the roof or in the yard tips over first
     for (const p of P) { if (p.kind !== 'tip' && p.kind !== 'pole' && p.kind !== 'node') continue; if (s.out.has(p.i)) continue; const b = B[p.b], w = b && p.own;
       if (!w) { const a = Math.atan2(p.piv[0], p.piv[2]) + (R() - .5) * 1.2, l = p.high * .5; let A2 = a; for (let i = 0; i < 6 && this.blocked(s, p.piv[0] + Math.sin(A2) * l * 1.6, p.piv[2] + Math.cos(A2) * l * 1.6); i++) A2 += 1.05; go.push({ i: p.i, kind: 'fold', t: .1 + R() * .3, T: .75 + .12 * p.high, d: [0, 0, 0], ax: new THREE.Vector3(Math.cos(A2), 0, -Math.sin(A2)), ang: 1.45 - .1 * R(), yaw: new THREE.Quaternion(), dust: 1 }); continue; }
       const dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz), a = l > .4 ? Math.atan2(dx, dz) : R() * 6.28, ux = Math.sin(a), uz = Math.cos(a); let e = Math.min(ux ? (ux > 0 ? b.x1 - p.piv[0] : p.piv[0] - b.x0) / Math.abs(ux) : 99, uz ? (uz > 0 ? b.z1 - p.piv[2] : p.piv[2] - b.z0) / Math.abs(uz) : 99) + .8 + 1.8 * R(); const big = p.high > 3 && p.w > 2.5 || p.w > 4; if (big || this.blocked(s, p.piv[0] + ux * e, p.piv[2] + uz * e)) e *= .3;
       const X = p.piv[0] + ux * e, Z = p.piv[2] + uz * e, inside = X > b.x0 && X < b.x1 && Z > b.z0 && Z < b.z1, y = (inside ? pile(b.on || b) + (b.tall ? b.rise * .2 : 0) : this.floor(s, X, Z)) + Math.min(p.w, p.high) * .38, h = p.piv[1] - y; go.push({ i: p.i, kind: 'drop', t: R() * .18, T: Math.max(.75, .32 + Math.sqrt(2 * Math.max(.5, h) / 15)), d: [ux * e, y - p.piv[1], uz * e], hop: .25, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(uz, 0, -ux), 1.5 + .5 * R()).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5))), dust: 1.3 }); }
-    s.end = Math.max(...go.map(g => g.t + (g.T || 0)), ...last) + .7; s.dark = P.map(() => .74 + .3 * R()); s.heapT = Math.min(...start) + .35;
+    // nothing may hang in the air at the end: every piece goes down until its lowest corner lies on the ground, or on the heap inside the walls
+    for (const g of go) { if (g.kind === 'gone' || !s.c.pts[g.i]?.length) continue; const p = P[g.i].piv, q = g.kind === 'fold' ? Q.setFromAxisAngle(g.ax, g.ang).premultiply(g.yaw) : g.q; pose(M, p, g.d, q); const L = s.c.pts[g.i], c = [0, 0, 0]; for (const k of L) { V.set(...k).applyMatrix4(M); c[0] += V.x / L.length; c[2] += V.z / L.length; } const in_ = B.find(b => !b.on && c[0] > b.x0 && c[0] < b.x1 && c[2] > b.z0 && c[2] < b.z1), sup = in_ ? pile(in_) * (in_.tall ? 1 : .55) : this.floor(s, c[0], c[2]), y = this.low(s, g.i, M); if (y > sup) g.d[1] -= y - sup + .06; else if (!in_ && y < sup - .35) g.d[1] += sup - .35 - y; }
+    s.end = Math.max(...go.map(g => g.t + (g.T || 0)), ...last) + .7; s.dark = P.map(() => .58 + .5 * R()); s.dm = P.map(() => .34 + .56 * R()); s.tone = .85 + .4 * R(); s.heapT = Math.min(...start) + .35;
     s.smoke = B.slice(0, 2).map(b => [b.cx + (R() - .5) * b.w * .5, pile(b) + .3, b.cz + (R() - .5) * b.d * .5]); if (s.smoke.length < 2) { const b = B[0]; s.smoke.push([b.cx - (s.smoke[0][0] - b.cx) * 1.2 + .8, pile(b) + .2, b.cz - (s.smoke[0][2] - b.cz) - .8]); } s.burn = 22 + 8 * R(); s.sm = 0;
   }
   step(s, dt) {
@@ -202,17 +209,17 @@ export class Breakup {
         const m = s.m[g.i], p = P[g.i].piv; if (g.kind === 'gone') { s.dust[g.i] = .05; if (t >= g.t) m.makeScale(0, 0, 0); continue; } const u = clamp((t - g.t) / g.T, 0, 1), a = t - g.t - g.T;
         if (g.kind === 'fold') { const over = a > 0 ? Math.sin(Math.min(a, .5) * 15) * Math.exp(-a * 8) * .05 : 0, r = u * u * (1 - .12 * u + .12 * u * u); Q.setFromAxisAngle(g.ax, g.ang * r - over * Math.sign(g.ang)); Q2.copy(QI).slerp(g.yaw, u); Q.premultiply(Q2); pose(m, p, [g.d[0] * u + sh, g.d[1] * u * u, g.d[2] * u], Q); }
         else { const r = Math.pow(u, 1.4), hop = a > 0 && a < .3 ? .16 * Math.sin(a / .3 * Math.PI) : 0; Q.copy(QI).slerp(g.q, r); pose(m, p, [g.d[0] * u + sh, g.d[1] * u * u + (g.hop || 0) * 4 * u * (1 - u) + hop, g.d[2] * u], Q); }
-        s.dust[g.i] = .85 * clamp((t - g.t) / .9, 0, 1); s.sh[g.i] = 1 + (s.dark[g.i] - 1) * u;
+        s.dust[g.i] = s.dm[g.i] * clamp((t - g.t) / .9, 0, 1); s.sh[g.i] = 1 + (s.dark[g.i] - 1) * u;
         if (a > 0 && !g.done) { g.done = 1; const [x, z] = g.land || [p[0] + g.d[0], p[2] + g.d[2]]; this.puff(s, x, z, 2.2 * g.dust); }
       }
-      for (const b of s.pl.blocks) if (b.tall) { const T = b.tower, tt = Math.max(0, t - T.t0), sum = Math.min(T.sum, .5 * T.g * tt * tt), all = sum / T.sum; let y = 0, left = sum; const base = -T.low * Math.min(1, tt * tt * 2), Y = [], F = []; for (let k = 0; k < T.n; k++) { const c = b.sh * (1 - T.keep[k]), q = Math.min(c, left); left -= q; Y.push(y); F.push(1 - q / b.sh); y -= q; }
+      for (const b of s.pl.blocks) if (b.tall) for (let h = 0; h < b.halves; h++) { const T = b.tower, tt = Math.max(0, t - T.t0 - (h === T.late ? T.lag : 0)), sum = Math.min(T.sum, .5 * T.g * tt * tt), all = sum / T.sum; let y = 0, left = sum; const base = -T.low * Math.min(1, tt * tt * 2), Y = [], F = []; for (let k = 0; k < T.n; k++) { const c = b.sh * (1 - T.keep[k]), q = Math.min(c, left); left -= q; Y.push(y); F.push(1 - q / b.sh); y -= q; }
         const w = Math.sin(Math.min(1, all * 1.05) * Math.PI) * T.lean, a = tt > T.T ? tt - T.T : 0, hop = a && a < .28 ? .14 * Math.sin(a / .28 * Math.PI) : 0;
-        for (const e of T.end) { const p = P[e.i].piv, above = (e.k + .5) * b.sh * (1 - all), r = soft(all) * all; Q.copy(QI).slerp(e.q, r); Q2.setFromAxisAngle(AX.set(T.dir[1], 0, -T.dir[0]), w); Q.premultiply(Q2); const l = above * Math.sin(w); pose(s.m[e.i], p, [e.d[0] * r + T.dir[0] * l + sh, base + Y[e.k] + hop, e.d[1] * r + T.dir[1] * l], Q, 1, F[e.k], 1); s.dust[e.i] = .8 * clamp(all * 1.3 - .1, 0, 1); s.sh[e.i] = 1 + (s.dark[e.i] - 1) * all;
+        for (const e of T.end) { if (e.h !== h) continue; const p = P[e.i].piv, above = (e.k + .5) * b.sh * (1 - all), r = soft(all) * all; Q.copy(QI).slerp(e.q, r); Q2.setFromAxisAngle(AX.set(T.dir[1], 0, -T.dir[0]), w); Q.premultiply(Q2); const l = above * Math.sin(w); pose(s.m[e.i], p, [e.d[0] * r + T.dir[0] * l + sh, base + Y[e.k] + hop, e.d[1] * r + T.dir[1] * l], Q, 1, F[e.k], 1); s.dust[e.i] = s.dm[e.i] * clamp(all * 1.3 - .1, 0, 1); s.sh[e.i] = 1 + (s.dark[e.i] - 1) * all;
           if (!e.hit && F[e.k] < .75) { e.hit = 1; const q = s.R() * 6.28, rx = b.w * .55, rz = b.d * .55; for (let i = 0; i < 2; i++) this.puff(s, b.cx + Math.cos(q + i * 3.1) * rx, b.cz + Math.sin(q + i * 3.1) * rz, 3.2); } }
-        for (const g of T.roof) { const p = P[g.i].piv, r = soft(clamp((all - .45) / .55, 0, 1)), e = T.end.find(k => k.i === g.own); V.set(...p).applyMatrix4(s.m[g.own]); const d = [V.x - p[0] + g.d[0] * r, V.y - p[1] + g.d[1] * r + hop, V.z - p[2] + g.d[2] * r]; Q.copy(QI).slerp(e.q, soft(all) * all).slerp(g.q, r); pose(s.m[g.i], p, d, Q); s.dust[g.i] = s.dust[g.own]; s.sh[g.i] = s.sh[g.own]; } }
+        for (const g of T.roof) { const p = P[g.i].piv, r = soft(clamp((all - .45) / .55, 0, 1)), e = T.end.find(k => k.i === g.own); if (e.h !== h) continue; V.set(...p).applyMatrix4(s.m[g.own]); const d = [V.x - p[0] + g.d[0] * r, V.y - p[1] + g.d[1] * r + hop, V.z - p[2] + g.d[2] * r]; Q.copy(QI).slerp(e.q, soft(all) * all).slerp(g.q, r); pose(s.m[g.i], p, d, Q); s.dust[g.i] = s.dm[g.i] * all; s.sh[g.i] = 1 + (s.dark[g.i] - 1) * all; } }
       if (s.loose.length) s.loose = s.loose.filter(([at, p]) => { if (t < at) return true; V.set(...p.piv).applyMatrix4(s.m[p.own]); this.fly(s, p, 0, 0, 1, 0, V.toArray()); return false; });
       // pieces that nobody knocked off go with the wall they belong to
-      for (const p of P) if (p.kind === 'chunk' && !s.out.has(p.i)) { s.m[p.i].copy(s.m[p.own]); s.dust[p.i] = s.dust[p.own]; s.sh[p.i] = s.sh[p.own]; } for (const [, f] of s.out) if (!f.rest) { if (!this.way(s, f, dt)) f.rest = true; } s.dust[0] = .7 * clamp((t - .5) / 1.6, 0, 1); this.write(s); if (t > 1.1 && s.scars.length) s.scars = [];
+      for (const p of P) if (p.kind === 'chunk' && !s.out.has(p.i)) { s.m[p.i].copy(s.m[p.own]); s.dust[p.i] = s.dust[p.own]; s.sh[p.i] = s.sh[p.own]; } for (const [, f] of s.out) if (!f.rest) { if (!this.way(s, f, dt)) f.rest = true; } s.dust[0] = .3 * clamp((t - .5) / 1.6, 0, 1); this.write(s); if (t > 1.1 && s.scars.length) s.scars = [];
     } else if (s.out.size) { let mv = false; for (const [, f] of s.out) if (!f.rest) { mv = true; if (!this.way(s, f, dt)) f.rest = true; } if (mv) this.write(s); }
     // two thin smokes, half a minute
     if (t > 2.4 && t < s.burn && (s.sm -= dt) < 0) { s.sm = .2 + Math.random() * .1; const k = 1 - t / s.burn; s.smoke.forEach((q, i) => { const [x, z] = this.world(s, q[0], q[2]), y = s.y0 + q[1] * s.k; this.v.fx.smokePuff(x, y + .3, z, (.75 + .5 * k) * (i ? .8 : 1), .62, 3.4, 2.3); if (!s.civ && t < 11 && !i) this.v.fx.fire(x, y, z, .8); }); }
@@ -235,7 +242,7 @@ export class Breakup {
     const hp = this.heap ||= (() => { try { return v.bmodel('ruin_brk', 'civ'); } catch { return null; } })();
     for (const s of this.fallen) {
       this.step(s, dt); const k = clamp(s.t / 2.2, 0, 1); C.copy(s.c0).lerp(S1.copy(s.mul).multiply(DUSTY), k); this.show(s, s.mw, C, v.world.unitMat);
-      if (hp && s.t > s.heapT) for (const b of s.pl.blocks) { if (b.on) continue; const sk = b.tall ? 2.6 : .7, u = soft(clamp((s.t - s.heapT) / 1.5, 0, 1)), top = (b.tall ? .55 + b.rise * .075 : .5 + .13 * Math.min(b.rise, 6)) * (.35 + .65 * u); pose(M, [0, 0, 0], [b.cx, .12 - (1 - u) * .8, b.cz], QI, (b.w + sk) / 6, top, (b.d + sk) / 6); A.multiplyMatrices(s.mw, M); V.setFromMatrixPosition(A); if (!v.inView(V, 8)) continue; v.freshLods(hp); const q = s.lod > 1 ? 2 : 1, geo = hp.nodes[0].lods[q] || hp.nodes[0].lods[0]; v.bat.push(v.batch(geo, hp.mat), A, .8, .78, .74, null); }
+      if (hp && s.t > s.heapT) for (const b of s.pl.blocks) { if (b.on) continue; const sk = b.tall ? 4 : 1.7, T = b.tower, u = soft(clamp(T ? (s.t - T.t0 - T.T * .4) / T.T : (s.t - s.heapT) / 1.5, 0, 1)), top = (b.tall ? 1 + Math.min(b.rise, 20) * .09 : .6 + .17 * Math.min(b.rise, 6)) * (.35 + .65 * u); for (const w of [0, 1]) { pose(M, [0, 0, 0], [b.cx, .12 - (1 - u) * .8, b.cz], Q.set(0, w, 0, 1 - w), (b.w + sk) / 6, top * (w ? .8 : 1), (b.d + sk) / 6); A.multiplyMatrices(s.mw, M); V.setFromMatrixPosition(A); if (!v.inView(V, 8)) continue; v.freshLods(hp); const q = s.lod > 1 ? 2 : 1, geo = hp.nodes[0].lods[q] || hp.nodes[0].lods[0]; v.bat.push(v.batch(geo, hp.mat), A, .62 * s.tone, .6 * s.tone, .56 * s.tone, null); } }
     }
     this.warm(); if (this.dirty.size) { for (const r of this.dirty) this.tex.addUpdateRange(r * W * 4, W * 4); this.dirty.clear(); this.tex.needsUpdate = true; }
     this.idle(dt);

@@ -104,8 +104,10 @@ export function plan(nodes, seed = 7) {
     const order = [0, 1, 0, 3, 2, 1, 0, 3, 2, 1, 2, 3], used = [0, 0, 0, 0];
     for (const s of order) {
       if (b.chunks.length >= chunkMax || room() < 6 + (blocks.length - bi - 1) * 14) break; const W = b.walls[s], [nx, nz] = SIDES4[s], slot = used[s]++; if ((slot + 1) * 2.4 > W.len + .3) continue;
-      const w = Math.min(W.len * .42, 1.5 + R() * 1.1), tall = Math.min(rise * .45, 1.0 + R() * .8), low = b.tall && slot % 2 === 1, yc = low ? b.y0 + (1 + (R() * (b.floors - 2) | 0)) * b.sh + .35 : b.h - tall, y1 = low ? yc + Math.min(b.sh - .6, 2) : b.peak + .5, c = clamp(W.a0 + W.len * (slot === 0 ? .06 + .3 * R() : slot === 1 ? .94 - .3 * R() : .5), W.a0 + w / 2 + .02, W.a1 - w / 2 - .02), deep = low ? .75 : .95;
-      const lo = W.off - deep, hi = W.off + 1.1, bx = nx ? (nx > 0 ? [lo, hi] : [-hi, -lo]) : [c - w / 2, c + w / 2], bz = nz ? (nz > 0 ? [lo, hi] : [-hi, -lo]) : [c - w / 2, c + w / 2], h = Math.min(y1, b.h) - yc;
+      const w0 = Math.min(W.len * .42, 1.5 + R() * 1.1), tall = Math.min(rise * .45, 1.0 + R() * .8), low = b.tall && slot % 2 === 1, yc = low ? b.y0 + (1 + (R() * (b.floors - 2) | 0)) * b.sh + .35 : b.h - tall, y1 = low ? yc + Math.min(b.sh - .6, 2) : b.peak + .5, c0 = clamp(W.a0 + W.len * (slot === 0 ? .06 + .3 * R() : slot === 1 ? .94 - .3 * R() : .5), W.a0 + w0 / 2 + .02, W.a1 - w0 / 2 - .02), deep = low ? .75 : .95;
+      // the bite stays within its length of wall and takes the rest of it along when that would only be a post
+      const g = b.tall ? { a0: W.a0, a1: W.a1 } : W.segs.find(q => c0 < q.a1) || W.segs[W.segs.length - 1]; let c1 = Math.max(g.a0 + .01, c0 - w0 / 2), c2 = Math.min(g.a1 - .01, c0 + w0 / 2); if (c1 - g.a0 < .75) c1 = g.a0 - (g.a0 === W.a0 ? .6 : 0); if (g.a1 - c2 < .75) c2 = g.a1 + (g.a1 === W.a1 ? .6 : 0); if (c2 - c1 < .9) continue; const w = c2 - c1, c = (c1 + c2) / 2;
+      const lo = W.off - deep, hi = W.off + 1.1, bx = nx ? (nx > 0 ? [lo, hi] : [-hi, -lo]) : [c1, c2], bz = nz ? (nz > 0 ? [lo, hi] : [-hi, -lo]) : [c1, c2], h = Math.min(y1, b.h) - yc;
       if (b.chunks.some(q => q.x0 < bx[1] && q.x1 > bx[0] && q.z0 < bz[1] && q.z1 > bz[0] && q.y0 < y1 && q.y1 > yc)) continue;
       if (![-.3, 0, .3].every(f => [.55, 1.15].every(t => topAt(H, nx ? (W.off - t) * nx : c + f * w, nx ? c + f * w : (W.off - t) * nz) > b.h - .8))) continue;   // a terrace or a stair, no wall
       const q = { x0: bx[0], x1: bx[1], z0: bz[0], z1: bz[1], y0: yc, y1, w, h, side: s, c, low, deep }; const own = b.tall ? b.storeys[clamp(Math.floor((yc + h / 2 - b.y0) / b.sh), 0, b.floors - 1) * b.halves + (b.halves > 1 && ((q.x0 + q.x1) / 2 * b.split[0] + (q.z0 + q.z1) / 2 * b.split[1]) > b.splitC ? 1 : 0)] : W.segs.find(g => c < g.a1 || g === W.segs[W.segs.length - 1]).part;
@@ -244,7 +246,7 @@ export function* cutting(nodes, pl, far = false) {
         }
         if (!far && !b.on && (gi & 1) === 0) for (let i = 0; i < 2; i++) { const a = m + (R() - .5) * (a1 - a0) * .6; bar(out, pt(s, a, g.y[1], off[s] - .12), [(R() - .5) * .3, .5 + .4 * R(), (R() - .5) * .3], 0, R); }
       });
-      for (const q of b.chunks) if (q.side === s) { const p0 = q.c - q.w / 2 + .02, p1 = q.c + q.w / 2 - .02, t = q.low ? q.y1 - .02 : b.h - .06, j = () => (R() - .5) * .22;
+      for (const q of b.chunks) if (q.side === s) { const p0 = Math.max(lo + .02, q.c - q.w / 2 + .02), p1 = Math.min(hi - .02, q.c + q.w / 2 - .02), t = q.low ? q.y1 - .02 : b.h - .06, j = () => (R() - .5) * .22;
         // a crooked outline: it broke, nobody sawed it
         slab(out, [pt(s, p0, q.y0 + .16 + j(), off[s]), pt(s, (p0 + p1) / 2 + j(), q.y0 + .02, off[s]), pt(s, p1, q.y0 + .16 + j(), off[s]), pt(s, p1, t, off[s]), pt(s, p0, t, off[s])], inn(s), q.part + HID, CONC, PALE);
         if (!q.low) { const d = off[s] - q.deep + (W.off - off[s]); slab(out, [pt(s, p0, t, off[s] - th), pt(s, p1, t, off[s] - th), pt(s, p1 - .2, t, d), pt(s, p0 + .25, t, d)], [0, -.22, 0], q.part + HID, CONC, PALE); }
@@ -273,4 +275,10 @@ export function* cutting(nodes, pl, far = false) {
   }
   yield; const n = out.n, g = new THREE.BufferGeometry(), a = out.a, take = (o, k) => { const v = new Float32Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) v[i * k + j] = a[i * STRIDE + o + j]; return new THREE.BufferAttribute(v, k); };
   g.setAttribute('position', take(0, 3)); g.setAttribute('normal', take(3, 3)); g.setAttribute('color', take(6, 3)); g.setAttribute('glow', take(9, 1)); g.setAttribute('surf', take(10, 1)); if (uvs) g.setAttribute('uv', take(11, 2)); g.setAttribute('aPart', new THREE.BufferAttribute(out.p.slice(0, n), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+}
+/** the outermost corners of every piece, enough to find out how deep it reaches when it lies on its side: a list of points per piece */
+export function corners(g, n) {
+  const P = g.attributes.position.array, A = g.attributes.aPart.array, F = g.attributes.surf.array, U = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) U.push([x, y, z]);
+  const best = new Float32Array(n * U.length).fill(-1e9), at = new Int32Array(n * U.length).fill(-1); for (let i = 0; i < A.length; i++) { const p = A[i] | 0, f = A[i] - p; if (f > .4 || f && F[i] === 1) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (let k = 0; k < U.length; k++) { const u = U[k], d = x * u[0] + y * u[1] + z * u[2], j = p * U.length + k; if (d > best[j]) { best[j] = d; at[j] = i; } } }
+  return [...Array(n)].map((_, p) => [...new Set(at.subarray(p * U.length, (p + 1) * U.length))].filter(i => i >= 0).map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]));
 }
