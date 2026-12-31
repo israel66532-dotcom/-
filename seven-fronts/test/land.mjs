@@ -6,7 +6,7 @@ for (const m of MISSIONS.filter(q => !process.argv[2] || process.argv[2].include
   const T = [...m.foes.map(f => [f.x, f.z]), ...(m.towns || []), ...(m.vill || []), ...(m.piles || []), ...(m.edge || [])]; let lost = 0, len = 0;
   for (const [x, z] of T) { const p = n.path(...m.player, x, z); if (!p || p.partial) lost++; else { let l = 0, [a, b] = m.player; for (const q of p) { l += Math.hypot(q[0] - a, q[1] - b); [a, b] = q; } len += l; } }
   ok(!lost, `${m.id}: ${T.length} places reached, mean way ${(len / (T.length - lost)).toFixed(0)}`);
-  const seen = new Uint8Array(N * N), st = [at(...m.player)]; let all = 0, got = 0; seen[st[0]] = 1; while (st.length) { const c = st.pop(), x = c % N; got++; for (const q of [x && c - 1, x < N - 1 && c + 1, c - N, c + N]) if (q > 0 && q < N * N && w.land[q] && !seen[q]) { seen[q] = 1; st.push(q); } } for (const v of w.land) all += v;
+  const seen = new Uint8Array(N * N), st = [at(...m.player)]; let all = 0, got = 0; seen[st[0]] = 1; while (st.length) { const c = st.pop(), x = c % N; got++; for (const q of [x ? c - 1 : -1, x < N - 1 ? c + 1 : -1, c - N, c + N]) if (q >= 0 && q < N * N && w.land[q] && !seen[q]) { seen[q] = 1; st.push(q); } } for (const v of w.land) all += v;
   ok(got === all, `${m.id}: no pocket without a way (${got} of ${all} cells)`);
   if (m.id === 'isr') {
     const mean = (x0, x1, z0, z1) => { let s = 0, k = 0; for (let z = z0; z < z1; z += 3) for (let x = x0; x < x1; x += 3) { const h = w.heightAt(x, z); if (h > .3) { s += h; k++; } } return s / k; };

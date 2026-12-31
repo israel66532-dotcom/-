@@ -374,7 +374,7 @@ export function placeFeatures(G, F) {
         if (hash2f(key, e, seed + 911) < 0.3) continue;
         const A = toW(edges[e][0], edges[e][1]), Bp = toW(edges[e][2], edges[e][3]);
         if (walls) barrier('wall', [A[0], A[1], Bp[0], Bp[1]], { tint: wt, gap: (px, pz) => farmAt(px, pz) < 0.3 || hash2f(px | 0, pz | 0, seed + 912) < 0.14 });
-        else { const L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]), n = Math.floor(L / 2.3); for (let i = 0; i < n; i++) { const px = lerp(A[0], Bp[0], (i + 0.5) / n), pz = lerp(A[1], Bp[1], (i + 0.5) / n); if (farmAt(px, pz) < 0.4 || !ok(px, pz, 2, 1) || i % 2) continue; put(1, px, pz, 0.8 + 0.35 * hash2f(i, key, seed + 913), rng() * TAU, [0.9, 1, 0.92], 0.15 + 0.7 * rng(), 0); } }
+        else { const L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]), n = Math.floor(L / 2.3); for (let i = 0; i < n; i++) { const px = lerp(A[0], Bp[0], (i + 0.5) / n), pz = lerp(A[1], Bp[1], (i + 0.5) / n); if (hash2f(key, 7, seed + 914) > 0.36 || farmAt(px, pz) < 0.4 || !ok(px, pz, 2, 1)) continue;      /* few windbreaks, but real rows */ put(1, px, pz, 0.8 + 0.35 * hash2f(i, key, seed + 913), rng() * TAU, [0.9, 1, 0.92], 0.15 + 0.7 * rng(), 0); } }
       }
     }
   }

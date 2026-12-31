@@ -100,7 +100,7 @@ uniform vec4 wNatP; uniform vec3 wNatA; uniform vec3 wNatB;      // clear colour
 uniform sampler2D wNrmTex;      // RG normal.xz, B cavity AO, A convexity
 // Windows (Direct3D 11) allows 16 textures in one fragment shader; more and the program does not link and the ground is not drawn at all. So the
 // data maps lie in two array textures and the permutation table in uniforms. test/units.cjs counts them: keep one unit free.
-uniform highp sampler2DArray wZoneA;   // 0: sand, vegetation, mountain, farmland;  1: settlement, canopy, flow, slope;  2: regions: R mediterranean, G basalt plateau, B desert, A snow (>0.5) / salt (<0.5)
+uniform highp sampler2DArray wZoneA;   // 0: sand, vegetation, mountain, farmland;  1: settlement, canopy, flow, slope;  2: regions: R mediterranean, G basalt plateau, B desert, A snow (>0.5) / salt (<0.5);  3: hills: R height over the valley, G terraced, B limestone
 uniform highp sampler2DArray wRoadA;   // 0: distance/8, type, wadi, pad;  1: double-angle road direction;  2: R tyre-track distance field, G dark stains, B worn paths, A pale debris
 uniform vec4 wHashT[ 64 ];             // permutation table of 256 (same one the CPU parcel code uses)
 uniform vec4 wRegionP;          // x = 1 when the map has a region texture
@@ -148,10 +148,11 @@ const TERRAIN_COLOR = /* glsl */`
 	vec4 tN = texture2D( wNrmTex, W_UVH( wxz ) );
 	vec3 wN = vec3( tN.x * 2.0 - 1.0, 0.0, tN.y * 2.0 - 1.0 );
 	wN.y = sqrt( max( 1.0 - dot( wN.xz, wN.xz ), 0.02 ) );
-	float wSlope = 1.0 - wN.y;
-	float wHgt = vWPos.y;
+	float wSlope = 1.0 - wN.y, wN0y = max( wN.y, 0.2 );
+	float wHgt = vWPos.y; vec2 wForm = wN.xz;
 	vec4 z1 = texture( wZoneA, vec3( W_UVC( wxz ), 0.0 ) ), z2 = texture( wZoneA, vec3( W_UVC( wxz ), 1.0 ) );
 	vec4 rg = texture( wZoneA, vec3( W_UVC( wxz ), 2.0 ) );
+	vec4 hl = texture( wZoneA, vec3( W_UVC( wxz ), 3.0 ) );
 	vec4 rd = texture( wRoadA, vec3( W_UVR( wxz ), 0.0 ) );
 	float wRoadFade = 1.0 - smoothstep( 20.0, 37.0, wOut );
 	vec4 mk = texture( wRoadA, vec3( W_UVR( wxz ), 2.0 ) ) * wRoadFade;
@@ -191,7 +192,7 @@ const TERRAIN_COLOR = /* glsl */`
 
 	// --- natural ground: lush / dry cover with bare soil showing through, and the biome's second open ground
 	float veg = clamp( z1.g + ( nA.r - 0.5 ) * 0.7 + ( nB.g - 0.5 ) * 0.14, 0.0, 1.0 );      // (large quiet patches: units and buildings are the busy things)
-	float lushK = smoothstep( 0.24, 0.8, veg + ( nC.r - 0.5 ) * 0.12 );
+	float lushK = smoothstep( 0.14, 0.95, veg + ( nC.r - 0.5 ) * 0.12 );
 	L[ 0 ] = lushK; L[ 1 ] = 1.0 - lushK;
 	float bare = smoothstep( 0.5, 0.78, nB.a * 0.25 + nA.g * 0.95 + ( nC.g - 0.5 ) * 0.1 - veg * 0.4 ) * 0.5;
 	W_TO( 2, bare )
@@ -245,9 +246,9 @@ const TERRAIN_COLOR = /* glsl */`
 	// W_YARD_LAND
 	// --- settlements: trodden earth around buildings; worn paths and pale debris from the mark map
 	float padK = max( rd.a * wRoadFade, 0.0 ) * ( 1.0 - yin ); mk.ba *= 1.0 - yin;
-	float trod = smoothstep( 0.25, 0.95, padK * 0.75 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.45 ) * 0.82 * ( 1.0 - farmK * 0.5 );
+	float trod = smoothstep( 0.2, 1.1, padK * 0.8 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.6 + ( nC.g - 0.5 ) * 0.25 ) * 0.56 * ( 1.0 - farmK * 0.5 );
 	trod = max( trod, mk.b * ( 0.55 + 0.45 * nC.b ) );
-	C[ 7 ] = mix( C[ 7 ], mix( cTrack, cGrav, nC.g * 0.6 ) * ( 0.9 + 0.2 * nB.r ), trod );
+	C[ 7 ] = mix( C[ 7 ], mix( mix( cTrack, cGrav, nC.g * 0.6 ), mix( cDry, cSoil, 0.4 ), 0.6 ) * ( 0.9 + 0.2 * nB.r ), trod );      // worn ground is the land itself, trodden: a soft patch, no disc
 	W_TO( 7, trod )
 	float debris = mk.a * ( 0.84 + 0.16 * nC.a );
 	C[ 4 ] = mix( C[ 4 ], vec3( 0.40, 0.39, 0.37 ) * ( 0.92 + 0.16 * nB.r ), debris );
@@ -427,8 +428,18 @@ const TERRAIN_COLOR = /* glsl */`
 	// clear colour: open ground keeps one full, warm (or living green) hue in a middle light, so that everything on it stands out. Roads, paint, snow and wet beach stay as they are
 	{
 		float nL = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ), nK = ( 1.0 - max( kAsph, max( paintK, snowK ) ) ) * ( 1.0 - wetS ) * ( 1.0 - 0.6 * wTimeV.y );
-		float nG = smoothstep( 0.0, 0.35, ( col.g - col.r ) / max( nL, 0.01 ) );      // how much of it is living green
-		vec3 nT = mix( wNatA, wNatB, nG ); float nM = wNatP.x * pow( max( nL, 0.004 ) / wNatP.x, wNatP.y ) * wNatP.z;
+		float nG = smoothstep( - 0.14, 0.5, ( col.g - col.r ) / max( nL, 0.01 ) );      // how much of it is living green
+		// hill country: pale limestone and grey-green scrub instead of the warm earth of the plain; crests lighter, valley floors deeper, slopes turned
+		// to the sun lighter than those turned away (as on a relief map: from high above the shape shows only by this); terrace walls follow the height lines
+		float hs = hl.b * ( 1.0 - farmK ) * ( 1.0 - 0.7 * sandK ), hOpen = nK * ( 1.0 - farmK ) * smoothstep( 0.02, 0.12, hl.r + hl.b * 0.3 );
+		float hF = 1.0 + hOpen * ( clamp( dot( wForm, normalize( wSunDir.xz + 1e-4 ) ), - 0.6, 0.6 ) * 1.0 + 0.3 * ( smoothstep( 0.05, 0.75, hl.r ) - 0.4 ) );
+		float tS = length( wForm ) / wN0y, tV = ( wHgt + 0.35 * ( nB.r - 0.5 ) ) / 0.95, tA = clamp( tS * wPx / 0.95, 0.0, 1.0 );      // walls about two and a half units apart on a middle slope
+		float tK = hl.g * hOpen * smoothstep( 0.16, 0.3, tS ) * ( 1.0 - smoothstep( 0.9, 1.3, tS ) ) * ( 1.0 - smoothstep( 0.12, 0.3, tA ) ) * smoothstep( 0.3, 0.6, nA.b * 0.7 + nB.g * 0.3 ) * ( 1.0 - kRock * 0.4 );
+		float tF = fract( tV ), tW = smoothstep( 0.0, 0.1 + tA, tF ) * ( 1.0 - smoothstep( 0.24, 0.36 + tA, tF ) );
+		hF *= 1.0 + tK * ( 0.16 * smoothstep( 0.4, 0.55, tF ) * ( 1.0 - smoothstep( 0.8, 1.0, tF ) ) - 0.24 * tW );      // the wall in its shade, a pale band of stone above it
+		hF *= 1.0 + nK * ( 1.0 - 0.5 * farmK ) * 0.95 * ( hl.a - 0.502 );      // the lit and the shaded side of a whole ridge
+		hF *= 1.0 - 0.3 * nK * smoothstep( 0.03, 0.2, 0.5 - tN.a ) * smoothstep( 0.02, 0.3, hl.r + hl.b );      // the foot of a steep slope lies dark
+		vec3 nT = mix( mix( wNatA, mix( vec3( 0.31, 0.262, 0.155 ), vec3( 0.40, 0.325, 0.19 ), arid ), hs * 0.95 ), mix( wNatB, vec3( 0.14, 0.155, 0.068 ), hs * 0.8 ), nG ); float nM = wNatP.x * pow( max( nL, 0.004 ) / wNatP.x, wNatP.y ) * wNatP.z * hF;
 		col = mix( col, mix( vec3( 1.0 ), nT / dot( nT, vec3( 0.2126, 0.7152, 0.0722 ) ), wNatP.w ) * mix( vec3( 1.0 ), col / max( nL, 0.004 ), 0.45 ) * nM, nK );
 	}
 

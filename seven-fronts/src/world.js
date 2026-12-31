@@ -207,7 +207,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   // the data maps of the ground share two array textures: a Windows driver takes only 16 textures in one shader (world-ground.js)
   const layers = (n, L) => { const d = new Uint8Array(n * n * 4 * L.length); L.forEach((a, k) => { if (!a) return; const o = n * n * 4 * k; if (a.length === n * n * 4) d.set(a, o); else for (let i = 0; i < n * n; i++) { d[o + i * 4] = a[i * 2]; d[o + i * 4 + 1] = a[i * 2 + 1]; } });
     const t = new THREE.DataArrayTexture(d, n, n, L.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return keep(t); };
-  const zoneArr = layers(CN, [T.zone, T.zone2, T.regionTex]), roadArr = layers(WN, [T.roadTex, T.roadDir, T.markTex]);
+  const zoneArr = layers(CN, [T.zone, T.zone2, T.regionTex, T.hillTex]), roadArr = layers(WN, [T.roadTex, T.roadDir, T.markTex]);
   const lampTex = T.lampTex ? dataTex(T.lampTex, T.ln, T.ln, THREE.RGBAFormat) : dataTex(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   const nightK = env.time === 'night' ? 1 : env.time === 'dusk' ? 0.5 : 0;
   const noiseTex = keep(makeNoiseTexture(T.seed)); noiseTex.anisotropy = maxAniso;

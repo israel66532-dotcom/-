@@ -9,6 +9,7 @@ import { trimStreets, yardAreas } from './world-streets.js';
 import { hash2i, hash2f, gnoise, fbm, ridged, smoothstep, clamp, lerp, MinHeap } from './world-noise.js';
 import { featureSites, planFeatures, placeFeatures, finishFeatures, setFeatureSize } from './world-features.js';
 import { makeHills } from './world-hills.js';
+import { LAND } from './world-hills-data.js';
 import { makeGeo, distPoly, houseTargets, tintAt } from './world-geo.js';
 
 export const CELL = 2, EXT = 104;
@@ -245,7 +246,7 @@ function detailPass(o) {
       const wv = wad[c]; if (wv > 0) h -= B.wadi[1] * wv * (1 - pw) * (1 - rw);
       if (rDist[c] < 90) {                                           // carve the road bed
         const tgt = rAccH[c] / rAccW[c], hw = rHw[c] + 0.55, dh = Math.abs(h - tgt);
-        const sh = clamp(2.2 + 2.1 * dh, 2.6, 6.2);
+        const sh = clamp(2.2 + 2.3 * dh, 2.6, 8);
         h = lerp(h, tgt, 1 - smoothstep(hw, hw + sh, rDist[c]));
       }
       if (pw > 0) h = lerp(h, padT[c], pw);
@@ -563,7 +564,7 @@ export function generateTerrain(mission, sunDir) {
   const HILL = makeHills(mission.id, seed), hillK = new Float32Array(HILL ? CN2 : 0);
   if (HILL) {
     hillK.fill(1); const give = (s, r0, r1, dist) => { const e = r1 + pext(s), i0 = Math.max(0, Math.floor((s.x - e - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + e - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - e - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + e - C0) / CS)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const w = smoothstep(r0, r1, dist(s, C0 + i * CS, C0 + j * CS)), c = j * CN + i; if (w < hillK[c]) hillK[c] = w; } };
-    for (const s of sites) { if (s.plan && geo) give({ x: s.x, z: s.z, px: 0, pz: 0 }, s.r0 - 3, s.r0 + 9, (q, x, z) => Math.hypot(x - q.x, z - q.z)); if (geo) give(s, s.p0 + 1, s.p1 + (s.kind === 'house' || s.kind === 'gate' ? 4 : 9), pdist); else give(s, s.kind === 'player' ? 34 : s.p0 + 1, s.kind === 'player' ? 64 : s.p1 + 9, pdist); }
+    for (const s of sites) { if (s.plan && geo) give({ x: s.x, z: s.z, px: 0, pz: 0 }, s.r0 - 3, s.r0 + 9, (q, x, z) => Math.hypot(x - q.x, z - q.z)); if (geo) give(s, s.p0 + 1, s.p1 + (s.kind === 'house' || s.kind === 'gate' ? 8 : 14), pdist); else give(s, s.kind === 'player' ? 34 : s.p0 + 1, s.kind === 'player' ? 64 : s.p1 + 9, pdist); }
     if (BR) for (let c = 0; c < CN2; c++) { const x = C0 + (c % CN) * CS, z = C0 + ((c / CN) | 0) * CS; if (x > -20 && z > -20 && x < MAP + 20 && z < MAP + 20) hillK[c] *= smoothstep(5, 15, wall(x, z)) * smoothstep(2, 12, lane(x, z, 6, 16)); }
     for (let c = 0; c < CN2; c++) hillK[c] *= smoothstep(4, 16, dCoast[c]) * (geo ? smoothstep(5, 14, geo.riverD(C0 + (c % CN) * CS, C0 + ((c / CN) | 0) * CS)) : 1);
   }
@@ -950,7 +951,7 @@ export function generateTerrain(mission, sunDir) {
       const s = sites[si], rr = s.p0 + RR + pext(s), i0 = Math.max(0, Math.floor((s.x - rr - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + rr - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - rr - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + rr - C0) / CS));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = C0 + i * CS, z = C0 + j * CS, d = Math.max(0, pdist(s, x, z) - s.p0 - 0.2 - 0.6 * (0.5 + 0.5 * gnoise(x / 6.5 + si * 3.1, z / 6.5, seed + 762))); if (d > RR) continue;
-        const c = j * CN + i, k = (0.5 + 0.09 * gnoise(x / 11, z / 11, seed + 761)) * d * (1 + 0.02 * d); if (s.h + k < up[c]) up[c] = s.h + k; if (s.h - k > lo[c]) lo[c] = s.h - k;
+        const c = j * CN + i, k = (0.36 + 0.08 * gnoise(x / 11, z / 11, seed + 761)) * d * (1 + 0.03 * d); if (s.h + k < up[c]) up[c] = s.h + k; if (s.h - k > lo[c]) lo[c] = s.h - k;
       }
     }
     for (let c = 0; c < CN2; c++) { let h = hC[c]; nh[c] = h; if (h <= 0 || up[c] > 1e8) continue; const m = up[c] < lo[c] ? (up[c] + lo[c]) / 2 : clamp(h, lo[c], up[c]); nh[c] = lerp(h, m, smoothstep(0.2, 2.2, dCoast[c])); }
@@ -1171,6 +1172,7 @@ export function generateTerrain(mission, sunDir) {
       const fl = flow.area[c]; if (fl > B.wadi[0] * 0.5) v += 0.22;
       if (F.cd && x > -40 && x < MAP + 40 && z > -40 && z < MAP + 40) v += 0.8 * (1 - smoothstep(3, 13, F.cd[Math.round((z + FMARG) / HS) * WN + Math.round((x + FMARG) / HS)]));
       if (fakeC) v -= 0.2 * clamp(fakeC[c] / 1.1, -1, 1);
+      if (geo) v += 0.2 * (1 - geo.arid(x, z)) * (1 - geo.biome4(x, z)[1]) * (HILL ? 1 - smoothstep(0.4, 2.5, HILL(x, z)[0] + HILL(x, z)[1]) : 1);      // the coastal plain and the valleys are the green country
       if (HILL) { const q = HILL(x, z); v += (0.16 - 0.34 * smoothstep(0.5, 6, q[1])) * hillK[c] * smoothstep(0.5, 2, q[1] + q[0]) * (geo ? 1 - geo.arid(x, z) : B.veg); }      // green valley floors, pale crests
       vegC[c] = clamp(v, 0, 1);
       const f = fbm(x / 27, z / 27, 3, seed + 42) + 0.25 * gnoise(x / 9, z / 9, seed + 43);
@@ -1371,7 +1373,21 @@ export function generateTerrain(mission, sunDir) {
   // regional weights for the ground shader of the country map (coarse grid, same mapping as the zone textures)
   //   regionTex   R mediterranean green, G basalt plateau, B aridity (desert), A 128 neutral / above: snow / below: salt crust
   //   region2Tex  R red sandstone and granite of the far south, G terraced hill country, B loess and dune sand, A free (255)
-  let regionTex = null, region2Tex = null;
+  //   hillTex     R height of the hill over its valley / 13, G terraced slopes, B pale limestone, A light and shade of the great forms (128 level)
+  let regionTex = null, region2Tex = null, hillTex = null;
+  if (HILL) {
+    hillTex = new Uint8Array(CN2 * 4); const L = LAND[mission.id];
+    // the land smoothed over some twenty units: which side of a ridge the sun is on, towns and level yards on it included
+    let a = Float32Array.from(hC, (h) => Math.max(h, 0.5)), b = new Float32Array(CN2); const R = Math.round(9 / CS), n = 2 * R + 1, cl = (i) => i < 0 ? 0 : i >= CN ? CN - 1 : i;
+    for (let pass = 0; pass < 6; pass++) { for (let j = 0; j < CN; j++) { let s = 0; for (let k = -R; k <= R; k++) s += a[j * CN + cl(k)]; for (let i = 0; i < CN; i++) { b[i * CN + j] = s / n; s += a[j * CN + cl(i + R + 1)] - a[j * CN + cl(i - R)]; } } [a, b] = [b, a]; }
+    const sl = Math.hypot(sunDir[0], sunDir[2]) || 1, sx = sunDir[0] / sl, sz = sunDir[2] / sl;
+    for (let c = 0; c < CN2; c++) {
+      const i0 = c % CN, j0 = (c / CN) | 0, gx = (a[j0 * CN + cl(i0 + 1)] - a[j0 * CN + cl(i0 - 1)]) / (2 * CS), gz = (a[cl(j0 + 1) * CN + i0] - a[cl(j0 - 1) * CN + i0]) / (2 * CS);
+      const x = C0 + (c % CN) * CS, z = C0 + ((c / CN) | 0) * CS, q = HILL(x, z), k = hillK[c], ar = geo ? geo.arid(x, z) : 0, up = smoothstep(0.3, 2.5, q[0] + q[1]);
+      hillTex[c * 4] = Math.round(255 * clamp(q[1] * k / 13, 0, 1)); hillTex[c * 4 + 1] = Math.round(255 * clamp(geo ? terrC[c] : L.terrace, 0, 1));
+      hillTex[c * 4 + 2] = Math.round(255 * up * clamp(geo ? (0.95 - 0.3 * ar) * (1 - geo.biome4(x, z)[1]) * (1 - geo.biome4(x, z)[2]) : L.stone, 0, 1)); hillTex[c * 4 + 3] = Math.round(128 + 127 * clamp(-1.6 * (gx * sx + gz * sz), -1, 1));
+    }
+  }
   if (geo) {
     regionTex = new Uint8Array(CN2 * 4); region2Tex = new Uint8Array(CN2 * 4);
     for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) {
@@ -1385,7 +1401,7 @@ export function generateTerrain(mission, sunDir) {
   const T = {
     plans, cities, homeZones, border: BR, gates: GATES, air: AIR,
     size: MAP, mm: MAP > 400 ? MAP / 2 : MAP, nav: NAV, cn: CN, hn: HN, wn: WN, ln: MAP + 81, hs: HS, cs: CS,
-    geo, regionTex, region2Tex, foreignN, riverD, fields: fields.map((f) => ({ x: f.x, z: f.z, hx: f.hx, hz: f.hz, h: f.site.h, gate: f.gate ? [f.gate[0], f.gate[1]] : null })), fieldN, houses,
+    geo, regionTex, region2Tex, hillTex, foreignN, riverD, fields: fields.map((f) => ({ x: f.x, z: f.z, hx: f.hx, hz: f.hz, h: f.site.h, gate: f.gate ? [f.gate[0], f.gate[1]] : null })), fieldN, houses,
     mission, biome, B, seed, hills, waterY, sea, seaSide, sites, roads, cones, parcel, hashTab,
     H, SH, hC, Mc, sandC, vegC, forC, farmC, townC, slopeC, dCoast, flowArea: flow.area,
     zone, zone2, roadTex, roadDir, nrm, rDist, rHw, rType, wad, padW, padLook,
