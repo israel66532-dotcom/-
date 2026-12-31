@@ -81,12 +81,14 @@ const CAP_VM = 'vCap = 0.0; for ( int i = 0; i < 4; i ++ ) if ( abs( aJ[ i ] - u
 export const LIFT = new THREE.Vector4(0, 1.3, .26, .03);
 /** x: contrast of the paint, y: its saturation, z: brightness of sides, w: of tops */
 export const PUNCH = new THREE.Vector4(2.1, 1.12, .85, 3.3);
+/** A wing is all top: with the light of a tank's deck the dark bomber came out white. These aircraft keep nearer to their own grey */
+const TONE = { b2: new THREE.Vector4(1.5, 1.12, .4, .85), c130: new THREE.Vector4(1.8, 1.12, .6, 1.6) };
 /** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays;
  *  cap: [head bone, height at which the cap begins] for soldiers whose picture has no painted helmet */
-export function sidePaint(mat, avg, wear = .5, cap = null) {
+export function sidePaint(mat, avg, wear = .5, cap = null, model = '') {
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey, L = { value: new THREE.Vector2(Math.max(.01, avg), wear) };
   mat.onBeforeCompile = function (sh, r) {
-    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L; sh.uniforms.uLift = { value: LIFT }; sh.uniforms.uPunch = { value: PUNCH };
+    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L; sh.uniforms.uLift = { value: LIFT }; sh.uniforms.uPunch = { value: TONE[model] || PUNCH };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_V + (cap ? '#define S_HEAD\nvarying float vCap;\n' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VM + (cap ? CAP_VM : ''));
     if (cap) { sh.uniforms.uCap = { value: new THREE.Vector2(cap[0], cap[1]) }; sh.vertexShader = sh.vertexShader.replace('varying float vCap;', 'varying float vCap;\nuniform vec2 uCap;'); sh.fragmentShader = '#define S_HEAD\n' + sh.fragmentShader; }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_F).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_FM).replace('#include <aomap_fragment>', LIFT_FM + '#include <aomap_fragment>');

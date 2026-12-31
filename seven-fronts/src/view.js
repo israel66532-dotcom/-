@@ -129,7 +129,7 @@ export class View {
       if (xm && tex) {
         try {
           const mat = this.world.makeUnitMat({ map: tex.map, normalMap: tex.normalMap, ormMap: tex.ormMap, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide });
-          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5, capOf(xm.header)); if (xm.header.rig) this.bones.patch(mat); rollWheels(mat, key); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, header: xm.header, side: !!xm.side, nodes: discNodes(xm.nodes), mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: squadPose(xm.nodes, xm.header.rig), lodK: xm.header.lodScale || 1 }; if (x.pose) x.pose.mix = !!xm.header.mix; }
+          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5, capOf(xm.header), xm.key); if (xm.header.rig) this.bones.patch(mat); rollWheels(mat, key); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, header: xm.header, side: !!xm.side, nodes: discNodes(xm.nodes), mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: squadPose(xm.nodes, xm.header.rig), lodK: xm.header.lodScale || 1 }; if (x.pose) x.pose.mix = !!xm.header.mix; }
         } catch (e) { console.warn('view: downloaded model ' + key + ' not usable, built-in model instead', e); x = null; }
       }
       this.xms.set(key, x);
