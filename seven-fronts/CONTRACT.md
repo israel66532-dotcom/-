@@ -254,3 +254,6 @@ Numbers in `src/data.js`; models in `assets/models/<key>.bin`, squads baked by `
 - `pkm`, `mortar`, `moto` (`raider`: one shot, away, comes back, supply trucks first), `fpvteam` (weapon type `drone`: 22 health, shot down by anyone near, jammed by `ew`; no alarm and no interceptor for it), `esniper` (`stealth`: drawn and shot at only when `sim.sees` says so: from 9 near anyone, 14 near a jeep, or after a shot). Use `sees(e)` for units, `see(x, z)` for places.
 - `negev` (`w.setup`, `w.slow`), `medic` (`medic`: health a second; carriers and medics do not add up; no weapon, stays behind those who fight).
 - `puma` (Israel; `tools/vehicles/puma.mjs`, the carrier with a plough; `fix`): mends vehicles within 10 by 2.5% a second while it stands. Road charges come later.
+
+## 0.11.0, films inside the battle
+`src/cine.js` plays, `src/cine-shots.js` holds the shots, `src/cine-props.js` the scenery. A film never steps or changes the real simulation, never starts in an alarm, is skipped by any key and can be switched off in the settings. Test: `test/cine.cjs`.

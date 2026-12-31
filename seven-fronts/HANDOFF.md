@@ -57,6 +57,7 @@ npm start
 - The big map runs through day and night, a rainy spell and a dusty hot spell: `src/world-day.js` (keys and fronts in absolute hours), `World.setHour(h, day)`. `src/world-env.js` also holds the tint of shadows and lights per theatre.
 - Speakers: `src/speakers.js` (window, queue), `src/cues.js` (which moment says what), clips and manifest in `assets/speakers`, made with `tools/speakers`. All people are invented; keep the small "הדמיה" label and the credits, the voice licence asks for it.
 - Opening film: `assets/film/opening.webm`, played by `src/film.js` on entry, from the menu and after 90 s of an idle title screen. Made in the engine itself with `tools/film` (`PROGRESS.md` there).
+- Films inside the battle: `src/cine.js` (player: when, layer, light, restoring), `src/cine-shots.js` (the shots of the raid on Iran), `src/cine-props.js` (clouds, runway, lamps, boom, rocks). A raid is drawn from a shadow of the simulation; the real one is not stepped or written to. Setting "סרטוני מבצע" (`cfg.cine`: full, short, off). The closing shot before the result table is `finale()`. Test: `node test/cine.cjs <dist>`. A video of the raid: `tools/film/raid.cjs` (pictures and sound list), then `tools/film/raidcut.py`.
 - Iran (`irn`) is an operation from afar: `src/op.js` (rules), `src/op-ui.js` (panel, map marks), test `test/op.mjs`. No base and no tanks there.
 - American aid is a choice: `aid` money, or `aidm` interceptors by airlift. National stock for Arrow and David's Sling, four levels of home-front activity, early warning before far barrages: `src/econ.js`.
 - Waves come on the small maps too, large attacks after ten minutes, a second act in Gaza (`act2` in `src/sim.js`); `test/fun.mjs` checks them.
@@ -84,3 +85,6 @@ Look is judged from play height (camera distance 46 to 90), never from close up.
 
 ## Fronts and saved battles (0.10.5)
 The release stopped once in the sea test (yem: warships lying in each other). The hard stop for grounded ships in `separate()` is gone; `keepOff` in `sea.js` pushes them off the quay gently instead.
+
+## State after version 0.11.0
+Sixteen new units (`eitan` is left out until squads can be carried), the raid film in Iran and the closing shot of a battle are in. The launcher crew and the T-62 have a paint of their own (`OWN` in `src/view.js`). The car bomb does 413. Iran's side colour is dark red. Iran on hard: about half of the scripted games are won.

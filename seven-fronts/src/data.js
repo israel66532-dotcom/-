@@ -109,7 +109,7 @@ export const UNITS = {
   t72:     { mz: [6.25, 1.52], n: 'טנק T-72', kind: 'veh', cost: 900, hp: 720, ar: 'heavy', sp: 6.8, sight: 25, r: 2.5, w: W.c125, e: 1, from: 'eworkshop' },
   t62:     { mz: [5.28, 1.47], n: 'טנק T-62', kind: 'veh', cost: 650, hp: 560, ar: 'heavy', sp: 6.2, sight: 24, r: 2.5, w: W.c115, e: 1, from: 'eworkshop' },
   shilka:  { mz: [3.23, 2], n: 'נ"מ נייד זחלי', kind: 'veh', cost: 700, hp: 380, ar: 'light', sp: 7.5, sight: 30, r: 2.4, w: W.zsu, e: 1, from: 'eworkshop' },
-  carbomb: { n: 'מכונית נפץ', kind: 'veh', cost: 350, hp: 200, ar: 'light', sp: 10, sight: 22, r: 1.9, suicide: { dmg: 620, vs: 'bomb', splash: 6, max: 1, gap: 150, from: 480, boom: 5, say: 'רכב נפץ מתקרב' }, e: 1, from: 'eworkshop' },
+  carbomb: { n: 'מכונית נפץ', kind: 'veh', cost: 350, hp: 200, ar: 'light', sp: 10, sight: 22, r: 1.9, suicide: { dmg: 413, vs: 'bomb', splash: 6, max: 1, gap: 150, from: 480, boom: 5, say: 'רכב נפץ מתקרב' }, e: 1, from: 'eworkshop' },
   grad:    { mz: [-0.09, 3.21], n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2.4, w: W.grad, e: 1, from: 'eworkshop' },
   boat:    { mz: [0.6, 1.96], n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 2.3, w: W.boatrkt, e: 1, sea: 1 },
 };
@@ -207,7 +207,7 @@ export const PALS = {
 export const SIDES = Object.fromEntries([
   ['il', 'ישראל', '#1e6bff', '#ffffff'], ['us', 'ארה"ב', '#dfe8ff', '#1b2f6b'], ['gaza', 'עזה', '#18a83f', '#0d5a22'], ['leb', 'לבנון', '#f5c400', '#7a6200'],
   ['syr', 'סוריה', '#d9232e', '#6e1017'], ['cells', 'תאים בהרים', '#ff7a1a', '#85400d'], ['irq', 'עיראק', '#c03bb0', '#5f1d57'], ['yem', 'תימן', '#ff7a1a', '#85400d'],
-  ['irn', 'איראן', '#e2186f', '#6d0c37'], ['civ', 'אזרחי', '#d8d2bc', '#8f8a78'],
+  ['irn', 'איראן', '#b0121f', '#540a10'], ['civ', 'אזרחי', '#d8d2bc', '#8f8a78'],
 ].map(([k, n, c, c2]) => [k, { n, c, c2, hex: parseInt(c.slice(1), 16), hex2: parseInt(c2.slice(1), 16) }]));
 for (const k in PALS) PALS[k].accent = k === 'us' ? SIDES.us.hex2 : SIDES[k].hex;
 
