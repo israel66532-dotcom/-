@@ -62,15 +62,16 @@ void main() {
     float sc = max(0.035, px * 0.75);                        // needle core, never thinner than ~1.5 px
     float core = exp(-x * x / (sc * sc)) * (0.035 / sc);
     float si = max(0.06, px * 1.3);
-    float inner = exp(-x * x / (si * si)) * (0.75 + 0.5 * n2);
-    float halo = exp(-abs(x) * 9.0) * (0.2 + 0.7 * n1);
+    float inner = exp(-x * x / (si * si)) * (0.95 + 0.1 * n2);
+    float halo = exp(-abs(x) * 9.0) * (0.42 + 0.16 * n1);
     float edge = 1.0 - smoothstep(0.75, 1.0, abs(x) / max(0.55, px * 3.0));
     float ends = smoothstep(0.0, 0.5, y) * smoothstep(0.0, 0.35, len - y);
     // white needle, saturated sheath, faint breathing halo.  The sheath stays near 1.0 and uses a deepened tint:
     // anything brighter is bleached to white by the tone mapper and the beam would lose its colour
     vec3 tint = vCol.rgb * sqrt(vCol.rgb); tint /= max(max(tint.r, tint.g), max(tint.b, 1e-3));
     vec3 hot = mix(tint, vec3(1.0), 0.8);
-    rgb = hot * (core * 4.5) + tint * (inner * 1.5 + halo * 0.4);
+    // (the real beam cannot be seen at all: here it is a thin, calm, pale line, so that the eye goes to the target that burns)
+    rgb = hot * (core * 3.6) + mix(tint, vec3(1.0), 0.25) * (inner * 1.0) + tint * (halo * 0.26);
     rgb *= power * flick * edge * (0.25 + 0.75 * ends);
   } else {
     vec2 u = vUv.xy; float r2 = dot(u, u);
