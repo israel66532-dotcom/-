@@ -57,6 +57,8 @@ const W = {
 // raider: shoots once, drives away and comes back, looks for supply trucks ; spy: uncovers hidden enemies (stealth) within this distance ; medic: health a second for soldiers beside him ; fix: part of their health a second for vehicles beside him, while he stands
 // w.setup: seconds he has to stand before he fires ; w.slow: soldiers who are hit are slowed by this part for a second and a half ; w.type drone: a flying charge that can be shot down or jammed
 // suicide without alt: walks or drives into army units and army buildings only (sim.charge). max at once, gap seconds between two, from: earliest second
+// mz: height of the muzzle and its way in front of the pivot; pv: the pivot of the gun, before (+) or behind (-) the middle of the vehicle; tubes: [angle they stand at,
+// their length, thickness of the fire behind them]. Only for the picture: where the flash and the smoke are.
 export const UNITS = {
   d9:      { n: 'דחפור D9', d: 'דחפור משוריין. מקים את כל המבנים ומתקן אותם.', kind: 'veh', role: 'builder', finds: 10, cost: 700, t: 12, hp: 620, ar: 'heavy', sp: 6.5, sight: 26, r: 2.3, from: 'hq' },
   truck:   { n: 'משאית אספקה', d: 'אוספת ציוד ממחסני השטח ומחזירה תקציב. עובדת לבד.', kind: 'veh', role: 'truck', cost: 450, t: 9, hp: 260, ar: 'light', sp: 10, sight: 18, r: 1.9, from: 'supply' },
@@ -70,9 +72,9 @@ export const UNITS = {
   namer:   { mz: [1.85, 3.74], n: 'נגמ"ש נמ"ר', d: 'נגמ"ש כבד על בסיס המרכבה, עם תותח 30 מ"מ. מטפל בחי"ר שלידו, ודורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 800, t: 11, hp: 850, ar: 'heavy', sp: 8.5, sight: 26, r: 2.4, w: W.auto30, medic: 7, from: 'factory' },
   merkava: { n: 'מרכבה סימן 4', d: 'טנק המערכה של צה"ל. "מעיל רוח" מיירט טילי נ"ט שנורים אליו. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 1000, ar: 'heavy', sp: 7.6, sight: 27, r: 2.65, w: W.c120, aps: 7, from: 'factory' },
   roem:    { mz: [6.78, 4.83], n: 'תומ"ת רועם', d: 'תותח 155 מ"מ מתנייע. טווח ארוך, פגיע מקרוב.', kind: 'veh', cost: 1100, t: 16, hp: 340, ar: 'light', sp: 7, sight: 22, r: 2.55, w: W.h155, from: 'factory' },
-  lahak:   { mz: [0.95, 3.33], n: 'משגר רקטות "להב"', d: 'מטח של 6 רקטות לטווח ארוך מאוד. טעינה איטית.', kind: 'veh', cost: 1500, t: 20, hp: 500, ar: 'light', sp: 6.6, sight: 22, r: 2.4, w: W.mlrs, from: 'factory', req: 'tech' },
+  lahak:   { mz: [0.95, 3.33], pv: -1.14, tubes: [.4, 4, 1.3], n: 'משגר רקטות "להב"', d: 'מטח של 6 רקטות לטווח ארוך מאוד. טעינה איטית.', kind: 'veh', cost: 1500, t: 20, hp: 500, ar: 'light', sp: 6.6, sight: 22, r: 2.4, w: W.mlrs, from: 'factory', req: 'tech' },
   puma:    { mz: [1.85, 3.74], n: 'פומ"ה, הנדסה וחילוץ', d: 'רכב הנדסה כבד עם מחרשה. מפנה מטעני דרך בנסיעה. כשהוא עומד הוא מתקן רכבי צבא סביבו. חלש מול קורנט, רחפן נפץ וטנקים.', kind: 'veh', finds: 14, clears: [12, 1.2], cost: 850, t: 13, hp: 900, ar: 'heavy', sp: 7, sight: 24, r: 2.6, fix: .025, w: W.engr, from: 'factory' },
-  jeep:    { mz: [1.77, 3.17], n: 'ג\'יפ סיור ממוגן', d: 'סיור מהיר שרואה רחוק ומגלה אויב מסתתר מקרוב. חזק נגד אופנועים וחי"ר. חלש מול RPG, נגמ"שים וטנקים.', kind: 'veh', cost: 350, t: 7, hp: 260, ar: 'light', sp: 12.5, sight: 36, r: 1.9, spy: 14, finds: 14, w: W.hmgil, from: 'factory' },
+  jeep:    { mz: [1.77, 3.17], pv: .33, n: 'ג\'יפ סיור ממוגן', d: 'סיור מהיר שרואה רחוק ומגלה אויב מסתתר מקרוב. חזק נגד אופנועים וחי"ר. חלש מול RPG, נגמ"שים וטנקים.', kind: 'veh', cost: 350, t: 7, hp: 260, ar: 'light', sp: 12.5, sight: 36, r: 1.9, spy: 14, finds: 14, w: W.hmgil, from: 'factory' },
   ew:      { n: 'רכב לוחמה אלקטרונית', d: 'משבש ומפיל רחפנים וכטב"מים עוינים סביבו.', kind: 'veh', cost: 900, t: 14, hp: 320, ar: 'light', sp: 8, sight: 32, r: 2.15, jam: 24, from: 'factory' },
   apache:  { mz: [2.06, 0.82, 1.1], n: 'מסוק אפאצ\'י', d: 'מסוק קרב עם טילי נ"ט. מהיר וקטלני נגד שריון.', kind: 'heli', cost: 1600, t: 18, hp: 460, ar: 'air', sp: 16, sight: 34, r: 2.4, alt: 9, w: W.hellfire, from: 'airbase' },
   f35:     { n: 'F-35I אדיר', d: 'מטוס חמקן. סוללות נ"מ מגלות אותו רק מקרוב. שתי פצצות מדויקות בגיחה.', kind: 'jet', cost: 2600, t: 26, hp: 380, ar: 'air', sp: 46, sight: 42, r: 2.6, alt: 24, w: W.gbu, stealth: .45, from: 'airbase', req: 'tech' },
@@ -104,13 +106,13 @@ export const UNITS = {
   mortar:  { n: 'צוות מרגמה', kind: 'inf', cost: 370, hp: 110, ar: 'inf', sp: 4.2, sight: 22, r: 1.7, w: W.mortar, e: 1, from: 'ecamp' },
   fpvteam: { n: 'צוות רחפן נפץ', kind: 'inf', cost: 380, hp: 110, ar: 'inf', sp: 5, sight: 30, r: 1.7, w: W.fpv, e: 1, from: 'ecamp' },
   moto:    { mz: [1.3, 2.5], n: 'צוות אופנוע', kind: 'veh', cost: 270, hp: 90, ar: 'light', sp: 14, sight: 26, r: 1.5, w: W.motorpg, raider: 1, e: 1, from: 'ecamp' },
-  technical:{ mz: [1.35, 2.73], n: 'טנדר חמוש', kind: 'veh', cost: 300, hp: 230, ar: 'light', sp: 11, sight: 26, r: 1.9, w: W.hmg, e: 1, from: 'eworkshop' },
+  technical:{ mz: [1.35, 2.73], pv: -1.53, n: 'טנדר חמוש', kind: 'veh', cost: 300, hp: 230, ar: 'light', sp: 11, sight: 26, r: 1.9, w: W.hmg, e: 1, from: 'eworkshop' },
   bmp:     { mz: [3.72, 1.69], n: 'נגמ"ש BMP', kind: 'veh', cost: 550, hp: 430, ar: 'light', sp: 8, sight: 25, r: 2.3, w: W.c73, e: 1, from: 'eworkshop' },
   t72:     { mz: [6.25, 1.52], n: 'טנק T-72', kind: 'veh', cost: 900, hp: 720, ar: 'heavy', sp: 6.8, sight: 25, r: 2.5, w: W.c125, e: 1, from: 'eworkshop' },
   t62:     { mz: [5.28, 1.47], n: 'טנק T-62', kind: 'veh', cost: 650, hp: 560, ar: 'heavy', sp: 6.2, sight: 24, r: 2.5, w: W.c115, e: 1, from: 'eworkshop' },
   shilka:  { mz: [3.23, 2], n: 'נ"מ נייד זחלי', kind: 'veh', cost: 700, hp: 380, ar: 'light', sp: 7.5, sight: 30, r: 2.4, w: W.zsu, e: 1, from: 'eworkshop' },
   carbomb: { n: 'מכונית נפץ', kind: 'veh', cost: 350, hp: 200, ar: 'light', sp: 10, sight: 22, r: 1.9, suicide: { dmg: 413, vs: 'bomb', splash: 6, max: 1, gap: 150, from: 480, boom: 5, say: 'רכב נפץ מתקרב' }, e: 1, from: 'eworkshop' },
-  grad:    { mz: [-0.09, 3.21], n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2.4, w: W.grad, e: 1, from: 'eworkshop' },
+  grad:    { mz: [-0.09, 3.21], pv: -2.07, tubes: [.45, 3.5, 1], n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2.4, w: W.grad, e: 1, from: 'eworkshop' },
   boat:    { mz: [0.6, 1.96], n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 2.3, w: W.boatrkt, e: 1, sea: 1 },
 };
 for (const k in UNITS) { UNITS[k].k = k; UNITS[k].model ||= k; }
