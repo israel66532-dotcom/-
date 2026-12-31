@@ -27,17 +27,22 @@ export class AirView {
     if (!st.tip && on && (this.fx.crowd?.() || 0) < FULL) st.tip = [this.fx.trail('vapour', 0), this.fx.trail('vapour', 0)];
     if (st.tip) for (const i of [0, 1]) { this.at(i ? -P.tip : P.tip, P.ty, P.tz - .4); st.tip[i].add(V.x, V.y, V.z); }
   }
+  /** Seen from low, the camera stands at the height of the low passes: a fast aircraft that comes at it is drawn a little higher, over the camera and out at the top of the picture, not through the lens. */
+  clear(p) {
+    const c = this.v.cam?.position; if (!c) return false; const n = 1 - Math.hypot(p.x - c.x, p.z - c.z) / 19, h = 1 - Math.abs(p.y - c.y) / 16; if (n <= 0 || h <= 0) return false;
+    const e = Math.min(1, n * 1.5), f = Math.min(1, h * 1.6); p.y += 13 * e * e * (3 - 2 * e) * f * f * (3 - 2 * f); return true;
+  }
   /** A jet that is one of the units: g is placed already. */
   jet(e, o, dt) {
     if (e.k === 'cine') return; const g = o.g, P = PLANE[e.def.model], st = o.air ||= { k: 0, tip: null, tr: null, am: e.am, hot: 0, gust: 0, low: true }, fx = this.fx, flying = e.st !== 'park';
-    const y0 = this.v.world.heightAt(e.x, e.z), low = e.y - y0 < .9; M.compose(g.position, g.quaternion, ONE);
+    const y0 = this.v.world.heightAt(e.x, e.z), low = e.y - y0 < .9; const over = flying && !e.fin && this.clear(g.position); if (over) this.lost(o); M.compose(g.position, g.quaternion, ONE);
     if (e.am < st.am) st.hot = 1.5; st.am = e.am; if (st.hot > 0) st.hot -= dt;
     // full burner from the run-up until it has nearly climbed out, and after the last bomb; on the way home only the glow in the nozzle
     const go = e.st === 'out' && e.def.model !== 'b2' && (e.ctl ? st.hot > 0 || e.job?.T?.k === 'efight' || e.k === 'efight' : !e.up || e.y - y0 < e.def.alt - 3 || st.hot > 0) || e.st === 'rtb' && !e.fin && st.hot > 0;
     st.k += ((flying ? go ? 1 : e.fin ? .1 : .18 : 0) - st.k) * Math.min(1, dt * (go ? 3 : 2)); this.flame(P, st.k);
-    this.tips(st, P, Math.abs(e.bank || 0) > .7 && e.sp > 28 && !low, Math.abs(e.bank || 0) < .5 || low || !flying);
+    this.tips(st, P, Math.abs(e.bank || 0) > .7 && e.sp > 28 && !low && !over, Math.abs(e.bank || 0) < .5 || low || !flying);
     if (!e.ctl) {      // a jet of the mission from afar draws its own line
-      if (!st.tr && flying && e.y - y0 > 5 && !e.fin) st.tr = fx.trail('jet', e.team); if (st.tr) { if (!flying || e.fin > 1) { st.tr.end(); st.tr = null; } else if (P) { this.at(0, .5, P.jets[0]?.[2] ?? -3); st.tr.add(V.x, V.y, V.z); } }
+      if (!st.tr && flying && !over && e.y - y0 > 5 && !e.fin) st.tr = fx.trail('jet', e.team); if (st.tr) { if (!flying || e.fin > 1) { st.tr.end(); st.tr = null; } else if (P) { this.at(0, .5, P.jets[0]?.[2] ?? -3); st.tr.add(V.x, V.y, V.z); } }
       // dust: the jet blast behind a run-up and a roll, smoke of the tyres when they touch
       if (flying && low && e.st === 'out' && (st.gust -= dt) <= 0) { st.gust = e.sp > 1 ? .24 : .34; this.at((R() - .5) * 1.4, .1, -6.4 - R() * 2); fx.dust(V.x, y0 + .1, V.z, 1.5 + Math.min(1.3, e.sp * .09)); }
       if (st.low !== low) { st.low = low; if (low && e.st === 'rtb' && P?.foot) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { this.at(s * P.foot, .15, -.8 - i * .8); fx.smokePuff(V.x, y0 + .25, V.z, .75 + i * .25, .1, 1.8, .45); } }
@@ -47,8 +52,8 @@ export class AirView {
   fly(p, m, dt) {
     if (p.model === 'c130' && p.land) return this.strip(p, m, dt); const g = m.g, P = PLANE[p.model], st = m.air ||= { tip: null, k: .3, id: R() * 9, fl: 0, w: 0 }, t = this.v.time, calm = p.brk ? 0 : 1; st.c = (st.c ?? 1) + (calm - (st.c ?? 1)) * Math.min(1, dt * 4);
     if (P?.flame) { g.rotation.z += .05 * Math.sin(t * 1.3 + st.id) * st.c; g.position.y += .25 * Math.sin(t * 1.1 + st.id * 2) * st.c; }      // a formation is never quite still
-    g.updateMatrix(); M.copy(g.matrix); if (!P?.flame) return;
-    st.k += ((p.brk ? 1 : .3) - st.k) * Math.min(1, dt * 5); this.flame(P, st.k); this.tips(st, P, Math.abs(p.bank) > .6 || -p.pitch > .25, Math.abs(p.bank) < .3 && -p.pitch < .1);
+    const over = this.clear(g.position); if (over) this.lost(m); g.updateMatrix(); M.copy(g.matrix); if (!P?.flame) return;
+    st.k += ((p.brk ? 1 : .3) - st.k) * Math.min(1, dt * 5); this.flame(P, st.k); this.tips(st, P, !over && (Math.abs(p.bank) > .6 || -p.pitch > .18), Math.abs(p.bank) < .3 && -p.pitch < .1);
     if (p.brk && !st.fl) { st.fl = 1; st.n = 4; } if (st.n > 0 && (st.w -= dt) <= 0) { st.w = .2; st.n -= 2; this.drop(p.x, p.y, p.z, p.h, p.sp); }
   }
   /** Out of sight or shot down: its lines end here. */
@@ -57,8 +62,8 @@ export class AirView {
   /** A transport on an earth strip: a wall of dust behind the wings, never in front of the aircraft. */
   strip(p, m, dt) {
     const st = m.air ||= { d: 0, w: 0 }, sp = p.s < 0 ? Math.min(30, Math.sqrt(26 * -p.s)) : p.v || 0, down = p.s >= -20 && p.s < 40; if (!down || sp < 5 || p.wait > 0 && p.s === 0) return; const w = this.v.world, c = Math.cos(p.h), s = Math.sin(p.h), dust = (x, z, n) => { const X = p.x + c * x + s * z, Z = p.z - s * x + c * z; this.fx.dust(X, w.heightAt(X, Z) + .1, Z, n); };
-    if (!st.d) { st.d = 1; if (p.s < 0) for (let i = 0; i < 6; i++) dust((i % 2 ? 1 : -1) * (1.2 + R()), -2 - i * 1.1, 3.2); }
-    if ((st.w -= dt) <= 0) { st.w = this.v.lean ? .2 : .13; for (const x of [-4.3, 4.3]) dust(x + (R() - .5) * 2, -3.4 - R() * 2, 2.1 + sp * .05); }
+    if (!st.d) { st.d = 1; if (p.s < 0) for (let i = 0; i < 6; i++) dust((i % 2 ? 1 : -1) * (1.2 + R()), -2 - i * 1.1, 4); }
+    if ((st.w -= dt) <= 0) { st.w = this.v.lean ? .22 : .13; st.o = !st.o; for (const x of st.o ? [-5.6, 2] : [-2, 5.6]) dust(x + (R() - .5) * 2, -3.8 - R() * 2.5, 3.6 + Math.min(2, sp * .08)); }
   }
   /** Things that fly by themselves: roll into the turn, a small drone hangs under its rotors. g is turned along the way already. */
   shot(p, m, dt) {
@@ -96,13 +101,14 @@ export class AirView {
   }
   // ---------- flares ----------
   /** One pair, to both sides and down: burning points on ropes of white smoke. */
-  drop(x, y, z, h, sp) { const s = Math.sin(h), c = Math.cos(h), v = sp * .8; for (const q of [-1, 1]) { const u = 6 * (.8 + .4 * R()); this.fl.push({ x: x + c * q * .8 - s * 2, y: y - .3, z: z - s * q * .8 - c * 2, vx: c * q * u + s * v, vy: -2 - R(), vz: -s * q * u + c * v, t: 0, T: 1.7 + R() * .5, tr: this.fx.trail('flare', 0) }); } }
+  drop(x, y, z, h, sp) { const s = Math.sin(h), c = Math.cos(h), v = sp * .8; for (const q of [-1, 1]) { const u = 6 * (.8 + .4 * R()); this.fl.push({ x: x + c * q * .8 - s * 2, y: y - .3, z: z - s * q * .8 - c * 2, vx: c * q * u + s * v, vy: -2 - R(), vz: -s * q * u + c * v, t: 0, r: R() * TAU, T: 1.7 + R() * .5, tr: this.fx.trail('flare', 0) }); } }
   flares(dt) {
     const v = this.v, L = this.fl;
     for (const p of v.sim.proj) if (p.sam && !p.dead && p.type === 'homing' && p.tgt?.def?.alt && !p.tgt.dead && !p.tgt.def.suicide && Math.hypot(p.x - p.tgt.x, p.z - p.tgt.z) < 34) { const e = p.tgt; if (!(e.flrT > v.time) && v.visible(e)) { e.flrT = v.time + 5; e.flrN = 10; v.evade(e, p); } }      // an aircraft a missile is after throws them out; the missile decides for itself
     for (const e of v.sim.ents) if (e.flrN > 0 && !e.dead && (e.flrW = (e.flrW || 0) - dt) <= 0) { e.flrW = .2; e.flrN -= 2; this.drop(e.x, e.y, e.z, e.h, e.sp || 0); }
     if (!L.length) return; const k = Math.exp(-1.3 * dt); let j = 0;
-    for (const f of L) { f.t += dt; f.vx *= k; f.vz *= k; f.vy = f.vy * k - 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const g = v.world.heightAt(f.x, f.z); if (f.t > f.T || f.y < g + 1) { f.tr.end(); continue; } f.tr.add(f.x, f.y, f.z); this.fx.decoy?.(f.x, f.y, f.z, Math.min(1, (f.T - f.t) * 2)); L[j++] = f; } L.length = j;
+    // it tumbles as it burns: the smoke is a loose corkscrew, never a ruled line
+    for (const f of L) { f.t += dt; f.vx *= k; f.vz *= k; f.vy = f.vy * k - 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const g = v.world.heightAt(f.x, f.z); if (f.t > f.T || f.y < g + 1) { f.tr.end(); continue; } const w = f.r + f.t * (13 + 5 * Math.sin(f.r * 7)), q = .26 * Math.min(1, f.t * 3) * (1 + .5 * Math.sin(f.t * 11 + f.r)); f.tr.add(f.x + Math.cos(w) * q, f.y, f.z + Math.sin(w) * q); this.fx.decoy?.(f.x, f.y, f.z, Math.min(1, (f.T - f.t) * 2)); L[j++] = f; } L.length = j;
   }
   begin() { this.nd = 0; }
   end() { const D = this.discs; D.count = this.nd; if (this.nd) D.instanceMatrix.needsUpdate = true; }

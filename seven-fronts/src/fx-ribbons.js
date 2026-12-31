@@ -26,7 +26,7 @@ export const TRAIL_KINDS = {
   ballistic:   { w0: 0.26, w1: 1.7,  grow: 0.33, life: 12.0, hot: 1.7, hotI: 1.15, hotC: [1.0, 0.68, 0.38], op: 0.54,  alb: [0.72, 0.70, 0.68], turb: 1.6,  rise: 0.2,  wind: 1.0, space: 3.0 },
   drone:       { w0: 0.05, w1: 0.36, grow: 0.9,  life: 1.7, hot: 0.0,  hotI: 0.0, hotC: [1.0, 0.7, 0.4],    op: 0.14, alb: [0.5, 0.5, 0.52],    turb: 0.25, rise: 0.1,  wind: 1.0, space: 1.2 },
   cruise:      { w0: 0.07, w1: 0.54, grow: 0.8,  life: 2.8, hot: 0.18, hotI: 1.0, hotC: [1.0, 0.7, 0.45],   op: 0.26, alb: [0.7, 0.7, 0.72],    turb: 0.4,  rise: 0.15, wind: 1.0, space: 2.0 },
-  jet:         { w0: 0.09, w1: 0.75, grow: 0.5,  life: 4.6, hot: 0.14, hotI: 1.1, hotC: [1.0, 0.62, 0.36],  op: 0.24, alb: [0.86, 0.87, 0.9],   turb: 0.5,  rise: 0.0,  wind: 1.0, space: 3.0 },
+  jet:         { w0: 0.09, w1: 0.75, grow: 0.5,  life: 4.6, hot: 0.0,  hotI: 0.0, hotC: [1.0, 0.62, 0.36],  op: 0.24, alb: [0.86, 0.87, 0.9],   turb: 0.5,  rise: 0.0,  wind: 1.0, space: 3.0 },
   shell:       { w0: 0.12, w1: 0.5,  grow: 0.8,  life: 0.95, hot: 0.13, hotI: 1.6, hotC: [1.0, 0.72, 0.36], op: 0.42, alb: [0.7, 0.67, 0.62],   turb: 0.04, rise: 0.05, wind: 0.6, space: 2.2 },      // the line a tank shell leaves: who shot whom
   // the soft core inside the puffs of a burning booster (fx.js, Trail), the thin line of an S-75 after its booster, what is left of a rocket and
   // of a ballistic missile when the motor is out: a glowing point with a short tail
@@ -40,7 +40,7 @@ export const TRAIL_KINDS = {
   frag:        { w0: 0.05, w1: 0.45, grow: 0.9,  life: 3.4, hot: 0.4,  hotI: 1.2, hotC: [1.0, 0.7, 0.4],    op: 0.3,  alb: [0.5, 0.48, 0.47],  turb: 0.6,  rise: 0.2,  wind: 1.0, space: 1.0 },
   // aircraft: the thin white line off a wing tip in a hard turn, the dense twisted smoke of a falling flare, a hairline behind a bomb so that the eye can follow it
   vapour:      { w0: 0.035, w1: 0.13, grow: 1.2, life: 0.75, hot: 0.0, hotI: 0.0, hotC: [1.0, 1.0, 1.0],    op: 0.55, alb: [1.1, 1.12, 1.15],   turb: 0.08, rise: 0.0, wind: 0.5, space: 1.6 },
-  flare:       { w0: 0.06, w1: 0.3, grow: 1.4,   life: 1.7, hot: 0.12, hotI: 1.6, hotC: [1.0, 0.86, 0.6],   op: 0.7,  alb: [1.15, 1.12, 1.06],  turb: 0.35, rise: 0.0, wind: 1.0, space: 0.9 },
+  flare:       { w0: 0.06, w1: 0.3, grow: 1.4,   life: 1.7, hot: 0.12, hotI: 1.6, hotC: [1.0, 0.86, 0.6],   op: 0.62, alb: [0.98, 0.94, 0.87],  turb: 0.6, rise: 0.0, wind: 1.0, space: 0.7 },
   bomb:        { w0: 0.03, w1: 0.09, grow: 1.0,  life: 0.5, hot: 0.0,  hotI: 0.0, hotC: [1.0, 1.0, 1.0],    op: 0.4,  alb: [0.8, 0.82, 0.85],   turb: 0.03, rise: 0.0, wind: 0.3, space: 1.6 },
 };
 // with the library smoke strip: thin, bright only right behind the motor, then grey smoke that spreads, drifts and tears
@@ -51,10 +51,10 @@ const LIB_KINDS = {
   missile:     { w0: 0.085, w1: 0.34, grow: 0.9,  life: 2.1, hot: 0.4, hotI: 1.5, hotC: [1.0, 0.86, 0.6], alb: [1.22, 1.12, 0.94], op: 0.95, turb: 0.3 },
   rocket:      { w0: 0.08, w1: 0.82, grow: 0.8,  life: 5.2, hot: 0.2, hotI: 1.4, alb: [0.82, 0.78, 0.72], op: 0.88, turb: 0.7 },
   ballistic:   { w0: 0.15, w1: 1.4, grow: 0.55,  life: 7.5, hot: 0.3, hotI: 1.5, alb: [1.0, 0.98, 0.95], op: 0.9, turb: 1.2 },
-  drone:       { w0: 0.05, w1: 0.32, life: 2.6, alb: [0.42, 0.42, 0.43], op: 0.5 }, cruise: { w0: 0.07, w1: 0.5, hot: 0.09, life: 3.8, alb: [1.0, 1.0, 1.02], op: 0.62 }, jet: { w1: 0.5, hot: 0.05, life: 3.2, op: 0.16 },
+  drone:       { w0: 0.05, w1: 0.32, life: 2.6, alb: [0.42, 0.42, 0.43], op: 0.5 }, cruise: { w0: 0.07, w1: 0.5, hot: 0.09, life: 3.8, alb: [1.0, 1.0, 1.02], op: 0.62 }, jet: { w1: 0.5, hot: 0, life: 3.2, op: 0.16 },
   debris:      { w0: 0.05, w1: 0.34, hot: 0.05, life: 1.3, op: 0.5 }, debris2: { w0: 0.08, w1: 0.65, hot: 0.06, life: 2.1, op: 0.5 },
   frag:        { w0: 0.03, w1: 0.26, hot: 0.1, life: 1.8, op: 0.26 },
-  vapour:      { op: 0.7 }, flare: { w1: 0.42, life: 2.0, op: 0.9 }, bomb: { op: 0.5 },
+  vapour:      { op: 0.7 }, flare: { w1: 0.62, life: 2.0, op: 0.6 }, bomb: { op: 0.5 },
 };
 // whose it is: a slight tint of the smoke, cool white for ours, brown for theirs (0 not told, 1 ours, 2 theirs)
 const SIDE = 32;
