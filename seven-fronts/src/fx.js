@@ -1161,13 +1161,14 @@ export function createFx(scene, world, quality) {
     common.uBookA.value = null; common.uBookB.value = null; common.uStrip.value = null;       // owned by the asset registry
   }
 
+  const torch = (x, y, z, size) => { if (disposed || !ok(x, y, z) || !seen(x, y, z, 14, WIDE)) return; if (lib) lib.torch(x, y, z, size); else fire(x, y, z, size); };
+  const collapse = (x, y, z, half, phase = 1, step = 0) => { if (disposed || !ok(x, y, z) || !lib || !seen(x, y, z, 30, WIDE)) return; lib.stage(phase ? 3 : 2, x, y, z, Math.min(9, Math.max(2, half)), Math.min(2, step)); };
   const api = {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), splash: wet(sea.hit, 6), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     blast, burn, tail,
-    const torch = (x, y, z, size) => { if (disposed || !ok(x, y, z) || !seen(x, y, z, 14, WIDE)) return; if (lib) lib.torch(x, y, z, size); else fire(x, y, z, size); };, return {, cookoff, shaft, torch,
-    const collapse = (x, y, z, half, phase = 1, step = 0) => { if (disposed || !ok(x, y, z) || !lib || !seen(x, y, z, 30, WIDE)) return; lib.stage(phase ? 3 : 2, x, y, z, Math.min(9, Math.max(2, half)), Math.min(2, step)); };, collapse,
+    cookoff, shaft, torch, collapse,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
