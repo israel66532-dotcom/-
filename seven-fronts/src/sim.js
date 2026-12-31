@@ -2,7 +2,7 @@
 import { mouth, leave, trace } from './flight.js';
 import { CREW, UNITS, BLDS, VS, UPGRADES, POWERS, RANKS, DIFF } from './data.js';
 import { Nav, CELL } from './nav.js';
-import { cityPlans, cityZones, houseTargets, inZone, zoneGap } from './cities.js';
+import { cityPlans, cityZones, homeKind, houseTargets, inZone, zoneGap } from './cities.js';
 import { Econ, Alerts } from './econ.js';
 import { Op } from './op.js';
 import { borders } from './borders.js';
@@ -63,10 +63,10 @@ export class Sim {
     // houses stay off the reserved airfields (m.fields, 34x24 each): slide outwards round the town until clear
     const onField = (x, z) => (m.fields || []).some(f => Math.abs(x - f[0]) < 21 && Math.abs(z - f[1]) < 16);
     const house = (k, x, z, a, r, team) => { for (let j = 0; j < 24; j++) { const b = a + Math.ceil(j / 2) * (j % 2 ? .3 : -.3), hx = x + Math.cos(b) * r, hz = z + Math.sin(b) * r; if (!onField(hx, hz)) return this.addB(k, hx, hz, team, 1, true); } };
-    for (const [x, z, n] of m.towns) for (let i = 0; i < n; i++) { const a = i / n * TAU + x, r = 11 + (i % 2) * 3; house('house' + hi++ % 4, x, z, a, r, 0); }
+    for (const [x, z, n] of m.towns) for (let i = 0; i < n; i++) { const a = i / n * TAU + x, r = 11 + (i % 2) * 3; house(homeKind(m, x, z, i), x, z, a, r, 0); }
     for (const [x, z, n] of m.vill) for (let i = 0; i < n; i++) { const a = i / n * TAU + z, r = 9 + (i % 2) * 3; house('vill' + hi++ % 3, x, z, a, r, 2); }
     // the second row outside the ring road. The town as a whole does not get harder to hurt: its homes share the strength of the first row
-    if (!m.grand) { const T = houseTargets(m); for (const [x, z, v, , , row] of T) if (row) this.addB(v ? 'vill' + hi++ % 3 : 'house' + hi++ % 4, x, z, v ? 2 : 0, 1, true); const n = T.filter(h => !h[2]), q = n.length && n.filter(h => !h[5]).length / n.length; for (const e of this.ents) if (e.def.civ && e.team === 0) e.hp = e.mhp = Math.round(e.mhp * q); }
+    if (!m.grand) { const T = houseTargets(m); for (const [x, z, v, cx, cz, row] of T) if (row) this.addB(v ? 'vill' + hi++ % 3 : homeKind(m, cx, cz, hi++), x, z, v ? 2 : 0, 1, true); const n = T.filter(h => !h[2]), q = n.length && n.filter(h => !h[5]).length / n.length; for (const e of this.ents) if (e.def.civ && e.team === 0) e.hp = e.mhp = Math.round(e.mhp * q); }
     // the home front: closed to ground units of both sides and to army buildings
     this.zones = cityZones(m); if (m.airport) { const [a, b, c, d] = m.airport; this.zones = [...this.zones, { n: 'שדה התעופה', air: 1, poly: [[a, c], [b, c], [b, d], [a, d]] }]; } for (const q of this.zones) { const X = q.poly.map(p => p[0]), Z = q.poly.map(p => p[1]); this.nav.forbid(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), (x, z) => !!inZone([q], x, z)); q.poly.forEach((p, i) => { const b = q.poly[(i + 1) % q.poly.length], n = Math.ceil(hyp(b[0] - p[0], b[1] - p[1]) / .4) || 1; for (let k = 0; k < n; k++) { const x = p[0] + (b[0] - p[0]) * k / n, z = p[1] + (b[1] - p[1]) * k / n; this.nav.forbid(x, z, x, z, () => true); } }); }
     this.townMax = this.ents.filter(e => e.def.civ).reduce((s, e) => s + e.mhp, 0); this.town = 1; this.homes = this.ents.filter(e => e.def.civ).length;

@@ -14,7 +14,7 @@ const MIX = {
   mixed: { core: L('l S t O w t M a'), mid: L('a S w b a h t'), edge: L('v h b o s h'), max: { cmall: 1, capt3: 4 }, tall: L('G t B O K l t') },
   stone: { core: L('a S b w b M s'), mid: L('b a w S b s'), edge: L('b a s b o'), max: { cmall: 1, cstone: 5, capt0: 8, capt1: 6 }, tall: L('T l'), fill: L('b s b') },   // flat roofs, few tiled ones, no glass
   desert: { core: L('l S t O w t M a'), mid: L('a S w a b t'), edge: L('b w a o b'), max: { cmall: 1, capt3: 4 }, tall: L('l T t l t'), fill: L('b o b') },
-  small: { core: L('S a b w M S'), mid: L('b o a h s h'), edge: L('v h v o s v'), max: { cmall: 1, capt0: 4, capt1: 2 } },
+  small: { core: L('S a b w M S'), mid: L('b o a h s h'), edge: L('v v v o v v'), max: { cmall: 1, capt0: 4, capt1: 2 } },
   resort: { core: L('S a b w M S'), mid: L('b o a h v h'), edge: L('o b o h o b'), max: { cmall: 1, capt0: 4, capt1: 2, capt3: 4 }, tall: L('H l H l'), edgeOnly: 1, fill: L('o b o') },
 };
 const TALL = { ctower: 15, ctowerr: 32, ctowerg: 30, ctowert: 28, ctowerb: 25, ctowerh: 20, ctowerk: 26, capt3: 13, capt2: 11, coffice: 11 };   // heights of the high buildings
@@ -90,6 +90,10 @@ export function outerHouses(m, cx, cz, vill, inner) {
   const side = vill ? [[R, -o], [o, R], [-R, o], [-o, -R], [R, o], [-o, R], [-R, -o], [o, -R]] : [[R, -o], [R, o], [o, R], [-o, R], [-R, o], [-R, -o], [-o, -R], [o, -R]];
   for (const [a, b] of [...side, [C, C], [-C, -C], [C, -C], [-C, C]]) { const x = on(cx + a), z = on(cz + b); if (out.length < want && good(x, z)) out.push([x, z]); } return out;
 }
+// One face for every town of the small maps: three houses of four are built alike, as in a place that was planned at one time (tiled roofs in the
+// border villages, white walls and flat roofs near the coast, sandstone in the north). All kinds have the same size, strength and sight.
+const FACES = { t: 'house0', w: 'house1', s: 'house2', g: 'house3' }, STYLE = { gaza: ['tttw', 'ttwt'], leb: ['ttts', 'wwtw'], syr: ['ssts', 'ttst'], home: ['wwwg', 'ssws', 'tttw', 'wwsw'] };
+export const homeKind = (m, x, z, i) => { const L = STYLE[m.id] || STYLE.home, t = Math.max(0, (m.towns || []).findIndex(q => q[0] === x && q[1] === z)), p = L[t % L.length]; return FACES[p[i % 4]]; };
 // Where the game stands the houses of its towns and villages (src/sim.js setup): a ring round the centre, each house slid
 // round the ring off the reserved airfields, then moved to the nearest free footprint if the headquarters, a supply pile or an
 // earlier house is in the way (ground itself is taken as free: the generator levels it afterwards).
