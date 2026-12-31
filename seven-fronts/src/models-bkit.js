@@ -46,8 +46,8 @@ export function stripe(g, x0, z0, x1, z1, wd, m, y = T + 0.006) {
   const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, px = -dz / l * wd / 2, pz = dx / l * wd / 2;
   return g.keep(() => g.quad([x0 - px, y, z0 - pz], [x0 + px, y, z0 + pz], [x1 + px, y, z1 + pz], [x1 - px, y, z1 - pz], m));
 }
-export function dashes(g, x0, z0, x1, z1, wd, m, n, duty = 0.55) {
-  for (let i = 0; i < n; i++) { const a = i / n, b = (i + duty) / n; stripe(g, x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, wd, m); }
+export function dashes(g, x0, z0, x1, z1, wd, m, n, duty = 0.55, y) {
+  for (let i = 0; i < n; i++) { const a = i / n, b = (i + duty) / n; stripe(g, x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, wd, m, y); }
 }
 
 // ───────────────────────────── walls with openings ─────────────────────────────
