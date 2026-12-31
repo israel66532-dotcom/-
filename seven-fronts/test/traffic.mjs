@@ -1,5 +1,6 @@
 // Vehicles keep their places while driving, whoever is hit from afar comes, and nobody runs over the border by himself:  node test/traffic.mjs
 import { Sim } from '../src/sim.js'; import { MISSIONS } from '../src/data.js'; import { flatWorld } from './sim.mjs';
+import { hull, meet, OUT } from '../src/hull.js'; import { parseModelFile } from '../src/models-ext-parse.js'; import { UNITS } from '../src/data.js'; import { readFileSync, existsSync } from 'node:fs';
 let bad = 0; const ok = (c, n, v = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, v); }, M = MISSIONS.find(m => m.id === 'gaza');
 const make = () => { const s = new Sim({ mission: { ...M, foes: [], barrage: null, raids: [], outposts: [], wave: [1e9, 1e9, 0], inc: 0, survive: 1e9, goals: [{ t: 'survive', n: '' }] }, world: flatWorld(M), seed: 3 }); for (const e of [...s.ents]) if (!e.isB) s.remove(e); return s; };
 const add = (s, k, x, z, t = 0) => { const n = s.ents.length; s.addU(k, x, z, t); return s.ents[n]; }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -14,4 +15,25 @@ const open = (s, foe) => { const F = s.fence; for (let r = 0; r < 150; r += 6) f
 { // new units see each other over the fence and stay
   const s = make(), g = s.fence.gates[0], A = add(s, 'militant', g.x - g.nx * 14 + g.tx * 40, g.z - g.nz * 14 + g.tz * 40, 1), B = add(s, 'rifle', g.x + g.nx * 14 + g.tx * 40, g.z + g.nz * 14 + g.tz * 40); s.dmg = () => {}; const a = s.fence.at(A.x, A.z), b = s.fence.at(B.x, B.z); while (s.t < 40) s.step(.05);
   ok(s.fence.at(A.x, A.z) === a && s.fence.at(B.x, B.z) === b, 'nobody crosses the border by himself', a + ' ' + b); }
+// how deep two vehicles stand in one another as drawn: the hulls of src/hull.js without the air they keep round them
+const bare = new Map(), BARE = d => { let h = bare.get(d); if (!h) { h = { ...hull(d) }; h.l -= .3; h.w -= .2; bare.set(d, h); } return h; }, deep = (a, b) => meet(a, b, BARE(a.def), BARE(b.def)) ? Math.hypot(...OUT) : 0;
+const worstOf = U => { let w = 0; for (let i = 1; i < U.length; i++) for (let j = 0; j < i; j++) if (!U[i].dead && !U[j].dead) w = Math.max(w, deep(U[i], U[j])); return w; };
+{ // the table of lengths is the one of the models
+  const off = []; for (const k in UNITS) { const d = UNITS[k], f = new URL('../assets/models/' + (d.model || k) + '.bin', import.meta.url); if (d.kind !== 'veh' || !existsSync(f)) continue; const n = parseModelFile(new Uint8Array(readFileSync(f))).header.nodes.find(n => n.name === 'hull'), l = n.lods.find(Boolean), z = (n.pos?.[2] || 0) + l.bmin[2], h = hull(d); if (z + l.bsize[2] > h.f || -z > h.b || l.bsize[0] / 2 > h.w || h.l * 2 > l.bsize[2] + 1.6) off.push(k); }
+  ok(!off.length, 'the rules know how long every vehicle is drawn', off.join(' ')); }
+const eight = ['merkava', 'merkava', 'namer', 'merkava', 'jeep', 'merkava', 'puma', 'merkava'];
+{ // a mixed group drives and comes to rest
+  let w = 0, rest = 0, n = 0, over = 0; for (const q of [0, 1, 2, 3]) { const s = make(), p = open(s, false), U = eight.map((k, i) => add(s, k, p[0] - 30 + (i / 4 | 0) * 9, p[1] - 10 + i % 4 * 6)); s.move(U, p[0] + 24 - q * 5, p[1] + q * 3); while (s.t < 30) { s.step(.05); if (s.t > 1) { n++; const d = worstOf(U); w = Math.max(w, d); if (d > .25) over++; } } rest = Math.max(rest, worstOf(U)); }
+  ok(rest < .05, 'at rest nobody stands in the picture of another', rest.toFixed(2)); ok(over < n * .02, 'nor on the way', `deepest ${w.toFixed(2)}, over .25 in ${(over / n * 100).toFixed(1)}%`); }
+{ // eight through a gate, out and home again
+  const s = make(), g = s.fence.gates[0], U = eight.map((k, i) => add(s, k, g.x + g.nx * (24 + (i / 4 | 0) * 9) + g.tx * (i % 4 - 1.5) * 6, g.z + g.nz * (24 + (i / 4 | 0) * 9) + g.tz * (i % 4 - 1.5) * 6)); const B = s.fence.at(g.x - g.nx * 40, g.z - g.nz * 40), t = s.nav.near(g.x - g.nx * 44, g.z - g.nz * 44, 'land', 48, B), home = [g.x + g.nx * 40, g.z + g.nz * 40]; s.dmg = () => {};
+  for (const [x, z, side, what] of [[...t, B, 'out'], [...home, 0, 'home']]) { const t0 = s.t; let done = 0, over = 0, n = 0, w = 0, beam = 0, abreast = 0; const wait = new Map(); s.move(U, x, z); while (s.t < t0 + 75 && !(done && s.t > done + 6)) { s.step(.05); if (s.t < t0 + 1) continue; n++; const d = worstOf(U); w = Math.max(w, d); if (d > .25) over++; let lane = 0;
+      for (const u of U) { const a = Math.abs((u.x - g.x) * g.nx + (u.z - g.z) * g.nz), l = Math.abs((u.x - g.x) * g.tx + (u.z - g.z) * g.tz), h = hull(u.def); if (a < h.l && l < g.w / 2) { lane++; wait.set(u, Math.abs(u.sp) < .4 ? (wait.get(u) || 0) + .05 : 0); beam = Math.max(beam, wait.get(u)); } } if (lane > 2) abreast++;
+      if (!done && U.every(u => !u.path && s.fence.at(u.x, u.z) === side)) done = s.t; }
+    ok(done && done - t0 < 60, `eight ${what} through a gate`, (done - t0).toFixed(0) + ' s'); ok(over < n * .02, '... one behind the other, never in one another', `deepest ${w.toFixed(2)}, over .25 in ${(over / n * 100).toFixed(1)}%`); ok(beam < 1.5 && abreast < 10, '... and nobody waits under the beam', beam.toFixed(1) + ' s'); ok(!U.some(u => s.fence.gateAt(u.x, u.z)), '... or stays in the lane'); } }
+{ // a bulldozer and a lorry between houses, with a parked tank in the lane
+  for (const k of ['d9', 'truck', 'merkava']) for (const o of ['idle', 'hold']) { const s = make(), [x, z] = open(s, false); for (const q of [-1, 1]) { s.nav.block(x, z + q * 8, 28, 12, true); } const T = add(s, 'merkava', x, z), u = add(s, k, x - 20, z); T.h = 1.57; T.o = o; u.h = 1.57; s.go(u, x + 20, z, 'move'); let still = 0, most = 0, px = u.x, pz = u.z; while (s.t < 40 && u.path !== null | s.t < 1) { s.step(.05); if (Math.round(s.t * 20) % 20 === 0) { still = Math.hypot(u.x - px, u.z - pz) < .4 ? still + 1 : 0; most = Math.max(most, still); px = u.x; pz = u.z; } }
+    ok(Math.hypot(u.x - x - 20, u.z - z) < 5, `${k} gets past a parked tank between houses (${o})`, s.t.toFixed(0) + ' s, longest stop ' + most); } }
+{ // a building goes up where a tank stands: the tank leaves, the bulldozer builds
+  const s = make(), [x, z] = open(s, false), T = add(s, 'merkava', x, z), u = add(s, 'd9', x - 24, z + 4); s.money = 9e4; const e = s.place('power', x, z); while (s.t < 40) s.step(.05); const b = s.ents.find(e => e.k === 'power' && e.isB && Math.hypot(e.x - x, e.z - z) < 6); ok(!e && b?.built >= 1 && s.nav.free(T.x, T.z), 'a tank leaves the site of a building, and it is built', e || b?.built.toFixed(2)); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

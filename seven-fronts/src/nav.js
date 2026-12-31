@@ -85,7 +85,7 @@ export class Nav {
     return true;
   }
   path(x0, z0, x1, z1, layer = 'land', r0 = -1, r1 = -1) {
-    const N = this.N, L = this[layer], s0 = this.near(x0, z0, layer, 48, r0), e0 = this.near(x1, z1, layer, 48, r1);
+    const N = this.N, L = this[layer], S = layer === 'land' ? this.rough : null, s0 = this.near(x0, z0, layer, 48, r0), e0 = this.near(x1, z1, layer, 48, r1);
     if (!s0 || !e0) return null;
     if (this.clear(x0, z0, e0[0], e0[1], layer)) return [e0];
     const s = this.cell(...s0), e = this.cell(...e0), ex = e % N, ez = e / N | 0; run++; hn = 0;
@@ -99,9 +99,9 @@ export class Nav {
       const x = i % N, z = i / N | 0;
       for (let k = 0; k < 8; k++) {
         const a = x + DX[k], b = z + DZ[k]; if (a < 0 || b < 0 || a >= N || b >= N) continue;
-        const j = b * N + a; if (!L[j] || closed[j] === run) continue;
+        const j = b * N + a, up = !L[j]; if (closed[j] === run || up && !(S && S[j])) continue;      // S: slopes nobody drives on otherwise (Sim.descend)
         if (k > 3 && (!L[z * N + a] || !L[b * N + x])) continue;
-        const c = g[i] + DC[k] * this.cost[j];
+        const c = g[i] + DC[k] * (up ? 25 : this.cost[j]);
         if (stamp[j] !== run || c < g[j]) { stamp[j] = run; g[j] = c; came[j] = i; if (hn < cap * 4 - 1) push(j, c + H(j)); }
       }
     }

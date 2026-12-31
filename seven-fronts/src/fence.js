@@ -2,7 +2,8 @@
 // ways that lead through a gate, and the lanes in front of the gates that stay open. No three.js, also used headless.
 import { CELL } from './nav.js';
 import { toBorder } from './borders.js';
-const hyp = Math.hypot, NEAR = 7, LANE = 13;
+import { hull } from './hull.js';
+const hyp = Math.hypot, NEAR = 7, LANE = 13, OUTSIDE = 18, FAR = 30;
 
 export class Fence {
   constructor(B, nav) {
@@ -45,14 +46,36 @@ export class Fence {
   path(u, x1, z1, t) {
     const nav = this.nav, a = this.at(u.x, u.z), b = this.at(x1, z1), out = []; let x = u.x, z = u.z, part = false; if (a === b) return nav.path(x, z, x1, z1, 'land', a, b);
     const legs = []; if (a) legs.push([this.pick(u, a, b ? 360 : x1, b ? 360 : z1, t), 1, a, 0]); if (b) legs.push([a ? this.ways(b, x, z, x1, z1)[0][0] : this.pick(u, b, x1, z1, t), -1, 0, b]);
-    for (const [g, s, from] of legs) {      // s: 1 towards our side, -1 out of it. Traffic keeps to the right, in two files
-      const rx = s * g.nz, rz = -s * g.nx, o = Math.max(.9, g.w / 2 - 1.2 - Math.min(1, u.r * .3) - (u.id % 2) * 1.7), px = g.x - rx * o, pz = g.z - rz * o, A = [px - g.nx * s * NEAR, pz - g.nz * s * NEAR, 2.6], Z = [px + g.nx * s * NEAR, pz + g.nz * s * NEAR, 2.6];
+    for (const [g, s, from] of legs) {      // s: 1 towards our side, -1 out of it. Traffic keeps to the right: vehicles in one column clear of the post, men in two files
+      const rx = s * g.nz, rz = -s * g.nx, o = this.off(g, u), px = g.x - rx * o, pz = g.z - rz * o, A = [px - g.nx * s * NEAR, pz - g.nz * s * NEAR, 2.6], Z = [px + g.nx * s * NEAR, pz + g.nz * s * NEAR, 2.6];
       const near = Math.abs((x - g.x) * g.nx + (z - g.z) * g.nz) < NEAR && Math.abs((x - g.x) * g.tx + (z - g.z) * g.tz) < g.w / 2 - .8;
       if (!near) { const p = nav.path(x, z, A[0], A[1], 'land', from, from); if (!p) return null; part ||= p.partial; if (p.length) p[p.length - 1] = [...p[p.length - 1].slice(0, 2), 2.6]; out.push(...p); }
       out.push([px, pz, 1.8], Z); x = Z[0]; z = Z[1];
     }
     const p = nav.path(x, z, x1, z1, 'land', b, b); if (!p) return null; out.push(...p); out.partial = part || p.partial; return out;
   }
+  off(g, u) { return u.kind === 'veh' ? g.w / 2 - 2.45 : Math.max(.9, g.w / 2 - 1.2 - Math.min(1, u.r * .3) - (u.id % 2) * 1.7); }
+  /** The queues before the gates, every step anew: who drives behind whom, and how far. One column for each side and direction; the nearest drives first,
+   *  the next ones fall in behind him one by one, and whoever has to wait waits before the beam, never under it. */
+  line(ents) {
+    const Q = this.Q ||= new Map(), R = this.R ||= new Map(); Q.clear(); R.clear();
+    for (const e of ents) {
+      const g = e.gt; if (!g || e.kind !== 'veh' || e.dead || e.isB || e.def.alt || !e.path || !e.path.length || Math.abs(e.x - g.x) + Math.abs(e.z - g.z) > 60) continue;
+      const w = e.path[e.path.length - 1], a = this.at(e.x, e.z), b = this.at(w[0], w[1]), s = a !== b ? a ? 1 : -1 : b ? -1 : 1, p = ((e.x - g.x) * g.nx + (e.z - g.z) * g.nz) * s, o = this.off(g, e), l = (e.x - g.x) * g.tx + (e.z - g.z) * g.tz + s * o;      // l: beside the column (the right-hand side of the way is -s along t)
+      if (a === b ? p < -1 || p > OUTSIDE || Math.abs(l) > 6 : (s > 0 ? a : b) !== g.r) continue;
+      const r = p < -NEAR || a !== b && Math.abs(l) > 5 ? NEAR + hyp(p + NEAR, l) : -p, k = g.x * 4096 + g.z + (s > 0 ? .25 : 0) + e.team * 1e7, L = Q.get(k); if (L) L.push({ e, r }); else Q.set(k, [{ e, r }]);
+    }
+    for (const L of Q.values()) { L.sort((a, b) => a.r - b.r || a.e.id - b.e.id); L.forEach((q, i) => { q.lead = L[i - 1] || null; q.last = i === L.length - 1; R.set(q.e, q); }); }
+  }
+  /** how much of its speed a vehicle keeps in the queue (1: free way) */
+  hold(u, t) {
+    const q = this.R?.get(u), l = q?.lead; if (!l || q.r > FAR || t - (l.e.fT ?? -9) > .5) { return 1; }
+    const U = hull(u.def), O = hull(l.e.def), gap = q.r - l.r - U.nose - O.b, v = Math.max(0, l.e.cv || 0), top = u.def.sp; let k = Math.max(0, Math.min(1, (v + (gap - .6) * 1.3) / top));
+    if (q.r > U.nose && q.r < U.nose + 2.5 && l.r > -(U.b + U.nose + O.b + 1.5) && v < 1.5) k = 0;      // no room for him behind the gate yet
+    if (k < .1) { if (u.gw === undefined || t - u.gw > 9) u.gw = t; if (t - u.gw > 5) return 1; } return k;      // five seconds at most: then he drives as in open country
+  }
+  /** in the gate, or close before or behind it with others coming after: he fights on the move and does not stop */
+  pass(u) { const g = this.gateAt(u.x, u.z); if (g) return true; const q = this.R?.get(u); return !!q && !q.last && q.r < 15; }
   count(ents) { for (const g of this.gates) g.busy = 0; for (const e of ents) if (!e.dead && !e.isB && !e.def.alt && e.gt) { const g = e.gt; if (hyp(e.x - g.x, e.z - g.z) < 18) g.busy++; } }
 }
 export { toBorder };

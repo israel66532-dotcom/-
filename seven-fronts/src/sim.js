@@ -1,6 +1,7 @@
 // Game rules. No three.js in here: visuals go through this.fx / this.snd / events, so it also runs headless in node.
 import { mouth, leave, trace } from './flight.js';
-import { places, pace, there, coast } from './march.js';
+import { places, pace, there, coast, roomy, aside, steer } from './march.js';
+import { hull, meet, OUT } from './hull.js';
 import { CREW, onHull, UNITS, BLDS, VS, UPGRADES, POWERS, RANKS, DIFF } from './data.js';
 import { Nav, CELL } from './nav.js';
 import { cityPlans, cityZones, homeKind, houseTargets, inZone, zoneGap } from './cities.js';
@@ -25,8 +26,9 @@ const LAUNCH_CRUISE = { cls: 'cruise', n: 1, dmg: 420, splash: 5, speed: 24, sca
 // every field an entity may get later, so that all of them have the same shape (much faster to read)
 const CAPTURE = new Set(['ehq', 'ecamp', 'eworkshop', 'erocket', 'edrone', 'eballistic']);
 const MARCH = new Set(['boat', 'grad', 'bomber', 'carbomb', 'moto']);      // never guards of a site
+const AHEAD = Array.from({ length: 8 }, () => ({ o: null, x: 0, z: 0, O: null, on: false }));
 const TR = { k: 1, side: 0 };      // the answer of traffic(), one for all: nothing is made anew a hundred times a frame
-const BLANK = Object.fromEntries('rope fv lift fly b2 hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE blow extra sb leg wt cv fT pace room nrT nrFor nrD nrS up run ln tb pv br wall fin gs gT vy upT pitch'.split(' ').map(k => [k, undefined]));
+const BLANK = Object.fromEntries('rope fv lift fly b2 hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE blow extra sb leg wt cv fT pace room nrT nrFor nrD nrS up run ln tb pv br wall fin gs gT vy upT pitch bk sqT gw clT esc esT'.split(' ').map(k => [k, undefined]));
 
 export class Sim {
   constructor({ mission, diff = 'normal', world, fx = nullFx, snd = () => {}, on = () => {}, seed = 1 }) {
@@ -124,7 +126,7 @@ export class Sim {
   // two grids over the map: everything, and movable units only (crowding looks at those alone)
   rehash() { const HN = this.HN, h = this.hash, u = this.uhash; for (let i = 0; i < h.length; i++) { h[i].length = 0; u[i].length = 0; } for (const e of this.ents) if (!e.dead) { const i = clamp(e.z / HC | 0, 0, HN - 1) * HN + clamp(e.x / HC | 0, 0, HN - 1); h[i].push(e); if (!e.isB) u[i].push(e); } }
   near(x, z, r, f, hash = this.hash) {
-    const HN = this.HN, R = r + 12, a0 = clamp((x - R) / HC | 0, 0, HN - 1), a1 = clamp((x + R) / HC | 0, 0, HN - 1), b0 = clamp((z - R) / HC | 0, 0, HN - 1), b1 = clamp((z + R) / HC | 0, 0, HN - 1);
+    const HN = this.HN, R = r + (hash === this.uhash ? 3 : 12), a0 = clamp((x - R) / HC | 0, 0, HN - 1), a1 = clamp((x + R) / HC | 0, 0, HN - 1), b0 = clamp((z - R) / HC | 0, 0, HN - 1), b1 = clamp((z + R) / HC | 0, 0, HN - 1);
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const c = hash[b * HN + a]; for (let i = 0; i < c.length; i++) { const e = c[i]; if (e.dead) continue; const d = hyp(e.x - x, e.z - z) - (e.isB ? e.r * .8 : e.r * .5); if (d <= r) f(e, d); } }
   }
   mine(k) { return this.ents.filter(e => e.team === 0 && !e.dead && e.k === k && (!e.isB || e.built >= 1)); }
@@ -138,9 +140,9 @@ export class Sim {
   escort(us, t) { return this.sea?.canGuard(us, t) ? this.sea.guard(us, t) : []; }
   slots(us, x, z) {
     const n = us.length; if (n === 1) return [[x, z]];
-    let ax = 0, az = 0, rm = 0; for (const u of us) { ax += u.x / n; az += u.z / n; rm = Math.max(rm, u.r); }
-    const dir = Math.atan2(x - ax, z - az), s = rm * 2 + 1.1, cols = Math.ceil(Math.sqrt(n * 1.6)), out = [];
-    for (let i = 0; i < n; i++) { const row = i / cols | 0, inRow = Math.min(cols, n - row * cols), lx = (i % cols - (inRow - 1) / 2) * s, lz = -(row - (Math.ceil(n / cols) - 1) / 2) * s; out.push([x + Math.cos(dir) * lx + Math.sin(dir) * lz, z - Math.sin(dir) * lx + Math.cos(dir) * lz]); }
+    let ax = 0, az = 0, rm = 0, lm = 0; for (const u of us) { ax += u.x / n; az += u.z / n; rm = Math.max(rm, u.r); if (u.kind === 'veh') { const h = hull(u.def); lm = Math.max(lm, h.nose + h.b + .5); } }
+    const dir = Math.atan2(x - ax, z - az), s = rm * 2 + 1.1, S = Math.max(s, lm), cols = Math.ceil(Math.sqrt(n * (lm ? 2 : 1.6))), out = [];      // vehicles one behind the other: as far apart as they are long, gun included
+    for (let i = 0; i < n; i++) { const row = i / cols | 0, inRow = Math.min(cols, n - row * cols), lx = (i % cols - (inRow - 1) / 2) * s, lz = -(row - (Math.ceil(n / cols) - 1) / 2) * S; out.push([x + Math.cos(dir) * lx + Math.sin(dir) * lz, z - Math.sin(dir) * lx + Math.cos(dir) * lz]); }
     return out;
   }
   zoneAt(x, z) { return this.zones.length ? inZone(this.zones, x, z) : null; }
@@ -149,7 +151,7 @@ export class Sim {
   move(us, x, z, o = 'move', add = false) {
     us = us.filter(u => !u.dead && !u.isB && !u.def.trade); if (!us.length) return; this.sea?.free(us);
     if (us.some(u => !u.def.alt && u.lay === 'land')) [x, z] = this.outside(x, z, Math.min(8, Math.sqrt(us.length) * 1.6)); const s = places(us, this.slots(us, x, z), x, z), room = Math.max(9, 3 * Math.sqrt(us.length)); pace(us, o);
-    us.forEach((u, i) => { u.room = room; let p = [clamp(s[i][0], 2, this.size - 2), clamp(s[i][1], 2, this.size - 2)]; if (this.fence && !u.def.alt && u.lay === 'land') p = this.beside(x, z, p); if (add && u.o !== 'idle' && u.o !== 'hold') (u.wq ||= []).push([o, ...p]); else { u.wq = null; this.go(u, p[0], p[1], o); } });
+    const took = []; us.forEach((u, i) => { u.room = room; let p = [clamp(s[i][0], 2, this.size - 2), clamp(s[i][1], 2, this.size - 2)]; if (this.fence && !u.def.alt && u.lay === 'land') p = this.beside(x, z, p); if (u.kind === 'veh' && u.lay === 'land') { p = roomy(this, p, took); took.push(p); } if (add && u.o !== 'idle' && u.o !== 'hold') (u.wq ||= []).push([o, ...p]); else { u.wq = null; this.go(u, p[0], p[1], o); } });
   }
   // a place of a formation: on the same side of the fence as the point of the order, and not in the lane of a gate
   beside(x, z, p) { const F = this.fence; let q = F.same(x, z, ...p) || [x, z]; const g = F.gateAt(...q, 1); if (!g) return q; const s = F.at(x, z) ? -1 : 1, k = 11 + Math.abs((q[0] - g.x) * g.nx + (q[1] - g.z) * g.nz) * .5; return F.same(x, z, q[0] + g.nx * s * k, q[1] + g.nz * s * k) || q; }
@@ -509,50 +511,77 @@ export class Sim {
     if (d > .8) u.h = turn(u.h, a, 2.4 * dt); this.glide(u, dt, a, left); return false;
   }
   follow(u, dt) {
-    if (u.path && copter(u)) return this.fly(u, dt); if (!u.path) { u.sp *= .8; return u.pend ? false : true; } const p = u.path[u.pi]; if (!p) { u.path = null; u.sp = 0; return true; }
+    if (u.path && copter(u)) return this.fly(u, dt); if (!u.path) { u.sp *= .8; return u.pend ? false : true; } if (u.bk > this.t) return this.back(u, dt); const p = u.path[u.pi]; if (!p) { u.path = null; u.sp = 0; return true; }
     const dx = p[0] - u.x, dz = p[1] - u.z, d = hyp(dx, dz), last = u.pi === u.path.length - 1, a = Math.atan2(dx, dz);
     const n = last ? null : u.path[u.pi + 1];   // a corner counts as passed also a little beside it: in a column not everybody can drive over the same point
     if (last && u.kind !== 'uav' && there(this, u, p, d)) { u.path = null; return this.rest(u); }
     if (d < (u.kind === 'uav' ? 2.5 : last ? .5 + u.sp * dt : p[2] || 1.4) || n && u.kind === 'veh' && d < 7 && (n[0] - p[0]) * dx + (n[1] - p[1]) * dz < 0 && this.clear(u, n[0], n[1])) { u.pi++; if (last) { u.path = null; return u.kind === 'uav' || this.rest(u); } return false; }
-    const inf = u.kind === 'inf', rate = inf ? 9 : u.kind === 'ship' ? .8 : u.kind === 'uav' ? 1.5 : u.def.alt ? 2.4 : 2.9; const veh = u.kind === 'veh', w = veh ? this.traffic(u, a, d, last) : null; u.h = turn(u.h, w ? a + w.side : a, rate * dt);
-    const al = Math.max(0, Math.cos(angd(u.h, w ? a + w.side : a))), max = (w ? w.k : 1) * (u.slT > this.t ? u.slK : 1) * u.def.sp * (u.o === 'amove' && u.pace || 1) * (last && d < 4 && !inf && u.kind !== 'uav' ? .45 + d * .14 : 1) * (inf || u.def.alt ? 1 : al * al), acc = u.def.sp * (inf ? 6 : u.def.alt ? 1.5 : 1.8) * dt; u.sp += clamp(max - u.sp, -acc * 2, acc);
+    const inf = u.kind === 'inf', rate = inf ? 9 : u.kind === 'ship' ? .8 : u.kind === 'uav' ? 1.5 : u.def.alt ? 2.4 : 2.9; const veh = u.kind === 'veh', w = veh ? this.traffic(u, a, d, last) : null; if (veh && this.fence) { const k = this.fence.hold(u, this.t); if (k < 1) { w.k = Math.min(w.k, k); w.gate = 1; if (k < .5) u.wait = 1; } } u.h = turn(u.h, w ? a + w.side : a, rate * dt);
+    const al = Math.max(0, Math.cos(angd(u.h, w ? a + w.side : a))), max = (w ? w.k : 1) * (u.esc && this.nav.steep[this.nav.cell(u.x, u.z)] ? .5 : 1) * (u.slT > this.t ? u.slK : 1) * u.def.sp * (u.o === 'amove' && u.pace || 1) * (last && d < 4 && !inf && u.kind !== 'uav' ? .45 + d * .14 : 1) * (inf || u.def.alt ? 1 : al * al), acc = u.def.sp * (inf ? 6 : u.def.alt ? 1.5 : 1.8) * dt; u.sp += clamp(max - u.sp, -acc * 2, acc);
     const dir = u.kind === 'uav' ? d > 16 ? u.h : u.h + angd(u.h, a) * (1 - d / 16) : inf || u.def.alt ? a : u.h, st = Math.min(u.sp * dt, d), ox = u.x, oz = u.z, nx = u.x + Math.sin(dir) * st, nz = u.z + Math.cos(dir) * st;
-    if (u.def.alt || this.layerOk(u, nx, nz) || !this.layerOk(u, u.x, u.z) && (u.lay !== 'land' || !this.walled(u, nx, nz) && (!this.zoneAt(nx, nz) || this.zoneAt(u.x, u.z)))) { u.x = nx; u.z = nz; } else if (this.layerOk(u, nx, u.z)) u.x = nx; else if (this.layerOk(u, u.x, nz)) u.z = nz; else u.stuck += dt * 2;
-    u.cv = Math.min(u.sp, hyp(u.x - ox, u.z - oz) / dt); u.fT = this.t; u.pd = (u.pd ?? d); u.pc = (u.pc || 0) + dt; if (u.pc > 1.2) { const moved = hyp(u.x - (u.px ?? -99), u.z - (u.pz ?? -99)); u.px = u.x; u.pz = u.z; u.pc = 0; if (moved < u.def.sp * .15) { u.stuck += u.wait ? .2 : 1; const e = u.path[u.path.length - 1]; if (u.stuck > 1 && hyp(e[0] - u.x, e[1] - u.z) < 7 || u.stuck > (this.fence && u.gt && this.fence.at(u.x, u.z) !== this.fence.at(e[0], e[1]) ? 60 : u.kind === 'veh' ? 16 : 10)) { u.path = null; u.sp = 0; u.stuck = 0; return true; } if (u.stuck > 1) this.ask(u, ...e); } else u.stuck = 0; }
+    if (u.def.alt || this.layerOk(u, nx, nz) || (!this.layerOk(u, u.x, u.z) || u.esc && this.nav.steep[this.nav.cell(nx, nz)]) && (u.lay !== 'land' || !this.walled(u, nx, nz) && (!this.zoneAt(nx, nz) || this.zoneAt(u.x, u.z)))) { u.x = nx; u.z = nz; } else if (this.layerOk(u, nx, u.z)) u.x = nx; else if (this.layerOk(u, u.x, nz)) u.z = nz; else u.stuck += dt * 2;
+    u.cv = Math.min(u.sp, hyp(u.x - ox, u.z - oz) / dt); u.fT = this.t; u.pd = (u.pd ?? d); u.pc = (u.pc || 0) + dt; if (u.pc > (veh ? .7 : 1.2)) { const moved = hyp(u.x - (u.px ?? -99), u.z - (u.pz ?? -99)); u.px = u.x; u.pz = u.z; u.pc = 0; if (moved < u.def.sp * (veh ? .09 : .15)) { u.stuck += veh ? w.gate ? .05 : .6 : u.wait ? .2 : 1; if (veh && u.stuck > 1.1 && !w.gate && !u.esc) this.loosen(u); const e = u.path[u.path.length - 1]; if (u.stuck > 1 && hyp(e[0] - u.x, e[1] - u.z) < 7 || u.stuck > (this.fence && u.gt && this.fence.at(u.x, u.z) !== this.fence.at(e[0], e[1]) ? 60 : u.kind === 'veh' ? 16 : 10)) { u.path = null; u.sp = 0; u.stuck = 0; return true; } if (u.stuck > 1) this.ask(u, ...e); } else u.stuck = 0; }
     return false;
   }
+  /** Cut off by a brink from where he was sent: down or up the slope where it is shortest, slowly, but at most sixteen units of it. */
+  descend(u, X) {
+    const N = this.nav; if (!N.steep) { const n = N.N, S = N.steep = new Uint8Array(n * n); for (let i = 0; i < n * n; i++) { const x = (i % n + .5) * CELL, z = ((i / n | 0) + .5) * CELL; if (!N.base.land[i] && !N.base.sea[i] && !(this.fence && this.fence.wall[i]) && !this.zoneAt(x, z) && this.H(x, z) > this.world.waterY + .3) S[i] = 1; } }
+    N.rough = N.steep; const p = this.fence ? this.fence.path(u, X[0], X[1], this.t) : N.path(u.x, u.z, X[0], X[1], u.lay); N.rough = null; if (!p || p.partial) return;
+    let c = 0; for (const q of p) if (N.steep[N.cell(q[0], q[1])]) c++; if (c < 9) { u.path = p; u.esc = 1; }
+  }
+  /** Ordered and not getting on for almost two seconds: a little back, then round the other side. The next time it squeezes past whoever will not move:
+   *  a bulldozer or a lorry never waits for good behind a parked tank. */
+  loosen(u) { if (u.bk > this.t - 8 && !(u.sqT > this.t)) u.sqT = this.t + 5; else if (!(u.bk > this.t - 2)) { u.bk = this.t + .8; u.byL = !u.byL; u.byT = this.t + 3; } }
+  back(u, dt) { const v = Math.min(3, u.def.sp * .4), x = u.x - Math.sin(u.h) * v * dt, z = u.z - Math.cos(u.h) * v * dt; if (this.layerOk(u, x, z) && !(this.fence && this.fence.at(x, z) !== this.fence.at(u.x, u.z))) { u.x = x; u.z = z; u.sp = -v; } else { u.bk = 0; u.sp = 0; } u.cv = 0; u.fT = this.t; return false; }
   // the way is at its end: on land the rest of the speed rolls out (coast), all others stand
   rest(u) { if (u.lay !== 'land' || u.def.alt) u.sp = 0; return true; }
   clear(u, x, z) { const n = Math.ceil(hyp(x - u.x, z - u.z) / 1.2); for (let i = 1; i <= n; i++) if (!this.layerOk(u, u.x + (x - u.x) * i / n, u.z + (z - u.z) * i / n)) return false; return true; }
-  /** What a vehicle does about the others in front of it: k, how much of its speed it keeps, and side, how far it turns out (to the right for whoever comes towards it). */
+  /** What a vehicle does about the others in front of it, by their drawn hulls: k, how much of its speed it keeps, and side, how far it turns out. Behind whoever
+   *  goes its way it drives on; round everybody else it takes the nearest open way (steer), and an idle comrade is asked to clear the lane. */
   traffic(u, a, d, last) {
-    const fx = Math.sin(u.h), fz = Math.cos(u.h); let k = 1, side = 0, bf = 1e9; TR.k = 1; TR.side = 0; u.wait = 0;
-    this.near(u.x, u.z, u.r + 9, o => {
-      if (o === u || o.isB || o.dead || o.def.alt || o.kind !== 'veh' || o.lay !== u.lay) return; const dx = o.x - u.x, dz = o.z - u.z, f = dx * fx + dz * fz; if (f <= 0) return;
-      const s = dx * fz - dz * fx, m = u.r + o.r, gap = f - m, c = Math.cos(o.h - u.h), on = o.sp > .4 && !!o.path; if (Math.abs(s) > m * (gap < 1 ? .8 : 1.02) || last && d < f - m * .4) return;      // s: to the left of us
-      if (on && c > .35) { const q = clamp((o.sp * c + Math.max(0, gap - .4) * 1.6) / u.def.sp, 0, 1); if (q < k) { k = q; if (q < .5) u.wait = 1; } return; }       // somebody going our way: behind him, not through him
-      if (f < bf) { bf = f; const left = on && c < -.35 ? false : u.by === o.id && this.t < u.byT ? u.byL : s < 0 || s === 0 && !!(u.id & 1); u.by = o.id; u.byL = left; u.byT = this.t + 1.5; side = (left ? 1 : -1) * clamp(1.15 - gap * .12, .25, 1.15); }       // he comes towards us: to the right. He stands: past him on the shorter side
-      if (!on && gap < 2.5 && o.team === u.team && o.o === 'idle' && !o.path && !o.pend && !o.tgt && !(o.gvT > this.t)) this.giveWay(o, u);
-      if (gap < 1.4) { k = Math.min(k, clamp(.35 + gap * .4, .22, 1)); u.wait = 1; }
+    const fx = Math.sin(u.h), fz = Math.cos(u.h), ax = Math.sin(a), az = Math.cos(a), U = hull(u.def), sq = u.sqT > this.t; let k = 1, n = 0, near = 9; TR.k = 1; TR.side = 0; TR.gate = 0; u.wait = 0;
+    this.near(u.x, u.z, u.r + 11, o => {
+      if (o === u || o.isB || o.dead || o.def.alt || o.kind !== 'veh' || o.lay !== u.lay) return; const dx = o.x - u.x, dz = o.z - u.z, O = hull(o.def), c = Math.cos(o.h - u.h), on = Math.abs(o.sp) > .4 && !!o.path;
+      if (on && c > .35) {      // somebody going our way: behind him, not through him
+        const f = dx * fx + dz * fz, e = Math.abs(Math.sin(o.h - u.h)); if (f <= 0) return; const gap = f - U.nose - O.l * c - O.w * e; if (Math.abs(dx * fz - dz * fx) > U.w + O.w * c + O.l * e + .2 || last && d < gap + 2) return;
+        const q = clamp((o.sp * c + Math.max(0, gap - .4) * 1.6) / u.def.sp, 0, 1); if (q < k) { k = q; if (q < .5) u.wait = 1; } return; }
+      if (sq || n > 7) return; const p = AHEAD[n++]; p.o = o; p.x = dx; p.z = dz; p.O = O; p.on = on;
+      const C = Math.abs(Math.cos(o.h - a)), E = Math.abs(Math.sin(o.h - a)), f = dx * ax + dz * az, gap = f - U.f - O.l * C - O.w * E; if (f <= 0 || Math.abs(dx * az - dz * ax) > U.w + O.w * C + O.l * E + .15 || gap > d) return;
+      if (gap < near) near = gap; if (!on && gap < 4 && o.team === u.team && o.o === 'idle' && !o.path && !o.pend && !o.tgt && !(o.gvT > this.t)) this.giveWay(o, u);
     }, this.uhash);
-    TR.k = k; TR.side = side; return TR;
+    if (near < 9) { const q = steer(this, u, a, Math.min(9, d), AHEAD, n, U); TR.side = q.side; k = Math.min(k, clamp(.3 + q.free * .25, .3, 1)); if (q.free < 1) u.wait = 1; } else if (!(u.byT > this.t)) u.byL = undefined;
+    TR.k = k; return TR;
   }
-  // a vehicle without an order that stands in the way of one of ours drives a little to the side: where there is room, rather to the side it already leans to
-  giveWay(o, u) {
-    o.gvT = this.t + 1.6; const sx = Math.cos(u.h), sz = -Math.sin(u.h), s = (o.x - u.x) * sx + (o.z - u.z) * sz, D = u.r + o.r + .8; let best = null, bs = 1e9;
-    for (const q of [1, -1]) for (const f of [0, 2.5]) { const go = q * D - s, x = o.x + sx * go + Math.sin(u.h) * f, z = o.z + sz * go + Math.cos(u.h) * f; if (!this.nav.free(x, z) || this.fence && !this.fence.same(o.x, o.z, x, z)) continue; let c = Math.abs(go) + f; this.near(x, z, o.r, e => { if (e !== o && e !== u && !e.isB && e.kind === 'veh') c += 6; }, this.uhash); if (c < bs) { bs = c; best = [x, z]; } }
-    if (best) this.go(o, best[0], best[1], 'move');
-  }
+  // a vehicle without an order that stands in the way of one of ours clears the lane: the nearest place beside the way he takes
+  giveWay(o, u) { o.gvT = this.t + 1.6; const p = aside(this, o, u, hull(u.def).w + hull(o.def).l + .4); if (p) this.go(o, p[0], p[1], 'move'); }
   // everybody has a place of his own. Vehicles never stand or drive in one another: what is too close is moved apart at once, whoever has no way to go makes room for the one who has
   separate(u, dt) {
-    let px = 0, pz = 0, hx = 0, hz = 0; const V = u.kind === 'veh'; this.near(u.x, u.z, u.r + 1, o => {
-      if (o === u || o.isB || !!o.def.alt !== !!u.def.alt || o.kind === 'jet' || o.lay !== u.lay || o.team !== u.team && o.team + u.team === 1 && (o.kind === 'veh' && u.kind === 'inf' && o.sp > 1 || V && o.kind === 'inf' && u.sp > 1)) return; let dx = u.x - o.x, dz = u.z - o.z, d = hyp(dx, dz); const both = V && o.kind === 'veh', m = (u.r + o.r) * (both ? o.team !== u.team && (u.stuck > 1 || o.stuck > 1) ? .4 : .97 : .92); if (d >= m) return;   /* enemies locked nose to nose for seconds squeeze past each other */ if (d < .01) { dx = u.id < o.id ? .5 : -.5; dz = this.rnd() - .5; d = hyp(dx, dz); }
+    let px = 0, pz = 0, hx = 0, hz = 0; const V = u.kind === 'veh', U = V ? hull(u.def) : null; this.near(u.x, u.z, V ? 10 : u.kind === 'inf' ? u.r + 4 : u.r + 1, o => {
+      if (o === u || o.isB || !!o.def.alt !== !!u.def.alt || o.kind === 'jet' || o.lay !== u.lay || o.team !== u.team && o.team + u.team === 1 && (o.kind === 'veh' && u.kind === 'inf' && o.sp > 1 || V && o.kind === 'inf' && u.sp > 1)) return; let dx = u.x - o.x, dz = u.z - o.z, d = hyp(dx, dz); const both = V && o.kind === 'veh'; let m = (u.r + o.r) * .92;
+      if (both) { const O = hull(o.def); if (d >= U.R + O.R || !meet(u, o, U, O)) return; m = hyp(OUT[0], OUT[1]); if (u.sqT > this.t || o.sqT > this.t) return; dx = OUT[0]; dz = OUT[1]; d = m || 1; m *= 2; }      /* as drawn: box against box. Whoever has been locked in for seconds squeezes past */
+      else if (u.kind === 'inf' && o.kind === 'veh') { const O = hull(o.def), S = Math.sin(o.h), C = Math.cos(o.h), f = dx * S + dz * C - O.m, l = dx * C - dz * S, e = Math.max(0, Math.abs(f) - O.l) * Math.sign(f), g = Math.max(0, Math.abs(l) - O.w) * Math.sign(l); if (e || g) { dx = S * e + C * g; dz = C * e - S * g; d = hyp(dx, dz); } else { const q = l < 0 ? -1 : 1; dx = C * q; dz = -S * q; d = .3; dx *= d; dz *= d; } m = u.r * .55; if (d >= m) return; }
+      else if (d >= m) return; if (d < .01) { dx = u.id < o.id ? .5 : -.5; dz = this.rnd() - .5; d = hyp(dx, dz); }
       if (o.kind === 'veh' && o.team === u.team && !(u.path && u.sp > .3) && u.o === 'idle' && !u.tgt && o.path && o.sp > .3) { const sx = Math.cos(o.h), sz = -Math.sin(o.h), k = (dx * sx + dz * sz < 0 ? -1 : 1) * 3.2 * dt; hx += sx * k; hz += sz * k; }      // standing in somebody's way: a step to the side
       if (u.kind === 'inf' && o.kind === 'veh' && o.team === u.team) { const q = (m - d) / d; hx += dx * q; hz += dz * q; if (u.path && u.sp > .5) { const k = (dz * Math.sin(u.h) - dx * Math.cos(u.h) > 0 ? 1 : -1) * u.sp * dt * .8 / d; hx += dz * k; hz -= dx * k; } return; } if (V && o.kind === 'inf' && o.team === u.team) return;      // soldiers go round our vehicles, never through them
       if (both) { const um = u.path && u.sp > .3, om = o.path && o.sp > .3, busy = u.o === 'attack' || u.tgt || u.o === 'build', w = um === om ? .5 : um ? (o.o === 'idle' && !o.tgt ? .3 : .75) : busy ? .25 : .7, q = (m - d) * w; hx += dx / d * q; hz += dz / d * q; if (um && om && Math.cos(u.h - o.h) < 0) { hx -= Math.cos(u.h) * .04; hz += Math.sin(u.h) * .04; } return; }
       const f = (m - d) / m * (o.sp < .3 && u.sp > .5 ? .6 : 1) * (o.r > u.r * 1.4 ? 1.5 : 1) * (V ? .35 : 1); px += dx / d * f; pz += dz / d * f; }, this.uhash);
+    if (V && u.lay === 'land') { this.edges(u, U, dt); hx += OUT[0]; hz += OUT[1]; }
     if (px || pz) { const k = Math.min(7 * dt, .9 / hyp(px, pz)); hx += px * k; hz += pz * k; }
     if (hx || hz) { const l = hyp(hx, hz), top = V || u.kind === 'inf' ? 9 * dt : 1, k = l > top ? top / l : 1, nx = u.x + hx * k, nz = u.z + hz * k; if (this.fence && !u.def.alt && this.fence.at(nx, nz) !== this.fence.at(u.x, u.z) && !this.fence.gateAt(nx, nz)) return; if (u.def.alt || this.layerOk(u, nx, nz)) { u.x = nx; u.z = nz; } else if (V && this.layerOk(u, nx, u.z)) u.x = nx; else if (V && this.layerOk(u, u.x, nz)) u.z = nz; }
+  }
+  // the hull keeps off walls, rocks and the brink, not only its middle: the sides always, bow and stern when it stands (whoever builds, loads or storms has to be close)
+  edges(u, U, dt) {
+    const N = this.nav, s = Math.sin(u.h), c = Math.cos(u.h); let a = 0, b = 0; OUT[0] = OUT[1] = 0; if (!N.free(u.x, u.z)) return;
+    if (!N.free(u.x + c * U.w, u.z - s * U.w)) a--; if (!N.free(u.x - c * U.w, u.z + s * U.w)) a++;
+    if (Math.abs(u.sp) < .3 && (u.o === 'idle' || u.o === 'hold' || u.o === 'amove' || u.o === 'move' || u.o === 'attack' && u.def.w)) { if (!N.free(u.x + s * U.f * .85, u.z + c * U.f * .85)) b--; if (!N.free(u.x - s * U.b * .85, u.z - c * U.b * .85)) b++; }
+    if (a || b) { a *= (u.sp > 1 ? 1.6 : .8) * dt; b *= 1.4 * dt; OUT[0] = c * a + s * b; OUT[1] = c * b - s * a; }
+  }
+  // places where nobody stops to fight, he shoots on the move: a gate with others behind him, and the steep part of a slope
+  passing(u) { return !!this.fence && this.fence.pass(u) || !!u.esc && this.nav.steep[this.nav.cell(u.x, u.z)] === 1; }
+  // an idle vehicle does not stay in the lane of a gate or where a building is going up
+  footing(u) {
+    if (u.clT > this.t) return false; u.clT = this.t + .9; let p = null; if (!this.layerOk(u, u.x, u.z)) { const q = this.nav.near(u.x, u.z); if (q) p = roomy(this, q, [], 14); } else if (this.fence && this.fence.gateAt(u.x, u.z, 1)) { p = this.beside(u.x, u.z, [u.x, u.z]); if (p) p = roomy(this, p, []); }
+    if (!p || hyp(p[0] - u.x, p[1] - u.z) < 1) return false; this.go(u, p[0], p[1], 'move'); return true;
   }
   unit(u, dt) {
     const H = copter(u); if (H && u.lift > 0) { u.lift -= dt; const k = clamp(1 - u.lift / (LIFT - .8), 0, 1), g = Math.max(this.H(u.x, u.z), this.world.waterY); u.y = g + .05 + (u.def.alt - .05) * k * k * (3 - 2 * k); if (u.lift > .5) return; }      // off the ground: the rotor first, then straight up, then away
@@ -565,12 +594,12 @@ export class Sim {
     if (u.tgt && w && u.o !== 'attack' && !this.okTgt(u, u.tgt)) u.tgt = null;
     let mv = false; const h0 = u.h;
     switch (u.o) {
-      case 'idle': case 'hold': if (u.back && !u.tgt && u.o === 'idle' && this.t - u.hitT > 4) { const b = u.back; u.back = null; u.auto = 0; if (hyp(u.x - b[0], u.z - b[1]) > 5) { this.go(u, b[0], b[1], 'move'); break; } } if (u.home && (this.m.grand || u.rz) && !u.tgt && hyp(u.x - u.home[0], u.z - u.home[1]) > 12) { this.go(u, u.home[0], u.home[1], 'move'); break; } if (u.tgt) { if (!this.engage(u, u.tgt, dt) && u.o === 'idle' && u.team === 1 && !u.path && !u.tgt.isP && !this.apart(u, u.tgt)) this.go(u, u.tgt.x, u.tgt.z, 'amove'); else if (u.team === 0 && u.o === 'idle' && u.tgt && !u.tgt.isP && !d.alt && !w.min && !u.path && this.dist(u, u.tgt) > w.range && (u.kind === 'inf' || u.kind === 'veh')) { if (this.apart(u, u.tgt)) u.tgt = null; else { u.back ||= [u.x, u.z]; u.o = 'attack'; u.path = null; u.rp = 0; u.stuck = 0; u.auto = 1; } } } if (d.role === 'builder') this.idleBuilder(u); if (d.role === 'truck' && this.t - (u.idleT ||= this.t) > 6) { u.idleT = 0; u.o = 'harvest'; } break;
+      case 'idle': case 'hold': if (u.o === 'idle' && u.kind === 'veh' && u.lay === 'land' && !u.path && !u.pend && this.footing(u)) break; if (u.back && !u.tgt && u.o === 'idle' && this.t - u.hitT > 4) { const b = u.back; u.back = null; u.auto = 0; if (hyp(u.x - b[0], u.z - b[1]) > 5) { this.go(u, b[0], b[1], 'move'); break; } } if (u.home && (this.m.grand || u.rz) && !u.tgt && hyp(u.x - u.home[0], u.z - u.home[1]) > 12) { this.go(u, u.home[0], u.home[1], 'move'); break; } if (u.tgt) { if (!this.engage(u, u.tgt, dt) && u.o === 'idle' && u.team === 1 && !u.path && !u.tgt.isP && !this.apart(u, u.tgt)) this.go(u, u.tgt.x, u.tgt.z, 'amove'); else if (u.team === 0 && u.o === 'idle' && u.tgt && !u.tgt.isP && !d.alt && !w.min && !u.path && this.dist(u, u.tgt) > w.range && (u.kind === 'inf' || u.kind === 'veh')) { if (this.apart(u, u.tgt)) u.tgt = null; else { u.back ||= [u.x, u.z]; u.o = 'attack'; u.path = null; u.rp = 0; u.stuck = 0; u.auto = 1; } } } if (d.role === 'builder') this.idleBuilder(u); if (d.role === 'truck' && this.t - (u.idleT ||= this.t) > 6) { u.idleT = 0; u.o = 'harvest'; } break;
       case 'move': if (u.tgt && w && !['inf'].includes(u.kind)) this.engage(u, u.tgt, dt); mv = true; break;
-      case 'amove': if (d.medic && !w && this.behind(u)) { u.sp *= .7; u.stuck = 0; break; } if (u.tgt) { if (this.engage(u, u.tgt, dt) && !(this.fence && !d.alt && u.path && this.fence.gateAt(u.x, u.z))) { if (!H) u.sp *= .7; u.stuck = 0; break; } if (d.alt || w.min && this.dist(u, u.tgt) < w.min) { mv = true; break; } } mv = true; break;
+      case 'amove': if (d.medic && !w && this.behind(u)) { u.sp *= .7; u.stuck = 0; break; } if (u.tgt) { if (this.engage(u, u.tgt, dt) && !(!d.alt && u.path && this.passing(u))) { if (!H) u.sp *= .7; u.stuck = 0; break; } if (d.alt || w.min && this.dist(u, u.tgt) < w.min) { mv = true; break; } } mv = true; break;
       case 'attack': {
         const t = u.tgt; if (u.auto && u.back && hyp(u.x - u.back[0], u.z - u.back[1]) > 34) { u.tgt = null; u.o = 'idle'; u.path = null; u.hitT = -9; break; } if (d.suicide && !d.alt) { if (this.charge(u, t, dt)) return; break; } if (d.suicide && t && !t.dead) { this.harop(u, t); return; } if (!this.okTgt(u, t)) { u.tgt = null; u.o = u.dest && u.was === 'amove' ? 'amove' : 'idle'; u.path = null; break; }
-        if (this.engage(u, t, dt)) { u.path = null; if (!H) u.sp *= .7; u.stuck = 0; } else { if ((u.rp -= dt) <= 0) { u.rp = 1.3; if (w.min && this.dist(u, t) < w.min) { const a = Math.atan2(u.x - t.x, u.z - t.z); this.route(u, u.x + Math.sin(a) * 10, u.z + Math.cos(a) * 10); } else this.route(u, t.x, t.z); } this.follow(u, dt); } break;
+        if (this.engage(u, t, dt) && !(u.kind === 'veh' && !d.alt && u.path && this.passing(u))) { u.path = null; if (!H) u.sp *= .7; u.stuck = 0; } else { if ((u.rp -= dt) <= 0) { u.rp = 1.3; if (w.min && this.dist(u, t) < w.min) { const a = Math.atan2(u.x - t.x, u.z - t.z); this.route(u, u.x + Math.sin(a) * 10, u.z + Math.cos(a) * 10); } else this.route(u, t.x, t.z); } this.follow(u, dt); } break;
       }
       case 'works': this.works.drive(u, dt); break;
       case 'build': this.building(u, dt); break;
@@ -610,7 +639,7 @@ export class Sim {
   // up to the edge of the goal. True: he is gone
   charge(u, t, dt) {
     if (!this.prey(t)) { u.tgt = null; u.path = null; u.o = 'idle'; u.arr = 1; u.res = 0; return false; }
-    if (this.gapTo(u, t) <= 2.2) { this.detonate(u, t); return true; }
+    if (this.gapTo(u, t) <= (t.kind === 'veh' ? 3.3 : 2.2)) { this.detonate(u, t); return true; }
     if ((u.rp = (u.rp || 0) - dt) <= 0 && !u.pend) { u.rp = t.isB ? 2.5 : .7; if (!u.path && (u.tries = (u.tries || 0) + 1) > 4) { u.skip = t; u.tgt = null; u.o = 'idle'; u.arr = 1; return false; } if (!u.path || !t.isB) { const [x, z] = t.isB ? this.edge(t, u.x, u.z) : [t.x, t.z], a = Math.atan2(u.x - x, u.z - z); this.ask(u, x + Math.sin(a) * (t.isB ? 1 : 0), z + Math.cos(a) * (t.isB ? 1 : 0)); } }
     this.follow(u, dt); return false;
   }
@@ -798,10 +827,10 @@ export class Sim {
 
   // ---------- main step ----------
   step(dt) {
-    if (this.ended && this.t - this.ended.time > 6) return; this.t += dt; this.dt = dt; if (this.fence && !(this.gateT > this.t)) { this.gateT = this.t + 1; this.fence.count(this.ents); } this.heat = Math.max(0, this.heat - dt * .045); this.rehash();
+    if (this.ended && this.t - this.ended.time > 6) return; this.t += dt; this.dt = dt; if (this.fence && !(this.gateT > this.t)) { this.gateT = this.t + 1; this.fence.count(this.ents); } if (this.fence) this.fence.line(this.ents); this.heat = Math.max(0, this.heat - dt * .045); this.rehash();
     for (let i = 0; i < this.jobs.length; i++) if (this.jobs[i].t <= this.t) { const j = this.jobs[i]; this.jobs.splice(i--, 1); j.f(); }
     let gen = 4, use = 0; for (const e of this.ents) if (e.isB && e.team === 0 && !e.dead && e.built >= 1) { const p = e.def.econ && e.shut ? 0 : e.def.pw || 0; if (p > 0) gen += p; else use -= p; } this.pwGen = gen; this.pwUse = use; const low = use > gen; if (low && !this.lowPower) this.on('msg', 'מחסור בחשמל: בנה תחנת כוח', 'bad'); this.lowPower = low;
-    for (let n = 0; n < 5 && this.pathQ.length; n++) { const u = this.pathQ.shift(); u.pend = false; if (u.dead || !u.want) continue; const p = this.fence && u.lay === 'land' ? this.fence.path(u, u.want[0], u.want[1], this.t) : this.nav.path(u.x, u.z, u.want[0], u.want[1], u.lay); u.want = null; u.path = p; u.pi = 0; u.pc = 0; }
+    for (let n = 0; n < 5 && this.pathQ.length; n++) { const u = this.pathQ.shift(); u.pend = false; if (u.dead || !u.want) continue; const p = this.fence && u.lay === 'land' ? this.fence.path(u, u.want[0], u.want[1], this.t) : this.nav.path(u.x, u.z, u.want[0], u.want[1], u.lay); const X = u.want; u.want = null; u.path = p; u.pi = 0; const E = u.esc; u.esc = 0; if (p?.partial && u.team === 0 && u.lay === 'land' && !u.def.alt && (E || !(u.esT > this.t))) { u.esT = this.t + 6; this.descend(u, X); } }
     for (let i = 0; i < this.ents.length; i++) {
       const e = this.ents[i]; if (e.dead) continue; if (!e.isB) { if (e.def.trade) continue; if (e.off > this.t) { e.sp = 0; continue; } this.unit(e, dt); continue; }
       if (e.cap && this.t - e.cap.t > .5 && (e.cap.k -= dt * .05) <= 0) e.cap = null;
