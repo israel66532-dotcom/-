@@ -363,8 +363,9 @@ export function makeLibraryFx(c) {
   function plume(x, y, z, vx, vz, size, k, wet) {
     const t = 0.92 + 0.18 * rnd(), j = 0.7 * size;
     if (wet) { sheet(BOOK.sm1, x, y + 0.3, z, vx * 1.6 + (rnd() - 0.5) * j, 0.9, vz * 1.6 + (rnd() - 0.5) * j, 0, 0.45 + 0.3 * rnd(), size * 0.25, size * 0.6, 2, -0.5, 0.62, 0.66, 0.7, 0.24 * k, 0, 0, 0); return; }
-    // the body of the trail: soft clouds that run into each other, paler than the ground they come from (as mist: dust sprites look like balls); a small curling one at the wheel gives it life
-    parts.spawn(P_MIST, x, y + size * 0.45, z, vx + (rnd() - 0.5) * j, 0.5 + 0.35 * rnd(), vz + (rnd() - 0.5) * j, 0, (1.9 + 1.1 * k + 0.7 * rnd()) * (0.4 + 0.6 * LIFE), size * (0.65 + 0.4 * rnd()), size * (1.8 + 0.95 * rnd()), 1.5, 0.35, dustCol.r * 1.5 * t, dustCol.g * 1.55 * t, dustCol.b * 1.66 * t, Math.min(0.52, 0.42 * k) * (0.75 + 0.5 * rnd()), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.7);
+    // the body of the trail: soft clouds that run into each other, paler than the ground they come from (as mist: dust sprites look like balls); a small curling one at the wheel gives it life.
+    // each lives for another time and drifts its own way: the trail is closed behind the wheels, then thin, then torn into single wisps
+    parts.spawn(P_MIST, x, y + size * 0.45, z, vx + (rnd() - 0.5) * j * 2, 0.4 + 0.6 * rnd(), vz + (rnd() - 0.5) * j * 2, 0, (0.9 + 0.8 * k + 2.6 * rnd() * rnd()) * (0.4 + 0.6 * LIFE), size * (0.65 + 0.4 * rnd()), size * (1.8 + 0.95 * rnd()), 1.5, 0.35, dustCol.r * 1.5 * t, dustCol.g * 1.55 * t, dustCol.b * 1.66 * t, Math.min(0.52, 0.42 * k) * (0.75 + 0.5 * rnd()), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.7);
     if (rnd() < 0.55) sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x, y + size * 0.25, z, vx * 1.3 + (rnd() - 0.5) * j, 0.35 + 0.3 * rnd(), vz * 1.3 + (rnd() - 0.5) * j, 0, 0.7 + 0.5 * rnd(), size * 0.34, size * 0.8, 1.6, 0.3, dustCol.r * 1.4 * t, dustCol.g * 1.42 * t, dustCol.b * 1.45 * t, Math.min(0.42, 0.34 * k), -1, 0, 0);
   }
   // A rocket out of a pack of tubes, after films of real launchers: a long tongue out of the rear end slants down and bursts on the ground behind the lorry, a small
