@@ -25,7 +25,7 @@ export function burn(v, w, dt) {
   while (S.pops.length && t > S.pops[0]) { S.pops.shift(); P.set((R() - .5) * 1.4, 2.2, -1.5 - R()).applyQuaternion(g.quaternion).add(p); fx.explosion(P.x, P.y, P.z, .9, 'ground', 'metal'); }      // what was left in the tubes
   if ((S.f -= dt) < 0) {
     S.f = .13; S.n ^= 1; const h = Math.max(0, 1 - t / 9); P.set((R() - .5) * .7, S.over > .9 ? .6 : 1.5, (S.n ? .24 : -.22) * r.len).applyQuaternion(g.quaternion).add(p);
-    if (h > 0) fx.fire(P.x, P.y, P.z, .45 + h * .6); if (t < 13.5) fx.smokePuff(P.x, P.y + .6, P.z, .75 + .7 * h, .92, 2.8, 2.7);
+    if (h > 0) fx.fire(P.x, P.y, P.z, .45 + h * .6); if (t < 12) fx.smokePuff(P.x, P.y + .6, P.z, .7 + .6 * h, .88, 2.8, 2.3);
   }
   if (t > 18) w.done = true;
 }

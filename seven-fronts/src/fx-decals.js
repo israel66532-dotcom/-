@@ -166,8 +166,8 @@ void main() {
     float in0 = vQ.z < 0.5 ? 0.36 : vQ.z < 1.5 ? 0.68 : vQ.z < 2.5 ? 0.56 : -1.0;      // tracks, a car's tyres, a lorry's, a single wheel
     float strip = smoothstep(in0, in0 + 0.1, x + (n.a - 0.5) * 0.08) * (1.0 - smoothstep(0.86, 0.98, x + (n.a - 0.5) * 0.1));
     float link = vQ.z > 0.5 ? 0.85 : 0.72 + 0.28 * sin(w.y * 14.0) * (1.0 - smoothstep(0.02, 0.05, fwidth(w.y)));
-    float ends = 1.0 - smoothstep(0.86, 1.0, abs(l.y));
-    alpha = strip * link * (0.45 + 0.75 * n.r) * ends * vCol.a * smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(0.6, 1.0, t)) * env;
+    float ends = clamp(vQ.x - abs(w.y), 0.0, 1.0);      // two strips overlap by one unit: together they are as dark as one
+    alpha = strip * link * (0.72 + 0.3 * n.r) * pow(ends, 0.7) * vCol.a * smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(0.6, 1.0, t)) * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
   } else {
     // ---- dust stain / ejecta apron ----

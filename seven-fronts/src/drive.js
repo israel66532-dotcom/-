@@ -20,7 +20,7 @@ export const RIDE = {
   merkava: tank(1.4, 3.6, 1.4, 2, 2.8, 1.6, 1, .35, 2.2), namer: tank(1.4, 3.7, 1.4, 1.8, 2.6, 1.8, 1, .35, 0), puma: tank(1.4, 3.7, 1.3, 1.6, 2.4, 1.6, 1, .3, 0), d9: tank(1.6, 2.6, 2, .8, 1, .5, .9, .6, 0, { len: 6.5 }), abrams: tank(1.4, 3.7, 1.5, 2.4, 2.8, 1.5, 1.1, .3, 2.2),
   t72: tank(1.35, 3.1, 1.7, 2.2, 3, 1.8, .8, .45, 2.2), t62: tank(1.35, 2.8, 1.6, 2.2, 3.2, 2, .75, .55, 2.5), bmp: tank(1.2, 3.1, 1.9, 2.6, 3.4, 2.4, .45, .6, 1.6), shilka: tank(1.1, 3.4, 1.8, 2.2, 2.8, 2.4, .5, .55, 0), roem: tank(1.35, 3.4, 1.2, 1.6, 2.4, 2.8, .6, .3, 1),
 };
-const STEP = { low: 3, med: 2, high: 1.5, ultra: 1.2 };      // one puff to so many units of the way
+const STEP = { low: 2.4, med: 1.3, high: 1.1, ultra: .9 };      // one puff to so many units of the way
 export class Drive {
   constructor(view) { this.v = view; this.fx = view.fx; this.step = STEP[view.world.quality] || 1.5; this.wet = view.sim.m?.weather === 'rain'; this.n = 0; this.many = 0; this.f = -1; }
   of(e) { return RIDE[e.k] || (e.def.ar === 'heavy' ? RIDE.merkava : LIGHT); }
@@ -55,9 +55,9 @@ export class Drive {
     const r = this.of(e), d = o.ride, v = e.sp || 0, fx = this.fx, W = this.v.world; if (!d || !(dt > 0) || !fx.plume) return;
     const F = this.v.frame; if (F !== this.f) { this.f = F; this.many = this.n; this.n = 0; } d.skid -= dt; const wet = this.wet, S = Math.sin(d.yaw), C = Math.cos(d.yaw), x = e.x - S * r.rear, z = e.z - C * r.rear, soil = d.soil = W.surfaceAt ? W.surfaceAt(x, z) : 1, hard = soil === 3;
     if (!r.wheels && v < 2.2 && Math.abs(d.ya) > .7) this.pivot(r, d, e, dt, S, C, hard); if (v < .5) return; this.marks(r, d, x, z, hard); if (v < 1.6) return; this.n++;
-    const full = Math.min(1.25, r.wheels ? v / 10 : v / e.def.sp), out = d.lean; if ((d.nt -= dt) <= 0) { d.nt = .5; d.near = this.followed(e, S, C) ? .5 : 1; }      // who drives in a column must stay visible
+    const full = Math.min(1.25, r.wheels ? v / 10 : v / e.def.sp), out = d.lean; if ((d.nt -= dt) <= 0) { d.nt = .5; d.near = this.followed(e, S, C) ? .3 : 1; }      // who drives in a column must stay visible
     const k = full * r.dust * d.near * (hard ? wet ? .8 : .14 : soil === 2 ? 1.15 : 1), step = this.step * (hard && !wet ? 2.5 : 1) * (r.puff > 1 ? 1 : .75), twin = r.twin && this.many < 15; d.puff += v * dt;
-    for (let n = 0; d.puff >= step && n < 3; n++) {
+    for (let n = 0; d.puff >= step && n < 4; n++) {
       d.puff -= step; d.side = -d.side; const b = d.puff;      // one stream from each track; the wheels of a lorry in turn
       for (const m of twin ? [d.side, -d.side] : [d.side]) { const q = m * r.hw, bend = m * out < -.3 && !r.wheels ? 1.6 : 1; fx.plume(x - S * b + C * q, e.y, z - C * b - S * q, -S * v * .14 - C * out * v * .22, -C * v * .14 + S * out * v * .22, r.puff * (.72 + .3 * full), k * bend, wet); }
     }
@@ -72,12 +72,12 @@ export class Drive {
     if (hard) return; d.piv += Math.abs(d.ya) * dt; if ((d.pt -= dt) < 0) { d.pt = .25; const f = R() < .5 ? 1 : -1, q = R() < .5 ? 1 : -1, l = f * (r.rear - .4), w = q * r.hw; this.fx.plume(e.x + S * l + C * w, e.y, e.z + C * l - S * w, C * f * 1.5, -S * f * 1.5, .9, .7 * r.dust, this.wet); }
     if (d.piv > .4) { d.piv = 0; const l = r.rear - .5; this.fx.scar(e.x - S * l, e.z - C * l, e.x + S * l, e.z + C * l, r.hw + .1, 0, r.bite * .55, 1e6, 0); }
   }
-  followed(e, s, c) { for (const q of this.v.sim.ents) { if (q === e || q.kind !== 'veh' || q.dead) continue; const dx = e.x - q.x, dz = e.z - q.z, f = dx * s + dz * c; if (f > 2 && f < 12 && Math.abs(dx * c - dz * s) < 3.5) return true; } return false; }
+  followed(e, s, c) { for (const q of this.v.sim.ents) { if (q === e || q.kind !== 'veh' || q.dead) continue; const dx = e.x - q.x, dz = e.z - q.z, f = dx * s + dz * c; if (f > 2 && f < 18 && Math.abs(dx * c - dz * s) < 3.5) return true; } return false; }
   // a strip of marks is laid when the way bends or after seven units; none on asphalt
   marks(r, d, x, z, hard) {
     if (d.sx === null || hard || Math.abs(x - d.lx) + Math.abs(z - d.lz) > 5) { if (d.sx !== null && hard) this.lay(r, d, d.lx, d.lz); d.sx = hard ? null : x; d.sz = z; d.lx = x; d.lz = z; return; }
     const dx = x - d.sx, dz = z - d.sz, L = Math.hypot(dx, dz), ax = x - d.lx, az = z - d.lz, l = Math.hypot(ax, az); if (l < .12) return;
-    if (L > 1.2 && dx * ax + dz * az < .97 * L * l) { this.lay(r, d, d.lx, d.lz); d.sx = d.lx; d.sz = d.lz; } else if (L > 7) { this.lay(r, d, x, z); d.sx = x; d.sz = z; } d.lx = x; d.lz = z;
+    if (L > .9 && dx * ax + dz * az < .988 * L * l) { this.lay(r, d, d.lx, d.lz); d.sx = d.lx; d.sz = d.lz; } else if (L > 7) { this.lay(r, d, x, z); d.sx = x; d.sz = z; } d.lx = x; d.lz = z;
   }
   lay(r, d, x, z) { if (Math.hypot(x - d.sx, z - d.sz) > 1) this.fx.scar(d.sx, d.sz, x, z, r.tread === 3 ? .13 : r.hw, r.tread, r.bite, r.tread ? 75 : 1e6, 0); }
 }

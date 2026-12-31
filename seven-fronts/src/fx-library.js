@@ -1,7 +1,7 @@
 // Seven Fronts — combat FX built on the library sequences (fx-books.js): simulated fire, explosions and smoke.
 // Few, large, well-made sprites instead of many small round ones: an explosion is two or three sequences from different
 // books, mirrored and turned at random, over dust and dirt taken from the same smoke in the colour of the soil.
-import { P_BOOK, P_CLOD } from './fx-particles.js';
+import { P_BOOK, P_CLOD, P_MIST } from './fx-particles.js';
 import { S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
 import { D_SHOCK, D_GLOW } from './fx-decals.js';
 
@@ -363,7 +363,9 @@ export function makeLibraryFx(c) {
   function plume(x, y, z, vx, vz, size, k, wet) {
     const t = 0.92 + 0.18 * rnd(), j = 0.7 * size;
     if (wet) { sheet(BOOK.sm1, x, y + 0.3, z, vx * 1.6 + (rnd() - 0.5) * j, 0.9, vz * 1.6 + (rnd() - 0.5) * j, 0, 0.45 + 0.3 * rnd(), size * 0.25, size * 0.6, 2, -0.5, 0.62, 0.66, 0.7, 0.24 * k, 0, 0, 0); return; }
-    sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x, y + size * 0.3, z, vx + (rnd() - 0.5) * j, 0.35 + 0.3 * rnd(), vz + (rnd() - 0.5) * j, 0, (1.3 + 0.9 * k + 0.6 * rnd()) * (0.4 + 0.6 * LIFE), size * 0.42, size * (1.15 + 0.35 * rnd()), 1.6, 0.3, dustCol.r * 1.3 * t, dustCol.g * 1.28 * t, dustCol.b * 1.22 * t, Math.min(0.62, 0.1 + 0.4 * k), -1, 0, 0);
+    // the body of the trail: soft clouds that run into each other, paler than the ground they come from (as mist: dust sprites look like balls); a small curling one at the wheel gives it life
+    parts.spawn(P_MIST, x, y + size * 0.45, z, vx + (rnd() - 0.5) * j, 0.5 + 0.35 * rnd(), vz + (rnd() - 0.5) * j, 0, (1.9 + 1.1 * k + 0.7 * rnd()) * (0.4 + 0.6 * LIFE), size * (0.65 + 0.4 * rnd()), size * (1.8 + 0.95 * rnd()), 1.5, 0.35, dustCol.r * 1.5 * t, dustCol.g * 1.55 * t, dustCol.b * 1.66 * t, Math.min(0.52, 0.42 * k) * (0.75 + 0.5 * rnd()), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.7);
+    if (rnd() < 0.55) sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x, y + size * 0.25, z, vx * 1.3 + (rnd() - 0.5) * j, 0.35 + 0.3 * rnd(), vz * 1.3 + (rnd() - 0.5) * j, 0, 0.7 + 0.5 * rnd(), size * 0.34, size * 0.8, 1.6, 0.3, dustCol.r * 1.4 * t, dustCol.g * 1.42 * t, dustCol.b * 1.45 * t, Math.min(0.42, 0.34 * k), -1, 0, 0);
   }
   // A rocket out of a pack of tubes, after films of real launchers: a long tongue out of the rear end slants down and bursts on the ground behind the lorry, a small
   // flash at the mouth, and with every rocket the bank of grey smoke and brown dust behind it grows. It rolls away backwards: the lorry stays in sight
@@ -375,15 +377,19 @@ export function makeLibraryFx(c) {
     glow(X - dx * 1.2, Y - dy * 1.2, Z - dz * 1.2, 1.5 * s, 1, 0.76, 0.42, 5, 0.16, 2, 0, 20);
     glow(x, y, z, 0.7 * s, 1, 0.84, 0.6, 9, 0.07, 2, 0, 20);
     decals.spawn(D_GLOW, false, hx, hz, 3.4 * s, 3.4 * s, 0, 0.3, 0, 1, 0.62, 0.26, 0.9, DRAPE, 2, 0);
-    sheet(EX[(rnd() * 3) | 0], hx, g + 0.6 * s, hz, bx * 5, 0.8, bz * 5, 0.03, 0.42, 0.8 * s, 1.5 * s, 2.5, 0.3, 0.2, 0.17, 0.14, 0.7, 0.95, 0.9, 1);
+    sheet(EX[(rnd() * 3) | 0], X - dx * d * 0.72, Y - dy * d * 0.72, Z - dz * d * 0.72, bx * 6, 0.6, bz * 6, 0.03, 0.42, 0.75 * s, 1.6 * s, 2.5, 0.3, 0.2, 0.17, 0.14, 0.7, 0.95, 0.9, 1);
     flash(X, Y + 0.3, Z, 1, 0.72, 0.4, 2.2, 12, 0.01, 0.16, 26 * s * s, 0);
-    const n = Math.max(1, cnt(2 * k + 0.6)), sx = dz / L, sz = -dx / L;
+    // the cloud: it begins at the mouth of the tube, follows the fire down to the ground and rolls away backwards, higher and wider the farther it is; cream where the sun meets it
+    const n = Math.max(2, cnt(3 * k + 0.6)), sx = dz / L, sz = -dx / L;
     for (let i = 0; i < n; i++) {
-      const v = (6 + 5 * rnd()) * s, w = (rnd() - 0.5) * 3.4 * s, t = 0.6 + 0.12 * rnd();
-      sheet(SM[(rnd() * 2) | 0], hx + bx * 0.6 + sx * w * 0.4, g + 0.8 * s, hz + bz * 0.6 + sz * w * 0.4, bx * v + sx * w, 0.8 + 0.5 * rnd(), bz * v + sz * w, 0.03 + 0.04 * i, (4 + 1.8 * rnd()) * LIFE, 0.65 * s, (1.9 + 0.8 * rnd()) * s, 1.7, 0.4, t, t * 1.01, t * 1.05, 0.62 * (0.4 + 0.6 * k), 0, 0, 0);
+      const q = Math.min(1.15, (i + 0.25 + 0.6 * rnd()) / n * 1.15), v = (3 + 8 * q * (0.6 + 0.6 * rnd())) * s, w = (rnd() - 0.5) * (1 + 3 * q) * s, t = 0.62 + 0.14 * rnd(), py = Math.max(g + 0.7 * s, Y - dy * d * q);
+      sheet(SM[(rnd() * 2) | 0], X - dx * d * q + sx * w * 0.35, py, Z - dz * d * q + sz * w * 0.35, bx * v + sx * w, 0.5 + 0.9 * q * rnd(), bz * v + sz * w, 0.02 + 0.03 * i, (3 + 2.6 * q + rnd()) * LIFE, (0.5 + 0.45 * q) * s, (1.3 + 1.9 * q + 0.7 * rnd()) * s, 1.5, 0.5, t * 1.05, t, t * 0.93, (0.38 + 0.3 * q) * (0.45 + 0.55 * k), 0, 0, 0);
     }
-    const w = (rnd() - 0.5) * 5 * s, v = (4 + 5 * rnd()) * s, t = 1.1 + 0.2 * rnd();
-    sheet(SM[(rnd() * 2) | 0], hx + sx * w * 0.3, g + 0.5 * s, hz + sz * w * 0.3, bx * v + sx * w, 0.3, bz * v + sz * w, 0.02, (3 + 1.2 * rnd()) * LIFE, 0.6 * s, (1.6 + 0.6 * rnd()) * s, 1.9, 0.2, dustCol.r * t, dustCol.g * t, dustCol.b * t, 0.6 * (0.4 + 0.6 * k), -1, 0, 0);
+    // under it the ground is blown away as dust, low and wide
+    for (let i = 0; i < 2; i++) {
+      const w = (rnd() - 0.5) * 7 * s, v = (3 + 7 * rnd()) * s, t = 1.35 + 0.2 * rnd();
+      parts.spawn(P_MIST, hx + sx * w * 0.3 - bx * 1.4 * s * i, g + 0.5 * s, hz + sz * w * 0.3 - bz * 1.4 * s * i, bx * v + sx * w, 0.4, bz * v + sz * w, 0.02, (3.4 + 1.6 * rnd()) * LIFE, 0.7 * s, (2.1 + 0.8 * rnd()) * s, 1.5, 0.25, dustCol.r * t, dustCol.g * t * 1.03, dustCol.b * t * 1.1, 0.62 * (0.45 + 0.55 * k), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.4);
+    }
   }
   // spray hanging over a hit on water
   function splashSmoke(x, y, z, s) {
