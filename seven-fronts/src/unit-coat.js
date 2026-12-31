@@ -5,12 +5,12 @@ import * as THREE from 'three';
 /** side: [body colour, how far the paint goes there (0 own colour .. 1), how light] and the same for soldiers */
 export const COAT = {
   il: { veh: [0x969166, .45, 1.14], inf: [0x8f9a68, .6, 1.2] }, us: { veh: [0xb29a72, .3, 1.14], inf: [0xa89a70, .6, 1.15] },
-  gaza: { veh: [0x7a746a, .85, .78], inf: [0x706b64, .65, .84] }, leb: { veh: [0x676d68, .85, .76], inf: [0x686c66, .65, .84] },
-  syr: { veh: [0x6f7466, .85, .76], inf: [0x6e6c62, .65, .84] }, cells: { veh: [0x6b706a, .85, .76], inf: [0x666a66, .65, .84] },
-  irq: { veh: [0x7b766a, .85, .78], inf: [0x6e6a62, .65, .84] }, yem: { veh: [0x7b726a, .85, .76], inf: [0x726a62, .65, .84] }, irn: { veh: [0x78766a, .85, .78], inf: [0x6e6c60, .65, .84] },
+  gaza: { veh: [0x74716b, .85, .66], inf: [0x706b64, .65, .84] }, leb: { veh: [0x676d68, .85, .66], inf: [0x686c66, .65, .84] },
+  syr: { veh: [0x6f7466, .85, .66], inf: [0x6e6c62, .65, .84] }, cells: { veh: [0x6b706a, .85, .66], inf: [0x666a66, .65, .84] },
+  irq: { veh: [0x7b766a, .85, .66], inf: [0x6e6a62, .65, .84] }, yem: { veh: [0x7b726a, .85, .66], inf: [0x726a62, .65, .84] }, irn: { veh: [0x78766a, .85, .66], inf: [0x6e6c60, .65, .84] },
 };
 // what keeps more of its own paint: civil cars and engines that are known by it, the older tank (darker than the T-72 beside it)
-const OWN = { d9: [0, 1.1], carbomb: [.35, 1.05], technical: [.6, 1.1], moto: [.5, 1], quad: [.3, 1], t62: [1, .7], rpg: [1, 1.1] };
+const OWN = { d9: [0, 1.1], carbomb: [.35, 1.05], technical: [.6, 1.1], moto: [.5, 1], quad: [.3, 1], t62: [1, .8], rpg: [.45, 1.05] };
 const W = [.2126, .7152, .0722], lum = c => c.r * W[0] + c.g * W[1] + c.b * W[2], A = new THREE.Color(), T = new THREE.Color();
 /** multiplier (linear) that gives a downloaded model (its header: avg = mean paint, kind) the coat of a side */
 export function coatOf(key, header, pal) {
