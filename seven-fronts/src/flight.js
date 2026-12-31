@@ -120,7 +120,7 @@ export function hang(s, u, alt, h0, dt) {
 // ---------- aircraft of the commander's powers ----------
 /** One step of a straight pass; f.off = { at, side, rate, bank, time, climb } is how it leaves once it is past the target. */
 export function pass(f, dt) {
-  const o = f.away; if (o) { const t = (f.t * f.sp - f.L - o.at) / f.sp; if (t > 0) { f.brk = true; const r = Math.min(1, t / .4), e = t < o.time ? r * r * (3 - 2 * r) : Math.max(0, 1 - (t - o.time) / .7); f.h += o.side * o.rate * e * dt; f.bank = -o.side * o.bank * e; f.y += o.climb * e * dt; f.pitch = -(o.side ? .1 : .4) * e; } }
+  const o = f.away; if (o) { const t = (f.t * f.sp - f.L - o.at) / f.sp; if (t > 0) { f.brk = true; const r = Math.min(1, t / .4), e = t < o.time ? r * r * (3 - 2 * r) : Math.max(0, 1 - (t - o.time) / .7); f.h += o.side * o.rate * e * dt; f.bank = -o.side * o.bank * e; f.y += o.climb * e * dt; f.pitch = -(o.side ? .1 : .24) * e; } }
   f.x += Math.sin(f.h) * f.sp * dt; f.z += Math.cos(f.h) * f.sp * dt; if (f.tr) { const b = PLANE[f.model]?.jets[0]?.[2] ?? -3; f.tr.add(f.x + Math.sin(f.h) * b, f.y + .5, f.z + Math.cos(f.h) * b); }
 }
 
