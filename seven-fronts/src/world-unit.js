@@ -13,6 +13,7 @@ varying float vGlow;
 varying float vSurf;
 varying vec3 vOPos;
 varying vec3 vONrm;
+varying vec3 vFlag;
 uniform vec4 wUnitP;
 #ifdef W_BLD
 varying vec2 vBUv;
@@ -23,6 +24,29 @@ const VERT_BEGIN = /* glsl */`
 #ifdef W_BLD
 	vBUv = uv;
 #endif
+	vFlag = vec3( 0.0 );
+	if ( surf > 29.5 && surf < 31.5 && uv.x > 3.9 ) {
+		// a flag: held at the pole, waves run out along it and grow, gusts come and go, the free end hangs a little when the wind drops. uv: models-bext.js
+		float fQ = floor( uv.x * 0.25 ), fU = uv.x - fQ * 4.0, fW = fQ * 0.0625, fP = 0.0; vFlag = vec3( fU, uv.y, 0.0 );
+#ifdef USE_INSTANCING
+		fP = dot( instanceMatrix[ 3 ].xz, vec2( 0.31, 0.17 ) );
+#endif
+		float fT = wTimeV.x, fG = 0.62 + 0.26 * sin( fT * 0.61 + fP ) + 0.12 * sin( fT * 1.7 + fP * 2.0 );
+		float fA = fU * 5.0 - fT * 4.6 + fP * 3.0 + uv.y * 0.7, fB = fU * 8.0 - fT * 7.1 + fP - uv.y * 1.3, fH = fW * 0.12 * fG;
+		float fD = fH * fU * ( sin( fA ) + 0.32 * sin( fB ) );
+		float fS = fH * ( sin( fA ) + 0.32 * sin( fB ) + fU * ( 5.0 * cos( fA ) + 2.56 * cos( fB ) ) ) / max( fW, 0.1 );
+		vec3 fX = cross( vec3( 0.0, 1.0, 0.0 ), normal );            // along the cloth on its front, against it on its back
+		vec3 fZ = normal * ( dot( normal, vec3( 0.0, 0.0, 1.0 ) ) < 0.0 ? - 1.0 : 1.0 );
+		if ( surf < 30.5 ) transformed += normal * 0.1;            // the mark has few corners: it is held clear of the bending cloth
+		transformed += fZ * fD; transformed.y -= fU * fU * fW * 0.3 * ( 1.0 - fG );
+		vONrm = normalize( normal - fX * fS );
+#if ! defined( FLAT_SHADED ) && defined( USE_INSTANCING ) && ! defined( DEPTH_PACKING )
+		vNormal = normalize( normalMatrix * ( mat3( instanceMatrix ) * vONrm ) );
+#endif
+#ifdef USE_INSTANCING_COLOR
+		vFlag.z = smoothstep( 0.066, 0.11, 1.0 - instanceColor.b / max( instanceColor.r, 0.01 ) );      // the soot of a hurt building is brown (view.js worn()): below 30 % of its health its flag is singed
+#endif
+	}
 #if defined( W_PROP ) && defined( USE_INSTANCING )
 	if ( surf > 10.5 && surf < 11.5 ) {
 		// rotor: turns around the hub (axis z, 9 u up), phase from the instance position
@@ -56,6 +80,7 @@ varying float vGlow;
 varying float vSurf;
 varying vec3 vOPos;
 varying vec3 vONrm;
+varying vec3 vFlag;            // flag: along, down, how much of it is burnt
 uniform vec3 wDustCol;
 uniform vec4 wUnitP;            // glow gain, detail amount, reflection gain, night lights (0 day .. 1 night)
 float wRoughS; float wMetalS; float wBumpHt; vec3 wBaseCol; float wFoliage; float wAOS;
@@ -111,6 +136,16 @@ const FRAG_COLOR = /* glsl */`
 	vec3 onr = normalize( vONrm );
 	vec3 oan = abs( onr );
 	vec3 alb = diffuseColor.rgb;
+	if ( wS == 30 || wS == 31 ) {
+		wS = 5;
+		if ( vFlag.z > 0.0 ) {
+			// torn and burnt from the free end inwards, with a hole or two, black along the edge
+			float fN = wN3( vec3( vFlag.x * 5.0, vFlag.y * 3.4, 2.7 ) ) * 0.65 + wN3( vec3( vFlag.x * 15.0, vFlag.y * 10.0, 9.1 ) ) * 0.35;
+			float fE = min( 1.0 - 0.66 * vFlag.z - vFlag.x + 0.55 * ( fN - 0.42 ), ( 0.73 - fN ) * 1.1 + 1.0 - vFlag.z );
+			if ( fE < 0.0 ) discard;
+			alb *= mix( 0.16, 1.0, smoothstep( 0.02, 0.16, fE ) );
+		}
+	}
 	wBaseCol = alb; wFoliage = 0.0; wAOS = 1.0; wLitC = vec3( 0.0 ); wGlz = 0.0;
 #ifdef W_BLD
 	wBldK = 0.0; wBldN = vec3( 0.0, 0.0, 1.0 ); wBdx = dFdx( vBUv ); wBdy = dFdy( vBUv );

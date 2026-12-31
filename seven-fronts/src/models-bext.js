@@ -114,10 +114,10 @@ function assemble(key, pal, budget, own = null) {
   };
   const geos = bake(parts.concat(ghosts), { key: bkey, maxTris: Math.max(600, budget - extTris + ghostTris), ...(m.bake || {}), onAO });
   if (fresh) { ax = fresh; AOX.set(bkey, ax); }
-  const nodes = m.nodes.map(([name, pos], i) => ({ name, pos, geo: merge(geos[i], stamps[i], ax && ax[i], textured, side) }));
+  const nodes = m.nodes.map(([name, pos], i) => ({ name, pos, geo: merge(geos[i], stamps[i], ax && ax[i], textured, side, m.nodes[i][2].flags3) }));
   // army and enemy sites bring their own light shell: the far level of every part and the plain slab, kerb and flags
   if (side || own) { const fs = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = decode(D.index.parts[x.id + '_f'] ? x.id + '_f' : x.id, 2); return { x, P: P && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
-    const fg = bake(m.nodes.map(([, , g]) => ({ g, pos: [0, 0, 0] })), { key: null, ao: 0, refine: false }); nodes.forEach((n, i) => { n.far = merge(fg[i], fs[i], null, textured, side); }); }
+    const fg = bake(m.nodes.map(([, , g]) => ({ g, pos: [0, 0, 0] })), { key: null, ao: 0, refine: false }); nodes.forEach((n, i) => { n.far = merge(fg[i], fs[i], null, textured, side, m.nodes[i][2].flags3); }); }
   return { nodes, muzzle: m.muzzle, height: m.height, vents: m.vents, anim: m.anim, weld: m.weld };
 }
 
@@ -156,11 +156,16 @@ function paintOf({ P, x }, side) {
 const tiled = (P, idx, t, m, y0) => { const w = [0, 1, 2].map(k => { const j = idx[t * 3 + k] * 3; return [0, 4, 8].map(r => m[r] * P[j] + m[r + 1] * P[j + 1] + m[r + 2] * P[j + 2] + m[r + 3]); }); if ((w[0][1] + w[1][1] + w[2][1]) / 3 < y0) return false;
   const u = [0, 1, 2].map(i => w[1][i] - w[0][i]), v = [0, 1, 2].map(i => w[2][i] - w[0][i]), nx = u[1] * v[2] - u[2] * v[1], ny = Math.abs(u[2] * v[0] - u[0] * v[2]), nz = u[0] * v[1] - u[1] * v[0], q = ny / (Math.hypot(nx, ny, nz) || 1); return q > 0.6 && q < 0.985; };
 // procedural geometry + stamped parts -> one non-indexed geometry with uv
-function merge(geo, stamps, aox, textured, side = null) {
+function merge(geo, stamps, aox, textured, side = null, flags = null) {
   const p0 = geo.getAttribute('position').array, n0 = geo.getAttribute('normal').array, c0 = geo.getAttribute('color').array, g0 = geo.getAttribute('glow').array, s0 = geo.getAttribute('surf').array;
   let nv = g0.length; const base = nv; for (const s of stamps) nv += s.P.nt * 3;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), glw = new Float32Array(nv), srf = new Float32Array(nv), uv = new Float32Array(nv * 2);
   pos.set(p0); nor.set(n0); col.set(c0); glw.set(g0); srf.set(s0);
+  // flags: uv = (4 x sixteenths of the width + place along the cloth 0..1, place down the cloth 0..1), the normal straight across it; world-unit.js bends them in the wind
+  if (flags) for (let i = 0; i < base; i++) if (s0[i] === 31 || s0[i] === 30) {
+    const j = i * 3, F = flags.length === 1 ? flags[0] : flags.reduce((a, b) => Math.hypot(b[0] - p0[j], b[2] - p0[j + 2]) < Math.hypot(a[0] - p0[j], a[2] - p0[j + 2]) ? b : a), S = Math.sin(F[3]), K = Math.cos(F[3]);
+    const u = ((p0[j] - F[0]) * K - (p0[j + 2] - F[2]) * S) / F[4], q = n0[j] * S + n0[j + 2] * K < 0 ? -1 : 1; uv[i * 2] = Math.round(F[4] * 16) * 4 + Math.min(1, Math.max(0, u)); uv[i * 2 + 1] = Math.min(1, Math.max(0, (F[1] - p0[j + 1]) / F[5])); nor[j] = S * q; nor[j + 1] = 0; nor[j + 2] = K * q;
+  }
   let w = base;
   stamps.forEach((s, si) => {
     const { pos: P, nor: N, uv: U, col: K, idx, groups } = s.P, M = s.x.m, Q = s.x.nm, fl = s.x.fl, o = s.x.o || {}, A = aox && aox[si];
