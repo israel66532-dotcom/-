@@ -1,0 +1,13 @@
+// The saved battle in the real game: leave, title menu, go on. node test/save.cjs <dist> [mission]
+const { chromium } = require('playwright'), path = require('path'); const [dir, id = 'gaza', shot] = process.argv.slice(2); let bad = 0; const ok = (c, n, v = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, v); };
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), err = []; p.setDefaultTimeout(300000); p.on('pageerror', e => err.push(e.message)); p.on('console', c => { if (/^(sim|save)/.test(c.text())) err.push(c.text()); });
+  await p.addInitScript(() => { window.__dev = 1; localStorage.setItem('sf-cfg', JSON.stringify({ q: 'low', edge: false, auto: false, speech: 0, speakers: false })); }); await p.goto('file://' + path.resolve(dir) + '/index.html'); await p.waitForFunction('window.__ready');
+  await p.evaluate(m => __start(m, 'normal'), id); await p.waitForFunction('window.__g'); await p.waitForTimeout(1000);
+  const key = () => p.evaluate(() => { const s = __g.sim; return [s.rs, s.money.toFixed(2), s.t.toFixed(2), ...s.ents.map(e => (e.x + e.z * 3 + e.hp).toFixed(2))].join(); });
+  await p.evaluate(() => { window.__hold = 1; const s = __g.sim; for (let i = 0; i < 4000 && s.t < 150; i++) s.step(.04); const k = s.snap('power', s.hq.x + 22, s.hq.z + 4); s.place('power', ...k); for (let i = 0; i < 2000; i++) s.step(.04); let n = 0; while ((s.jobs.length || s.flys.length) && n++ < 3000) s.step(.04); __g.pause(); }); const A = await key(); await p.waitForTimeout(1200);
+  await p.click('[data-x=out]'); await p.waitForSelector('[data-a=cont]:not([hidden])'); ok(true, 'the title menu offers it', await p.textContent('[data-a=cont]')); if (shot) await p.screenshot({ path: shot + '1.png' });
+  await p.evaluate(() => { window.__g = null; }).catch(() => {}); await p.click('[data-a=cont]'); await p.waitForFunction(() => window.__g?.sim?.t > 100); const B = await key(); const same = B.split(',').length === A.split(',').length; await p.waitForTimeout(3000); ok(same, 'the same battle', A.split(',').slice(1, 3) + ' | ' + B.split(',').slice(1, 3));
+  await p.evaluate(() => { const s = __g.sim; for (let i = 0; i < 1500; i++) s.step(.04); __g.frame(.04); }); if (shot) { await p.waitForTimeout(3000); await p.screenshot({ path: shot + '2.png' }); } ok(!err.length, 'no errors', err.slice(0, 4).join(' | '));
+  await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.message.slice(0, 600)); process.exit(1); });

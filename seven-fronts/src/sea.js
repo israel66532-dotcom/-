@@ -115,7 +115,7 @@ export class Sea {
   // hulls keep clear of the shore and of the long civil ships
   keepOff(u, dt) {
     const s = this.s, N = s.nav, R = u.r * .95 + 1.6; let px = 0, pz = 0; for (let i = 0; i < 8; i++) { const a = i * .785, x = u.x + Math.sin(a) * R, z = u.z + Math.cos(a) * R; if (x > 0 && z > 0 && x < s.size && z < s.size && !N.free(x, z, 'sea')) { px -= Math.sin(a); pz -= Math.cos(a); } }
-    { const L = (u.def.len || u.r * 2) * .42 + .7, S = Math.sin(u.h) * L, C = Math.cos(u.h) * L, W = s.world.land, dry = (x, z) => x > 0 && z > 0 && x < s.size && z < s.size && W[N.cell(x, z)], a = dry(u.x + S, u.z + C), b = dry(u.x - S, u.z - C); if (a !== b) { const q = a ? -4 : 4; px += S * q; pz += C * q; } }      // a turn must not swing the stern over the quay
+    { const L = (u.def.len || u.r * 2) * .42 + .7, S = Math.sin(u.h) * L, C = Math.cos(u.h) * L, W = s.world.land, dry = (x, z) => x > 0 && z > 0 && x < s.size && z < s.size && W[N.cell(x, z)], a = dry(u.x + S, u.z + C), b = dry(u.x - S, u.z - C); if (a !== b) { const q = a ? -2 : 2; px += S * q; pz += C * q; } }      // a turn must not swing the stern over the quay
     // bow, middle and stern of this hull against the civil ships and the other warships: nobody lies in another one
     const [L, B] = HULL[u.k] || [u.r, 1.4], su = Math.sin(u.h), cu = Math.cos(u.h);
     for (const q of [-.85, 0, .85]) {

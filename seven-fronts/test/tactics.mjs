@@ -1,0 +1,11 @@
+// How every front fights (src/tactics.js). node test/tactics.mjs
+import { Sim } from '../src/sim.js'; import { MISSIONS } from '../src/data.js'; import { flatWorld, bot } from './sim.mjs'; import { zoneGap } from '../src/cities.js';
+let bad = 0; const ok = (c, n, v = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, v); }, hyp = Math.hypot;
+const run = (id, T, seed = 1, f) => { const M = MISSIONS.find(m => m.id === id), ev = [], s = new Sim({ mission: M, world: flatWorld(M), seed, on: (k, ...a) => { if (['raid', 'tactic', 'wave'].includes(k)) ev.push([k, s.t, ...a]); } }), b = bot(s); f?.(s); while (s.t < T && !s.ended) { s.step(.05); b(); f?.(s, 1); } return { s, ev }; };
+{ const near = [], g = run('gaza', 900, 2, (s, live) => { if (!live) return; for (const h of s.tac.shafts) if (!h.seen) { h.seen = 1; const c = Math.min(...s.ents.filter(e => e.isB && !e.dead && (e.def.civ || e.def.econ)).map(e => hyp(e.x - h.e.x, e.z - h.e.z))); near.push([hyp(h.b.x - h.e.x, h.b.z - h.e.z) | 0, c | 0, h.b.def.civ || h.b.def.econ || 0]); } }), R = g.ev.filter(e => e[0] === 'raid');
+  ok(R.length >= 1 && R[0][1] > 300, 'gaza: shafts open, not at the start', R.map(e => e[1] | 0).join(' ')); ok(near.every(q => q[0] < 45 && q[1] > 20 && !q[2]), 'gaza: beside army buildings, far from homes', JSON.stringify(near)); ok(!g.s.ents.some(e => e.shaft && !e.dead && !g.s.tac.shafts.some(h => h.e === e)), 'gaza: they close again');
+  const s = g.s, n = s.gs.find(q => /פירי/.test(q.n)); ok(!n || !/-/.test(n.s), 'gaza: the goal counts real tunnels only', n?.s); }
+{ let runs = 0, bad2 = 0; run('leb', 800, 1, (s, live) => { if (live) for (const u of s.ents) if (u.slip && !u.slip.c) { u.slip.c = 1; runs++; if (u.kind !== 'inf') bad2++; } }); ok(runs > 2 && !bad2, 'leb: missile teams fall back after two shots', runs); }
+for (const [id, k] of [['syr', 'prep'], ['irq', 'pincer'], ['yem', 'cover']]) { const g = run(id, 800, 1), W = g.ev.filter(e => e[0] === 'wave').length, n = g.ev.filter(e => e[0] === 'tactic' && e[2] === k).length; ok(n > 0 && n <= W, `${id}: ${k}`, `${n} of ${W} waves`); }
+{ const key = s => s.rs + s.ents.map(e => (e.x + e.z * 3 + e.hp).toFixed(3)).join(), a = run('gaza', 500, 3), b = run('gaza', 500, 3); ok(key(a.s) === key(b.s), 'repeatable'); }
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

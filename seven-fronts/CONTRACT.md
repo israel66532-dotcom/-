@@ -238,3 +238,8 @@ Reference: pictures and timings of the user's other session; only principles and
 - An air strike or a drop marks its place on the ground from the order until it arrives (`sim.aims`, drawn in `main.js`): orange and ever faster for strikes, calm blue for transport.
 - Aircraft of both sides throw out flares when an anti-air missile comes near (`flares` in `view.js`). Picture only, no effect on the hit.
 - Marks of battle last: more burn marks and tracks on low and medium.
+
+## 0.10.5, every front fights in its own way; a battle can be left and taken up again
+- `src/tactics.js`: one profile per front (`FRONTS`), told to the player in the mission text. Gaza: shafts beside army buildings, never near homes, open about 30 s, not counted in the goals. Lebanon: missile teams fall back after two shots. Syria: shells first, tanks lead, soldiers follow. Iraq: two directions at once. Yemen: drones before the ground force.
+- `src/save.js`: the whole simulation as plain data, kept in IndexedDB on the player's computer. Written every 90 s and on pause, only at a quiet moment (no jobs, no planes in the air). A save of another version is not offered. New state in the simulation must be plain data; a class of its own must hang on `sim` once.
+- Tests: `test/tactics.mjs`, `test/save.mjs`, `test/save.cjs <dist>`.

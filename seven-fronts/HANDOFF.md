@@ -81,3 +81,6 @@ The binding decisions are in CONTRACT.md, "Round 0.10.0". Never checked: a real 
 ## State after version 0.10.5 (31 December)
 New files: `src/models-bext-sign.js` (signs and flags on army buildings), `src/myclips.js` (the player's own clips, stored in the browser store of his computer only, never shipped). `sim.aims` marks strikes, `flares` and `stepWrecks` in `view.js`. CONTRACT.md, "Round 0.10.5". Balance normal, 4 seeds on 5 maps: 13 of 20.
 Look is judged from play height (camera distance 46 to 90), never from close up.
+
+## Fronts and saved battles (0.10.5)
+The release stopped once in the sea test (yem: warships lying in each other). The hard stop for grounded ships in `separate()` is gone; `keepOff` in `sea.js` pushes them off the quay gently instead.
