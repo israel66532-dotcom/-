@@ -81,7 +81,7 @@ flat varying float vPer;  // length of one turn of the smoke strip
 
 vec3 drift(vec3 p, float age, float turb, float rise, float wind, float seed) {
   float a = 1.0 - exp(-age * 0.4);
-  vec3 o = uWind * (wind * age);
+  vec3 o = uWind * (wind * age * 0.55);
   o.y += rise * (1.0 - exp(-age * 0.25)) * 4.0;
   vec3 q = p * 0.105 + seed * 17.0;
   o += (turb * a) * vec3(sin(q.y + q.z * 0.7 + age * 0.23), 0.55 * sin(q.x * 0.9 + q.z + 1.7), cos(q.x * 0.8 + q.y * 0.6 - age * 0.19));

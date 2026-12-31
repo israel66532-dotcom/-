@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RingUpload, GLSL_COMMON, GLSL_VERT, GLSL_TONE } from './fx-core.js';
 
 const STRIDE = 16;
-export const D_SCORCH = 0, D_SHOCK = 1, D_GLOW = 2, D_PULSE = 3, D_FOAM = 4, D_DUST = 5, D_TRACK = 6;
+export const D_SCORCH = 0, D_SHOCK = 1, D_GLOW = 2, D_PULSE = 3, D_FOAM = 4, D_DUST = 5, D_TRACK = 6, D_SHADE = 7;
 
 const VERT = /* glsl */`
 attribute vec4 aD0;   // x, z, radius at birth, radius at death
@@ -31,7 +31,7 @@ void main() {
   float rad = mix(aD0.z, aD0.w, grow);
   vec2 l = position.xy;
   float cs = cos(aD1.z), sn = sin(aD1.z);
-  vec2 lw = aD1.w > 5.5 ? l * vec2(aD3.z, 1.0) : l;       // track scars: a strip, p1 = width / length
+  vec2 lw = aD1.w > 5.5 && aD1.w < 6.5 ? l * vec2(aD3.z, 1.0) : l;       // track scars: a strip, p1 = width / length
   vec2 rl = vec2(cs * lw.x - sn * lw.y, sn * lw.x + cs * lw.y) * rad;
   vec3 P = vec3(aD0.x + rl.x, 0.0, aD0.y + rl.y);
   P.y = (aD3.x > -9000.0 ? aD3.x : max(groundH(P.xz), uWaterY)) + 0.045;
@@ -71,7 +71,7 @@ flat varying vec4 vQ;
 
 void main() {
   vec2 l = vL; float r2 = dot(l, l);
-  if (r2 >= 1.0 && vP.w < 5.5) discard;
+  if (r2 >= 1.0 && (vP.w < 5.5 || vP.w > 6.5)) discard;
   float r = sqrt(r2), t = vP.x, age = vP.y, seed = vP.z, type = vP.w, env = vQ.w;
   vec3 rgb = vec3(0.0); float alpha = 0.0;
   float efog = 1.0 - vFog;
@@ -163,6 +163,11 @@ void main() {
     }
     alpha = d * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
+  } else if (type > 6.5) {
+    // ---- the shadow of a cloud: soft, broken at the edge like the cloud itself ----
+    vec4 n = texture(uNoise, vec3(l * 0.55 + seed * vec2(2.3, 5.9) + age * 0.012, seed * 6.0 + age * 0.03));
+    float d = 1.0 - smoothstep(0.3, 0.98, r + (n.a - 0.5) * 0.5);
+    alpha = d * vCol.a * smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.35, 1.0, t)) * env * efog;
   } else if (type > 5.5) {
     // ---- track scar: two strips of torn soil with the print of the links across them ----
     vec2 w = vec2(l.x * vQ.y, l.y) * vQ.x;                       // world units across and along

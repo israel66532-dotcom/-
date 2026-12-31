@@ -91,9 +91,11 @@ void main() {
   float k = max(aQ.x, 0.002);
   float ek = exp(-k * age);
   float e = (1.0 - ek) / k;
-  vec3 vt = vec3(uWind.x * K.x, aQ.y / k, uWind.z * K.x);
+  vec3 vt = vec3(uWind.x * K.x * 0.3, aQ.y / k, uWind.z * K.x * 0.3);
   vec3 v0 = aV.xyz - vt;
   vec3 c = aP.xyz + v0 * e + vt * age;
+  // near the ground there is little wind, higher up more: what rises is taken along faster and faster, so a column bends
+  c.xz += uWind.xz * (K.x * age * 0.75 * min(age / 3.2, 1.5));
   float gr = (1.0 - exp(-K.z * t)) / (1.0 - exp(-K.z));
   // fireballs: an explosive first burst of expansion (tied to the drag time scale), then the slow billowing
   if (type == 0) gr = mix(gr, 1.0 - exp(-age * k * 2.6), 0.5);

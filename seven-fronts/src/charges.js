@@ -47,6 +47,6 @@ export class Charges {
   }
   round(c, on) { const n = this.s.nav, R = n.risk ||= new Uint8Array(n.N * n.N), r = CHARGE.round, a = (c.x - r) / CELL | 0, b = (c.z - r) / CELL | 0, w = Math.ceil(2 * r / CELL) + 1; for (let j = b; j <= b + w; j++) for (let i = a; i <= a + w; i++) if (i >= 0 && j >= 0 && i < n.N && j < n.N && hyp((i + .5) * CELL - c.x, (j + .5) * CELL - c.z) < r) R[j * n.N + i] = on; n.recost(a - 1, b - 1, a + w + 1, b + w + 1); }
   gone(c) { c.gone = 1; if (c.known) this.round(c, 0); }
-  clear(c) { const s = this.s, y = s.H(c.x, c.z); this.gone(c); s.fx.explosion(c.x, y + .3, c.z, 1.7, 'ground'); s.fx.dust(c.x, y, c.z, 3); s.snd('explosion_s', c.x, c.z); s.on('charge', 'cleared', c); }
-  blast(c, u) { const s = this.s, y = s.H(c.x, c.z), seen = c.known; this.gone(c); s.fx.explosion(c.x, y + .4, c.z, 4.2, 'ground'); s.fx.dust(c.x, y, c.z, 6); s.fx.smokePuff(c.x, y + 1, c.z, 3, .3, 3.5, 1.2); s.snd('explosion_l', c.x, c.z); s.dmg(u, CHARGE.dmg, 'bomb', null); s.on('charge', 'blast', c, u, seen); }
+  clear(c) { const s = this.s, y = s.H(c.x, c.z); this.gone(c); s.fx.explosion(c.x, y + .3, c.z, 1.7, 'ground', undefined, 'he'); s.fx.dust(c.x, y, c.z, 3); s.snd('explosion_s', c.x, c.z); s.on('charge', 'cleared', c); }
+  blast(c, u) { const s = this.s, y = s.H(c.x, c.z), seen = c.known; this.gone(c); s.fx.explosion(c.x, y + .4, c.z, 4.2, 'ground', undefined, 'he'); s.fx.dust(c.x, y, c.z, 6); s.fx.smokePuff(c.x, y + 1, c.z, 3, .3, 3.5, 1.2); s.snd('explosion_l', c.x, c.z); s.dmg(u, CHARGE.dmg, 'bomb', null); s.on('charge', 'blast', c, u, seen); }
 }

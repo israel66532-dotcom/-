@@ -183,7 +183,7 @@ export class Op {
   }
   bomb(u, T) {
     const s = this.s, k = u.job.k, sure = this.marked(T) || k === 'f35' && (T.k === 'esam' || !T.isB), q = s.rnd() * TAU, r = sure ? s.rnd() * 1.6 : 4 + s.rnd() * 7, x = T.x + Math.cos(q) * r + (T.isB || !sure ? 0 : Math.sin(T.h) * T.sp), z = T.z + Math.sin(q) * r, g = s.H(x, z), t = Math.sqrt(2 * Math.max(4, u.y - 1 - g) / 22), D = { f35: 330, f15: 330, b2: 3300 }[k];
-    s.proj.push({ type: 'bomb', team: 0, pal: u.pal, src: u, x: u.x, y: u.y - .9, z: u.z, vx: (x - u.x) / t, vy: 0, vz: (z - u.z) / t, dmg: D * (sure ? 1 : .4), vs: 'bomb', splash: k === 'b2' ? 13 : 6, boom: k === 'b2' ? 14 : 4.8, model: 'bomb', t: 0 });
+    s.proj.push({ type: 'bomb', team: 0, pal: u.pal, src: u, x: u.x, y: u.y - .9, z: u.z, vx: (x - u.x) / t, vy: 0, vz: (z - u.z) / t, dmg: D * (sure ? 1 : .4), vs: 'bomb', splash: k === 'b2' ? 13 : 6, boom: k === 'b2' ? 14 : 5, look: k === 'b2' ? 'deep' : 'he', model: 'bomb', t: 0 });
   }
   airMissile(u, T) { const s = this.s; s.proj.push({ type: 'homing', team: u.team, pal: u.pal, src: u, tgt: T, x: u.x, y: u.y - .6, z: u.z, vx: Math.sin(u.h) * 34, vy: 0, vz: Math.cos(u.h) * 34, sp: 48, dmg: 150, vs: 'sam', splash: 0, model: 'interceptor', sam: true, t: 0, tr: s.fx.trail('interceptor', u.team) }); s.snd('missile', u.x, u.z); }
   // enemy interceptors: from the east to the refuelling aircraft, or to any jet of ours
@@ -196,7 +196,7 @@ export class Op {
   missiles(x, z, T) {
     const s = this.s, k = T && this.marked(T) || 0; for (let i = 0; i < 4; i++) s.later(3 + i * .45, () => {
       const sure = k || T && this.marked(T), q = s.rnd() * TAU, r = sure ? s.rnd() * 2 : 3 + s.rnd() * 8, z0 = this.lane(z) + (i - 1.5) * 7, ok = T && !T.dead, tx = (ok ? T.x : x) + Math.cos(q) * r, tz = (ok ? T.z : z) + Math.sin(q) * r;
-      const p = { type: 'cruise', team: 0, pal: 'il', src: null, x: -60, y: s.H(0, z0) + 17, z: z0, tx, tz, sp: 36, alt: 14, h: Math.atan2(tx + 60, tz - z0), wob: i * 2, dmg: 330 * (sure ? 1 : .45), vs: 'bomb', splash: 6, boom: 5, model: 'tomahawk', t: 0, tr: s.fx.trail('cruise', 0) }; s.threat(p, 'cruise'); p.slip = false; s.proj.push(p); if (!i) s.snd('rocket', 4, z0, .7);
+      const p = { type: 'cruise', team: 0, pal: 'il', src: null, x: -60, y: s.H(0, z0) + 17, z: z0, tx, tz, sp: 36, alt: 14, h: Math.atan2(tx + 60, tz - z0), wob: i * 2, dmg: 330 * (sure ? 1 : .45), vs: 'bomb', splash: 6, boom: 5.2, look: 'he', model: 'tomahawk', t: 0, tr: s.fx.trail('cruise', 0) }; s.threat(p, 'cruise'); p.slip = false; s.proj.push(p); if (!i) s.snd('rocket', 4, z0, .7);
     });
   }
   // ---------- air defence against our missiles, evasion of jets ----------
@@ -234,10 +234,10 @@ export class Op {
   alarm(x, z, r) { const s = this.s; s.near(x, z, r, e => { if (e.team === 1 && !e.isB && !e.ctl && !e.tgt) s.go(e, x + (s.rnd() - .5) * 6, z + (s.rnd() - .5) * 6, 'amove'); }); }
   open(c) {
     const s = this.s, T0 = this.swarmTgt(c.x, c.z, 85); if (!T0) { this.say('אין סוללה בטווח המחסן', 'bad', c); return; } c.used = 1; this.opened = (this.opened || 0) + 1; this.say('נחיל הרחפנים בדרך אל הנ"מ', 'good', c); s.on('opswarm', c); this.cue('swarm', c);
-    for (let i = 0; i < 8; i++) s.later(.5 + i * .4, () => { const T = this.swarmTgt(c.x, c.z, 85); if (!T) return; const a = Math.atan2(T.x - c.x, T.z - c.z) + (s.rnd() - .5) * 1.6; s.proj.push({ type: 'homing', swarm: 1, team: 0, pal: 'il', src: null, tgt: T, x: c.x, y: c.y + 2.6, z: c.z, vx: Math.sin(a) * 6, vy: 9, vz: Math.cos(a) * 6, sp: 17 + s.rnd() * 3, dmg: 205, vs: 'atgm', splash: 0, model: 'quad', sam: true, t: 0, tr: s.fx.trail('drone', 0) }); s.snd('drone', c.x, c.z, .7); });
+    for (let i = 0; i < 8; i++) s.later(.5 + i * .4, () => { const T = this.swarmTgt(c.x, c.z, 85); if (!T) return; const a = Math.atan2(T.x - c.x, T.z - c.z) + (s.rnd() - .5) * 1.6; s.proj.push({ type: 'homing', swarm: 1, team: 0, pal: 'il', src: null, tgt: T, x: c.x, y: c.y + 2.6, z: c.z, vx: Math.sin(a) * 6, vy: 9, vz: Math.cos(a) * 6, sp: 17 + s.rnd() * 3, dmg: 205, vs: 'atgm', splash: 0, look: 'heat', boom: 1.6, model: 'quad', sam: true, t: 0, tr: s.fx.trail('drone', 0) }); s.snd('drone', c.x, c.z, .7); });
     s.later(16, () => { if (!c.dead) { s.remove(c); s.on('gone', c); } });
   }
-  plant(b, u) { const s = this.s; this.say('המטען הוטמן. עשר שניות להתרחק', 'good', b); u.o = 'idle'; s.later(10, () => { if (b.dead) return; s.fx.explosion(b.x, b.y + 1, b.z, 9, 'ground', 'concrete'); s.snd('explosion_l', b.x, b.z); s.dmg(b, b.k === 'ebunker' ? 1700 : 1500, 'bomb', null); this.alarm(b.x, b.z, 45); }); const a = Math.atan2(u.x - b.x, u.z - b.z); s.move([u], u.x + Math.sin(a) * 24, u.z + Math.cos(a) * 24); }
+  plant(b, u) { const s = this.s; this.say('המטען הוטמן. עשר שניות להתרחק', 'good', b); u.o = 'idle'; s.later(10, () => { if (b.dead) return; s.fx.explosion(b.x, b.y + 1, b.z, 9, 'ground', 'concrete', 'house'); s.snd('explosion_l', b.x, b.z); s.dmg(b, b.k === 'ebunker' ? 1700 : 1500, 'bomb', null); this.alarm(b.x, b.z, 45); }); const a = Math.atan2(u.x - b.x, u.z - b.z); s.move([u], u.x + Math.sin(a) * 24, u.z + Math.cos(a) * 24); }
 
   // ---------- launchers ----------
   pad(c, dt) {

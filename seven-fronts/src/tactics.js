@@ -59,7 +59,7 @@ export class Tactics {
     const B = s.ents.filter(e => e.team === 0 && e.isB && !e.dead && e.built >= 1 && !e.def.civ && !e.def.econ && !e.def.neutral && near(e) < 190); if (!B.length) return; const b = s.pick(B);
     for (let i = 0; i < 14; i++) {
       const a = s.rnd() * TAU, r = b.r + 15 + s.rnd() * 9, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; if (x < 12 || z < 12 || x > s.size - 12 || z > s.size - 12 || !this.clear(x, z)) continue;
-      N[front] = s.t + R.every * k * (.85 + s.rnd() * .3); const e = s.addB('tunnel', x, z, 1, 1, false); Object.assign(e, { shaft: 1, hp: 420, mhp: 420, front, spot: true }); if (front) e.pal = front; s.fx.explosion(e.x, e.y + .4, e.z, 2.6, 'ground'); s.fx.dust(e.x, e.y, e.z, 7); s.snd('explosion_s', e.x, e.z); s.scans.push({ x: e.x, z: e.z, r: 14, until: s.t + 34 }); s.fogT = 0;
+      N[front] = s.t + R.every * k * (.85 + s.rnd() * .3); const e = s.addB('tunnel', x, z, 1, 1, false); Object.assign(e, { shaft: 1, hp: 420, mhp: 420, front, spot: true }); if (front) e.pal = front; s.fx.explosion(e.x, e.y + .4, e.z, 2.6, 'ground', undefined, 'he'); s.fx.dust(e.x, e.y, e.z, 7); s.snd('explosion_s', e.x, e.z); s.scans.push({ x: e.x, z: e.z, r: 14, until: s.t + 34 }); s.fogT = 0;
       this.shafts.push({ e, b, t: s.t + 3.5, n: 2 + (s.t > 700 ? 1 : 0), end: s.t + 32 }); s.on('raid', e, b); return;
     }
   }

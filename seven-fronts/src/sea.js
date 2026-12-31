@@ -77,7 +77,7 @@ export class Sea {
     const b = a + (d < far + 9 && u.k !== 'mship' ? .75 * (u.id % 2 ? 1 : -1) : 0), p = s.nav.near(t.x + Math.sin(b) * far, t.z + Math.cos(b) * far, 'sea'); if (p) s.go(u, p[0], p[1], 'move');
   }
   blast(u, t) { const s = this.s; s.remove(u); s.on('die', u); const w = s.world.waterY, p = t.isB ? [u.x, u.z, 0, 0] : onHull(t, u.x, u.z);
-    s.fx.impact(p[0] + p[2] * 1.6, w, p[1] + p[3] * 1.6, 'water', 6); s.fx.explosion(p[0], w + 1.5, p[1], 3.6, 'ground', 'metal'); if (!t.isB) s.on('scar', { e: t, x: p[0], y: w + .9, z: p[1], r: 2.7 }); s.snd('explosion_l', u.x, u.z); s.dmg(t, 360 * s.D.dmg, 'he', u); s.near(u.x, u.z, 6, e => { if (e !== t && e.team === 0 && !e.def.alt) s.dmg(e, 170 * s.D.dmg, 'he', u); }); }
+    s.fx.impact(p[0] + p[2] * 1.6, w, p[1] + p[3] * 1.6, 'water', 6); s.fx.explosion(p[0], w + 1.5, p[1], 3.6, 'ground', 'metal', 'fuel'); if (!t.isB) s.on('scar', { e: t, x: p[0], y: w + .9, z: p[1], r: 2.7 }); s.snd('explosion_l', u.x, u.z); s.dmg(t, 360 * s.D.dmg, 'he', u); s.near(u.x, u.z, 6, e => { if (e !== t && e.team === 0 && !e.def.alt) s.dmg(e, 170 * s.D.dmg, 'he', u); }); }
   // how far a point is from the hull of a long ship
   along(t, u) { if (t.isB) return Math.max(Math.abs(u.x - t.x), Math.abs(u.z - t.z)) - t.def.s[0] / 2; const S = Math.sin(t.h), C = Math.cos(t.h), L = (t.def.len || t.r * 2) / 2 - 1.5, f = clamp((u.x - t.x) * S + (u.z - t.z) * C, -L, L); return hyp(u.x - t.x - S * f, u.z - t.z - C * f) - 1.6; }
   finish(A) {

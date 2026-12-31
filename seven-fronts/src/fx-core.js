@@ -213,7 +213,7 @@ export function makeCommonUniforms(nfl) {
     uSunCol: { value: new THREE.Vector3(1, 0.96, 0.9) },
     uAmbSky: { value: new THREE.Vector3(0.2, 0.26, 0.36) },
     uAmbGnd: { value: new THREE.Vector3(0.12, 0.1, 0.08) },
-    uWind: { value: new THREE.Vector3(0.9, 0, 0.35) },
+    uWind: { value: new THREE.Vector3(1.6, 0, 0.75) },      // units a second well above the ground
     uFogP: { value: new THREE.Vector4(0, 0, 1, 0) },
     uFogCol: { value: new THREE.Vector3(0.5, 0.6, 0.7) },
     uHTex: { value: null },

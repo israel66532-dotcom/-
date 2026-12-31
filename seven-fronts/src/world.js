@@ -535,7 +535,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     unitMat, makeUnitMat, graded: post.uniforms, setWakes: water ? water.setWakes : () => {}, water: water ? { ...water, U } : null, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
     /** the wind of a helicopter over the plants: number 0..2, middle, reach, strength 0..1 */ setWash: (i, x, z, r, k) => { U.wWashV.value[i].set(x, z, r, k); },
-    env, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
+    env, wind: windDir, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },
     _debug: { T, U, TU, UU, post, tier, terrain, decor, sky, get shadowR() { return shadowR; } },
   };

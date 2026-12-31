@@ -17,6 +17,7 @@ import { makeLibraryFx } from './fx-library.js';
 import { makeHeliFx } from './fx-heli.js';
 import { makeSeaFx } from './fx-sea.js';
 import { Plumes } from './fx-plume.js';
+import { LOOK } from './fx-blasts.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
@@ -78,6 +79,9 @@ export function createFx(scene, world, quality) {
   // state it; otherwise it is taken from world.env if the world publishes one, else judged from the scene
   const config = { emissive: 1, light: 1, shake: 1, view: null };
   const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.085, 0.068, 0.05);
+  // dust has the colour of the land it comes from: red earth in the north, black basalt in the east, sand in the south
+  { const L = world && world.env && world.env.look; if (L && L.track && L.soil) { const t = L.track, o = L.soil, q = 0.5 * (0.4 + 0.33 + 0.24) / Math.max(0.2, t[0] + t[1] + t[2]) + 0.5; dustCol.lerp(new THREE.Color(t[0] * q, t[1] * q, t[2] * q), 0.65); dirtCol.lerp(new THREE.Color(o[0] * 0.4, o[1] * 0.4, o[2] * 0.4), 0.6); } }
+  if (world && world.wind) common.uWind.value.set(world.wind.x * 1.8, 0, world.wind.y * 1.8);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
   const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10, EXPK = 11, VIEW_SRC = 12;
@@ -388,7 +392,7 @@ export function createFx(scene, world, quality) {
     let n = 0;
     for (let i = 0; i < MK; i++) { const o = i * 3, r = mk[o + 2]; if (r < sr * 0.72 || mkT[i] < st[TIME]) continue; const dx = mk[o] - x, dz = mk[o + 1] - z, q = r * 0.45; if (dx * dx + dz * dz < q * q && ++n > 1) return; }
     const o = (mkn[0]++ % MK) * 3; mk[o] = x; mk[o + 1] = z; mk[o + 2] = sr; const life = crater ? 1e6 : 34 + 9 * size; mkT[o / 3] = st[TIME] + life;
-    decals.spawn(D_SCORCH, 1, x, z, sr * 1.5, sr * 1.5, 0.04, life, rnd() * TAU, dustCol.r, dustCol.g, dustCol.b, crater ? 0.8 : 0.6, DRAPE, 2 + size * 0.7, crater ? 0.75 + 0.25 * rnd() : 0);
+    decals.spawn(D_SCORCH, 1, x, z, sr * 1.5, sr * 1.5, 0.04, life, rnd() * TAU, dustCol.r, dustCol.g, dustCol.b, crater ? 0.8 : 0.6, DRAPE, 2 + size * 0.7, crater ? +crater + 0.25 * rnd() : 0);
   }
   /** A strip of marks in the ground from (ax, az) to (bx, bz); hw: half its width, tread: 0 tracks, 1 car, 2 lorry, 3 one wheel, a: how clear, secs: how long it stays, dark: rubber on asphalt */
   function scar(ax, az, bx, bz, hw, tread, a, secs, dark) {
@@ -402,12 +406,12 @@ export function createFx(scene, world, quality) {
   }
 
   // Things that go on after the call: the stages of a building's fall and wrecks that keep smoking
-  const JOBS = 48, jb = new Float32Array(JOBS * 7);     // seconds left, what, x, y, z, size, spare
+  const JOBS = 96, jb = new Float32Array(JOBS * 7);     // seconds left, what, x, y, z, size, spare
   function later(t, what, x, y, z, s, q) { for (let i = 0; i < JOBS; i++) { const o = i * 7; if (jb[o + 1]) continue; jb[o] = t; jb[o + 1] = what; jb[o + 2] = x; jb[o + 3] = y; jb[o + 4] = z; jb[o + 5] = s; jb[o + 6] = q; return; } }
   const SM = 20, sm = new Float32Array(SM * 7);         // x, y, z, size, seconds left, seconds in all, next puff
   function smoulder(x, y, z, size, secs) { let b = 0; for (let i = 0; i < SM; i++) if (sm[i * 7 + 4] < sm[b * 7 + 4]) b = i; const o = b * 7; sm[o] = x; sm[o + 1] = y; sm[o + 2] = z; sm[o + 3] = size; sm[o + 4] = sm[o + 5] = secs; sm[o + 6] = 0; }
   function runLater(dt) {
-    for (let o = 0; o < JOBS * 7; o += 7) if (jb[o + 1] && (jb[o] -= dt) <= 0) { const w = jb[o + 1]; jb[o + 1] = 0; if (lib) lib.stage(w, jb[o + 2], jb[o + 3], jb[o + 4], jb[o + 5], jb[o + 6]); }
+    for (let o = 0; o < JOBS * 7; o += 7) if (jb[o + 1] && (jb[o] -= dt) <= 0) { const w = jb[o + 1]; jb[o + 1] = 0; if (w === 8) runaway(jb[o + 2], jb[o + 3], jb[o + 4]); else if (lib) lib.stage(w, jb[o + 2], jb[o + 3], jb[o + 4], jb[o + 5], jb[o + 6]); }
     for (let o = 0; o < SM * 7; o += 7) {
       if (sm[o + 4] <= 0) continue; sm[o + 4] -= dt; if ((sm[o + 6] -= dt) > 0) continue; sm[o + 6] = 0.4 + 0.3 * rnd();
       const k = sm[o + 4] / sm[o + 5], s = sm[o + 3]; if (k > 0.97) continue;
@@ -415,33 +419,61 @@ export function createFx(scene, world, quality) {
     }
   }
 
+  // A store of rockets or shells goes on burning after the first blast: bursts of all sizes for some ten seconds, and now and
+  // then a rocket that flies off by itself, turning over in a white spiral. Picture only: it hits nothing.
+  // r: half the side of the place, k: 1 a launching site, 0.5 a loaded vehicle
+  const POPS = [0.9, 1.7, 3.1, 4.4, 6.8, 9.5], RUN = 5, rn = new Float32Array(RUN * 9), rt = [null, null, null, null, null];
+  function cookoff(x, y, z, r, k = 1) {
+    if (disposed || !lib || !ok(x, y, z) || !seen(x, y, z, 30, WIDE)) return;
+    const n = Math.round(POPS.length * k), R = Math.max(1, r * 0.55);
+    for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = R * Math.sqrt(rnd()); later(POPS[i] + 0.4 * rnd(), 7, x + Math.cos(a) * q, y + 0.8, z + Math.sin(a) * q, 1.4 + rnd() * (i < 3 ? 1.4 : 0.9), 0); }
+    for (let i = 0; i < Math.round(3 * k + 0.4); i++) later(1.2 + 1.9 * i + 0.5 * rnd(), 8, x + (rnd() - 0.5) * R, y + 1.4, z + (rnd() - 0.5) * R, 0, 0);
+  }
+  function runaway(x, y, z) {
+    for (let i = 0; i < RUN; i++) {
+      if (rt[i]) continue; const o = i * 9, a = rnd() * TAU, el = 0.7 + 0.4 * rnd(), v = 13 + 5 * rnd(); rt[i] = trail('missile');
+      rn[o] = x; rn[o + 1] = y; rn[o + 2] = z; rn[o + 3] = Math.cos(a) * Math.cos(el) * v; rn[o + 4] = Math.sin(el) * v; rn[o + 5] = Math.sin(a) * Math.cos(el) * v; rn[o + 6] = 0; rn[o + 7] = 1.1 + 0.6 * rnd(); rn[o + 8] = rnd() < 0.5 ? 14 : -14; return;
+    }
+  }
+  function stepRunaways(dt) {
+    for (let i = 0; i < RUN; i++) {
+      const T = rt[i]; if (!T) continue; const o = i * 9, t = rn[o + 6] += dt, q = Math.min(1, t * 1.4) * 0.95, a = t * rn[o + 8], l = Math.hypot(rn[o + 3], rn[o + 5]) || 1, sx = -rn[o + 5] / l, sz = rn[o + 3] / l;
+      rn[o] += rn[o + 3] * dt; rn[o + 1] += rn[o + 4] * dt; rn[o + 2] += rn[o + 5] * dt; rn[o + 4] -= 9 * dt;
+      const X = rn[o] + sx * Math.cos(a) * q, Y = rn[o + 1] + Math.sin(a) * q, Z = rn[o + 2] + sz * Math.cos(a) * q;
+      T.add(X, Y, Z); glint(X, Y, Z, 1.1);
+      if (t > rn[o + 7] || Y < groundAt(X, Z) + 0.2) { T.end(); rt[i] = null; explosion(X, Y, Z, 1.1, 'air'); }
+    }
+  }
+
   // A salvo landing in a single tick is started over the next few frames (EX_FRAME blasts per frame):
   // forty simultaneous explosions become a ripple a tenth of a second long instead of one long frame.
+  const CRATER = [1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0];      // by look: what leaves a hole in open ground
   const MATTER = { earth: 1, concrete: 2, metal: 3 }, last = new Float64Array(4);      // what was hit; the latest blast (see debrisBurst)
-  const EX_FRAME = 6, EX_MAX = 64, exq = new Float32Array(EX_MAX * 5), exs = new Int32Array(3);   // exs: head, queued, started this frame
-  function explosion(x, y, z, size, kind, target) {
+  const EX_FRAME = 6, EX_MAX = 64, exq = new Float32Array(EX_MAX * 7), exs = new Int32Array(3);   // exs: head, queued, started this frame
+  function explosion(x, y, z, size, kind, target, look, dx, dz) {
     if (disposed || !ok(x, y, z)) return;
     size = +size > 0 ? Math.min(+size, 24) : 1;
-    const code = (kind === 'air' ? 1 : (typeof kind === 'string' && kind.indexOf('big') >= 0) ? 2 : 0) + 4 * (MATTER[target] || 0);
+    const code = (kind === 'air' ? 1 : (typeof kind === 'string' && kind.indexOf('big') >= 0) ? 2 : 0) + 4 * (MATTER[target] || 0) + 16 * (LOOK[look] || 0);
+    const dl = Math.hypot(dx || 0, dz || 0); if (dl > 1e-3 && dl < 1e5) { dx /= dl; dz /= dl; } else dx = dz = 0;      // the way it flew
     last[0] = x; last[1] = z; last[2] = size; last[3] = st[TIME];
     if (!seen(x, y + size, z, 14 + size * 3, WIDE)) {
       // out of sight: only the mark it leaves on the ground
       addShake(x, y, z, 0.1 * Math.pow(size, 1.15));
-      if (size >= 1.4 && (code & 3) !== 1 && y - groundAt(x, z) < 1.3 + size * 0.3 && groundAt(x, z) > waterY) mark(x, z, 1.0 * Math.pow(size, 0.88), size, size >= 2.2 && size < 8 && code < 8);
+      if (size >= 1.4 && (code & 3) !== 1 && y - groundAt(x, z) < 1.3 + size * 0.3 && groundAt(x, z) > waterY) mark(x, z, 1.0 * Math.pow(size, 0.88), size, size >= 2.2 && (code & 12) < 8 && CRATER[code >> 4] ? 0.75 + 0.05 * size : 0);
       return;
     }
     if (size >= 0.8) {
       if (exs[2] >= EX_FRAME && exs[1] < EX_MAX) {
-        const o = ((exs[0] + exs[1]++) % EX_MAX) * 5;
-        exq[o] = x; exq[o + 1] = y; exq[o + 2] = z; exq[o + 3] = size; exq[o + 4] = code;
+        const o = ((exs[0] + exs[1]++) % EX_MAX) * 7;
+        exq[o + 5] = dx; exq[o + 6] = dz; exq[o] = x; exq[o + 1] = y; exq[o + 2] = z; exq[o + 3] = size; exq[o + 4] = code;
         return;
       }
       exs[2]++;
     }
-    explode(x, y, z, size, code);
+    explode(x, y, z, size, code, dx, dz);
   }
-  function explode(x, y, z, size, code) {
-    if (lib) { lib.explode(x, y, z, size, code & 3, code >> 2); return; }
+  function explode(x, y, z, size, code, dx, dz) {
+    if (lib) { lib.explode(x, y, z, size, code & 3, (code >> 2) & 3, code >> 4, dx, dz); return; }
     code &= 3;
     const air = code === 1;
     const big = !air && (code === 2 || size >= 11);
@@ -1038,7 +1070,7 @@ export function createFx(scene, world, quality) {
 
   const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
-  const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
+  const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, flare, halo, later, sun: common.uSunDir.value, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
   const guard = (f) => (x, y, z, ...a) => { if (!disposed && ok(x, y, z)) f(x, y, z, ...a); };
 
   // ----------------------------------------------------------------------------------------
@@ -1074,13 +1106,13 @@ export function createFx(scene, world, quality) {
     // explosions held back from an overfull frame
     exs[2] = 0;
     while (exs[1] > 0 && exs[2] < EX_FRAME) {
-      const o = exs[0] * 5; exs[0] = (exs[0] + 1) % EX_MAX; exs[1]--; exs[2]++;
-      explode(exq[o], exq[o + 1], exq[o + 2], exq[o + 3], exq[o + 4]);
+      const o = exs[0] * 7; exs[0] = (exs[0] + 1) % EX_MAX; exs[1]--; exs[2]++;
+      explode(exq[o], exq[o + 1], exq[o + 2], exq[o + 3], exq[o + 4], exq[o + 5], exq[o + 6]);
     }
 
     debris.update(dt);
     updateBeams(dt);
-    runLater(dt);
+    runLater(dt); stepRunaways(dt);
     // engine glows ride the trail heads
     if (ribbons.activeCount > 0) {
       const T = ribbons.maxTrails;
@@ -1123,6 +1155,7 @@ export function createFx(scene, world, quality) {
     debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), splash: wet(sea.hit, 6), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     blast, burn, tail,
+    const torch = (x, y, z, size) => { if (disposed || !ok(x, y, z) || !seen(x, y, z, 14, WIDE)) return; if (lib) lib.torch(x, y, z, size); else fire(x, y, z, size); };, return {, cookoff, shaft, torch,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
