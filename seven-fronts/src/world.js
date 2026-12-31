@@ -445,9 +445,11 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   // ---------------------------------------------------------------- weather: lightning in rain
   let storm = rain, flash = 0, nextStrike = rain ? 6 + (T.seed & 7) : 1e9, strikeT = -1, strikeSeed = T.seed >>> 0;
   const srnd = () => { strikeSeed = (strikeSeed * 1664525 + 1013904223) >>> 0; return strikeSeed / 4294967296; };
+  // the light of far fighting: a breath more from the sky, warm (guns) or cold (interceptions)
+  let farP = 0, farOn = false, farCold = 0; const rgbOf = (c, a, k, cold) => c.setRGB(a[0] * (1 + (cold ? 0 : k)), a[1] * (1 + k * .35), a[2] * (1 + (cold ? k : -k * .5)));
   function stepWeather(dt, time) {
     if (cyc && storm !== env.wet > .55) { storm = !storm; nextStrike = storm ? 2 + srnd() * 5 : 1e9; }
-    if (!storm && strikeT < 0) return;
+    if (!storm && strikeT < 0) { if (farP || farOn) { farOn = farP > 0; hemi.intensity = baseHemiI * (1 + farP); rgbOf(hemi.color, env.hemiSky, farP * 1.6, farCold); } return; }
     nextStrike -= dt;
     if (nextStrike <= 0) { nextStrike = 7 + srnd() * 16; strikeT = 0; if (api.onLightning) api.onLightning(0.6 + srnd() * 0.4); }
     if (strikeT >= 0) {
@@ -533,7 +535,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   const api = {
     scene, sun, heightAt, normalAt, surfaceAt, waterY: T.waterY, land: T.land, sea: T.sea_,
     unitMat, makeUnitMat, graded: post.uniforms, setWakes: water ? water.setWakes : () => {}, water: water ? { ...water, U } : null, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
-    onLightning: null, get flash() { return flash; },
+    onLightning: null, farLight(p, cold) { farP = p; farCold = cold; }, get flash() { return flash; },
     /** the wind of a helicopter over the plants: number 0..2, middle, reach, strength 0..1 */ setWash: (i, x, z, r, k) => { U.wWashV.value[i].set(x, z, r, k); },
     env, wind: windDir, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },

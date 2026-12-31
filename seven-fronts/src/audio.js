@@ -878,6 +878,14 @@ function ambientTick(t) {
   }
 }
 
+/** One far rumble in a quiet minute, from the side where the enemy stands. late: seconds until it is heard, after its light. */
+export function farWar(gain, pan, late = 0) {
+  if (!G || paused || ctx.state !== 'running' || !SMP.battle_far) return;
+  const bs = SMP.battle_far, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bs[(Math.random() * bs.length) | 0]; s.playbackRate.value = 0.82 + Math.random() * 0.2; g.gain.value = gain;
+  s.connect(g); let n = g; if (G.pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); n = p; }
+  n.connect(G.ambIn); s.onended = () => { try { n.disconnect(); } catch (e) { /* */ } }; s.start(ctx.currentTime + late);
+}
+
 // ───────────────────────────── public: music (recorded score, src/score.js) ─────────────────────────────
 let intensity = 0;
 // 'menu' | 'game' (calm, tension and battle follow setIntensity) | 'victory' | 'defeat' | null

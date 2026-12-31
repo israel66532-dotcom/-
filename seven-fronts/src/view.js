@@ -6,6 +6,7 @@
 // gives one mesh per node, the coarser levels are derived from it (models-ext-lod.js), so a city of 250 houses costs as many draw
 // calls as it has kinds of houses. Only the placement ghost is a plain mesh.
 import { seenAt } from './flight.js';
+import { blow } from './feel.js';
 import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
@@ -66,7 +67,7 @@ export class View {
     this.round = { t: 0, free: (x, z) => !sim.nav || sim.nav.free(x, z), help: e => { let b = this.fallen.rise(e), bd = 100; if (b) return b; for (const o of sim.ents) if (o.def.medic && o !== e && o.team === e.team && !o.dead) { const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d < bd) { bd = d; b = o; } } return b; } };
     this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
     this.dark = world.env.lights > 0 || !!world.cycle; this.hl = createHeadlamps(this.scene); this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
-    this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.holos = []; this.tone2 = new THREE.Color(); this.holoMat = new THREE.MeshLambertMaterial({ color: 0xd3e6f5, emissive: 0x4a6880, transparent: true, opacity: .3, depthWrite: false }); this.holoCut = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
+    this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.holos = []; this.tone2 = new THREE.Color(); this.lit = new THREE.Color(); this.holoMat = new THREE.MeshLambertMaterial({ color: 0xd3e6f5, emissive: 0x4a6880, transparent: true, opacity: .3, depthWrite: false }); this.holoCut = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.drive = new Drive(this); this.rot = new Rotors(this.scene, world, fx); this.lift = new RopeLift(this.scene); this.after = new Aftermath(this); this.alive = new Alive(this); this.lampT = 0; this.fallen = new Fallen(this, MIX); this.face = new THREE.Color(); this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
     // instanced units
     this.lean = world.quality === 'low' || world.quality === 'med';   // weak graphics chips: shadows from the coarsest level, only around the point the camera looks at
@@ -289,7 +290,7 @@ export class View {
       }
       if (e.isB && e.built >= 1 && (e.k === 'barracks' || e.k === 'ecamp')) this.ranks(e, o, dt);
       const site = e.isB && e.built < 1 && !isCivil(e.def) && this.siteOf(e, o, fx); if (!(e.isB && e.built < 1)) o.site = null;
-      if (!site) { const off = e.isB && o.pw !== undefined ? 1 - o.pw : 0; if (o.body) o.body.off = e.isB && !o.lamp && this.dark; let c = e.isB && e.mhp ? this.worn(e, off) : e.kind === 'inf' || !e.mhp ? o.rm.tint : this.scorched(e, o.rm.tint); if (e.city !== undefined) { const k = FACE[s.m.cities[e.city].mix]; if (k) c = this.face.copy(c).multiply(k); } if (!(e.isB && this.brk.stand(e, o, c))) this.draw(o, c); }
+      if (!site) { const off = e.isB && o.pw !== undefined ? 1 - o.pw : 0; if (o.body) o.body.off = e.isB && !o.lamp && this.dark; let c = e.isB && e.mhp ? this.worn(e, off) : e.kind === 'inf' || !e.mhp ? o.rm.tint : this.scorched(e, o.rm.tint); if (e.city !== undefined) { const k = FACE[s.m.cities[e.city].mix]; if (k) c = this.face.copy(c).multiply(k); } const hit = e.mhp && !e.def.civ ? blow(o, e, t, this.dark) : 1; if (hit > 1) c = this.lit.copy(c).multiplyScalar(hit); if (!(e.isB && this.brk.stand(e, o, c))) this.draw(o, c); }
       if (e.isB && !o.rm.moving && !o.still && e.built >= 1) { o.g.updateMatrixWorld(true); o.still = true; o.sx = e.x; o.sy = e.y; o.sz = e.z; o.sh = e.h; }
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {

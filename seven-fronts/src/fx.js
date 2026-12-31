@@ -85,8 +85,8 @@ export function createFx(scene, world, quality) {
   if (world && world.wind) common.uWind.value.set(world.wind.x * 1.8, 0, world.wind.y * 1.8);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
-  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10, EXPK = 11, VIEW_SRC = 12;
-  const st = new Float64Array(13); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[EXPK] = 1; st[LOAD] = 1; const MAP = world && world.size > 0 ? +world.size : 240; st[CAM_X] = MAP / 2; st[CAM_Y] = 60; st[CAM_Z] = MAP / 2 + 40;
+  const TIME = 0, LOAD = 1, LOAD_T = 2, PROBE_T = 3, SHAKE = 4, CAM_X = 5, CAM_Y = 6, CAM_Z = 7, SCENE_L = 8, ADAPT = 9, FLASH_E = 10, EXPK = 11, VIEW_SRC = 12, TREMOR = 13, LOOK_X = 14, LOOK_Z = 15;
+  const st = new Float64Array(16); st[SCENE_L] = 0.5; st[ADAPT] = 1; st[EXPK] = 1; st[LOAD] = 1; const MAP = world && world.size > 0 ? +world.size : 240; st[CAM_X] = MAP / 2; st[CAM_Y] = 60; st[CAM_Z] = MAP / 2 + 40;
   const D = new Float64Array(3); D[1] = 1;       // scratch direction written by dirSphere / dirHemi / dirCone
   const lastTotals = new Float64Array(4);
   let disposed = false;
@@ -147,6 +147,9 @@ export function createFx(scene, world, quality) {
     const dx = x - st[CAM_X], dy = y - st[CAM_Y], dz = z - st[CAM_Z], d2 = dx * dx + dy * dy + dz * dz;
     const a = amount / (1 + d2 / 8100);
     if (a > 0) st[SHAKE] = Math.min(1.8, st[SHAKE] + a);
+    // for the battle: what counts is how near it is to the place the camera looks at, and many small ones never add up to a constant tremble
+    const c = Math.min(0.9, amount * 0.55) / (1 + ((x - st[LOOK_X]) ** 2 + (z - st[LOOK_Z]) ** 2) / 1444);
+    if (c > 0) st[TREMOR] = c < 0.15 ? Math.max(st[TREMOR], Math.min(0.35, st[TREMOR] + c)) : Math.min(1, st[TREMOR] + c);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -1095,10 +1098,10 @@ export function createFx(scene, world, quality) {
     if (st[TIME] > 1500) rebase(1000);
     common.uTime.value = st[TIME]; common.uGain.value = config.emissive;
     parts.time = plumes.time = streaks.time = ribbons.time = decals.time = st[TIME];
-    if (camera && camera.matrixWorld) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; if (camera.projectionMatrix && camera.matrixWorldInverse) readFrustum(camera); }
+    if (camera && camera.matrixWorld) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; const k = e[9] > 0.15 ? Math.min(150, st[CAM_Y] / e[9]) : 40; st[LOOK_X] = e[12] - e[8] * k; st[LOOK_Z] = e[14] - e[10] * k; if (camera.projectionMatrix && camera.matrixWorldInverse) readFrustum(camera); }
     ribbons.tick(dt);
     if ((st[PROBE_T] -= dt) <= 0 || lightsScanned < 0) { st[PROBE_T] = 0.25; probeScene(); }
-    st[SHAKE] *= Math.exp(-dt * 4.2); if (st[SHAKE] < 0.002) st[SHAKE] = 0;
+    st[TREMOR] = Math.max(0, st[TREMOR] - dt * 1.3); st[SHAKE] *= Math.exp(-dt * 4.2); if (st[SHAKE] < 0.002) st[SHAKE] = 0;
     st[FLASH_E] *= Math.exp(-dt * 7);
     if (lib) lib.tick(dt);
 
@@ -1145,7 +1148,7 @@ export function createFx(scene, world, quality) {
   }
 
   function rebase(d) {
-    st[TIME] -= d; for (let o = 4; o < TK * 7; o += 7) tk[o] -= d; last[3] -= d;
+    st[TIME] -= d; for (let i = 0; i < MK; i++) mkT[i] -= d; last[3] -= d;
     parts.rebase(d); plumes.rebase(d); streaks.rebase(d); ribbons.rebase(d); decals.rebase(d);
   }
 
@@ -1170,7 +1173,8 @@ export function createFx(scene, world, quality) {
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     blast, burn, tail,
     cookoff, shaft, torch, collapse,
-    shake: () => st[SHAKE] * config.shake,
+    shake: () => st[SHAKE] * config.shake,                       // the films
+    tremor: () => st[TREMOR] * st[TREMOR] * config.shake,        // the battle, 0 to 1
     update, dispose,
     // extras
     flash: (x, y, z, colorHex, intensity, radius, seconds) => { if (disposed || !ok(x, y, z)) return; _c.setHex(colorHex === undefined ? 0xffffff : colorHex); const i = pos(intensity, 100, 4), r = pos(radius, 400, 20), sec = pos(seconds, 10, 0.3); glow(x, y, z, r * 0.25, _c.r, _c.g, _c.b, i * 4, Math.max(0.08, sec * 0.5), 2, 0); flash(x, y, z, _c.r, _c.g, _c.b, i, r, 0.02, sec, i * r * r * 0.5, 0); },
