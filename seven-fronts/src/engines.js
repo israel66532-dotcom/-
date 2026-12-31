@@ -11,7 +11,7 @@ export function running(sim, c, seen, t) {
     const rate = (.8 + .4 * v - .08 * v * v) * (.97 + u.id % 7 * .01), gain = go ? .7 + .3 * v : .3;
     if (u.def.swarm) near('uav', d, u, 1.35); else if (k === 'uav') near('uav', d, u, .97 + .06 * v); else if (k === 'heli') near('heli', d, u, .97 + .05 * v);
     else if (k === 'ship') near('ship', d, u, (u.r > 3.5 ? .85 : u.r > 2.2 ? 1 : 1.35) * (.9 + .15 * v), go ? 1 : .4);
-    else if (u.k === 'd9') near('dozer', d, u, rate, gain); else if (u.def.ar === 'heavy') heavies.push([d, u, rate, gain]); else near('light', d, u, u.k === 'moto' ? rate * 1.5 : rate, gain);
+    else if (u.def.model === 'd9') near('dozer', d, u, rate, gain); else if (u.def.ar === 'heavy') heavies.push([d, u, rate, gain]); else near('light', d, u, u.k === 'moto' ? rate * 1.5 : rate, gain);
   }
   for (const f of sim.flys || []) if (f.rope && !(f.t < 0)) { const d = (f.x - c.x) ** 2 + (f.z - c.z) ** 2; if (d < 110 * 110) near('heli', d, f, .92); }      // the transports that bring men by rope
   // the two nearest tanks that do not stand side by side; a platoon is a little louder than one

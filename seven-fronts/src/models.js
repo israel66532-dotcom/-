@@ -17,6 +17,7 @@ import { buildExt, buildProp, buildCity, PROP_KEYS, bextReady, bextTextured } fr
 import './models-bext-il.js';
 import './models-bext-il2.js';
 import './models-bext-foe.js';
+import './models-bext-heaps.js';
 import './models-bext-town.js';
 import { ruinOf, RUIN_KEYS } from './models-bext-ruin.js';
 import { ECON } from './models-bext-econ.js';

@@ -1,5 +1,6 @@
 // Marks above buildings (repair, no power, construction, capture), drawn on the overlay canvas, and the pick test for buildings.
 import { ico } from './news.js';
+import { known } from './foe-works.js';
 const TAU = Math.PI * 2, FLAG = 'M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0zM5 21v-7', shape = k => new Path2D(k === 'flag' ? FLAG : /d="([^"]+)"/.exec(ico(k))[1]);
 export const flag = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAG}"/></svg>`;
 
@@ -10,7 +11,9 @@ export function repairs(s) {
   const R = new Set(); for (const e of s.ents) {
     if (e.dead) continue; if (e.isB) { if (e.rep && e.hp < e.mhp) R.add(e); continue; }
     const b = e.jobs?.[0]; if (b && !b.dead && b.built >= 1 && b.hp < b.mhp && !(e.sp > .1) && Math.hypot(b.x - e.x, b.z - e.z) < b.r * 1.5 + 6) R.add(b);
-  } return R;
+  }
+  for (const C of s.works?.crews || []) { const b = s.byId.get(C.site), u = s.byId.get(C.u[2]) || s.byId.get(C.u[0]); if (b && u && b.built >= 1 && s.see(b.x, b.z) && !u.job && Math.hypot(b.x - u.x, b.z - u.z) < b.r * 1.45 + 7) R.add(b); }      // the engineers of the other side, while we see them
+  return R;
 }
 
 // a plate with seven corners, like the seven arrows of the crest: gunmetal, brass rim. Drawn once for each picture and size
@@ -32,7 +35,7 @@ function ring(c, x, y, r, w, f, col) {
 const faces = new Map();
 function face(src) { if (!src) return null; let i = faces.get(src); if (!i) { faces.set(src, i = new Image()); i.src = src; } return i.complete && i.naturalWidth ? i : null; }
 function picture(c, x, y, r, e, im, Z) {
-  const h = 21 * Z, Y = y - h - r - 7 * Z, f = Math.min(1, e.built), k = Math.max(r * 2 / im.naturalWidth, r * 2 / im.naturalHeight); c.save();
+  const h = 21 * Z, Y = y - h - r - 7 * Z, f = Math.min(1, known(e)), k = Math.max(r * 2 / im.naturalWidth, r * 2 / im.naturalHeight); c.save();
   c.shadowColor = '#000a'; c.shadowBlur = 9 * Z; c.shadowOffsetY = 2 * Z; c.beginPath(); c.arc(x, Y, r + 3.4 * Z, 0, TAU); c.fillStyle = '#11150f'; c.fill(); c.shadowColor = 'transparent';
   c.save(); c.beginPath(); c.arc(x, Y, r, 0, TAU); c.clip(); c.drawImage(im, x - im.naturalWidth * k / 2, Y - im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); c.restore();
   c.lineWidth = 3 * Z; c.beginPath(); c.arc(x, Y, r + 1.6 * Z, 0, TAU); c.strokeStyle = '#4c5347'; c.stroke(); c.beginPath(); c.arc(x, Y, r + 1.6 * Z, -Math.PI / 2, -Math.PI / 2 + TAU * f); c.strokeStyle = '#ffc56a'; c.stroke();
@@ -41,12 +44,12 @@ function picture(c, x, y, r, e, im, Z) {
 }
 /** Draws the marks of building e in a row whose lower edge is y. t: seconds, for the movement. Returns the height used. */
 export function drawMarks(c, x, y, e, { s, fix, Z, t, capCol, d, icons }) {
-  const L = []; if (e.cap?.k >= 0 && e.cap.team !== e.team) L.push('cap'); if (e.built < 1) L.push('build'); else { if (noPower(e, s)) L.push('bolt'); if (fix.has(e)) L.push('tool'); }
+  const L = []; if (e.cap?.k >= 0 && e.cap.team !== e.team) L.push('cap'); if (known(e) < 1) L.push('build'); else { if (noPower(e, s)) L.push('bolt'); if (fix.has(e)) L.push('tool'); }
   if (!L.length) return 0; const R = Math.round(Z * (d > 80 ? 14 : 16)), step = R * 2.9; let X = x - (L.length - 1) * step / 2; const Y = y - R * 1.4;
   for (const k of L) {
     if (k === 'cap') { ring(c, X, Y, R * 1.12, R * .32, e.cap.k, capCol); put(c, plate('flag', capCol, R * .82), X, Y); }
     else if (k === 'build' && face(icons?.[e.def.icon || e.k])) picture(c, X, y, R * 1.7, e, face(icons[e.def.icon || e.k]), Z);
-    else if (k === 'build') { ring(c, X, Y, R * 1.12, R * .32, e.built, '#ffb545'); c.fillStyle = '#1b201bf0'; c.beginPath(); c.arc(X, Y, R * .92, 0, TAU); c.fill(); c.font = `700 ${Math.round(R * .82)}px Rubik`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(Math.floor(e.built * 100), X, Y + 1); c.textBaseline = 'alphabetic'; }
+    else if (k === 'build') { ring(c, X, Y, R * 1.12, R * .32, known(e), '#ffb545'); c.fillStyle = '#1b201bf0'; c.beginPath(); c.arc(X, Y, R * .92, 0, TAU); c.fill(); c.font = `700 ${Math.round(R * .82)}px Rubik`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(Math.floor(known(e) * 100), X, Y + 1); c.textBaseline = 'alphabetic'; }
     else if (k === 'bolt') put(c, plate('bolt', '#ffd23f', R), X, Y - (still ? 0 : Math.abs(Math.sin(t * 2.4)) * R * .18));
     else put(c, plate('tool', '#f3ead0', R), X, Y, still ? 0 : Math.sin(t * 5) * .22);   // the wrench works
     X += step;
@@ -59,7 +62,7 @@ function put(c, p, x, y, a = 0) { if (!a) { c.drawImage(p, Math.round(x - p.widt
 /** Distance along the sight line (from o in direction v) to building e, taken as a box turned with it; Infinity beside it. */
 export function hitBox(e, o, v) {
   const s = Math.sin(e.h || 0), k = Math.cos(e.h || 0), X = o.x - e.x, Z = o.z - e.z, ox = X * k - Z * s, oz = X * s + Z * k, vx = v.x * k - v.z * s, vz = v.x * s + v.z * k;
-  let a = 0, b = Infinity; const h = Math.min(e.vh || 4, e.r * 1.2) * (e.built < 1 ? .5 : 1);   // a mast does not make the whole box tall
+  let a = 0, b = Infinity; const h = Math.min(e.vh || 4, e.r * 1.2) * (known(e) < 1 ? .5 : 1);   // a mast does not make the whole box tall
   for (const [p, q, lo, hi] of [[ox, vx, -e.def.s[0] / 2, e.def.s[0] / 2], [oz, vz, -e.def.s[1] / 2, e.def.s[1] / 2], [o.y - e.y, v.y, -1, Math.max(2, h)]]) { if (Math.abs(q) < 1e-6) { if (p < lo || p > hi) return Infinity; continue; } const m = (lo - p) / q, n = (hi - p) / q; a = Math.max(a, Math.min(m, n)); b = Math.min(b, Math.max(m, n)); }
   return a <= b ? a : Infinity;
 }

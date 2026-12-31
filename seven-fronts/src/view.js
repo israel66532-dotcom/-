@@ -10,6 +10,7 @@ import { blow } from './feel.js';
 import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
+import { known } from './foe-works.js'; import { stores } from './site-stores.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
 import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js'; import { coatOf } from './unit-coat.js'; import { Feet } from './unit-foot.js';
 import { SeaLights } from './sealights.js'; import { Wakes } from './wakes.js'; import { Scars } from './scars.js'; import { ride, burning, platform, smoking, sinking, sink, Flotsam } from './ships.js';
@@ -102,7 +103,7 @@ export class View {
   // a building under construction: fence, footings and crane, then the body in two cuts inside a scaffold, then the finished body with the scaffold
   // (models 'key@0' .. 'key@3', true size). Returns true while the site stands in for the building itself.
   siteOf(e, o, fx) {
-    if (typeof MODELS.bextReady !== 'function' || !MODELS.bextReady()) return false; const n = Math.min(3, e.built * 4 | 0); let q = o.site;
+    if (typeof MODELS.bextReady !== 'function' || !MODELS.bextReady()) return false; const n = Math.min(3, known(e) * 4 | 0); let q = o.site;
     if (!q || q.n !== n) { if (q) this.alive.dust(e); const rm = this.bmodel(e.def.model + '@' + n, e.pal), b = this.spawn(rm), g = new THREE.Group(); g.add(b.g); q = o.site = { g, rm, body: b, lod: 1, n, w: 0 }; g.position.set(e.x, e.y, e.z); g.rotation.y = e.h || 0; g.scale.setScalar(o.k || 1); if (n < 3) this.stage(e.def.model + '@' + (n + 1), e.pal); }
     if (q.lod < 2 && this.inView(q.g.position, q.rm.radius * 1.3)) { if (q.rm.anim) q.rm.anim(q.body.n, this.time); const W = q.rm.weld; if (W && W.length && fx.weld && this.time > q.w) { q.w = this.time + .3 + Math.random() * .5; const p = W[Math.random() * W.length | 0], S = Math.sin(e.h || 0) * (o.k || 1), K = Math.cos(e.h || 0) * (o.k || 1); fx.weld(e.x + p[0] * K + p[2] * S, e.y + p[1] * (o.k || 1), e.z - p[0] * S + p[2] * K); } }
     // what will stand here is seen from the first moment: the finished building as a clear, pale image that gives way as the walls rise
@@ -230,7 +231,7 @@ export class View {
   visible(e) { return e.team === 0 || (e.isB ? e.spot || e.def.neutral && this.sim.seen[this.cell(e.x, e.z)] : this.sim.sees(e)); }
   place(o, e, dt, init) {
     const g = o.g, w = this.world;
-    if (e.isB) { const b = e.built; g.position.set(e.x, e.y - (b < 1 && (isCivil(e.def) || !(typeof MODELS.bextReady === 'function' && MODELS.bextReady())) ? (1 - b) * (o.h + .5) : 0), e.z); if (init) g.rotation.y = e.h; }
+    if (e.isB) { const b = known(e); g.position.set(e.x, e.y - (b < 1 && (isCivil(e.def) || !(typeof MODELS.bextReady === 'function' && MODELS.bextReady())) ? (1 - b) * (o.h + .5) : 0), e.z); if (init) g.rotation.y = e.h; }
     else if (e.kind === 'veh') {
       const yaw = this.drive.yaw(o, e, dt, init), s = Math.sin(yaw), c = Math.cos(yaw), L = e.r * .9, W = e.r * .6, hf = w.heightAt(e.x + s * L, e.z + c * L), hb = w.heightAt(e.x - s * L, e.z - c * L), hr = w.heightAt(e.x + c * W, e.z - s * W), hl = w.heightAt(e.x - c * W, e.z + s * W);
       Z.set(s * 2 * L, hf - hb, c * 2 * L); X.set(c * 2 * W, hr - hl, -s * 2 * W); Y.crossVectors(Z, X).normalize(); if (init || !o.up) o.up = Y.clone(); else o.up.lerp(Y, Math.min(1, dt * 9)).normalize(); Y.copy(o.up); Z.set(s, -(s * Y.x + c * Y.z) / Y.y, c).normalize(); X.crossVectors(Y, Z); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); g.position.set(e.x, Math.max((hf + hb) / 2, (hr + hl) / 2) * .6 + w.heightAt(e.x, e.z) * .4 + .02, e.z); this.drive.body(o, e, dt, g);
@@ -276,7 +277,7 @@ export class View {
     let fires = 0; for (const e of s.ents) {
       let o = this.obs.get(e.id); if (!o) o = this.add(e); const vis = this.visible(e) && !(this.empty && e.kind === 'inf' && Math.hypot(e.x - this.empty.x, e.z - this.empty.z) < this.empty.r); o.g.visible = vis; if (!vis && o.air) this.air.lost(o); if (!vis || o.still && !this.regionIn(e)) continue;
       // a finished building without moving parts is placed once; its matrices are reused until it is hit out of the world
-      if (o.still && (e.built < 1 || o.sx !== e.x || o.sz !== e.z || o.sy !== e.y || o.sh !== e.h)) { o.still = false; o.g.rotation.y = e.h; } if (!o.still) this.place(o, e, dt); if (e.kind === 'veh' && this.alive.gates.length) this.alive.roll(e, o.g, dt); if (e.kind === 'veh' || o.fl) { o.g.scale.setScalar(this.grow(o.g.position)); this.drive.ground(o, e, dt); } else if (o.men) { const k = this.grow(o.g.position, 1); for (const m of o.men) m.big = k; }
+      if (o.still && (known(e) < 1 || o.sx !== e.x || o.sz !== e.z || o.sy !== e.y || o.sh !== e.h)) { o.still = false; o.g.rotation.y = e.h; } if (!o.still) this.place(o, e, dt); if (e.kind === 'veh' && this.alive.gates.length) this.alive.roll(e, o.g, dt); if (e.kind === 'veh' || o.fl) { o.g.scale.setScalar(this.grow(o.g.position)); this.drive.ground(o, e, dt); } else if (o.men) { const k = this.grow(o.g.position, 1); for (const m of o.men) m.big = k; }
       if (o.men) {
         this.fallen.watch(o, e); this.round.t = s.t; drill(o.squad, e, o.rm.pose, dt, this.ground, this.frame, this.round);
         if (e.chute && !o.ch) { o.ch = new THREE.Group(); for (const [x, z] of o.squad.S) { const c = new THREE.Object3D(); c.position.set(x * 2.2, 1.15, z * 2.2); c.rotation.y = x * 7 + z; o.ch.add(c); } o.g.add(o.ch); } if (o.ch && !this.air.stick(e, o, dt)) { o.g.remove(o.ch); o.ch = null; e.chute = 0; } }
@@ -290,18 +291,18 @@ export class View {
         }
         alive(this, o, e, dt); if (o.fl) { this.rot.spin(o, e, dt, e.lift > 1.8 ? Math.min(1, .15 + (2.6 - e.lift) * 1.1) : 1); this.rot.seen(e, o); if (e.fireT && e.fireT !== o.ft) { o.ft = e.fireT; if (!e.b2) kick(o, e.pod ? 1 : -1); } } else { if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; } if (n.radar && !e.isB && !(e.off > s.t)) n.radar.rotation.y += dt * 1.1; const pr = o.body && o.body.props; if (pr && pr.length) for (const q of pr) q.rotation.z = t * 38 % 6.283; if (e.kind === 'jet') this.air.jet(e, o, dt);
       }
-      if (e.isB && e.built >= 1 && (e.k === 'barracks' || e.k === 'ecamp')) this.ranks(e, o, dt);
-      const site = e.isB && e.built < 1 && !isCivil(e.def) && this.siteOf(e, o, fx); if (!(e.isB && e.built < 1)) o.site = null;
+      if (e.isB && known(e) >= 1 && (e.k === 'barracks' || e.k === 'ecamp')) this.ranks(e, o, dt);
+      const site = e.isB && known(e) < 1 && !isCivil(e.def) && this.siteOf(e, o, fx); if (!(e.isB && known(e) < 1)) o.site = null; if (e.isB && !isCivil(e.def) && (o.stores || known(e) < 1) && MODELS.bextReady?.()) stores(this, e, o, dt);
       if (!site) { const off = e.isB && o.pw !== undefined ? 1 - o.pw : 0; if (o.body) o.body.off = e.isB && !o.lamp && this.dark; let c = e.isB && e.mhp ? this.worn(e, off) : e.kind === 'inf' || !e.mhp ? o.rm.tint : this.scorched(e, o.rm.tint); if (e.city !== undefined) { const k = FACE[s.m.cities[e.city].mix]; if (k) c = this.face.copy(c).multiply(k); } const hit = e.mhp && !e.def.civ ? blow(o, e, t, this.dark) : 1; if (hit > 1) c = this.lit.copy(c).multiplyScalar(hit); if (!(e.isB && this.brk.stand(e, o, c))) this.draw(o, c); }
-      if (e.isB && !o.rm.moving && !o.still && e.built >= 1) { o.g.updateMatrixWorld(true); o.still = true; o.sx = e.x; o.sy = e.y; o.sz = e.z; o.sh = e.h; }
+      if (e.isB && !o.rm.moving && !o.still && known(e) >= 1) { o.g.updateMatrixWorld(true); o.still = true; o.sx = e.x; o.sy = e.y; o.sz = e.z; o.sh = e.h; }
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {
         o.fxT = .16 + Math.random() * .1; const f = e.hp / e.mhp;
-        if (e.isB && e.built >= 1) {   // three states: whole, hurt, badly hurt. The step from one to the next is a burst with dust, not a slow change
+        if (e.isB && known(e) >= 1) {   // three states: whole, hurt, badly hurt. The step from one to the next is a burst with dust, not a slow change
           const w = f < .3 ? 2 : f < .6 ? 1 : 0; if (o.worn !== undefined && w > o.worn) { const P = this.roofOf(o.rm), S = Math.sin(e.h || 0) * (o.k || 1), K = Math.cos(e.h || 0) * (o.k || 1); for (let i = 0; i < w; i++) { const q = P[(e.id + i * 3) % P.length], x = e.x + q[0] * K + q[2] * S, z = e.z - q[0] * S + q[2] * K; fx.explosion(x, e.y + q[1] * (o.k || 1) + .3, z, 1.6 + w * .5, 'ground', 'concrete'); fx.debris(x, e.y + q[1] * (o.k || 1) + .4, z, 4, 0x8a8478, 7); } } o.worn = w;
         }
-        if (e.isB && e.built >= 1 && f < .6) { o.fxT = f < .3 ? .07 : .13; const n = o.fxN = (o.fxN | 0) + 1, spots = f < .3 ? 5 : 2, k = n % spots, P = this.roofOf(o.rm), q = P[(e.id + k) % P.length], S = Math.sin(e.h || 0) * (o.k || 1), K = Math.cos(e.h || 0) * (o.k || 1), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1] * (o.k || 1), z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, (1.6 + (1 - f) * 2.4) * (k ? .75 : 1) * (this.alive.fix.has(e) ? .7 : 1), .75, 2.6, 2.4); if (f < .3 ? k < 3 : k === 0 && f < .5) fx.fire(x, y + .05, z, k ? 1.1 : 1.5); }   // near the end it burns in several places
-        else if (e.isB && e.built >= 1) this.alive.smoke(e, o);   // stacks of a running plant
+        if (e.isB && known(e) >= 1 && f < .6) { o.fxT = f < .3 ? .07 : .13; const n = o.fxN = (o.fxN | 0) + 1, spots = f < .3 ? 5 : 2, k = n % spots, P = this.roofOf(o.rm), q = P[(e.id + k) % P.length], S = Math.sin(e.h || 0) * (o.k || 1), K = Math.cos(e.h || 0) * (o.k || 1), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1] * (o.k || 1), z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, (1.6 + (1 - f) * 2.4) * (k ? .75 : 1) * (this.alive.fix.has(e) ? .7 : 1), .75, 2.6, 2.4); if (f < .3 ? k < 3 : k === 0 && f < .5) fx.fire(x, y + .05, z, k ? 1.1 : 1.5); }   // near the end it burns in several places
+        else if (e.isB && known(e) >= 1) this.alive.smoke(e, o);   // stacks of a running plant
         else if (!e.isB && e.kind !== 'inf' && e.kind !== 'ship' && f < .45) fx.smokePuff(e.x, e.y + 1.4, e.z, 1.1, .7, 1.4, 2);
       }
       if (e.kind === 'ship') { if (e.def.trade) burning(o, e, dt, fx, s, this.world.env.lights, this.world.quality === 'low' || e.hp < e.mhp * .32 && ++fires > 2); else smoking(o, e, dt, fx); } else if (e.k === 'crig') platform(o, e, dt, fx, s, this.world.env.lights);
@@ -317,7 +318,7 @@ export class View {
   }
   // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles
   lights() {
-    const s = this.sim, on = e => e.isB && !e.dead && e.built >= 1 && this.alive.lit(e) && !e.shut && !e.def.pile && !e.def.launch && e.k !== 'tunnel' && this.visible(e), H = this.heads; let sig = 0; H.length = 0;
+    const s = this.sim, on = e => e.isB && !e.dead && known(e) >= 1 && this.alive.lit(e) && !e.shut && !e.def.pile && !e.def.launch && e.k !== 'tunnel' && this.visible(e), H = this.heads; let sig = 0; H.length = 0;
     for (const e of s.ents) { if (on(e)) sig = (sig * 31 + e.id + 1) | 0; else if (e.kind === 'veh' && !e.dead && this.visible(e)) { const o = this.obs.get(e.id), go = e.sp > .4; if (go) H.push(e.x, e.z, Math.sin(e.h), Math.cos(e.h)); if (o?.rm && o.g && this.inView(o.g.position, o.rm.radius + 8)) this.hl.add(o, e.team !== 0, go ? 1 : .5); } else if (e.kind === 'heli' && !e.dead && this.visible(e)) { const o = this.obs.get(e.id); if (o?.fl && this.inView(o.g.position, 8)) this.hl.nav(o, this.time, e.id); } }
     if (sig !== this.lsig && this.time > this.lampT) { this.lampT = this.time + .09; this.lsig = sig; setBaseLights(s.ents.filter(on).map(e => ({ x: e.x, y: e.y, z: e.z, r: e.r, team: isCivil(e.def) ? 2 : e.team, rot: e.h, lamps: this.obs.get(e.id)?.rm?.lamps }))); }
     setMovingLights(H); this.hl.flush(Math.min(1, this.world.env.lights * 1.2));

@@ -1,6 +1,7 @@
 // Buildings as working machines: what turns, opens, smokes, blinks and runs down. Only a picture: everything is read from the state of the battle
 // (queue, power, seconds to the next salvo, time of the last shot), nothing is written into it. The view calls step() once a frame for every building
 // it draws, then smoke(), lit() and night().
+import { known } from './foe-works.js';
 import * as THREE from 'three';
 import { noPower, repairs } from './ui-marks.js';
 import { SeaLights } from './sealights.js';
@@ -31,7 +32,7 @@ export class Alive {
     const wait = (e.id * 7 % 10) * .09, q = t - o.cutT - wait;
     o.lamp = q < 0 ? cut : !cut || q < .41 && !(q < .08 || q > .2 && q < .26);
     if (q > 0) o.pw = clamp(o.pw + (cut ? -dt / 2.5 : dt / 1.5), 0, 1);
-    const run = e.built < 1 ? 0 : o.pw; o.at += dt * run;           // the building's own clock: cranes and fans run down and go on where they stopped
+    const run = known(e) < 1 ? 0 : o.pw; o.at += dt * run;           // the building's own clock: cranes and fans run down and go on where they stopped
     if (n.radar && run) {
       const spin = SPIN[e.k] || 1.1, y = n.radar.rotation.y;
       // while something comes in, a battery's radar sweeps the sector it comes from
@@ -40,7 +41,7 @@ export class Alive {
     if (o.rm.anim && run && o.lod < 2 && this.v.inView(o.g.position, o.rm.radius + 6)) o.rm.anim(n, o.at);
     if (e.def.ad && (o.aimT = (o.aimT || 0) - dt) <= 0) { o.aimT = .4; o.aim = cut || e.built < 1 ? null : this.threat(e); }
     if (e.def.launch) this.loaded(e, o); if (n.door) this.gate(e, o, dt, cut); if (n.bird) n.bird.visible = !(s.t - (e.outT ?? -99) < 8); if (n.jib && e.k === 'cport') this.port(e, o, dt * run);
-    if (this.fix.has(e) && e.built >= 1) this.mend(e, o);
+    if (this.fix.has(e) && known(e) >= 1) this.mend(e, o);
   }
   // direction of the nearest thing in the air that this battery could shoot at
   threat(e) {
