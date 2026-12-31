@@ -7,7 +7,7 @@
 // Only a picture: the sim knows nothing of it, and nothing here draws from its random numbers.
 import * as THREE from 'three';
 import { readRig, mixPose, clipPose, solve, skin } from './men-rig.js'; import { onRope } from './transport.js';
-import { GEAR } from './men-fire.js';
+import { GEAR } from './men-fire.js'; import { wait, rouse } from './men-wait.js';
 
 export const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]], WIDE = [[.1, 1.25], [-1.55, .1], [1.5, -.75]];   // WIDE: the large, finely made soldiers stand further apart, every man with a pose of his own
 const TURN = [0, -.12, .3], CHUTE = 2.2, TAU = Math.PI * 2, ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
@@ -81,16 +81,19 @@ function airOf(R) {
   let sum = 0; for (let i = 0; i < n; i++) sum += v[i] = step(.018, .035, y[i]); return { n, v, mean: Math.max(.02, sum / n), most: 2.2 };
 }
 export function muster(e, P) {
-  const G = GEAR[e.def.model || e.k] || null, free = !!P.rig && !!G && G.slots.length > 2, S = P.own ? vary(P.S || WIDE, e.id, free) : P.S || SQUAD, men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), kick: 0, duck: 0, bend: 0, ox: 0, oz: 0, kn: 0, name: '', rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
-  return { men, S, gear: G, look: free ? LOOKS[hash(e.id, 7) * LOOKS.length | 0] : LOOKS[0], wide: 1, hs: null, next: 0, turnNo: 0, lh: 0, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
+  const G = GEAR[e.def.model || e.k] || null, free = !!P.rig && !!G && G.slots.length > 2, S = P.own ? vary(P.S || WIDE, e.id, free) : P.S || SQUAD, men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), kick: 0, duck: 0, bend: 0, ox: 0, oz: 0, kn: 0, ix: 0, iz: 0, gx: 0, gz: 0, hx: 0, hz: 0, way: 0, face: 0, act: '', pose: '', until: 0, rolls: 0, other: -1, lx: 0, ly: 0, ln: 0, tw: 0, hd: 0, nod: 0, sw: 0, low: 0, haste: 0, stay: false, name: '', rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
+  return { men, S, no: e.id, idle: false, ready: null, since: -1e9, lookAt: -1e9, awake: -1e9, gear: G, look: free ? LOOKS[hash(e.id, 7) * LOOKS.length | 0] : LOOKS[0], wide: 1, hs: null, next: 0, turnNo: 0, lh: 0, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
 }
 /** one frame of a squad: q from muster(), P its poses, wide: 1, more under parachutes; ground(x, z) -> height, frame: number of the frame (a squad that was out of sight takes its places at once).
- *  w: what is going on around them, { t: time of the sim, free(x, z): may a man stand there, help(e): who heals them, or null }; left out, they only march */
+ *  w: what is going on around them, { t: time of the sim, free(x, z): may a man stand there, help(e): who heals them, or null, eyes, room: see wait() }; left out, they only march */
 export function drill(q, e, P, dt, ground, frame, w) {
   const rope = e.drop > 0 && e.rope, drop = e.drop > 0 && !rope, far = (e.x - q.ax) ** 2 + (e.z - q.az) ** 2 > 36, snap = q.f < 0 || frame - q.f > 20 || far; q.f = frame; const men = q.men, S = q.S, alive = Math.max(1, Math.ceil(e.hp / e.mhp * S.length)), aim = e.tgt ? e.th ?? e.h : null;
+  // nothing to do: src/men-wait.js. ready: awake, the weapon up, but nobody to shoot at yet
+  if (w && P.own) { if (far) q.idle = false; if (snap) { q.ax = e.x; q.az = e.z; q.h = e.h; } wait(q, e, P, dt, w, snap, aim === null && !(e.drop > 0) && !e.chute && (snap ? !(e.sp > .2) : Math.hypot(q.vx, q.vz) < .4 && !(e.sp > .2)), snap ? e.sp > .2 : Math.hypot(q.vx, q.vz) > .7); }
+  const ready = aim === null ? q.ready : null; if (!q.idle && w) for (const m of men) rouse(m, dt, w.t, !!ready);
   if (snap || drop) {
     const k = drop ? CHUTE : 1, s = Math.sin(e.h), c = Math.cos(e.h), v = drop ? 0 : e.sp || 0; q.ax = e.x; q.az = e.z; q.h = e.h; q.vx = s * v; q.vz = c * v;
-    for (const m of men) { const [ox, oz] = S[m.slot], b = v > .6 ? 1 : 0; m.x = e.x + (c * ox + s * oz) * k; m.z = e.z + (c * oz - s * ox) * k; m.h = b ? e.h : (aim ?? e.h + (P.own ? TURN[m.slot] : 0)); m.vx = q.vx; m.vz = q.vz; m.g = b; m.run = v > (WALK + RUN) / 2 ? 1 : 0; m.yr = m.lean = m.roll = 0; }
+    for (const m of men) { const [ox, oz] = S[m.slot], b = v > .6 ? 1 : 0; m.x = e.x + (c * ox + s * oz) * k; m.z = e.z + (c * oz - s * ox) * k; m.h = b ? e.h : (aim ?? e.h + (P.own ? TURN[m.slot] : 0)); m.vx = q.vx; m.vz = q.vz; m.g = b; m.run = v > (WALK + RUN) / 2 ? 1 : 0; m.yr = m.lean = m.roll = 0; if (q.idle) { m.x = q.ax + m.ix; m.z = q.az + m.iz; m.h = m.face; } }
   } else if (dt > 0) {
     // the squad's own place runs a little behind the sim's and comes to rest softly
     const a = 1 - Math.exp(-dt * 5), bx = (e.x - q.ax) * a, bz = (e.z - q.az) * a; q.ax += bx; q.az += bz; q.vx = bx / dt; q.vz = bz / dt; const v = Math.hypot(q.vx, q.vz); q.way += v * dt;
@@ -102,15 +105,16 @@ export function drill(q, e, P, dt, ground, frame, w) {
     const s = Math.sin(q.h), c = Math.cos(q.h), n = Math.ceil(dt / .02), t = dt / n, top = Math.max(3.2, (e.def.sp || 5) * 1.25);
     for (const m of men) {
       const hot = under(q, m, w); m.kick *= Math.exp(-dt * 14); m.duck *= Math.exp(-dt * 6);
-      const [ox, oz] = S[m.slot], A = q.way * .19 + m.seed * 40, wx = ox * q.wide + Math.sin(A) * .24, wz = oz * q.wide + Math.sin(A * .77 + 2) * .34, px = q.ax + c * wx + s * wz + m.ox, pz = q.az + c * wz - s * wx + m.oz, still = v < .2 && (px - m.x) ** 2 + (pz - m.z) ** 2 < .16, vx0 = m.vx, vz0 = m.vz;
+      const [ox, oz] = S[m.slot], A = q.way * .19 + m.seed * 40, wx = ox * q.wide + Math.sin(A) * .24, wz = oz * q.wide + Math.sin(A * .77 + 2) * .34, bx = q.ax + c * wx + s * wz, bz = q.az + c * wz - s * wx; if (m.stay) { m.stay = false; m.ox = m.x - bx; m.oz = m.z - bz; }
+      const px = q.idle ? q.ax + m.ix : bx + m.ox, pz = q.idle ? q.az + m.iz : bz + m.oz, still = v < .2 && (px - m.x) ** 2 + (pz - m.z) ** 2 < .16, vx0 = m.vx, vz0 = m.vz;
       for (let i = 0; i < n; i++) {
         const W = m.w; let fx = still ? -m.vx * 9 : W * W * (px - m.x) + 2 * W * (q.vx - m.vx), fz = still ? -m.vz * 9 : W * W * (pz - m.z) + 2 * W * (q.vz - m.vz); const f = Math.hypot(fx, fz) || 1; let F = f > 16 ? 16 / f : 1;
         if (v > .7) { const cs = (fx * Math.sin(m.h) + fz * Math.cos(m.h)) / f; if (cs < .3 && fx * m.vx + fz * m.vz > -.2) F *= Math.max(.08, cs + .7); } fx *= F; fz *= F;      // first he turns, then he runs: nobody glides away backwards or sideways
         m.vx += fx * t; m.vz += fz * t; const u = Math.hypot(m.vx, m.vz); if (u > top) { m.vx *= top / u; m.vz *= top / u; } m.x += m.vx * t; m.z += m.vz * t;
       }
       // he faces the way he goes; what is only a step or two he takes without turning round
-      const sp = Math.hypot(m.vx, m.vz), going = m.going = sp > (m.going ? .7 : 1.1), want = v > .7 && sp < 2.4 ? to : going ? Math.atan2(m.vx, m.vz) : aim !== null ? aim + (P.own ? (m.seed - .5) * .16 : 0) : q.h + (P.own ? TURN[m.slot] + (m.seed - .5) * .5 : 0), dh = near(want - m.h), yr = clamp(dh * (going || v > .7 ? 9 : 5), v > .7 ? -9 : -6.5, v > .7 ? 9 : 6.5); m.yr += (yr - m.yr) * (1 - Math.exp(-dt * 14)); if (Math.abs(m.yr * dt) > Math.abs(dh)) m.yr = dh / dt; m.h = near(m.h + m.yr * dt);
-      const sh = Math.sin(m.h), ch = Math.cos(m.h), along = m.vx * sh + m.vz * ch, acc = ((m.vx - vx0) * sh + (m.vz - vz0) * ch) / dt; m.lean += (clamp(acc * .012, -.08, .07) - m.lean) * (1 - Math.exp(-dt * 7)); m.bend += (clamp(acc * .006, 0, .05) + (hot && going ? .1 : 0) - m.bend) * (1 - Math.exp(-dt * 7)); m.roll += (clamp(-m.yr * sp * .009, -.13, .13) - m.roll) * (1 - Math.exp(-dt * 7));
+      const sp = Math.hypot(m.vx, m.vz), going = m.going = sp > (m.going ? .7 : 1.1), want = v > .7 && sp < 2.4 ? to : going ? Math.atan2(m.vx, m.vz) : aim !== null ? aim + (P.own ? (m.seed - .5) * .16 : 0) : q.idle ? m.face : ready ? Math.atan2(ready.x - m.x, ready.z - m.z) + (m.seed - .5) * .5 : q.h + (P.own ? TURN[m.slot] + (m.seed - .5) * .5 : 0), dh = near(want - m.h), fast = v > .7 || m.haste > 0 ? 10 : q.idle && !going ? 2.4 : 6.5, yr = clamp(dh * (going || v > .7 ? 9 : m.haste > 0 ? 14 : 5), -fast, fast); m.yr += (yr - m.yr) * (1 - Math.exp(-dt * 14)); if (Math.abs(m.yr * dt) > Math.abs(dh)) m.yr = dh / dt; m.h = near(m.h + m.yr * dt);
+      const sh = Math.sin(m.h), ch = Math.cos(m.h), along = m.vx * sh + m.vz * ch, acc = ((m.vx - vx0) * sh + (m.vz - vz0) * ch) / dt; m.lean += (clamp(acc * .012, -.08, .07) - m.lean) * (1 - Math.exp(-dt * 7)); m.bend += (clamp(acc * .006, 0, .05) + (hot && going ? .1 : 0) - m.bend) * (1 - Math.exp(-dt * 7)); m.roll += (clamp(-m.yr * sp * .009, -.13, .13) + m.sw * (1 - m.g) - m.roll) * (1 - Math.exp(-dt * 7));
       // walk or run, and how much of it; the step follows the ground covered
       if (P.rig) {
         const turn = going ? 0 : step(.8, 2.6, Math.abs(m.yr)) * .4, R = P.rig; m.g = go(m.g, Math.max(step(.12, 1.5, sp), turn), dt * 5); m.run = go(m.run, step(WALK, RUN, sp), dt * 6);
@@ -127,7 +131,7 @@ export function drill(q, e, P, dt, ground, frame, w) {
     // on the rope one after the other: each comes down at its foot and runs out to his place from there
     if (rope) { const w = onRope(e, m.i); if (w === null) { m.visible = false; m.x = rope[0]; m.z = rope[1]; } else if (w > 0) { m.x = rope[0]; m.z = rope[1]; m.y = ground(m.x, m.z) + w * 8.4; m.vx = m.vz = m.g = m.run = m.lean = m.roll = 0; m.h = e.h; } } if (!m.visible) continue;
     if (P.rig) {
-      const R = P.rig, own = (aim !== null ? P.act : P.rest)[q.look[m.slot] ?? m.slot], name = m.name = (under(q, m, w) || w && m.kn > w.t) && R.pose.kneel !== undefined && R.set.kneel === R.set[own] ? 'kneel' : own, to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
+      const R = P.rig, own = q.idle ? m.pose : (aim !== null || ready ? P.act : P.rest)[q.look[m.slot] ?? m.slot], name = m.name = (under(q, m, w) || w && m.kn > w.t) && R.pose.kneel !== undefined && R.set.kneel === R.set[own] ? 'kneel' : own, to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
       // another weapon: the old one is put away, then the new one is there
       m.gait = m.gait ? m.g > .3 : m.g > .55; const set = m.gait ? P.carry?.[m.slot] ?? R.walk.set : R.set[name]; if (m.set < 0 || snap) { m.set = set; m.size = 1; } if (m.set !== set) { if ((m.size -= dt * 8) <= 0) { m.set = set; m.size = 0; } } else if (m.size < 1) m.size = Math.min(1, m.size + dt * 8);
     }
@@ -141,7 +145,7 @@ function alarm(q, e, w, v, aim) {
   const t = w.t, S = q.S, hit = e.hitT ?? -9; if (t - hit < 4) q.hs ??= t; else q.hs = null;
   if (hit !== q.lh) { if (hit - q.lh > .45 && t - hit < .3) { const m = q.men[++q.turnNo % q.men.length]; m.duck = .12; m.roll += m.seed > .5 ? .08 : -.08; } q.lh = hit; }
   // a squad in a fight is not three statues: from time to time one man changes his place, two or three steps, while the others go on firing
-  if (aim === null || v > .7) { for (const m of q.men) m.ox = m.oz = 0; q.next = t + 1.5 + q.men[0].seed * 2; return; }
+  if (aim === null || v > .7) { if (v > .7) for (const m of q.men) m.ox = m.oz = 0; q.next = t + 1.5 + q.men[0].seed * 2; return; }
   if (v > .2 || !q.gear || q.gear.hold || q.men.length < 3 || !e.tgt || e.tgt.dead || t < q.next) return; const n = ++q.turnNo, r = Math.abs(Math.sin(n * 12.9898 + e.id * 4.1) * 43758.5453) % 1, r2 = r * 17.3 % 1; q.next = t + 2.2 + r * 1.6;
   const m = q.men[n % 3], s = Math.sin(q.h), c = Math.cos(q.h), at = o => [q.ax + c * S[o.slot][0] + s * S[o.slot][1] + o.ox, q.az + c * S[o.slot][1] - s * S[o.slot][0] + o.oz]; if (!m.visible || q.gear.slots.length < 3 && m.slot === 1) return;
   const f = -.5 + r * 1.9, d = (r2 < .5 ? -1 : 1) * (.7 + r2), ox = m.ox, oz = m.oz; m.ox = Math.sin(aim) * f + Math.cos(aim) * d; m.oz = Math.cos(aim) * f - Math.sin(aim) * d; const l = Math.hypot(m.ox, m.oz), k = l > 2 ? 2 / l : 1; m.ox *= k; m.oz *= k;
@@ -158,11 +162,23 @@ const QA = new Float32Array(BONES * 4), TA = new Float32Array(9), QB = new Float
 function still(R, m, Q, T) { if (m.k >= 1) return false; const u = m.k * m.k * (3 - 2 * m.k); if (m.from >= 0) mixPose(Q, T, R.q, R.t, m.from, R.q, R.t, m.to, u, R.nq); else mixPose(Q, T, m.buf.q, m.buf.t, 0, R.q, R.t, m.to, u, R.nq); return true; }
 // the pose he is in now becomes the one he starts from
 function keep(R, m) { if (m.k >= 1) { m.from = m.to; return; } still(R, m, QC, TC); m.buf ||= { q: new Float32Array(R.nq), t: new Float32Array(9) }; m.buf.q.set(QC); m.buf.t.set(TC); m.from = -1; }
+function bow(Q, b, yaw, nod) {      // turns bone b, seen from its parent: about the upright first, then forward
+  const i = b * 4, s = Math.sin(yaw / 2), c = Math.cos(yaw / 2), S = Math.sin(nod / 2), C = Math.cos(nod / 2), X = c * S, Y = s * C, Z = -s * S, W = c * C, x = Q[i], y = Q[i + 1], z = Q[i + 2], w = Q[i + 3];
+  Q[i] = W * x + X * w + Y * z - Z * y; Q[i + 1] = W * y - X * z + Y * w + Z * x; Q[i + 2] = W * z + X * y - Y * x + Z * w; Q[i + 3] = W * w - X * x - Y * y - Z * z;
+}
+// arms and weapon turn together about the line through the shoulders, so the hands stay on the weapon
+function lower(R, Q, T, a) {
+  const [l, r] = R.arms, c = R.chest * 3, y = (R.r[l * 3 + 1] + R.r[r * 3 + 1]) / 2 - R.r[c + 1], z = (R.r[l * 3 + 2] + R.r[r * 3 + 2]) / 2 - R.r[c + 2], S = Math.sin(a), C = Math.cos(a), u = T[4] - y, v = T[5] - z;
+  bow(Q, l, 0, a); bow(Q, r, 0, a); bow(Q, R.gun, 0, a); T[4] = y + C * u - S * v; T[5] = z + S * u + C * v;
+}
 /** writes the bones of one man; time: for his breath. Returns his number in the texture */
 export function pose(B, P, m, time) {
   const R = P.rig, n = B.take(), o = B.at(n), g = m.g * m.g * (3 - 2 * m.g); let Q = QA, T = TA;
   if (g > 0) { if (m.run <= 0) clipPose(R, QA, TA, R.walk, m.ph); else if (m.run >= 1) clipPose(R, QA, TA, R.run, m.ph); else { clipPose(R, QA, TA, R.walk, m.ph); clipPose(R, QB, TB, R.run, m.ph); mixPose(QA, TA, QA, TA, 0, QB, TB, 0, m.run, R.nq); } }
   if (g < 1) { const mid = still(R, m, QC, TC), q = mid ? QC : R.q, t = mid ? TC : R.t, f = mid ? 0 : m.to; mixPose(QA, TA, q, t, f, g > 0 ? QA : q, g > 0 ? TA : t, g > 0 ? 0 : f, g, R.nq); }
+  // what he does with his chest and his head by himself: turned to the side, bent forward; the weapon goes with the chest
+  if (m.tw || m.hd || m.nod) { const k = 1 - .7 * g; bow(Q, R.chest, m.tw * k, m.nod * k); bow(Q, R.head, m.hd * k, -m.nod * .5 * k); }
+  if (m.low > .01 && g < 1) lower(R, Q, T, m.low * (1 - g));
   solve(R, Q, T, m.size, m.size, (1 - g) * Math.sin(time * (1.3 + m.seed * .4) + m.seed * 40) * .009 - m.kick + m.duck + m.bend, B.a, o); return n;
 }
 /** the limp body of a man who falls: from the pose he was hit in (keepsake) into loose limbs, k 0..1. Writes his bones, returns his number in the texture */

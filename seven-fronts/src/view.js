@@ -66,7 +66,14 @@ const capOf = h => { const b = h.kind === 'inf' && h.home !== 'il' && h.rig ? h.
 export class View {
   constructor(sim, world, fx) {
     this.sim = sim; this.world = world; this.fx = fx; fx.hides = (x, z) => !sim.see(x, z) && !sim.ents.some(e => e.isB && e.spot && !e.dead && Math.abs(e.x - x) < e.r + 3 && Math.abs(e.z - z) < e.r + 3); fx.from = (e, n, a) => { const o = this.obs.get(e.id); return o && o.squad && this.frame - o.squad.f < 3 ? barrel(o, n, a) : null; };      // where the shots of a squad really leave (sim.shoot)
-    this.round = { t: 0, free: (x, z) => !sim.nav || sim.nav.free(x, z), help: e => { let b = this.fallen.rise(e), bd = 100; if (b) return b; for (const o of sim.ents) if (o.def.medic && o !== e && o.team === e.team && !o.dead) { const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d < bd) { bd = d; b = o; } } return b; } };
+    this.round = { t: 0, free: (x, z) => !sim.nav || sim.nav.free(x, z), help: e => { let b = this.fallen.rise(e), bd = 100; if (b) return b; for (const o of sim.ents) if (o.def.medic && o !== e && o.team === e.team && !o.dead) { const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d < bd) { bd = d; b = o; } } return b; },
+      // the nearest danger a squad knows of: an enemy its side sees, or whoever friends close by are firing at. Asked some three times a second
+      eyes: e => {
+        if (e.team === undefined) return null; let b = null, bd = 900; for (const o of sim.ents) {
+          if (o.dead || o.isB || o === e || o.def.civ || o.def.neutral) continue; const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d >= bd) continue;
+          if (o.team !== e.team) { if (o.team > 1 || (e.team === 0 ? !sim.sees(o) : o.def.stealth)) continue; bd = d; b = o; } else if (d < 200 && o.tgt && !o.tgt.dead && o.tgt.team !== e.team) { bd = d; b = o.tgt; }
+        } return b; },
+      room: (x, z, q) => { if (sim.nav && !sim.nav.free(x, z)) return false; for (const o of this.obs.values()) { const p = o.squad; if (p && p !== q && (p.ax - x) ** 2 + (p.az - z) ** 2 < 20) for (const m of p.men) if (m.visible && (m.x - x) ** 2 + (m.z - z) ** 2 < 1.3) return false; } return true; } };
     this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
     this.dark = world.env.lights > 0 || !!world.cycle; this.hl = createHeadlamps(this.scene); this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.holos = []; this.tone2 = new THREE.Color(); this.lit = new THREE.Color(); this.holoMat = new THREE.MeshLambertMaterial({ color: 0xd3e6f5, emissive: 0x4a6880, transparent: true, opacity: .3, depthWrite: false }); this.holoCut = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
@@ -116,7 +123,7 @@ export class View {
   // the men of the camp stand in the yard of the barracks: a squad of ours in ranks, only a picture (no orders, nothing to hit)
   ranks(e, o, dt) {
     if (!o.yard) { const rm = this.rmodel(e.pal === 'il' ? 'rifle' : 'militant', e.pal); if (!rm.pose) return; o.yard = [0, 1].map(i => { const k = o.k || 1, S = Math.sin(e.h || 0), K = Math.cos(e.h || 0), px = (3.4 + i * 2.5) * k, pz = 3.9 * k, f = { id: e.id * 7 + i, def: { sp: 5 }, x: e.x + px * K + pz * S, z: e.z - px * S + pz * K, h: (e.h || 0) + .5, hp: 1, mhp: 1, sp: 0, kind: 'inf' }, q = muster(f, rm.pose), g = new THREE.Group(); f.y = this.world.heightAt(f.x, f.z); g.position.set(f.x, f.y, f.z); return { g, rm, e: f, squad: q, men: q.men, lod: 1 }; }); }
-    for (const y of o.yard) if (this.inView(y.g.position, 4)) { drill(y.squad, y.e, y.rm.pose, dt, this.ground, this.frame); const k = this.grow(y.g.position, 1); for (const m of y.men) m.big = k; this.draw(y, y.rm.tint); }
+    for (const y of o.yard) if (this.inView(y.g.position, 4)) { this.round.t = this.sim.t; drill(y.squad, y.e, y.rm.pose, dt, this.ground, this.frame, this.round); const k = this.grow(y.g.position, 1); for (const m of y.men) m.big = k; this.draw(y, y.rm.tint); }
   }
   // site models are put together ahead of time, one per idle moment
   stage(key, pal) { const L = this.stg || (this.stg = []); if (this.rms.has('B|' + key + '|' + pal) || L.some(q => q[0] === key && q[1] === pal)) return; L.push([key, pal]); if (L.length > 1) return;
