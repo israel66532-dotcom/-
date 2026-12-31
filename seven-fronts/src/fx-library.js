@@ -176,7 +176,7 @@ export function makeLibraryFx(c) {
       return;
     }
     const gh = groundAt(x, z); if (y < gh + 0.05) y = gh + 0.05;
-    puff(x, y, z, (0.55 + 0.35 * rnd()) * hq * 1.55, true, 0.78);
+    puff(x, y, z, (0.55 + 0.35 * rnd()) * hq * 1.25, true, 0.66);
     if (rnd() < 0.7) parts.spawn(P_BOOK + BOOK.dt0, x, y + 0.15, z, 0, 2.6 * hq, 0, 0, 0.42 * hq, 0.18 * h, 0.62 * h, 0.6, -11, dirtCol.r, dirtCol.g, dirtCol.b, 0.8, -1, 0, 0, 0, rnd() * TAU, 0);
   }
 
@@ -250,12 +250,12 @@ export function makeLibraryFx(c) {
     else { jet(BOOK.mz0, tx, ty, tz, bx, by, bz, 0, 0.07, 0.36 * s, 0.55 * s, 1.8, 0.9, 0, 1.3); cloud(n + 1, 0.45, 1.6, 12, 1.5, 0.74, 0.73, 0.7, 0.7); cloud(1, 0.28, 0.85, 5, 0.6, 0.66, 0.65, 0.64, 0.5, true); if (low) skirt(tx + bx * 0.6, g, tz + bz * 0.6, 1.0 * s, 3, 0.42 * kk, 1.3 * LIFE, bx * 2.4, bz * 2.4); }      // a counterweight flies out at the back, hardly any fire
   }
   // the motor of a missile lights some metres in front of the man who fired it
-  function ignite(x, y, z, h) { const s = Math.pow(h, 0.35); glow(x, y, z, 0.85 * s, 1, 0.84, 0.58, 6, 0.12, 2, 0, 20); sheet(BOOK.sm1, x, y, z, 0, 0.3, 0, 0.02, 0.9 * LIFE, 0.25 * s, 0.7 * s, 3, 0.4, 0.7, 0.69, 0.68, 0.5, 0, 0, 0); }
+  function ignite(x, y, z, h) { const s = Math.pow(h, 0.35); glow(x, y, z, 0.5 * s, 1, 0.8, 0.5, 3.4, 0.1, 2, 0, 20); sheet(BOOK.sm1, x, y, z, 0, 0.3, 0, 0.02, 0.9 * LIFE, 0.25 * s, 0.7 * s, 3, 0.4, 0.7, 0.69, 0.68, 0.5, 0, 0, 0); }
   // a mortar on its base plate: a small flame straight out of the tube, a white column as high as two men, a ring of dust on the ground
   function mortar(x, y, z, dx, dz, h) {
     const s = Math.pow(h, 0.35), g = groundAt(x, z), k = thin(), kk = 0.45 + 0.55 * k; hang[0] += 6;
     jet(BOOK.mz0, x, y, z, dx * 0.2, 0.96, dz * 0.2, 0, 0.09, 0.42 * s, 0.62 * s, 2, 1.1, 0, 2); glow(x, y + 0.3 * s, z, 0.8 * s, 1, 0.72, 0.36, 5, 0.1, 2, 0, 20); flash(x, y + 0.6, z, 1, 0.72, 0.4, 1.8, 9, 0.01, 0.1, 18, 0);
-    for (let i = 0; i < 4; i++) { const v = [8.5, 6, 4, 2.2][i], t = 0.88 + 0.05 * rnd(); sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x, y + 0.15 + 0.1 * i, z, dx * v * 0.2 + (rnd() - 0.5) * 0.5, v, dz * v * 0.2 + (rnd() - 0.5) * 0.5, 0.02 * i, (2 + 0.8 * rnd()) * LIFE, 0.42 * s, (1.45 - 0.14 * i + 0.25 * rnd()) * s, 1.7, 0.3, t, t, t * 0.985, 0.86 * kk, 0, 0, 0); }
+    for (let i = 0; i < 5; i++) { const v = [9.5, 7.4, 5.4, 3.6, 2][i], t = 0.94 + 0.05 * rnd(); sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x, y + 0.15 + 0.1 * i, z, dx * v * 0.2 + (rnd() - 0.5) * 0.5, v, dz * v * 0.2 + (rnd() - 0.5) * 0.5, 0.02 * i, (2 + 0.8 * rnd()) * LIFE, 0.42 * s, (1.9 - 0.16 * i + 0.3 * rnd()) * s, 1.7, 0.3, t, t, t * 0.985, 0.86 * kk, 0, 0, 0); }
     if (g >= waterY) { dustRing(x, g, z, 0.8 * s, 2.6 * s, 0.4, 0.34); skirt(x, g, z, 0.7 * s, 3, 0.36 * kk, 1.1 * LIFE, 0, 0); }
   }
   // under a machine gun or a sniper's rifle: the first round beats dust out of the ground ahead of the muzzle; by night every flash lights the ground there

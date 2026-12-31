@@ -356,7 +356,7 @@ export class Sim {
         if (g) {      // the view knows where the men stand: the shot leaves the barrel of one of them, a second one joins in unless it is a burst or a single aimed round
           const X = (hit ? bx : bx + Math.sin(a) * ((bx + bz) * 7 % 1 - .3) * 2.6), Z = (hit ? bz : bz + Math.cos(a) * ((bx + bz) * 7 % 1 - .3) * 2.6), low = !hit && t.kind !== 'ship' && !t.def?.alt && !t.isP, Y = low ? this.H(X, Z) + .1 : ty;
           for (let i = 0; i < (long || w.one || g.of < 2 ? 1 : 2); i++) { const q = i ? this.fx.from(e, e.gun + 1, a) : g, o = i ? 1.1 : 0, U = X + Math.cos(a) * o, V = Z - Math.sin(a) * o; this.fx.tracer(q.x, q.y, q.z, U, Y, V, col, !!w.one); this.fx.muzzle(q.x, q.y, q.z, Math.atan2(U - q.x, V - q.z), w.one ? 1.05 : long ? 1.05 : .82); q.m.kick = w.one ? .07 : long ? .022 : .035; if (!i && (long || w.one)) this.fx.under(q.x, q.y, q.z, a, first, k); }
-          if (back || low || !long) !hit && t.kind === 'ship' ? this.fx.impact(bx, this.world.waterY, bz, 'water') : this.fx.impact(X, Y, Z, t.ar === 'inf' || !hit ? 'dirt' : 'metal');
+          if (back || low) !hit && t.kind === 'ship' ? this.fx.impact(bx, this.world.waterY, bz, 'water') : this.fx.impact(X, Y, Z, t.ar === 'inf' || !hit ? 'dirt' : 'metal');
         } else { const men = e.kind === 'inf' ? 2 : 1; for (let i = 0; i < men; i++) { e.gun = ((e.gun || 0) + 1) % 3; const q = men > 1 ? (e.gun - 1) * 1.25 : 0, X = fx + Math.cos(a) * q, Z = fz - Math.sin(a) * q, k = i ? 1.6 : 0; this.fx.tracer(X, fy, Z, bx + Math.cos(a) * (q * .5 + k), ty, bz - Math.sin(a) * (q * .5 + k), col, !!w.heavy); this.fx.muzzle(X, fy, Z, a, w.heavy ? 1.1 : .55); } if (back) !hit && t.kind === 'ship' ? this.fx.impact(bx, this.world.waterY, bz, 'water') : this.fx.impact(bx, ty, bz, t.ar === 'inf' || !hit ? 'dirt' : 'metal'); } }
       if (hit) { if (w.slow && t.kind === 'inf') { t.slT = this.t + 1.5; t.slK = 1 - w.slow; } this.dmg(t, w.dmg * m, w.vs, e); } return;
     }
@@ -430,7 +430,7 @@ export class Sim {
       }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.type === 'homing' && p.y < this.H(p.x, p.z) + .4) p.y = this.H(p.x, p.z) + .4;
     }
-    if (p.lit && p.t >= p.lit) { p.lit = 0; const o = p.off, k = 1 - p.t / .6; this.fx.ignite(p.x + o[0] * k, p.y + o[1] * k, p.z + o[2] * k); }
+    if (p.lit && p.t >= p.lit) { p.lit = 0; const o = p.off, k = 1 - p.t / .6; const n = .8 / (Math.hypot(p.vx, p.vy, p.vz) || 1); this.fx.ignite(p.x + o[0] * k - p.vx * n, p.y + o[1] * k - p.vy * n, p.z + o[2] * k - p.vz * n); }
     if (!p.dead) trace(p, dt);
   }
   /** Now and then a threat gets through whatever is fired at it. No second interceptor goes after it. */
