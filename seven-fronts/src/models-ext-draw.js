@@ -7,7 +7,7 @@ import * as THREE from 'three';
 // painted fields, alpha of the occlusion picture = their edge line (255 none, 64 full). The light and dark of the original paint
 // (wear, stains, seams) stays in it, dust, rain and shading come on top as on the rest of the vehicle.
 const PAINT_V = 'attribute vec4 aSide;\nattribute vec3 aTrim;\nvarying vec4 vSide;\nvarying vec3 vTrim;\n', PAINT_VM = 'vSide = aSide; vTrim = aTrim;\n';
-const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\nuniform vec4 uLift;\nuniform vec4 uPunch;\nfloat sBand = 0.0;\nfloat sWorn = 1.0;\n', PAINT_FM = /* glsl */`
+const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\nuniform vec4 uLift;\nuniform vec4 uPunch;\nfloat sBand = 0.0;\nfloat sWorn = 1.0;\n#ifdef S_HEAD\nvarying float vCap;\n#endif\n', PAINT_FM = /* glsl */`
 #ifdef USE_MAP
 	{
 		// from far a vehicle is a few dozen pixels: the picture is read one level finer and its light and dark are spread, so that hatches, wheels, belts and rifles stay readable
@@ -39,7 +39,12 @@ const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\
 		vec3 pC = max( mix( vec3( 1.0 ), diffuseColor.rgb / pL, uPunch.y ), 0.0 );
 		diffuseColor.rgb = min( pC * ( 0.16 * pT * pM * pD * pA * mix( uPunch.z, uPunch.w, smoothstep( 0.05, 0.8, pU ) ) ), vec3( 0.92 ) );
 	}
-	float sM = clamp( ( 1.0 - sampledDiffuseColor.a ) * 1.335, 0.0, 1.0 ) * vSide.a; sBand = sM;
+	// from far the picture is averaged and a thin band pales into the paint beside it: there the field is drawn full and a little wider
+	float sM = clamp( ( 1.0 - sampledDiffuseColor.a ) * 1.335, 0.0, 1.0 ); sM = mix( sM, smoothstep( 0.1, 0.42, sM ), smoothstep( 45.0, 105.0, length( vViewPosition ) ) );
+	#ifdef S_HEAD
+	sM = max( sM, 0.86 * smoothstep( 0.35, 0.65, vCap ) );      // the cap or scarf of a man without a painted helmet
+	#endif
+	sM *= vSide.a; sBand = sM;
 	if ( sM > 0.004 ) {
 		float sL = clamp( pow( max( dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uSideL.x, 0.0 ), uSideL.y ), 0.6, 1.5 ) * sWorn;
 		vec3 sC = vSide.rgb;
@@ -70,19 +75,23 @@ const LIFT_FM = /* glsl */`
 	}
 #endif
 `;
+// how much a point of a man in his rest pose belongs to the cap: on the head bone (men.js: aJ, aW) and above the brow
+const CAP_VM = 'vCap = 0.0; for ( int i = 0; i < 4; i ++ ) if ( abs( aJ[ i ] - uCap.x ) < 0.5 ) vCap += aW[ i ]; vCap *= smoothstep( uCap.y - 0.05, uCap.y + 0.05, position.y );\n';
 /** x: how much lighter dark paint gets, y: rim, z: sky fill, w: how much of the rim does not depend on the paint. One set for all units of all sides */
 export const LIFT = new THREE.Vector4(0, 1.3, .26, .03);
 /** x: contrast of the paint, y: its saturation, z: brightness of sides, w: of tops */
 export const PUNCH = new THREE.Vector4(2.1, 1.12, .85, 3.3);
-/** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays */
-export function sidePaint(mat, avg, wear = .5) {
+/** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays;
+ *  cap: [head bone, height at which the cap begins] for soldiers whose picture has no painted helmet */
+export function sidePaint(mat, avg, wear = .5, cap = null) {
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey, L = { value: new THREE.Vector2(Math.max(.01, avg), wear) };
   mat.onBeforeCompile = function (sh, r) {
     if (before) before.call(this, sh, r); sh.uniforms.uSideL = L; sh.uniforms.uLift = { value: LIFT }; sh.uniforms.uPunch = { value: PUNCH };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_V).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VM);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_V + (cap ? '#define S_HEAD\nvarying float vCap;\n' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VM + (cap ? CAP_VM : ''));
+    if (cap) { sh.uniforms.uCap = { value: new THREE.Vector2(cap[0], cap[1]) }; sh.vertexShader = sh.vertexShader.replace('varying float vCap;', 'varying float vCap;\nuniform vec2 uCap;'); sh.fragmentShader = '#define S_HEAD\n' + sh.fragmentShader; }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_F).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_FM).replace('#include <aomap_fragment>', LIFT_FM + '#include <aomap_fragment>');
   };
-  mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|side'; }; mat.userData.side = true; mat.userData.lift = LIFT; return mat;
+  mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|side' + (cap ? 'c' : ''); }; mat.userData.side = true; mat.userData.lift = LIFT; return mat;
 }
 
 // A caster batch is drawn into the shadow map only. three.js asks every object once for the camera (perspective) and once for the sun

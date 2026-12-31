@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
-import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js';
+import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js'; import { coatOf } from './unit-coat.js';
 import { SeaLights } from './sealights.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js';
@@ -43,7 +43,6 @@ const FACES = { house0: ['house0', 'house0b', 'house0c', 'house0d'] }, faceOf = 
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
 const FACE = { stone: new THREE.Color(1.04, .955, .82), desert: new THREE.Color(1.03, .93, .79), small: new THREE.Color(1, .985, .95) };   // Jerusalem in pale stone, Be'er Sheva in the colour of sand
 const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
-const OLIVE = new THREE.Color(1.02, 1.2, .9);                               // our soldiers: a lighter, greener olive than the sand grey of our vehicles
 const NEUTRAL = new THREE.Color(0xe4e2dc), DARK = new THREE.Color(0x0d0f0a);
 const MIX = [[1, 1, 1], [.74, .82, .92], [1.12, .92, .7]];   // MIX: men without a uniform differ in the shade of their clothes
 // projected radius in pixels above which the fine / middle level of detail is used
@@ -54,18 +53,12 @@ const UNIT_TRIS = { low: 190e3, med: 400e3, high: 900e3, ultra: 1600e3 };
 // colours of a side (SIDES in data.js) for paint, ground markers, bars and names: { c, t: full and second colour (linear), css, css2 }.
 // Civil things and unknown palettes give the neutral grey of the markers and no paint (k = 0)
 // Sunlight pales the paint, so some are mixed deeper (blue, purple) or brighter (yellow) than the table; m is the table's own colour, for markers
-const sides = new Map(), DEPTH = { il: .9, irn: .9, leb: 1.3 };
-export function sideOf(pal) { let s = sides.get(pal); if (!s) { const d = SIDES[pal] || SIDES.civ, civ = !SIDES[pal] || pal === 'civ'; sides.set(pal, s = { c: new THREE.Color(d.hex).multiplyScalar(DEPTH[pal] || 1), m: new THREE.Color(d.hex), t: new THREE.Color(d.hex2), k: civ ? 0 : 1, css: d.c, css2: d.c2, civ, pal }); } return s; }
+const sides = new Map(), DEPTH = { il: .9, leb: 1.3 }, PAINT = { irn: 0x9a35cc }, EDGE = { leb: 0x1a1712, cells: 0x1a1712, yem: 0x1a1712 };      // EDGE: light bands on pale paint need a dark line beside them. PAINT: under a blue sky and by night the purple of the table turns into our blue, so it is mixed redder
+export function sideOf(pal) { let s = sides.get(pal); if (!s) { const d = SIDES[pal] || SIDES.civ, civ = !SIDES[pal] || pal === 'civ'; sides.set(pal, s = { c: new THREE.Color(PAINT[pal] ?? d.hex).multiplyScalar(DEPTH[pal] || 1), m: new THREE.Color(d.hex), t: new THREE.Color(EDGE[pal] ?? d.hex2), k: civ ? 0 : 1, css: d.c, css2: d.c2, civ, pal }); } return s; }
 const PLASTER = [[1.06, 1.05, 1.03], [1.04, .98, .88], [1, .93, .8], [1.02, .92, .85], [.9, .91, .92], [1.05, 1.02, .96], [.94, .9, .82], [.93, .97, .98]], STONE = [[1.04, .95, .8], [1.06, .98, .85], [1, .9, .74], [.97, .91, .79], [1.05, .93, .82]];
 const BURNT_SIDE = { c: new THREE.Color(0x14110e), t: new THREE.Color(0x14110e), k: .8 };   // a wreck: the painted fields are burnt black
-// paint of a downloaded model on another side: its home colour is moved towards that side's main colour
-// two that were too close to their neighbours: the launcher crew in sand coloured clothes, the older tank darker than the T-72
-const OWN = { rpg: new THREE.Color(1.75, 1.2, .72), t62: new THREE.Color(.25, .29, .24) };
-function tintOf(home, pal) {
-  if (!home || home === pal || !PALS[home] || !PALS[pal]) return WHITE;
-  const a = new THREE.Color(PALS[pal].main), b = new THREE.Color(PALS[home].main), k = .8, f = (x, y) => Math.min(1.7, Math.max(.5, 1 + (x / Math.max(y, 1e-3) - 1) * k));
-  return new THREE.Color(f(a.r, b.r), f(a.g, b.g), f(a.b, b.b));
-}
+// soldiers of the other sides wear no painted helmet: a cap in the colour of the side, from the brow up (measured on the rest pose)
+const capOf = h => { const b = h.kind === 'inf' && h.home !== 'il' && h.rig ? h.rig.b.indexOf('head') : -1; return b < 0 ? null : [b, h.key === 'esniper' ? 2.83 : h.key === 'bomber' ? 2.88 : 2.7]; };
 
 export class View {
   constructor(sim, world, fx) {
@@ -88,7 +81,7 @@ export class View {
     this.gmax = 24000; this.gpos = new Float32Array(this.gmax * 3); this.gcol = new Float32Array(this.gmax * 4); const g = this.gg = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.gpos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.gcol, 4).setUsage(THREE.DynamicDrawUsage));
     this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0; this.warm();
-    if (globalThis.__dev) globalThis.__look = { LIFT, PUNCH, NAT };      // the numbers of the look, for test/clear.cjs
+    if (globalThis.__dev) globalThis.__look = { LIFT, PUNCH, NAT };      // the numbers of the look, for pictures and tuning
   }
   /** Pictures of what the battle shows first: what stands on the map, nearest to the headquarters first, then what both sides build and fire early, then ships. The rest is
    *  decoded when it first appears. ready(ms) resolves when they are there, at the latest after ms; the loading screen can wait for it. */
@@ -135,12 +128,12 @@ export class View {
       if (xm && tex) {
         try {
           const mat = this.world.makeUnitMat({ map: tex.map, normalMap: tex.normalMap, ormMap: tex.ormMap, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide });
-          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5); if (xm.header.rig) this.bones.patch(mat); rollWheels(mat, key); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, side: !!xm.side, nodes: xm.nodes, mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: squadPose(xm.nodes, xm.header.rig), lodK: xm.header.lodScale || 1 }; if (x.pose) x.pose.mix = !!xm.header.mix; }
+          if (mat && mat.map) { if (xm.side) sidePaint(mat, xm.side, xm.header.kind === 'inf' ? .22 : .5, capOf(xm.header)); if (xm.header.rig) this.bones.patch(mat); rollWheels(mat, key); tex.bind(mat); this.xmats.push([tex, mat]); x = { key, ext: true, header: xm.header, side: !!xm.side, nodes: xm.nodes, mat, radius: xm.radius, height: xm.header.vh || xm.height, home: xm.home, pose: squadPose(xm.nodes, xm.header.rig), lodK: xm.header.lodScale || 1 }; if (x.pose) x.pose.mix = !!xm.header.mix; }
         } catch (e) { console.warn('view: downloaded model ' + key + ' not usable, built-in model instead', e); x = null; }
       }
       this.xms.set(key, x);
     }
-    if (x) r = Object.assign({}, x, { tint: OWN[key] || (pal === 'il' && x.pose ? OLIVE : tintOf(x.home, pal)), paint: x.side ? sideOf(pal) : null });
+    if (x) r = Object.assign({}, x, { tint: coatOf(key, x.header, pal), paint: x.side ? sideOf(pal) : null });
     else {
       const md = model(key, pal), nodes = md.nodes.map(p => ({ name: p.name, pos: p.pos, parent: -1, lods: [p.geo, p.geo, p.geo] })); let rad = .5;
       for (const p of md.nodes) { if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); const b = p.geo.boundingSphere; rad = Math.max(rad, Math.hypot(b.center.x + p.pos[0], b.center.y + p.pos[1], b.center.z + p.pos[2]) + b.radius); }
@@ -456,7 +449,7 @@ export function renderIcons(keys, set) {
     const got = []; for (const [k, pal] of todo) { try { const t = await decodeTextures(nameOf(k), 256, 4); if (t) got.push([k, pal, t]); } catch (e) { /* the procedural icon stays */ } }
     if (!got.length) return; const st2 = stage();
     for (const [k, pal, t] of got) {
-      const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal)); if (xm.side) iconPaint(sidePaint(m, xm.side), sideOf(pal));
+      const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(coatOf(nameOf(k), xm.header, pal)); if (xm.side) iconPaint(sidePaint(m, xm.side), sideOf(pal));
       const g = new THREE.Group(), P = squadPose(xm.nodes, xm.header.rig), made = [];
       if (P) P.S.forEach(([x, z], i) => { const w = statue(P, P.rest[i]), q = new THREE.Mesh(w, m); made.push(w); q.position.set(x * .8, 0, z * .8); g.add(q); });
       else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo || n.mark && xm.side) continue; const q = new THREE.Mesh(geo, m); q.position.set(...n.pos); g.add(q); }
