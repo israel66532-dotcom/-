@@ -163,11 +163,11 @@ export function paintYards(T, res) {
 }
 
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-// the street map: red = asphalt (a little less than full: patches, darker still: covers), blue = pavement slabs (full blue = kerb, with half green: blue
-// kerb stones, with full green: red ones), red + green = paint, green alone = lawn. One tile per city, three by three.
+// the street map: red = asphalt (a little less than full: patches, darker still: covers), blue = pavement slabs (full blue = kerb, blue
+// + full green: trodden earth, half as strong: earth and grass mixed), red + green = paint, green alone = lawn. One tile per city, three by three.
 export function paintStreets(T, res) {
   const cities = T.cities, TILE = frameCities(cities), n = Math.ceil(Math.sqrt(cities.length)), cv = document.createElement('canvas'); cv.width = cv.height = n * res;
-  const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00', PATCH = '#d40000', LID = '#a80000'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  const g = cv.getContext('2d'), k = res / TILE, LAWN = '#00c000', SLAB = '#000090', KERB = '#0000ff', ROAD = '#ff0000', PAINT = '#ffff00', PATCH = '#d40000', EARTH = '#00ffff', TROD = '#004a4a', LID = '#a80000'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
   cities.forEach((ct, ci) => {
     const pl = ct.plan, S = ct.streets, LAWN = (pl.small ? ct.bare : pl.z > 480) ? '#005400' : '#00c000'; g.save();   // no lawns in Be'er Sheva, Eilat and the dry small maps: trodden earth
     g.beginPath(); g.rect(ci % n * res, (ci / n | 0) * res, res, res); g.clip();
@@ -176,47 +176,57 @@ export function paintStreets(T, res) {
     const box = (f, u0, v0, u1, v1, col) => { g.fillStyle = col; g.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = local(f, u, v); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.fill(); };
     // a street reaches the far side of the one it ends at; an open end stops square, closed off by the pavement
     const ends = (s, over) => { const p = Array.from(s.pts), m = p.length, e = [0, 1].map((q) => { const i = q ? (m >> 1) - 1 : 0; let j = null; for (const J of ct.meets) for (const r of J.arms) if (r[0] === s && Math.abs(r[1] - i) < 3) j = J.arms.find((o) => o[0] !== s)[0]; return over(j); }), d0 = dir(p, 0), d1 = dir(p, (m >> 1) - 1); p.unshift(p[0] - d0[0] * e[0], p[1] - d0[1] * e[0]); p.push(p[m] + d1[0] * e[1], p[m + 1] + d1[1] * e[1]); return p; };
+    const patch = (x, z, r0, col) => { g.fillStyle = col; g.beginPath(); for (let a = 0; a < 16; a++) { const b = a / 16 * Math.PI * 2, r = r0 * (0.92 + 0.26 * hash(a + x, z)); g.lineTo(x + Math.cos(b) * r, z + Math.sin(b) * r); } g.closePath(); g.fill(); };
     // the ground inside the town: trodden, half paved courtyards up to the green belt
-    if (ct.zone) { g.beginPath(); ct.zone.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#005800'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = pl.small ? 1 : 18; g.stroke(); }
-    else if (!ct.dry) for (const s of S) line(ends(s, (j) => 2), halfStreet(s.w) * 2 + 15, '#005400');
+    const vill = !!pl.vill, small = !!pl.small, alley = (s) => vill && s.w < 3.5;      // (a village has no kerbs and no paint: old asphalt between earth shoulders, and tracks)
+    if (vill) for (const [o, c] of [[1.3, '#003030'], [0.6, '#003c3c'], [0, TROD]]) { for (const s of S) line(s.pts, halfRoad(s.w) * 2 + 3 + o * 2, c, 'round'); for (const l of pl.lots) patch(l.x, l.z, 5.1 + o, c); }      // (from outside in: trodden ground has no edge)
+    else if (ct.zone && !small) { g.beginPath(); ct.zone.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#005800'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 18; g.stroke(); }
+    else if (!ct.dry) for (const s of S) line(ends(s, (j) => 2), halfStreet(s.w) * 2 + (small ? 11 : 15), '#005400', small ? 'round' : 'butt');
     for (const q of ct.low || []) { box(q, -q.w / 2 - 0.9, -q.d / 2 - 0.9, q.w / 2 + 0.9, q.d / 2 + 1.1, SLAB); if (((q.x * 7 + q.z * 3) | 0) % 5 < 2) box(q, -q.w / 2 - 0.9, -q.d / 2 - 2.4, q.w / 2 + 0.9, -q.d / 2 - 0.7, LAWN); }
     // yards: a lawn round every building, a path from its door to the street
-    for (const l of pl.lots) { const [w, d] = lotSize(l); box(l, -w / 2 - 1.5, -d / 2 - 1.8, w / 2 + 1.5, d / 2 + 2, LAWN); if (l.k[0] === 'c') box(l, -w / 2 - 0.7, -d / 2 - 0.7, w / 2 + 0.7, d / 2 + 2, SLAB); box(l, -0.7, d / 2 - 0.5, 0.7, d / 2 + 2.6, SLAB); }
+    // (a small town: only every second garden is watered, the ground of the others is trodden; the path goes to the nearest street)
+    if (small) for (const l of pl.lots) { if (!vill) { const q = (ct.plots || []).find((o) => o.l === l), [a, b, c, d] = q ? q.d : [4.2, 4.2, 4.2, 4.2]; box(l, -a, -c, b, d, hash(l.x, l.z) < 0.6 ? LAWN : TROD); box(l, -3.6, -3.6, 3.6, 3.6, SLAB); }
+      let b = null, m = 9; for (const s of S) for (let i = 0; i < s.pts.length; i += 2) { const q = Math.hypot(s.pts[i] - l.x, s.pts[i + 1] - l.z); if (q < m) { m = q; b = [s.pts[i], s.pts[i + 1]]; } } if (b) line([l.x, l.z, ...b], vill ? 2 : 1.4, vill ? TROD : SLAB); }
+    else for (const l of pl.lots) { const [w, d] = lotSize(l); box(l, -w / 2 - 1.5, -d / 2 - 1.8, w / 2 + 1.5, d / 2 + 2, LAWN); if (l.k[0] === 'c') box(l, -w / 2 - 0.7, -d / 2 - 0.7, w / 2 + 0.7, d / 2 + 2, SLAB); box(l, -0.7, d / 2 - 0.5, 0.7, d / 2 + 2.6, SLAB); }
     for (const f of ct.fill) { const w = f.w / 2, d = f.d / 2;
-      if (f.t === 'plaza') { for (const [r, c] of [[f.w / 1.7 + 0.24, KERB], [f.w / 1.7, SLAB]]) { g.fillStyle = c; g.beginPath(); g.arc(f.x, f.z, r, 0, 7); g.fill(); } continue; }
+      // the middle of a place: in a village an open patch of earth, in a town a small green with a path across it and a paved ring
+      if (f.t === 'plaza') { if (vill) { patch(f.x, f.z, f.w / 1.7 + 0.8, '#003c3c'); patch(f.x, f.z, f.w / 1.7, EARTH); continue; }
+        box(f, -w, -d, w, d, KERB); box(f, -w + 0.22, -d + 0.22, w - 0.22, d - 0.22, SLAB); box(f, -w + 1, -d + 1, w - 1, d - 1, LAWN); box(f, -0.6, -d, 0.6, d, SLAB); box(f, -w, -0.6, w, 0.6, SLAB); g.fillStyle = SLAB; g.beginPath(); g.arc(f.x, f.z, w * 0.5, 0, 7); g.fill(); continue; }
+      if (vill && f.t === 'cars') { box(f, -w, -d, w, d + 1, EARTH); continue; }
       if (f.t === 'cars') { box(f, -w, -d, w, d, KERB); box(f, -w + 0.25, -d + 0.25, w - 0.25, d - 0.25, ROAD); }
       else { box(f, -w, -d, w, d, LAWN); if (f.t !== 'garden') { box(f, -0.6, -d, 0.6, d + 0.3, SLAB); box(f, -w, -0.6, w, 0.6, SLAB); g.fillStyle = SLAB; g.beginPath(); g.arc(f.x, f.z, f.t === 'square' ? 2.6 : 1.7, 0, 7); g.fill(); } else box(f, -0.45, 0, 0.45, d + 0.3, SLAB); } }
     if (ct.prom && ct.prom.length > 3) { line(ct.prom, ct.promW + 0.5, KERB); line(ct.prom, ct.promW, SLAB); }
     for (const y of ct.yards || []) if (y.t === 'court') { box(y, -y.w / 2, -y.d / 2, y.w / 2, y.d / 2, SLAB); box(y, -y.w / 2 + 0.8, -0.5, y.w / 2 - 0.8, 0.5, LAWN); } else { box(y, -y.w / 2, -y.d / 2, y.w / 2, y.d / 2, KERB); box(y, -y.w / 2 + 0.2, -y.d / 2 + 0.2, y.w / 2 - 0.2, y.d / 2 - 0.2, ROAD); for (let u = -y.w / 2 + 0.7; u <= y.w / 2 - 0.6; u += 1.45) box(y, u - 0.06, -y.d / 2 + 0.4, u + 0.06, y.d / 2 - 0.4, PAINT); }
-    for (const s of S) line(ends(s, (j) => j ? halfStreet(j.w) : halfStreet(s.w) - halfRoad(s.w)), halfStreet(s.w) * 2, SLAB);
-    for (const s of S) line(ends(s, (j) => j ? halfRoad(j.w) + 0.24 : 0.24), halfRoad(s.w) * 2 + 0.48, KERB);
-    for (const c of ct.links) line(c, 3.9, ROAD, 'round');                 // country roads running in across the pavement
-    for (const f of ct.fill) if (f.t === 'cars') { box(f, -1.5, f.d / 2 - 0.6, 1.5, f.d / 2 + 1.8, ROAD); }
-    for (const s of S) line(ends(s, (j) => j ? halfRoad(j.w) : 0), halfRoad(s.w) * 2, ROAD);
+    for (const q of ct.drives || []) { line([q.x, q.z, q.tx, q.tz], 1.9, SLAB); box(q, -1.05, -2.1, 1.05, 2.1, SLAB); }
+    if (vill) for (const s of S) line(s.pts, halfRoad(s.w) * 2 + (alley(s) ? 0.3 : 1.2), EARTH, 'round');
+    else { for (const s of S) line(ends(s, (j) => j ? halfStreet(j.w) : halfStreet(s.w) - halfRoad(s.w)), halfStreet(s.w) * 2, SLAB);
+      for (const s of S) line(ends(s, (j) => j ? halfRoad(j.w) + 0.24 : 0.24), halfRoad(s.w) * 2 + 0.48, KERB); }
+    for (const c of ct.links) line(c, vill ? 3 : 3.9, ROAD, 'round');                // country roads running in across the pavement
+    if (!vill) for (const f of ct.fill) if (f.t === 'cars') { box(f, -1.5, f.d / 2 - 0.6, 1.5, f.d / 2 + 1.8, ROAD); }
+    for (const s of S) if (!alley(s)) line(ends(s, (j) => j ? halfRoad(j.w) : 0), halfRoad(s.w) * 2, ROAD, vill ? 'round' : 'butt');
     // corners: the kerb turns with a small radius (first the kerb, then the asphalt inside it)
-    for (const J of ct.meets) { const [[A, i], [B, j]] = J.arms, a = dir(A.pts, i), b = dir(B.pts, j), det = a[0] * b[1] - a[1] * b[0]; if (Math.abs(det) < 0.35) continue; const R = 1.7, na = A.pts.length >> 1, nb = B.pts.length >> 1;
+    if (!vill) for (const J of ct.meets) { const [[A, i], [B, j]] = J.arms, a = dir(A.pts, i), b = dir(B.pts, j), det = a[0] * b[1] - a[1] * b[0]; if (Math.abs(det) < 0.35) continue; const R = 1.7, na = A.pts.length >> 1, nb = B.pts.length >> 1;
       for (const [e, col] of [[0.24, KERB], [0, ROAD]]) for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
         if ((sa > 0 ? na - 1 - i : i) < 5 || (sb > 0 ? nb - 1 - j : j) < 5) continue; const ha = (halfRoad(B.w) + e) / Math.abs(det), hb = (halfRoad(A.w) + e) / Math.abs(det), x = J.x + a[0] * sa * ha + b[0] * sb * hb, z = J.z + a[1] * sa * ha + b[1] * sb * hb, r = R - e;
         g.fillStyle = col; g.beginPath(); g.moveTo(x - (a[0] * sa + b[0] * sb) * 0.3, z - (a[1] * sa + b[1] * sb) * 0.3); g.lineTo(x + a[0] * sa * r, z + a[1] * sa * r); g.quadraticCurveTo(x, z, x + b[0] * sb * r, z + b[1] * sb * r); g.fill();
       } }
     // what years of repairs leave: trenches and squares of newer asphalt, manhole covers and drains along the kerb
-    for (const s of S) { const p = s.pts, m = p.length >> 1, hw = halfRoad(s.w);
+    for (const s of S) { if (alley(s)) continue; const p = s.pts, m = p.length >> 1, hw = halfRoad(s.w);
       for (let i = 3; i < m - 4; i++) { const h = hash(i + p[0], p[1]), h2 = hash(i * 3.1, p[0]), a = at(p, i), d = dir(p, i), quad = (u0, v0, u1, v1, col) => { g.fillStyle = col; g.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], n) => { const x = a[0] + d[0] * u - d[1] * v, z = a[1] + d[1] * u + d[0] * v; n ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill(); };
         if (h < 0.018) quad(-0.7 - h2 * 1.6, -hw + 0.4 + h2 * hw * 0.8, 0.7 + h2 * 2, -hw + 1.5 + h2 * hw * 1.1, PATCH); else if (h < 0.034) quad(-0.3, -hw, 0.3, hw, PATCH); else if (h < 0.041) { const v = (h2 - 0.5) * hw; quad(-5, v - 0.3, 5, v + 0.3, PATCH); }
         else if (h > 0.93) { const v = (h2 < 0.5 ? -1 : 1) * hw * 0.42; g.fillStyle = LID; g.beginPath(); g.arc(a[0] - d[1] * v, a[1] + d[0] * v, 0.3, 0, 7); g.fill(); }
-        if (i % 11 === 5) for (const sd of [-1, 1]) quad(-0.4, sd * (hw - 0.34), 0.4, sd * (hw - 0.04), LID); } }
+        if (!vill && i % 11 === 5) for (const sd of [-1, 1]) quad(-0.4, sd * (hw - 0.34), 0.4, sd * (hw - 0.04), LID); } }
     // paint: centre dashes, crossings and stop lines at the junctions, parking bays along the avenues and in the car parks
-    for (const s of S) { const p = s.pts, m = p.length >> 1, hw = halfRoad(s.w), js = ct.meets.flatMap((J) => J.arms.filter((r) => r[0] === s).map((r) => [r[1], halfRoad(J.arms.find((o) => o[0] !== s)[0].w)]));
+    // (the paint is sparse: arrows only on the avenues, short dashes, none in a small town. White marks everywhere made the street the loudest thing in the picture)
+    if (!vill) for (const s of S) { const p = s.pts, m = p.length >> 1, hw = halfRoad(s.w), js = ct.meets.flatMap((J) => J.arms.filter((r) => r[0] === s).map((r) => [r[1], halfRoad(J.arms.find((o) => o[0] !== s)[0].w)]));
       const near = (i) => Math.min(99, ...js.map(([q, h]) => Math.abs(q - i) - h)), bar = (i, off, u, v, w) => { const o = Math.max(0, Math.min(m - 1, i)), q = at(p, o), d = dir(p, o), x = q[0] + d[0] * (i - o) - d[1] * off, z = q[1] + d[1] * (i - o) + d[0] * off; g.strokeStyle = PAINT; g.lineCap = 'butt'; g.lineWidth = w; g.beginPath(); g.moveTo(x - d[0] * u - -d[1] * v, z - d[1] * u - d[0] * v); g.lineTo(x + d[0] * u + -d[1] * v, z + d[1] * u + d[0] * v); g.stroke(); };
-      for (let i = 1; i < m - 1; i++) { const e = near(i); if (e > 5.4 && i % 4 === 1) bar(i, 0, 0.95, 0, 0.2); if (wide(s.w) && e > 5.6 && i % 3 === 0) for (const sd of [-1, 1]) bar(i, sd * (hw - 0.62), 0, 0.6, 0.13); }
-      // turn arrows on the approach lanes, painted kerb stones: red and white at the corners, blue and white along the parking
-      for (const [q, h] of js) for (const sd of [-1, 1]) { const c = q + sd * (h + 7.2); if (c < 3 || c > m - 4 || hw < 2.2) continue; const o = -sd * hw / 2, i = Math.round(c), a = at(p, i), d = dir(p, i), P = (u, v) => [a[0] - d[0] * sd * u - d[1] * (o + v), a[1] - d[1] * sd * u + d[0] * (o + v)], turn = hash(q, sd) < 0.5;
+      for (let i = 1; i < m - 1; i++) { const e = near(i); if (!small && e > 5.4 && i % 6 === 1) bar(i, 0, 0.95, 0, 0.15); if (wide(s.w) && e > 5.6 && i % 3 === 0) for (const sd of [-1, 1]) bar(i, sd * (hw - 0.62), 0, 0.6, 0.13); }
+      // turn arrows on the approach lanes
+      for (const [q, h] of js) for (const sd of [-1, 1]) { const c = q + sd * (h + 7.2); if (c < 3 || c > m - 4 || !wide(s.w) || hash(c, q * 3.7) < 0.5) continue; const o = -sd * hw / 2, i = Math.round(c), a = at(p, i), d = dir(p, i), P = (u, v) => [a[0] - d[0] * sd * u - d[1] * (o + v), a[1] - d[1] * sd * u + d[0] * (o + v)], turn = hash(q, sd) < 0.5;
         g.fillStyle = PAINT; for (const poly of [[[-1.3, -0.11], [0.5, -0.11], [0.5, 0.11], [-1.3, 0.11]], turn ? [[0.5, -0.11], [0.5, sd * 0.62], [0.28, sd * 0.62], [0.28, 0.11]] : [[0.35, -0.42], [1.35, 0], [0.35, 0.42]], turn ? [[0.86, sd * 0.5], [0.39, sd * 1.15], [-0.08, sd * 0.5]] : null]) if (poly) { g.beginPath(); poly.forEach(([u, v], n) => { const t = P(u, v); n ? g.lineTo(t[0], t[1]) : g.moveTo(t[0], t[1]); }); g.fill(); } }
-      const stone = (i, sd, col) => { const o = Math.max(0, Math.min(m - 1, i)), a = at(p, o), d = dir(p, o), off = sd * (hw + 0.16); g.strokeStyle = col; g.lineWidth = 0.34; g.lineCap = 'butt'; g.beginPath(); g.moveTo(a[0] - d[0] * 0.5 - d[1] * off, a[1] - d[1] * 0.5 + d[0] * off); g.lineTo(a[0] + d[0] * 0.5 - d[1] * off, a[1] + d[1] * 0.5 + d[0] * off); g.stroke(); };
-      for (let i = 2; i < m - 2; i += 2) { const e = near(i); if (e > 2.4 && e < 8) for (const sd of [-1, 1]) stone(i, sd, '#00ffff'); else if (e >= 8 && hash((i / 26) | 0, m) < 0.55) for (const sd of [-1, 1]) stone(i, sd, '#0080ff'); }
-      for (const [q, h] of js) for (const sd of [-1, 1]) { const c = q + sd * (h + 2.9); if (c < 1 || c > m - 2 || js.some(([o]) => o !== q && Math.abs(o - c) < 6)) continue; for (let v = -hw + 0.35; v <= hw - 0.3; v += 0.62) bar(c, v, 0.75, 0, 0.32); bar(c + sd * 1.45, -sd * hw / 2, 0, hw / 2 - 0.15, 0.24); }
+      for (const [q, h] of js) for (const sd of [-1, 1]) { const c = q + sd * (h + 2.9); if (c < 1 || c > m - 2 || small && s.w < 4.5 || js.some(([o]) => o !== q && Math.abs(o - c) < 6)) continue; for (let v = -hw + 0.35; v <= hw - 0.3; v += 0.62) bar(c, v, 0.75, 0, 0.32); bar(c + sd * 1.45, -sd * hw / 2, 0, hw / 2 - 0.15, 0.24); }
     }
-    for (const f of ct.fill) if (f.t === 'cars') { g.strokeStyle = PAINT; g.lineWidth = 0.12; g.lineCap = 'butt'; for (let u = -f.w / 2 + 0.7; u <= f.w / 2 - 0.6; u += 1.45) { const a = local(f, u, -f.d / 2 + 0.35), b = local(f, u, -f.d / 2 + 2.9); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } }
+    if (!vill) for (const f of ct.fill) if (f.t === 'cars') { g.strokeStyle = PAINT; g.lineWidth = 0.12; g.lineCap = 'butt'; for (let u = -f.w / 2 + 0.7; u <= f.w / 2 - 0.6; u += 1.45) { const a = local(f, u, -f.d / 2 + 0.35), b = local(f, u, -f.d / 2 + 2.9); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } }
     g.restore();
   });
   return { canvas: cv, side: n, tile: TILE };
