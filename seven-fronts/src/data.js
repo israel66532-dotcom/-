@@ -23,9 +23,9 @@ const W = {
   auto30:  { type: 'bullet', vs: 'auto', dmg: 17, cd: .5, burst: 2, range: 20, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
   negev:   { type: 'bullet', vs: 'mg', dmg: 9, cd: 1.06, burst: 10, bgap: .065, range: 20, gnd: 1, air: 1, snd: 'mg', setup: 1.2, slow: .3 },
   hmgil:   { type: 'bullet', vs: 'auto', dmg: 9, cd: .4, burst: 2, range: 18, gnd: 1, air: 1, snd: 'hmg' },
-  c120:    { type: 'shell', vs: 'ap', dmg: 115, cd: 2.8, range: 25, gnd: 1, speed: 85, splash: 2, snd: 'cannon' },
+  c120:    { cal: 1, type: 'shell', vs: 'ap', dmg: 115, cd: 2.8, range: 25, gnd: 1, speed: 85, splash: 2, snd: 'cannon' },
   c120us:  { type: 'shell', vs: 'ap', dmg: 118, cd: 2.7, range: 25, gnd: 1, speed: 85, splash: 2, snd: 'cannon' },
-  h155:    { type: 'shell', vs: 'he', dmg: 130, cd: 4.6, range: 62, min: 14, gnd: 1, speed: 34, arc: .28, splash: 5, scatter: 2, snd: 'artillery', arty: 1 },
+  h155:    { cal: 1.15, type: 'shell', vs: 'he', dmg: 130, cd: 4.6, range: 62, min: 14, gnd: 1, speed: 34, arc: .28, splash: 5, scatter: 2, snd: 'artillery', arty: 1 },
   mlrs:    { type: 'rocket', vs: 'he', dmg: 130, cd: 13, burst: 6, bgap: .28, range: 78, min: 20, gnd: 1, speed: 38, arc: .3, splash: 4.5, scatter: 3.5, model: 'rocket', snd: 'salvo', arty: 1 },
   hellfire:{ type: 'missile', vs: 'atgm', dmg: 125, cd: 3.4, burst: 2, bgap: .35, range: 28, gnd: 1, speed: 34, model: 'missile', snd: 'missile' },
   uavmsl:  { type: 'missile', vs: 'atgm', dmg: 120, cd: 5, range: 28, gnd: 1, speed: 32, model: 'missile', snd: 'missile' },
@@ -39,7 +39,7 @@ const W = {
   rpg:     { type: 'missile', vs: 'atgm', dmg: 120, cd: 5, range: 14, gnd: 1, speed: 40, model: 'rocket', snd: 'rocket', arm: 'רקטת נ"ט' },
   kornet:  { type: 'missile', vs: 'atgm', dmg: 150, cd: 6.5, range: 29, gnd: 1, speed: 24, model: 'missile', snd: 'missile' },
   hmg:     { type: 'bullet', vs: 'auto', dmg: 11, cd: .4, burst: 2, range: 18, gnd: 1, air: 1, snd: 'hmg' },
-  c73:     { type: 'shell', vs: 'ap', dmg: 48, cd: 2.4, range: 20, gnd: 1, speed: 70, splash: 1.5, snd: 'cannon' },
+  c73:     { cal: .64, type: 'shell', vs: 'ap', dmg: 48, cd: 2.4, range: 20, gnd: 1, speed: 70, splash: 1.5, snd: 'cannon' },
   c125:    { type: 'shell', vs: 'ap', dmg: 80, cd: 3.4, range: 22, gnd: 1, speed: 80, splash: 2, snd: 'cannon' },
   grad:    { type: 'rocket', vs: 'he', dmg: 55, cd: 16, burst: 8, bgap: .22, range: 70, min: 18, gnd: 1, speed: 34, arc: .32, splash: 4, scatter: 7, model: 'rocket', snd: 'salvo', arty: 1, threat: 'rocket' },
   boatrkt: { type: 'rocket', vs: 'he', dmg: 45, cd: 4, burst: 2, bgap: .2, range: 26, gnd: 1, speed: 40, arc: .06, splash: 2.5, scatter: 2, model: 'rocket', snd: 'rocket' },
@@ -49,13 +49,14 @@ const W = {
   mortar:  { type: 'shell', tube: 1, vs: 'he', dmg: 45, cd: 4, range: 40, min: 10, gnd: 1, speed: 26, arc: .45, splash: 3.5, scatter: 3, snd: 'mortar', arty: 1 },
   fpv:     { type: 'drone', vs: 'atgm', dmg: 130, cd: 11, range: 45, min: 12, gnd: 1, speed: 14, hp: 22, model: 'quad', snd: 'drone' },
   zsu:     { type: 'bullet', vs: 'auto', dmg: 10, cd: .4, burst: 3, range: 26, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
-  c115:    { type: 'shell', vs: 'ap', dmg: 66, cd: 3.8, range: 20, gnd: 1, speed: 78, splash: 2, snd: 'cannon' },
+  c115:    { cal: .93, type: 'shell', vs: 'ap', dmg: 66, cd: 3.8, range: 20, gnd: 1, speed: 78, splash: 2, snd: 'cannon' },
   sa:      { type: 'sam', vs: 'sam', dmg: 220, cd: 4.5, range: 52, air: 1, speed: 46, model: 'interceptor', snd: 'missile' },
 };
 
 // ---------- units ----------
 // kind: inf|veh|heli|uav|jet|ship ; armor class ; r radius ; sapper: takes sites faster, fills tunnel shafts, blows up positions, mends army buildings
 // raider: shoots once, drives away and comes back, looks for supply trucks ; spy: uncovers hidden enemies (stealth) within this distance ; medic: health a second for soldiers beside him ; fix: part of their health a second for vehicles beside him, while he stands
+// mzp: angle of a raised barrel ; w.cal: calibre of a gun against 120 mm, for its picture
 // w.setup: seconds he has to stand before he fires ; w.slow: soldiers who are hit are slowed by this part for a second and a half ; w.type drone: a flying charge that can be shot down or jammed
 // suicide without alt: walks or drives into army units and army buildings only (sim.charge). max at once, gap seconds between two, from: earliest second
 // mz: height of the muzzle and its way in front of the pivot; pv: the pivot of the gun, before (+) or behind (-) the middle of the vehicle; tubes: [angle they stand at,
@@ -73,7 +74,7 @@ export const UNITS = {
   medic:   { n: 'צוות חובשים', d: 'מטפל בחי"ר שלידו, מהר יותר מהנמ"ר. בלי נשק, צריך ליווי.', kind: 'inf', cost: 260, t: 6, hp: 130, ar: 'inf', sp: 6, sight: 24, r: 1.7, medic: 9, from: 'barracks' },
   namer:   { mz: [1.85, 3.74], n: 'נגמ"ש נמ"ר', d: 'נגמ"ש כבד על בסיס המרכבה, עם תותח 30 מ"מ. מטפל בחי"ר שלידו, ודורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 800, t: 11, hp: 850, ar: 'heavy', sp: 8.5, sight: 26, r: 2.4, w: W.auto30, medic: 7, from: 'factory' },
   merkava: { n: 'מרכבה סימן 4', d: 'טנק המערכה של צה"ל. "מעיל רוח" מיירט טילי נ"ט שנורים אליו. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 1000, ar: 'heavy', sp: 7.6, sight: 27, r: 2.65, w: W.c120, aps: 7, from: 'factory' },
-  roem:    { mz: [6.78, 4.83], n: 'תומ"ת רועם', d: 'תותח 155 מ"מ מתנייע. טווח ארוך, פגיע מקרוב.', kind: 'veh', cost: 1100, t: 16, hp: 340, ar: 'light', sp: 7, sight: 22, r: 2.55, w: W.h155, from: 'factory' },
+  roem:    { mzp: .42, mz: [6.78, 4.83], n: 'תומ"ת רועם', d: 'תותח 155 מ"מ מתנייע. טווח ארוך, פגיע מקרוב.', kind: 'veh', cost: 1100, t: 16, hp: 340, ar: 'light', sp: 7, sight: 22, r: 2.55, w: W.h155, from: 'factory' },
   lahak:   { bang: 1.4, mz: [0.95, 3.33], pv: -1.14, tubes: [.4, 4, 1.3], n: 'משגר רקטות "להב"', d: 'מטח של 6 רקטות לטווח ארוך מאוד. טעינה איטית.', kind: 'veh', cost: 1500, t: 20, hp: 500, ar: 'light', sp: 6.6, sight: 22, r: 2.4, w: W.mlrs, from: 'factory', req: 'tech' },
   puma:    { mz: [1.85, 3.74], n: 'פומ"ה, הנדסה וחילוץ', d: 'רכב הנדסה כבד עם מחרשה. מפנה מטעני דרך בנסיעה. כשהוא עומד הוא מתקן רכבי צבא סביבו. חלש מול קורנט, רחפן נפץ וטנקים.', kind: 'veh', finds: 14, clears: [12, 1.2], cost: 850, t: 13, hp: 900, ar: 'heavy', sp: 7, sight: 24, r: 2.6, fix: .025, w: W.engr, from: 'factory' },
   jeep:    { bang: 1.1, mz: [1.77, 3.17], pv: .33, n: 'ג\'יפ סיור ממוגן', d: 'סיור מהיר שרואה רחוק ומגלה אויב מסתתר מקרוב. חזק נגד אופנועים וחי"ר. חלש מול RPG, נגמ"שים וטנקים.', kind: 'veh', cost: 350, t: 7, hp: 260, ar: 'light', sp: 12.5, sight: 36, r: 1.9, spy: 14, finds: 14, w: W.hmgil, from: 'factory' },
@@ -112,7 +113,7 @@ export const UNITS = {
   bmp:     { mz: [3.72, 1.69], n: 'נגמ"ש BMP', kind: 'veh', cost: 550, hp: 430, ar: 'light', sp: 8, sight: 25, r: 2.3, w: W.c73, e: 1, from: 'eworkshop' },
   t72:     { mz: [6.25, 1.52], n: 'טנק T-72', kind: 'veh', cost: 900, hp: 720, ar: 'heavy', sp: 6.8, sight: 25, r: 2.5, w: W.c125, e: 1, from: 'eworkshop' },
   t62:     { mz: [5.28, 1.47], n: 'טנק T-62', kind: 'veh', cost: 650, hp: 560, ar: 'heavy', sp: 6.2, sight: 24, r: 2.5, w: W.c115, e: 1, from: 'eworkshop' },
-  shilka:  { mz: [3.23, 2], n: 'נ"מ נייד זחלי', kind: 'veh', cost: 700, hp: 380, ar: 'light', sp: 7.5, sight: 30, r: 2.4, w: W.zsu, e: 1, from: 'eworkshop' },
+  shilka:  { twin: 1, mz: [3.23, 2], n: 'נ"מ נייד זחלי', kind: 'veh', cost: 700, hp: 380, ar: 'light', sp: 7.5, sight: 30, r: 2.4, w: W.zsu, e: 1, from: 'eworkshop' },
   carbomb: { n: 'מכונית נפץ', kind: 'veh', cost: 350, hp: 200, ar: 'light', sp: 10, sight: 22, r: 1.9, suicide: { dmg: 413, vs: 'bomb', splash: 6, max: 1, gap: 150, from: 480, boom: 5, say: 'רכב נפץ מתקרב' }, e: 1, from: 'eworkshop' },
   grad:    { bang: 1.4, mz: [-0.09, 3.21], pv: -2.07, tubes: [.45, 3.5, 1], n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2.4, w: W.grad, e: 1, from: 'eworkshop' },
   boat:    { mz: [0.6, 1.96], n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 2.3, w: W.boatrkt, e: 1, sea: 1 },

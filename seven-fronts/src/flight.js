@@ -40,5 +40,6 @@ export function trace(p, dt) {
     const k = u * u * (3 - 2 * u), d = f.v * t * (.35 + .65 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
     f.vx = (X - f.x) / dt; f.vy = (Y - f.y) / dt; f.vz = (Z - f.z) / dt; f.x = X; f.y = Y; f.z = Z; q = f; } }
   else if (p.off && p.t < .6) { const k = 1 - p.t / .6; q = { x: p.x + p.off[0] * k, y: p.y + p.off[1] * k, z: p.z + p.off[2] * k }; }      // fired from the shoulder: from the barrel over to the path of the rules
-  if (!p.tr || p.lit) return; const b = p.type === 'arc' && BURN[p.cls]; if (b && p.t > b * p.T) p.tr.coast?.(); p.tr.add(q.x, q.y, q.z);
+  if (!p.tr || p.lit) return; if (p.trT) { if (p.t > p.trT) { p.tr.end(); p.tr = null; } if (p.t < .1 || !p.tr) return; }      // trT: a howitzer's shell is seen only while it leaves
+  const b = p.type === 'arc' && BURN[p.cls]; if (b && p.t > b * p.T) p.tr.coast?.(); p.tr.add(q.x, q.y, q.z);
 }
