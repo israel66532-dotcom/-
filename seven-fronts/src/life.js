@@ -117,7 +117,7 @@ export function createLife(scene, world, sim, quality = 'high') {
     for (const g of goals) g.D = null; for (const c of cars) if (c.on) { const s = c.f ? c.s : c.e.len - c.s; if (c.e.cut && s > c.e.cut[0] && s < c.e.cut[1]) c.on = false; else aim(c); }
   }
   function look() {
-    mob = []; foes = []; for (const e of sim.ents) { if (e.dead) continue; if (e.team === 1) { if (!e.def.fly && (e.isB ? e.spot : sim.see(e.x, e.z))) foes.push([e.x, e.z, e.isB ? 26 : 34]); }   // (only what the player sees: an empty street must not give a hidden cell away)
+    mob = []; foes = []; for (const e of sim.ents) { if (e.dead) continue; if (e.team === 1) { if (!e.def.fly && (e.isB ? e.spot : sim.sees(e))) foes.push([e.x, e.z, e.isB ? 26 : 34]); }   // (only what the player sees: an empty street must not give a hidden cell away)
       if (!e.isB && !e.def.fly && e.kind !== 'ship' && hyp(e.x - C.x, e.z - C.z) < C.r + 20 && (e.team !== 1 || sim.see(e.x, e.z))) mob.push(e); }
     closeRoads();
     for (const e of live) if (hyp(e.x - C.x, e.z - C.z) < C.r * 1.5 + e.len / 2) { e.hot = war(e.x, e.z); e.calm = alert(e.x, e.z); }

@@ -220,7 +220,7 @@ export class View {
   }
   // fog cell of a point: the grid belongs to the map (sim.nav.N cells a side)
   cell(x, z) { const s = this.sim, n = s.nav && s.nav.N || Math.round(Math.sqrt(s.seen.length)), c = v => Math.max(0, Math.min(n - 1, v / CELL | 0)); return c(z) * n + c(x); }
-  visible(e) { return e.team === 0 || (e.isB ? e.spot || e.def.neutral && this.sim.seen[this.cell(e.x, e.z)] : this.sim.see(e.x, e.z)); }
+  visible(e) { return e.team === 0 || (e.isB ? e.spot || e.def.neutral && this.sim.seen[this.cell(e.x, e.z)] : this.sim.sees(e)); }
   place(o, e, dt, init) {
     const g = o.g, w = this.world;
     if (e.isB) { const b = e.built; g.position.set(e.x, e.y - (b < 1 && (isCivil(e.def) || !(typeof MODELS.bextReady === 'function' && MODELS.bextReady())) ? (1 - b) * (o.h + .5) : 0), e.z); if (init) g.rotation.y = e.h; }
