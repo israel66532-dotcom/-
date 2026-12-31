@@ -212,7 +212,7 @@ No: 16 radar off without power, 20 constant pressure between waves, 23 build but
 - Dead soldiers stay (`src/fallen.js`): fall at once, lie, take on the colour of the dust and sink slowly into the ground, about 24 seconds. No blood, no wounds, and no skeletons: the user found them too frightening.
 - From far, units keep their detail: finer picture and more light and dark from 45 units of distance (`models-ext-draw.js`), men up to 30 % and vehicles up to 8 % larger (`grow`), finer models (`lodOf`).
 
-## Effects sample (31 December, shown to the user, not yet released)
+## Round 0.10.4: effects (31 December, approved by the user from a picture)
 Reference: pictures and timings of the user's other session; only principles and times, nothing copied. Everything is picture only, the rules are unchanged.
 - Tanks die in two ways (at once, or two seconds of burning first); the turret is thrown up, falls beside the hull and stays. Light vehicles jump and roll. Two small explosions follow. The wreck sinks after 12 s.
 - Helicopters spin faster and faster while sinking, lose the rotor after 1.5 s, crash, and blow up 1.5 s later.
