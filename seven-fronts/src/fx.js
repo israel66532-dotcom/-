@@ -996,6 +996,8 @@ export function createFx(scene, world, quality) {
     const f = 0.86 + 0.28 * rnd(), dim = 0.62 + 0.6 * (1 - st[ADAPT]), q = k * f * dim;
     streaks.dot(x - dx * 0.05, y - dy * 0.05, z - dz * 0.05, 0.46, 1, 0.5, 0.16, (1.2 + 2.6 * k) * dim * f);
     if (k < 0.3) return;
+    // in the dark the flame lights the ground it passes over
+    if (st[ADAPT] > 0.45) { const h = y - groundAt(x, z); if (h < 12) flashKeep(x - dx * 1.6, y + 0.5 - Math.min(0, h - 1), z - dz * 1.6, 1, 0.52, 0.2, 0.9 * k, 13, 0.12, 150 * k * f * st[ADAPT] * (1 - h / 13)); }
     const l = len * 1.2 * (0.55 + 0.45 * k) * (0.94 + 0.12 * rnd());
     streaks.flame(x, y, z, dx, dy, dz, l, 2.4, 1, 0.55, 0.24, 2.3 * q);
     streaks.flame(x, y, z, dx, dy, dz, l * 0.62, 1.25, 1, 0.84, 0.72, 2.6 * q);
