@@ -139,7 +139,7 @@ Reference for the look: /tmp/claude-0/s/259554362446/scratchpad/ref/coast-city.j
    | Syria | syr | red #d9232e |
    | cells in the hills | cells | orange #ff7a1a |
    | Iraq | irq | magenta #c03bb0 |
-   | Yemen | yem | orange #ff7a1a |
+   | Yemen | yem | lime #a6dc00 (its own since 31 December: orange belongs to the cells) |
    | Iran | irn | purple #7b3fe0 |
    Plain colours only: no emblem of any organisation. The palette belongs to the entity (`e.pal`, set by the sim from its front), not to the mission, so on 'isr' each front has its own colour.
    Carried by real paint, not by a glow over everything: about a quarter to a third of what is seen from above (turret top, hull panels, helmet and vest, wing and tail bands, roof fields, flags, gate, wall stripes) in the full colour; the rest keeps its real material. Civil things never carry a side's colour.

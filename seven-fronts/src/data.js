@@ -211,8 +211,8 @@ export const PALS = {
 // Every entity and projectile carries its key in .pal ('civ': civil, never painted in a side's colour)
 export const SIDES = Object.fromEntries([
   ['il', 'ישראל', '#1e6bff', '#ffffff'], ['us', 'ארה"ב', '#dfe8ff', '#1b2f6b'], ['gaza', 'עזה', '#18a83f', '#0d5a22'], ['leb', 'לבנון', '#f5c400', '#7a6200'],
-  ['syr', 'סוריה', '#d9232e', '#6e1017'], ['cells', 'תאים בהרים', '#ff7a1a', '#85400d'], ['irq', 'עיראק', '#c03bb0', '#5f1d57'], ['yem', 'תימן', '#ff7a1a', '#85400d'],
-  ['irn', 'איראן', '#b0121f', '#540a10'], ['civ', 'אזרחי', '#d8d2bc', '#8f8a78'],
+  ['syr', 'סוריה', '#d9232e', '#6e1017'], ['cells', 'תאים בהרים', '#ff7a1a', '#85400d'], ['irq', 'עיראק', '#c03bb0', '#5f1d57'], ['yem', 'תימן', '#a6dc00', '#4d6600'],
+  ['irn', 'איראן', '#7b3fe0', '#3a1a75'], ['civ', 'אזרחי', '#d8d2bc', '#8f8a78'],
 ].map(([k, n, c, c2]) => [k, { n, c, c2, hex: parseInt(c.slice(1), 16), hex2: parseInt(c2.slice(1), 16) }]));
 for (const k in PALS) PALS[k].accent = k === 'us' ? SIDES.us.hex2 : SIDES[k].hex;
 
