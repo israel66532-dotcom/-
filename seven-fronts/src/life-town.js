@@ -10,7 +10,7 @@ const hyp = Math.hypot, PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => v < a ?
 const rng = s => () => { let t = s = s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const turnTo = (a, b, m) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + clamp(d, -m, m); };
 /** most people alive round the camera, groups in a square, groups on one beach, demonstrators */
-export const CROWD = { low: { folk: 250, groups: 14, beach: 14, demo: 64 }, med: { folk: 520, groups: 26, beach: 30, demo: 120 }, high: { folk: 760, groups: 34, beach: 40, demo: 170 }, ultra: { folk: 1000, groups: 42, beach: 50, demo: 230 } };
+export const CROWD = { low: { folk: 250, groups: 14, beach: 14, demo: 64 }, med: { folk: 520, groups: 26, beach: 30, demo: 165 }, high: { folk: 760, groups: 34, beach: 40, demo: 225 }, ultra: { folk: 1000, groups: 42, beach: 50, demo: 300 } };
 
 // ---------- things ----------
 const SIGN = 6, WALL = 0xcfc8b8, TEAL = 0x0c7d6a, SOBER = 0x4f7f74, DARK = 0x0d0f12;
@@ -31,6 +31,18 @@ const GEO = {
   crate: () => merge([[box(.62, .4, .46, 0, 0, 0), 0xb98a4c, 8], [box(.5, .12, .36, 0, .36, 0), 0xe0522c, 0]]), crate2: () => merge([[box(.62, .4, .46, 0, 0, 0), 0x4f86b8, 0], [box(.5, .12, .36, 0, .36, 0), 0x6fae3c, 0]]),
   kippa: () => merge([[cyl(.05, .1, .035, 0, 1.815, -.04, 8), 0x23365c, 5]]),
   booth: () => merge([[box(4.6, 2.7, 3, 0, 0, 0), 0xb9ae8c, 2], [box(5, .16, 3.5, 0, 2.7, .1), 0x6e7550, 1], [box(1.25, 2.05, .08, 0, 0, 1.5), DARK, 2], [box(.9, .7, .06, -1.5, 1.2, 1.51), 0x24303a, 1], [box(.9, .7, .06, 1.5, 1.2, 1.51), 0x24303a, 1]]),
+  // a small warship without any flag, bow to +z; and the white water behind it
+  escort: () => { const S = new THREE.Shape(); S.moveTo(-1.25, -8); S.lineTo(1.25, -8); S.lineTo(1.5, 2); S.quadraticCurveTo(1.3, 6, 0, 9); S.quadraticCurveTo(-1.3, 6, -1.5, 2); S.lineTo(-1.25, -8); const hull = new THREE.ExtrudeGeometry(S, { depth: 1.9, bevelEnabled: false, curveSegments: 5 }).rotateX(PI / 2).translate(0, 1.35, 0).toNonIndexed(), G = 0x8e979c, D = 0x6f787d;
+    return merge([[hull, G, 1], [box(2.1, 1.3, 5.2, 0, 1.35, -.6), G, 1], [box(1.7, 1.1, 2.4, 0, 2.6, .6), 0x9aa3a8, 1], [box(1.75, .32, .1, 0, 3.05, 1.8), 0x1a2228, 0], [box(.9, 1.0, 1.3, 0, 2.6, -2), D, 1], [cyl(.1, .16, 3.4, 0, 3.6, -.2, 6), D, 1], [box(1.5, .12, .3, 0, 5.5, -.2), D, 1], [box(.8, .55, 1.1, 0, 1.35, 4.2), D, 1], [cyl(.07, .07, 1.7, 0, 0, 0, 6).rotateX(PI / 2).translate(0, 1.72, 4.6), 0x3a4046, 1], [box(1.9, .06, 2.4, 0, 1.36, -6.2), 0x5c666b, 2]]); },
+  foam: () => merge([[box(1.7, .04, 7, 0, 0, -1), 0xeaf4f6, 5]]),
+  gantry: () => merge([[box(.22, 5.9, .22, -3.5, 0, 0), 0x3c4433, 1], [box(.22, 5.9, .22, 3.5, 0, 0), 0x3c4433, 1], [box(7.4, 2.4, .12, 0, 3.55, -.02), 0x3c4433, 1]]),
+  // a crowd barrier of steel tube, as at the gate of the real reception base
+  rail: () => merge([[box(2.1, .06, .06, 0, 1.02, 0), 0xb9c1c6, 1], [box(2.1, .05, .05, 0, .22, 0), 0xb9c1c6, 1], [box(.05, 1.0, .05, -1.02, .04, 0), 0xb9c1c6, 1], [box(.05, 1.0, .05, 1.02, .04, 0), 0xb9c1c6, 1], ...[-.7, -.35, 0, .35, .7].map(X => [box(.03, .8, .03, X, .24, 0), 0xa9b2b8, 1]), [box(.08, .04, .6, -.8, 0, 0), 0x8d969b, 1], [box(.08, .04, .6, .8, 0, 0), 0x8d969b, 1]]),
+  marquee: () => merge([...[-3.9, 3.9].flatMap(X => [-1.9, 1.9].map(Z => [box(.1, 2.5, .1, X, 0, Z), 0xd8dcd8, 1])), [new THREE.CylinderGeometry(.9, 6.1, 1.25, 4, 1).rotateY(PI / 4).scale(.98, 1, .52).translate(0, 3.1, 0), 0xf4f1e6, 5], [box(8.2, .34, .05, 0, 2.2, 2.1), 0x2f79c4, 5], [box(8.2, .34, .05, 0, 2.2, -2.1), 0x2f79c4, 5], [box(.05, .34, 4.2, 4.1, 2.2, 0), 0x2f79c4, 5], [box(.05, .34, 4.2, -4.1, 2.2, 0), 0x2f79c4, 5]]),
+  // suitcases on wheels, standing
+  ...Object.fromEntries([0x7a2430, 0x23406e, 0x3c3f42].map((c, i) => ['case' + i, () => merge([[box(.5, .74 + i * .05, .28, 0, .06, 0), c, 0], [box(.05, .3, .05, -.15, .8, 0), 0xb0b5b8, 1], [box(.05, .3, .05, .15, .8, 0), 0xb0b5b8, 1], [box(.36, .05, .05, 0, 1.1, 0), 0x26282a, 4]])])),
+  desk: () => merge([[box(2.4, .08, .8, 0, .86, 0), 0x9c6a3a, 8], [box(2.3, .8, .05, 0, .06, .34), 0x5f6a3c, 5], [box(.4, .05, .3, -.6, .94, 0), 0xf6f5f0, 5], [box(.4, .05, .3, .5, .94, .05), 0xf6f5f0, 5]]),
+  brim: () => merge([[cyl(.2, .2, .03, 0, 1.79, 0, 12), 0x141518, 5], [cyl(.115, .14, .15, 0, 1.8, 0, 10), 0x141518, 5]]),
   stage: () => { const L = [[box(5.2, .75, 2.4, 0, 0, 0), 0x3a3f46, 2], [box(5.3, .08, 2.5, 0, .75, 0), 0x9c6a3a, 8], [cyl(.03, .03, 1.2, 0, .8, -.75, 5), 0x24262c, 1], [box(.1, .1, .16, 0, 2.0, -.78), 0x24262c, 1]]; for (const x of [-2.3, 2.3]) L.push([box(.7, 1.3, .6, x, .8, .5), 0x1d2024, 0]); return merge(L); },
   lamp: () => merge([[box(.9, .16, .3, 0, 0, 0), 0x2f6dff, 3, 1.5]]),
 };
@@ -170,10 +182,10 @@ export function createTown(x) {
     let b = null, bv = 1e9, mid = 0; const on = (e, q) => { let i = 1; while (i < e.D.length - 1 && e.D[i] < q) i++; const A = e.pts[i - 1], B = e.pts[i], k = (q - e.D[i - 1]) / (e.D[i] - e.D[i - 1] || 1); return [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k]; };
     for (const e of live) { if (e.k !== 'street' || e.len < 20) continue; const m = Math.min(e.len / 2, 17); for (let q = m; q <= e.len - m + .1; q += 4) { const p = on(e, q); let v = hyp(p[0] - d.x, p[1] - d.z); if (v > 80 || v > bv) continue; v += (e.w < 6 ? 14 : 0) + (e.len < 34 ? 16 : 0); for (const o of [-9, 0, 9]) v += hidden(...on(e, clamp(q + o, 0, e.len))) * 26; if (v < bv) { bv = v; b = e; mid = q; } } } if (!b) return null;
     const at = (s, o) => { s = clamp(s, 0, b.len); let i = 1; while (i < b.D.length - 1 && b.D[i] < s) i++; const p = b.pts[i - 1], q = b.pts[i], l = b.D[i] - b.D[i - 1] || 1, k = (s - b.D[i - 1]) / l, dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; return [p[0] + (q[0] - p[0]) * k - dz * o, p[1] + (q[1] - p[1]) * k + dx * o, Math.atan2(dx, dz)]; };
-    const half = Math.min(13, b.len / 2 - 6), W = b.w / 2 + .9, slots = [], r = rng(77), rows = Math.round(half * 2 / 1.18), D = { d, e: b, at, a: mid - half, b: mid + half, props: [], g: null }; b.block = [mid - half - 1.5, mid + half + 8.5];
-    for (let i = 0; i < rows; i++) for (let o = -W; o <= W; o += .98) { const p = at(mid + half - i * 1.18 + (r() - .5) * .4, o + (r() - .5) * .35); if (!hit(p[0], p[1], .3)) slots.push([p, i, o]); }
+    const half = Math.min(13, b.len / 2 - 6), W = b.w / 2 + .9, slots = [], r = rng(77), rows = Math.round(half * 2 / 1.02), D = { d, e: b, at, a: mid - half, b: mid + half, props: [], g: null }; b.block = [mid - half - 1.5, mid + half + 8.5];
+    for (let i = 0; i < rows; i++) for (let o = -W; o <= W; o += .9) { const p = at(mid + half - i * 1.02 + (r() - .5) * .4, o + (r() - .5) * .35); if (!hit(p[0], p[1], .3)) slots.push([p, i, o]); }
     const g = D.g = group('demo', ...at(mid, 0), { live: true, keep: true }); while (slots.length > Q.demo) slots.splice(slots.length * (.2 + r() * .8) | 0, 1);
-    slots.forEach(([p, row], n) => { const v = r(), carry = !row ? 'front' : v < .2 ? 'flag' : v < .42 ? 'sign' : v < .47 && row < 6 ? 'drum' : ''; who(g, p[0] - g.x, p[1] - g.z, p[2] + (r() - .5) * .3, 'demo', r() < .1 ? 'kid' : 'town', { carry, slogan: (d.city ?? 2) === 2 ? KAPLAN[n * 7 % 8] : SLOGAN[n * 7 % 6] }); });
+    slots.forEach(([p, row], n) => { const v = r(), carry = !row ? 'front' : v < .34 ? 'flag' : v < .52 ? 'sign' : v < .56 && row < 6 ? 'drum' : ''; who(g, p[0] - g.x, p[1] - g.z, p[2] + (r() - .5) * .3, 'demo', r() < .1 ? 'kid' : 'crowd', { carry, slogan: (d.city ?? 2) === 2 ? KAPLAN[n * 7 % 8] : SLOGAN[n * 7 % 6] }); });
     const front = b.len - 0; for (let i = -2; i <= 2; i++) { const p = at(D.b + 6.3, i * W / 2.2), q = at(D.b + 4.6, i * 2.35 * (W / 5.2)); who(g, p[0] - g.x, p[1] - g.z, p[2] + PI, 'guard', 'police'); D.props.push(['bar', q[0], q[1], q[2]]); }
     const v = at(D.b + 10, .3), z = at(D.b + 1.5, W + .4), y = at(D.a - 3.2, 0); D.van = v; D.plate = hit(z[0], z[1], .2) ? at(D.b + 1.5, -W - .4) : z; D.tail = y; D.big = at(D.b + 1.1, 0); D.W = W; D.stage = at(D.b + 3.4, 0); D.edges = [at(D.a - 4.6, W * .7), at(D.a - 4.6, -W * .7), at(D.b + 8, W + .9), at(D.b + 8, -W - .9)]; world.clearDecor?.(D.plate[0], D.plate[1], .8); return D;
   }
@@ -188,7 +200,7 @@ export function createTown(x) {
     else if (!d && demo) { if (demo.g) { demo.e.block = null; for (const p of parked) p.hide = false; for (const f of demo.g.list || []) { if (f.st === 'in') f.gone = true; else if (f.st !== 'run' && f.st !== 'lie') { f.st = 'leave'; f.door = null; f.leg = 0; f.t = 0; } else f.gone = true; } demo.g.defs = []; groups.splice(groups.indexOf(demo.g), 1); } demo = null; }
   }
 
-  const scenes = createScenes({ sim, live, group, groups, who, free, hit, H, shelters, shelterAt, folk, things: (...a) => things(...a), at: (...a) => at(...a), bus: p => x.car2(p), clearDecor: world.clearDecor });
+  const scenes = createScenes({ sim, live, group, groups, who, free, hit, H, shelters, shelterAt, folk, wy, things: (...a) => things(...a), at: (...a) => at(...a), bus: p => x.car2(p), clearDecor: world.clearDecor });
 
   // ---------- who is there: groups near the camera are alive, the others are remembered as definitions ----------
   function wake(g) { g.list = g.defs.map(d => born(d, g)); if (alert(g.x, g.z)) for (const f of g.list) { f.st = 'in'; f.bx = f.hx; f.bz = f.hz; f.door = doorFor(f, 14); } }
@@ -247,7 +259,7 @@ export function createTown(x) {
       else if (f.pose === 'work') { const q = Math.sin(t * 2.2 + p); set(.25, -.2, -.9 + q * .5, -.9 - q * .4); lean = .5 + q * .12; } else if (f.pose === 'steer') set(.05, -.05, -1.5 + Math.sin(t * 3 + f.d.ph) * .7, -.15);
       else if (f.pose === 'guard') set(.1, -.1, .25, .25); else set(.04, -.04, -.35 - Math.max(0, Math.sin(p * 1.7 + f.ph)) * .8, -.15);
       const M = rx > 0 ? at(f.x, y + up, f.z, f.h, k, k, k, rx) : at(f.x, y + up + .02, f.z, f.h, k, k, k, rx); const load = f.st === 'lie' || f.st === 'run' ? '' : f.d.load, held = load && load !== 'bag' && f.full !== false; if (held) { J[2] = J[3] = -1.15; } folk.person(M, f.look, J, lean, sink);
-      if (load === 'bag') things('bag', at(f.x, y + up, f.z, f.h, k)); else if (held) things(load, at(f.x + Math.sin(f.h) * .5, y + up + .95 * k, f.z + Math.cos(f.h) * .5, f.h, k)); if (f.look.kippa && f.st !== 'lie') things('kippa', at(f.x, y + up, f.z, f.h, k));
+      if (load === 'bag') things('bag', at(f.x, y + up, f.z, f.h, k)); else if (held) things(load, at(f.x + Math.sin(f.h) * .5, y + up + .95 * k, f.z + Math.cos(f.h) * .5, f.h, k)); if (f.look.head && f.st !== 'lie' && f.st !== 'run') things(f.look.head, at(f.x, y + up, f.z, f.h, k));
       if (arm === 'flag') flag(f, 'flag', 1.75, 2.5, 1.5, y + up, t, true); else if (arm === 'sign') flag(f, f.d.slogan, 1.7, 1.75, 1.5, y + up, t, false); else if (arm === 'drum' && !moving) things('drum', at(f.x, y + up, f.z, f.h, k)); if (f.d.carry === 'sign' && f.st === 'run' && f.g?.live) lay(f);
     }
     x.air?.draw(t); const e = folk.end(); C.fcalls = e.calls; C.ftris = e.tris; C.people = e.n;

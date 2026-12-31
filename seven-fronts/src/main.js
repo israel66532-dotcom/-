@@ -238,7 +238,7 @@ class Game {
     const c = octx; c.clearRect(0, 0, W, H); if (this.drag) { const d = this.drag, m = this.mouse; c.strokeStyle = '#8fcf7a'; c.fillStyle = '#8fcf7a22'; c.lineWidth = 1.5; c.fillRect(d.x, d.y, m.x - d.x, m.y - d.y); c.strokeRect(d.x, d.y, m.x - d.x, m.y - d.y); }
     this.cityNames(c);
     if (this.mode?.t === 'place' && this.sim.zones && this.mouse.over) { const p = this.ground(this.mouse.x, this.mouse.y); if (p && this.sim.zones.some(q => inPoly(q.poly, p[0], p[1]))) { const t = 'אזור מגורים: אין בנייה צבאית'; c.font = `700 ${17 * Z}px Rubik`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#0b0d09d0'; c.strokeText(t, this.mouse.x, this.mouse.y - 26 * Z); c.fillStyle = '#ffb27a'; c.fillText(t, this.mouse.x, this.mouse.y - 26 * Z); } }
-    this.works(c); this.losses(c); if (this.sim.op) opOverlay(this, c, Z);
+    this.works(c); this.scenes(c); this.losses(c); if (this.sim.op) opOverlay(this, c, Z);
     this.nameTag(c); this.feel.draw(c, W, H, Z);
     if (cfg.fps) { c.font = '700 14px Rubik'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000a'; c.fillStyle = '#ffe08a'; const f = Math.round(gov.fps) + ' FPS · ' + Math.round(gov.scale * 100) + '%'; c.strokeText(f, W / 2, 62); c.fillText(f, W / 2, 62); }
     const S = new Set(this.sel), t = this.sim.t; for (const e of this.sim.ents) { if (e.def.pile || !this.view.visible(e)) continue; const on = S.has(e) || e === this.hover, hurt = t - e.hitT < 4, bu = e.isB && e.built < 1, ad = e.def.ad && e.team === 0 && e.ammo < e.def.ad.cap, mk = e.isB && (bu || e.cap || this.fix?.has(e) || noPower(e, this.sim)); if (!on && !hurt && !mk && !ad && !e.vet) continue; const p = this.proj(e.x, e.y + (e.vh || 2) + (e.isB ? .6 : .9), e.z); if (!p || p[0] < -40 || p[0] > W + 40 || p[1] < -20 && !mk || p[1] > H) continue; const w = Math.min((e.isB ? 130 : 64) * Z, Math.max(24 * Z, e.r * this.px(e) * (e.isB ? 1.1 : 1.6))), x = Math.round(p[0] - w / 2); let y = Math.round(e.isB && p[1] > -120 * Z ? Math.max(p[1], (mk ? 58 : 16) * Z) : p[1]);
@@ -251,6 +251,11 @@ class Game {
       const e = q.e, p = this.proj(e.x, e.y + (e.vh || 6) + 2, e.z); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; const s = E.sectors.find(x => x.k === q.k), n = by[q.k].reduce((a, x) => a + (x.share || 0), 0), v = s && n ? Math.round(s.perMin * (q.share || 0) / n) : 0, off = q.state === 'closed' ? 'מושבת, אין הכנסה' : q.state === 'blocked' ? 'הנתיב חסום' : q.state === 'shelter' ? 'במרחב המוגן' : v < 1 ? '' : null;
       const t = off ?? `‎+${v} לדקה`; if (!t) continue; c.font = `700 ${13 * Z}px Rubik`; c.strokeStyle = '#0b0d09c0'; c.strokeText(t, ...p); c.fillStyle = off ? '#ff9a86' : q.state === 'hit' ? '#ffc27a' : '#ffe08a'; c.fillText(t, ...p);
     }
+  }
+  /** What the answer to a question from the home front has set going (src/life-scenes.js), named at its place. */
+  scenes(c) {
+    const L = this.life?.it?.town?.scenes?.tags(); if (!L?.length) return; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4.5 * Z; c.font = `700 ${15 * Z}px Rubik`;
+    for (const q of L) { const p = this.proj(q.x, this.world.heightAt(q.x, q.z) + q.y, q.z); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; c.strokeStyle = '#0b0d09c8'; c.strokeText(q.t, ...p); c.fillStyle = '#d6ecff'; c.fillText(q.t, ...p); }
   }
   /** Money lost by a hit, rising in red from the place that was hit. */
   losses(c) {

@@ -57,9 +57,9 @@ function hook(m, key, f) { const b = m.onBeforeCompile, k = m.customProgramCache
 const joints = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n	pJoint( objectNormal, 0.0 );').replace('#include <begin_vertex>', '#include <begin_vertex>\n	pJoint( transformed, 1.0 );').replace('#include <color_vertex>', '#include <color_vertex>\n' + TINT); };
 
 // ---------- what is written on signs and flags: one picture for all ----------
-const SZ = 1024, SH = 1184;
+const SZ = 1024, SH = 1338;
 /** cells of the picture: x, y, width, height in pixels, and width of the sign in units */
-export const SIGN = { shelter: [0, 0, 512, 170], kaplan: [512, 0, 512, 128], flag: [0, 170, 384, 256], kiosk: [512, 128, 512, 128], s0: [384, 256, 320, 170], s1: [704, 256, 320, 170], s2: [0, 426, 320, 170], s3: [320, 426, 320, 170], s4: [640, 426, 320, 170], s5: [0, 596, 320, 170], big: [0, 768, 1024, 150], police: [320, 596, 320, 100], closed: [640, 596, 320, 100], airport: [0, 918, 420, 105], jeru: [320, 696, 350, 72], haifa: [674, 696, 350, 72], intake: [420, 918, 302, 105], s6: [722, 918, 302, 105], big2: [0, 1024, 584, 86], collect: [584, 1024, 302, 105] };
+export const SIGN = { shelter: [0, 0, 512, 170], kaplan: [512, 0, 512, 128], flag: [0, 170, 384, 256], kiosk: [512, 128, 512, 128], s0: [384, 256, 320, 170], s1: [704, 256, 320, 170], s2: [0, 426, 320, 170], s3: [320, 426, 320, 170], s4: [640, 426, 320, 170], s5: [0, 596, 320, 170], big: [0, 768, 1024, 150], police: [320, 596, 320, 100], closed: [640, 596, 320, 100], airport: [0, 918, 420, 105], jeru: [320, 696, 350, 72], haifa: [674, 696, 350, 72], s6: [722, 918, 302, 105], big2: [0, 1024, 584, 86], intake: [0, 1184, 512, 154], collect: [512, 1184, 512, 154] };
 function paint(cv) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, SZ, SH); g.fillStyle = '#fff'; g.fillRect(0, 0, SZ, SH); g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
   const txt = (s, x, y, px, c, w) => { g.fillStyle = c; g.font = `800 ${px}px Rubik, Heebo, Arial, sans-serif`; const m = g.measureText(s).width; if (m > w) g.font = `800 ${px * w / m | 0}px Rubik, Heebo, Arial, sans-serif`; g.fillText(s, x, y); };
@@ -75,7 +75,7 @@ function paint(cv) {
   [['מרי אזרחי', '#fff', '#c4161c'], ['שוויון בנטל', '#ffd42e', '#151515'], ['רוצים שקט', '#fff', '#1550a8'], ['עולם התורה', '#f4efe0', '#23365c'], ['ביטחון עכשיו', '#fff', '#151515'], ['עתיד לילדים', '#1c62c4', '#fff'], ['אחדות', '#e9f3ff', '#1550a8']].forEach(([s, bg, c], i) => { const [x, y, w, h] = cell('s' + i, bg, c); txt(s, x + w / 2, y + h / 2 + 5, s.length < 5 ? 122 : 74, c, w * .84); });
   { const [x, y, w, h] = cell('big', '#fdfdfb', '#1c62c4'); txt('מרי אזרחי · רוצים שקט', x + w / 2, y + h / 2 + 5, 104, '#1a2a4a', w * .9); }
   for (const [k, t] of [['jeru', 'הכניסה לירושלים'], ['haifa', 'מרכז חיפה']]) { const [x, y, w, h] = cell(k, '#1550a8', '#fff'); txt(t, x + w / 2, y + h / 2 + 3, 44, '#fff', w * .86); }
-  for (const [k, t, c] of [['intake', 'בסיס קליטה', '#4a5530'], ['collect', 'נקודת איסוף', '#4a5530']]) { const [x, y, w, h] = cell(k, c, '#f1ead2'); txt(t, x + w / 2, y + h / 2 + 4, 58, '#f7f2df', w * .82); }
+  for (const [k, t, c] of [['intake', 'בסיס קליטה', '#4a5530'], ['collect', 'נקודת איסוף', '#4a5530']]) { const [x, y, w, h] = cell(k, c, '#f1ead2'); txt(t, x + w / 2, y + h / 2 + 5, 96, '#f7f2df', w * .84); }
   { const [x, y, w, h] = cell('big2', '#fdfdfb', '#1c62c4'); txt('הקול שלנו חשוב', x + w / 2, y + h / 2 + 3, 58, '#1a2a4a', w * .9); }
   { const [x, y, w, h] = cell('airport', '#0f8fa6', '#fff'); txt('נתב"ג', x + w / 2, y + h / 2 + 5, 84, '#fff', w * .8); }
   { const [x, y, w, h] = cell('police', '#14305f', '#fff'); txt('משטרה', x + w / 2, y + h / 2 + 4, 66, '#fff', w * .8); }
@@ -108,13 +108,15 @@ export function createFolk(scene, world, max, fine) {
 // wears olive or khaki, green is the army. On the beach and for children a little more colour
 const OLIVE = lin(0x5f6a3c), OLIVE2 = lin(0x525c36), COAT = lin(0x17181c), WHITE = lin(0xf6f5f0);
 const SHIRT = [0xf1efe8, 0xf1efe8, 0xf1efe8, 0xd9d2c2, 0xd9d2c2, 0x8f9aa3, 0x8f9aa3, 0x4a5563, 0x3a4250, 0x6f9ac4, 0xb0564a, 0xd6b356].map(lin), GAY = [0xf6f5f0, 0xf6f5f0, 0xd9574c, 0x4a86cf, 0xe8c04a, 0xe59a5a, 0xd98aa6, 0x9cc9e8].map(lin), PANTS = [0x3a5f96, 0x3a5f96, 0xd2be96, 0x24262c, 0xeeeae0, 0x7b8794, 0x9c5a3c].map(lin), NAVY = lin(0x16294f), NAVY2 = lin(0x101a30);
-/** r: random generator. kind: 'town' | 'beach' | 'kid' | 'police' | 'army' | 'vest' (stewards) | 'haredi' | 'kippa' */
+// what people wear at a demonstration: mostly white, black, navy and denim, as on photographs; between them the flags stand out
+const STREET = [0xf6f5f0, 0xf6f5f0, 0xf6f5f0, 0x22242a, 0x22242a, 0x2a4578, 0x5f86b8, 0x9aa3ac, 0xc9c2ae, 0xc8362e, 0x4c7a5a].map(lin);
+/** r: random generator. kind: 'crowd' (at a demonstration) | 'town' | 'beach' | 'kid' | 'police' | 'army' | 'vest' (stewards) | 'haredi' | 'kippa' */
 export function dress(r, kind) {
   if (kind === 'police') return { shirt: NAVY, pants: NAVY2, skin: (r() * 3 | 0) + 4 * (r() * 2 | 0), flags: 17, kind, s: 1.05 };
   const man = (shirt, pants, flags) => ({ shirt, pants, skin: pickSkin(r()) + 4 * (r() < .6 ? 0 : 1), flags, kind, s: 1 + r() * .07 });
   if (kind === 'army') { const w = r() < .35; return { ...man(OLIVE, OLIVE2, w ? 4 : 0), s: w ? .97 : 1.03 }; } if (kind === 'vest') return man(lin(0xff7a1a), PANTS[5], 0);
-  if (kind === 'haredi') return man(COAT, COAT, 17); if (kind === 'kippa') return { ...man(r() < .5 ? WHITE : SHIRT[3 + (r() * 3 | 0)], PANTS[r() * 4 | 0], 0), kippa: true };
+  if (kind === 'haredi') return { ...man(COAT, COAT, 0), head: 'brim' }; if (kind === 'kippa') return { ...man(r() < .5 ? WHITE : SHIRT[3 + (r() * 3 | 0)], PANTS[r() * 4 | 0], 0), head: 'kippa' };
   const w = r() < .5, beach = kind === 'beach', kid = kind === 'kid', gown = w && r() < (beach ? .6 : .35), short = !gown && r() < (beach || kid ? .85 : .25), hat = r() < (beach ? .55 : kid ? .2 : .07);
-  const pick = L => L[r() * L.length | 0], old = !kid && r() < .16; return { shirt: pick(beach || kid ? GAY : SHIRT), pants: pick(PANTS), skin: pickSkin(r()) + 4 * (old ? 3 : r() < .55 ? 0 : r() < .7 ? 1 : 2), flags: (hat ? 1 : 0) + (gown ? 2 : 0) + (w ? 4 : 0) + (short || gown ? 8 : 0) + (hat && r() < .5 ? 16 : 0), kind, s: kid ? .58 + r() * .2 : w ? .95 + r() * .06 : 1 + r() * .07 };
+  const pick = L => L[r() * L.length | 0], old = !kid && r() < .16; return { shirt: pick(beach || kid ? GAY : kind === 'crowd' ? STREET : SHIRT), pants: pick(PANTS), skin: pickSkin(r()) + 4 * (old ? 3 : r() < .55 ? 0 : r() < .7 ? 1 : 2), flags: (hat ? 1 : 0) + (gown ? 2 : 0) + (w ? 4 : 0) + (short || gown ? 8 : 0) + (hat && r() < .5 ? 16 : 0), kind, s: kid ? .58 + r() * .2 : w ? .95 + r() * .06 : 1 + r() * .07 };
 }
 const pickSkin = v => v < .38 ? 0 : v < .78 ? 1 : v < .92 ? 2 : 3;
