@@ -92,3 +92,12 @@ Sixteen new units (`eitan` is left out until squads can be carried), the raid fi
 
 ## 0.11.1
 Road charges (`src/charges.js`, `test/charges.mjs`) and no empty button in the title menu. A battle saved in 0.11.0 is not offered.
+
+## Open after 0.12.0 (written down when the work stopped)
+- Opening film: still the old one; the user decides. Staged in `tools/film` (21 shots, music `goliath`).
+- To look at: a full battle by day and by night from d 46-90 with all joined; a fall inside a full battle and at night; low quality of the new effects; launches at night; Yemen (darker ground); brown discs on the Judea and Samaria map from d 90.
+- Balance: the bot loses all 12 hard battles (10 of 12 before) and wins 16 of 18 normal ones, measured before the last two repairs; the big map was not measured (6 seeds of `test/sim.mjs normal N isr`).
+- Smoke repair (`src/fx-veil.js`): the share of the picture it covers was not measured again.
+- Weak: gun crews hardly move while waiting; olive terraces hardly read; a building lost in one hit stands for some tenths of a second; the enemy in Gaza is close to the ground in brightness; 1.42M triangles in one base view (limit 1.4M).
+- Not built: `eitan` with carried squads, choice of US help before a battle, a better D9 model, study items 8, 9, 11-19 (selection marks).
+- Never checked: real Windows graphics and frame rate, sound by ear, Arabic by a native speaker. The browser version is still 0.11.0.
