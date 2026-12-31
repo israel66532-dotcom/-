@@ -62,7 +62,7 @@ export const local = (f, u, v) => { const c = Math.cos(f.rot), n = Math.sin(f.ro
 export function yardPlan(T, area) {
   const [, X, Z, S] = area, H = S / 2, M = T.mission || {}, bs = (M.geo && M.geo.bases) || (M.player ? [['', M.player[0], M.player[1]]] : []); let b = null, bd = 1e9;
   for (const q of bs) { const d = Math.hypot(q[1] - X, q[2] - Z); if (d < bd) { bd = d; b = q; } }
-  const bx = b && bd < H ? b[1] : X, bz = b && bd < H ? b[2] : Z, RR = 16.4, RW = 2.4, lim = (v, c) => Math.max(c - H + 4, Math.min(c + H - 4, v));
+  const bx = b && bd < H ? b[1] : X, bz = b && bd < H ? b[2] : Z, RR = 19.8, RW = 2.4, lim = (v, c) => Math.max(c - H + 4, Math.min(c + H - 4, v));
   const ring = { x0: lim(bx - RR, X), x1: lim(bx + RR, X), z0: lim(bz - RR, Z), z1: lim(bz + RR, Z), hw: RW }, plots = [], links = [];
   const inRing = (x, z) => x > ring.x0 && x < ring.x1 && z > ring.z0 && z < ring.z1, onRing = (x, z) => { const cx = Math.max(ring.x0, Math.min(ring.x1, x)), cz = Math.max(ring.z0, Math.min(ring.z1, z)); return [cx, cz]; };
   const fields = (M.fields || []).filter((f) => Math.abs(f[0] - X) < H && Math.abs(f[1] - Z) < H);
@@ -75,7 +75,7 @@ export function yardPlan(T, area) {
   const near = (x, z, w, d) => { for (const l of links) for (let i = 0; i + 3 < l.length; i += 2) { const L = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]), n = Math.ceil(L) + 1; for (let k = 0; k <= n; k++) if (Math.abs(l[i] + (l[i + 2] - l[i]) * k / n - x) < w + 2.6 && Math.abs(l[i + 1] + (l[i + 3] - l[i + 1]) * k / n - z) < d + 2.6) return true; } return false; };
   const free = (x, z, w, d) => Math.abs(x - X) + w < H - 0.8 && Math.abs(z - Z) + d < H - 0.8 && !(x + w > ring.x0 - RW - 0.2 && x - w < ring.x1 + RW + 0.2 && z + d > ring.z0 - RW - 0.2 && z - d < ring.z1 + RW + 0.2) && !plots.some((q) => Math.abs(q.x - x) < q.w / 2 + w + 1.4 && Math.abs(q.z - z) < q.d / 2 + d + 1.4) && !starts.some((q) => Math.abs(q.x - x) < w + 6 && Math.abs(q.z - z) < d + 6) && !near(x, z, w, d);
   for (const [t, w, d, ux, uz] of [['pad', 8.8, 8.8, -1, 0.2], ['motor', 9, 14, -1, -0.8], ['motor', 16, 9, -0.6, 1], ['hard', 11, 9, 1, 0.3], ['hard', 9, 8, 0.7, 1], ['hard', 8, 6, 0.6, -1]]) {
-    let best = null, bs2 = 1e9; for (const [a, c] of t === 'pad' ? [[w, d]] : [[w, d], [d, w]]) for (let z = Z - H; z <= Z + H; z += 1) for (let x = X - H; x <= X + H; x += 1) { if (!free(x, z, a / 2, c / 2)) continue; const l = Math.hypot(ux, uz), px = bx + ux / l * 27, pz = bz + uz / l * 27, sc = Math.hypot(x - px, z - pz) + (a === w ? 0 : 1.5); if (sc < bs2) { bs2 = sc; best = { t, x, z, w: a, d: c, rot: 0 }; } }
+    let best = null, bs2 = 1e9; for (const [a, c] of t === 'pad' ? [[w, d]] : [[w, d], [d, w]]) for (let z = Z - H; z <= Z + H; z += 1) for (let x = X - H; x <= X + H; x += 1) { if (!free(x, z, a / 2, c / 2)) continue; const l = Math.hypot(ux, uz), px = bx + ux / l * 31, pz = bz + uz / l * 31, sc = Math.hypot(x - px, z - pz) + (a === w ? 0 : 1.5); if (sc < bs2) { bs2 = sc; best = { t, x, z, w: a, d: c, rot: 0 }; } }
     if (best && bs2 < 34) { const c = onRing(best.x, best.z), along = Math.abs(c[0] - best.x) > Math.abs(c[1] - best.z); plots.push(best); best.gate = c; best.long = along; } }
   return { bx, bz, ring, plots, links, starts, inRing };
 }
@@ -91,7 +91,7 @@ export function yardAreas(M) {
 export const yardTiles = (T) => yardAreas(T.mission).map((area) => ({ area, cx: area[1], cz: area[2] }));
 /** how hard the ground is at a point of a yard: 1 on asphalt, concrete or their edge (nothing grows or is stacked there) */
 export function yardHard(plan, x, z, m = 0) {
-  const r = plan.ring, dx = Math.max(r.x0 - x, x - r.x1), dz = Math.max(r.z0 - z, z - r.z1), d = Math.max(dx, dz); if (Math.abs(d) < r.hw + 0.5 + m || (d < 0 && Math.hypot(x - plan.bx, z - plan.bz) < 14.5)) return true;
+  const r = plan.ring, dx = Math.max(r.x0 - x, x - r.x1), dz = Math.max(r.z0 - z, z - r.z1), d = Math.max(dx, dz); if (Math.abs(d) < r.hw + 0.5 + m || (d < 0 && Math.hypot(x - plan.bx, z - plan.bz) < 17.8)) return true;
   for (const q of plan.plots) if (Math.abs(q.x - x) < q.w / 2 + 0.5 + m && Math.abs(q.z - z) < q.d / 2 + 0.5 + m) return true;
   for (const q of plan.plots) if (q.gate) { const g = q.gate, h = q.long; if (h ? Math.abs(z - q.z) < 2.2 + m && (x - q.x) * (x - g[0]) < 0 : Math.abs(x - q.x) < 2.2 + m && (z - q.z) * (z - g[1]) < 0) return true; }
   for (const l of plan.links) for (let i = 0; i + 3 < l.length; i += 2) { const a = l[i], b = l[i + 1], c = l[i + 2] - a, e = l[i + 3] - b, L = c * c + e * e || 1, t = Math.max(0, Math.min(1, ((x - a) * c + (z - b) * e) / L)); if (Math.hypot(x - a - c * t, z - b - e * t) < 2.7 + m) return true; }
@@ -120,7 +120,7 @@ export function paintYards(T, res) {
       for (const q of P.plots) if (q.t === 'strip') rect({ x: q.x, z: q.z, w: q.w - 1, d: q.d - 2.4 }, 0, C(1, 0, 0));
       roads(RD, C(1, 0, 0));
       const main = Math.hypot(P.bx - T.mission.player[0], P.bz - T.mission.player[1]) < 3;      // (only the headquarters has a forecourt; elsewhere the middle stays open for what is built there)
-      if (main) { g.fillStyle = C(0, 1, 0); g.beginPath(); g.roundRect(P.bx - 11.6, P.bz - 11.6, 23.2, 23.2, 1); g.fill(); for (const [a, b] of [[0, 1], [1, 0]]) line([P.bx + a * 11, P.bz + b * 11, P.bx + a * 14.6, P.bz + b * 14.6], 5, C(0, 1, 0)); }      // the forecourt of the main building
+      if (main) { g.fillStyle = C(0, 1, 0); g.beginPath(); g.roundRect(P.bx - 14.8, P.bz - 14.8, 29.6, 29.6, 1); g.fill(); for (const [a, b] of [[0, 1], [1, 0]]) line([P.bx + a * 14, P.bz + b * 14, P.bx + a * 18, P.bz + b * 18], 5, C(0, 1, 0)); }      // the forecourt of the main building
       add(() => {      // paint: centre dashes, edge lines at the corners, bays, the landing circle, runway marks
         const W = C(0, 0, 0.95); g.setLineDash([1.5, 2.1]); g.strokeStyle = W; g.lineWidth = 0.15; ringPath(0, 4); g.stroke(); for (const l of P.links) for (const c of clipRing(l)) line(c, 0.15, W); g.setLineDash([]);
         for (const o of [-r.hw + 0.32, r.hw - 0.32]) { g.strokeStyle = C(0, 0, 0.6); g.lineWidth = 0.1; ringPath(o, 4 + o); g.stroke(); }
@@ -128,7 +128,7 @@ export function paintYards(T, res) {
           if (q.t === 'pad') { g.strokeStyle = W; g.lineWidth = 0.32; g.beginPath(); g.arc(q.x, q.z, w - 0.9, 0, 7); g.stroke(); for (const u of [-1, 1]) line([q.x + u, q.z - 1.5, q.x + u, q.z + 1.5], 0.42, W); line([q.x - 1, q.z, q.x + 1, q.z], 0.4, W); g.strokeStyle = C(0, 0, 0.7); g.lineWidth = 0.14; g.strokeRect(q.x - w + 0.35, q.z - d + 0.35, 2 * w - 0.7, 2 * d - 0.7); }
           if (q.t === 'motor') { const L = q.w > q.d, a = L ? w : d, c = L ? d : w; for (let u = -a + 0.5; u <= a - 0.4; u += (2 * a - 1) / Math.max(2, Math.round((2 * a - 1) / 3.2))) { const far = (L ? P.bz > q.z : P.bx > q.x) ? -1 : 1, v0 = far * (c - 0.3), v1 = far * (c - 5.4); L ? line([q.x + u, q.z + v0, q.x + u, q.z + v1], 0.14, W) : line([q.x + v0, q.z + u, q.x + v1, q.z + u], 0.14, W); } }
           if (q.t === 'strip') { g.setLineDash([1.8, 1.8]); line([q.x - w + 2.6, q.z, q.x + w - 2.6, q.z], 0.2, W); g.setLineDash([]); for (const e of [-1, 1]) for (let v = -1.8; v <= 1.9; v += 0.72) line([q.x + e * (w - 1), q.z + v, q.x + e * (w - 2.3), q.z + v], 0.3, W); } }
-        if (main) for (const [a, b] of [[0, 1], [1, 0]]) for (let v = -2; v <= 2; v += 0.8) line([P.bx + a * 14.2 + b * v, P.bz + b * 14.2 + a * v, P.bx + a * 18.4 + b * v, P.bz + b * 18.4 + a * v], 0.36, C(0, 0, 0.85));      // crossings in front of the doors
+        if (main) for (const [a, b] of [[0, 1], [1, 0]]) for (let v = -2; v <= 2; v += 0.8) line([P.bx + a * 17.6 + b * v, P.bz + b * 17.6 + a * v, P.bx + a * 21.8 + b * v, P.bz + b * 21.8 + a * v], 0.36, C(0, 0, 0.85));      // crossings in front of the doors
       });
     });
     tile(1, () => { add(() => {

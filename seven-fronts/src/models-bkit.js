@@ -360,15 +360,18 @@ export function rail(g, B, pts, h = 0.95, m) {
   const mm = m || B.steelD;
   return g.thin(() => { for (const q of pts) g.tube(q, [q[0], q[1] + h, q[2]], 0.022, mm, { n: 4, caps: false }); for (const k of [1, 0.5]) g.pipe(pts.map(q => [q[0], q[1] + h * k, q[2]]), 0.02, mm, { n: 4, caps: false }); });
 }
+/** the building being put together: its flag bears the mark of its trade */
+export const NOW = { mark: null };
 // flag on a pole, waving toward local +X
 export function flag(g, B, x, y, z, h, m, o = {}) {
-  g.hasFlag = true; const fw = o.w ?? 1.7, fh = o.h ?? 1.05, ry = o.ry ?? 0.5;
+  g.hasFlag = true; if (NOW.mark && o.mark === undefined) o = { ...o, mark: NOW.mark, w: (o.w ?? 1.7) * 1.25, h: (o.h ?? 1.05) * 1.35 }; const fw = o.w ?? 1.7, fh = o.h ?? 1.05, ry = o.ry ?? 0.5;
   g.tube([x, y, z], [x, y + h, z], 0.035, B.alu, { n: 5, r2: 0.025 });
   g.sph(x, y + h + 0.03, z, 0.05, 0.05, 0.05, B.chrome, { n: 5, m: 3 });
   const rows = [];
   for (let i = 0; i <= 4; i++) { const u = i / 4; rows.push([[u * fw, h - 0.06 - u * 0.05, Math.sin(u * 5.5) * 0.09 * u + 0.03 * u], [u * fw, h - 0.06 - fh - u * 0.09, Math.sin(u * 5.5 + 0.6) * 0.1 * u]]); }
   return g.at([x, y, z], [0, ry, 0], () => g.thin(() => g.keep(() => { g.surface(rows, m, { cf: o.cf, crease: 80 }); g.surface(rows, m, { cf: o.cf, flip: true, crease: 80 });
-    if (o.crest) for (let i = 0; i < 7; i++) {      // our crest: seven darts pointing outwards
+    const S = o.mark; if (S) for (const s of [-1, 1]) for (const p of S) { const k = fh * 0.4, q = p.map(([a, b]) => { const x = fw / 2 + a * k * s, u = x / fw; return [x, h - 0.06 - fh / 2 - u * 0.07 + b * k, Math.sin(u * 5.5 + 0.3) * 0.095 * u + 0.015 * u + s * 0.035]; }); for (let i = 1; i + 1 < q.length; i++) { g.quad(q[0], q[i], q[i + 1], q[i + 1], B.white || M(0xe8e6de, 0)); g.quad(q[i + 1], q[i], q[0], q[0], B.white || M(0xe8e6de, 0)); } }
+    if (o.crest && !S) for (let i = 0; i < 7; i++) {      // our crest: seven darts pointing outwards
       const a = i / 7 * Math.PI * 2 + Math.PI / 2, r = fh * 0.4, at = (d, w) => { const x = fw / 2 + Math.cos(a) * d - Math.sin(a) * w, u = x / fw, v = Math.sin(a) * d + Math.cos(a) * w; return [x, h - 0.06 - fh / 2 - u * 0.07 + v, Math.sin(u * 5.5 + 0.3) * 0.095 * u + 0.015 * u]; };
       for (const s of [-1, 1]) { const z = p => [p[0], p[1], p[2] + s * 0.03], P = [z(at(r * 0.18, 0)), z(at(r * 0.72, 0.055 * fh)), z(at(r, 0)), z(at(r * 0.72, -0.055 * fh))]; g.quad(...(s > 0 ? P.reverse() : P), B.white || M(0xe8e6de, 0)); }
     } })));

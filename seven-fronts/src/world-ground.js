@@ -94,6 +94,7 @@ const SCANS = {
 const ASPHALT = [0.056, 0.057, 0.062];
 
 const TERRAIN_PARS = /* glsl */`
+uniform vec4 wNatP; uniform vec3 wNatA; uniform vec3 wNatB;      // clear colour of open ground: middle light, spread, gain, strength; warm hue, green hue
 #define NS ${NS}
 #define NL ${NL}
 uniform sampler2D wNrmTex;      // RG normal.xz, B cavity AO, A convexity
@@ -422,6 +423,14 @@ const TERRAIN_COLOR = /* glsl */`
 		wSpec.z += pud * 0.75 + wet * ( 0.06 + 0.1 * kAsph );
 	}
 
+	// clear colour: open ground keeps one full, warm (or living green) hue in a middle light, so that everything on it stands out. Roads, paint, snow and wet beach stay as they are
+	{
+		float nL = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ), nK = ( 1.0 - max( kAsph, max( paintK, snowK ) ) ) * ( 1.0 - wetS ) * ( 1.0 - 0.6 * wTimeV.y );
+		float nG = smoothstep( 0.0, 0.35, ( col.g - col.r ) / max( nL, 0.01 ) );      // how much of it is living green
+		vec3 nT = mix( wNatA, wNatB, nG ); float nM = wNatP.x * pow( max( nL, 0.004 ) / wNatP.x, wNatP.y ) * wNatP.z;
+		col = mix( col, mix( vec3( 1.0 ), nT / dot( nT, vec3( 0.2126, 0.7152, 0.0722 ) ), wNatP.w ) * mix( vec3( 1.0 ), col / max( nL, 0.004 ), 0.45 ) * nM, nK );
+	}
+
 	diffuseColor.rgb = col;
 	wAO = tN.b * mix( 1.0, dAO, 0.85 );
 	wRgh = clamp( rgh, 0.06, 1.0 );
@@ -471,6 +480,7 @@ export function groundTextures() {
   return a && a.ground && a.ground.layers === NL ? a.ground : flatLayers();
 }
 
+export const NAT = { p: new THREE.Vector4(0.1, 0.55, 1.6, 0.85), a: new THREE.Color(0.40, 0.24, 0.085), b: new THREE.Color(0.115, 0.16, 0.045) };
 function groundUniforms(env) {
   const look = (env && env.look) || {}, set = Object.assign({}, SCANS._, SCANS[env && env.biome] || {});
   const v4 = (s) => new THREE.Vector4(lay(s[0]), 1 / s[1], s[3], s[2]);
@@ -486,6 +496,7 @@ function groundUniforms(env) {
     wPalD: { value: ['dry', 'soil', 'gravel', 'rock', 'rock2', 'track'].map((k) => c3(arid[k] || look[k] || [0.3, 0.3, 0.3])) },
     wPalX: { value: [pick('alt', look.gravel || [0.3, 0.3, 0.3]), pick('asphalt', ASPHALT), pick('basalt', [0.07, 0.066, 0.064]), pick('basaltSoil', [0.115, 0.085, 0.062]), c3(arid.alt || look.alt || look.gravel || [0.3, 0.3, 0.3]), pick('snowCol', [0.8, 0.84, 0.9])] },
     wAltP: { value: new THREE.Vector4().fromArray(set.altP) },
+    wNatP: { value: NAT.p }, wNatA: { value: NAT.a }, wNatB: { value: NAT.b },
   };
 }
 

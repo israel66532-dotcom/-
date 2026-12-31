@@ -28,12 +28,24 @@ function ring(c, x, y, r, w, f, col) {
   c.lineCap = 'butt'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.lineWidth = w + 3; c.strokeStyle = '#0a0c08'; c.stroke(); c.lineWidth = w; c.strokeStyle = '#3b4238'; c.stroke();
   if (f > 0) { c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, f)); c.strokeStyle = col; c.stroke(); }
 }
+// what is being built, from the first moment: the picture of the build button in a round frame, the progress around it, the name below
+const faces = new Map();
+function face(src) { if (!src) return null; let i = faces.get(src); if (!i) { faces.set(src, i = new Image()); i.src = src; } return i.complete && i.naturalWidth ? i : null; }
+function picture(c, x, y, r, e, im, Z) {
+  const h = 21 * Z, Y = y - h - r - 7 * Z, f = Math.min(1, e.built), k = Math.max(r * 2 / im.naturalWidth, r * 2 / im.naturalHeight); c.save();
+  c.shadowColor = '#000a'; c.shadowBlur = 9 * Z; c.shadowOffsetY = 2 * Z; c.beginPath(); c.arc(x, Y, r + 3.4 * Z, 0, TAU); c.fillStyle = '#11150f'; c.fill(); c.shadowColor = 'transparent';
+  c.save(); c.beginPath(); c.arc(x, Y, r, 0, TAU); c.clip(); c.drawImage(im, x - im.naturalWidth * k / 2, Y - im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); c.restore();
+  c.lineWidth = 3 * Z; c.beginPath(); c.arc(x, Y, r + 1.6 * Z, 0, TAU); c.strokeStyle = '#4c5347'; c.stroke(); c.beginPath(); c.arc(x, Y, r + 1.6 * Z, -Math.PI / 2, -Math.PI / 2 + TAU * f); c.strokeStyle = '#ffc56a'; c.stroke();
+  const n = e.def.n, p = Math.floor(f * 100) + '%'; c.font = `600 ${Math.round(13 * Z)}px Rubik`; c.textBaseline = 'middle'; const a = c.measureText(n).width, b = c.measureText(p).width, w = a + b + 26 * Z, X = x - w / 2, T = y - h;
+  c.beginPath(); c.roundRect(X, T, w, h, 3 * Z); c.fillStyle = '#12160fe6'; c.fill(); c.textAlign = 'right'; c.fillStyle = '#f3ecd8'; c.fillText(n, X + w - 9 * Z, T + h / 2 + 1); c.textAlign = 'left'; c.fillStyle = '#ffc56a'; c.fillText(p, X + 9 * Z, T + h / 2 + 1); c.restore();
+}
 /** Draws the marks of building e in a row whose lower edge is y. t: seconds, for the movement. Returns the height used. */
-export function drawMarks(c, x, y, e, { s, fix, Z, t, capCol, d }) {
+export function drawMarks(c, x, y, e, { s, fix, Z, t, capCol, d, icons }) {
   const L = []; if (e.cap?.k >= 0 && e.cap.team !== e.team) L.push('cap'); if (e.built < 1) L.push('build'); else { if (noPower(e, s)) L.push('bolt'); if (fix.has(e)) L.push('tool'); }
   if (!L.length) return 0; const R = Math.round(Z * (d > 80 ? 14 : 16)), step = R * 2.9; let X = x - (L.length - 1) * step / 2; const Y = y - R * 1.4;
   for (const k of L) {
     if (k === 'cap') { ring(c, X, Y, R * 1.12, R * .32, e.cap.k, capCol); put(c, plate('flag', capCol, R * .82), X, Y); }
+    else if (k === 'build' && face(icons?.[e.def.icon || e.k])) picture(c, X, y, R * 1.7, e, face(icons[e.def.icon || e.k]), Z);
     else if (k === 'build') { ring(c, X, Y, R * 1.12, R * .32, e.built, '#ffb545'); c.fillStyle = '#1b201bf0'; c.beginPath(); c.arc(X, Y, R * .92, 0, TAU); c.fill(); c.font = `700 ${Math.round(R * .82)}px Rubik`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(Math.floor(e.built * 100), X, Y + 1); c.textBaseline = 'alphabetic'; }
     else if (k === 'bolt') put(c, plate('bolt', '#ffd23f', R), X, Y - (still ? 0 : Math.abs(Math.sin(t * 2.4)) * R * .18));
     else put(c, plate('tool', '#f3ead0', R), X, Y, still ? 0 : Math.sin(t * 5) * .22);   // the wrench works

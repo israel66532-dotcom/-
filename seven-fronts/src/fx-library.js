@@ -162,31 +162,34 @@ export function makeLibraryFx(c) {
     sheet(rnd() < 0.6 ? BOOK.ex1 : BOOK.sm1, x, y + r * 0.45, z, (rnd() - 0.5), 1.2, (rnd() - 0.5), 0, 0.55 + 0.45 * rnd(), r * 0.7, r * 1.35, 2.5, 0.35, soil ? dustCol.r * t : 0.3 * t, soil ? dustCol.g * t : 0.3 * t, soil ? dustCol.b * t : 0.3 * t, a, soil ? -1 : 0, 0, 0);
   }
 
-  function impact(x, y, z, type) {
+  function impact(x, y, z, type, h = 1) {
+    const hq = Math.sqrt(h);
     if (type === 'metal') {
-      glow(x, y, z, 0.42, 1, 0.86, 0.6, 10, 0.06, 2, 0, 20);
-      const n = cnt(4);
-      for (let i = 0; i < n; i++) { dirHemi(-0.2); const sp = 4 + 12 * rnd(); streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp + 1, D[2] * sp, 0, 0.15 + rnd() * 0.3, 1.2, -12, 0.026 + 0.012 * rnd(), 0.03, 1, 0.92, 0.82, 1, 1.15 + 0.3 * rnd(), 0); }
-      if (rnd() < 0.4) puff(x, y, z, 0.4, false, 0.34);
+      glow(x, y, z, 0.42 * h, 1, 0.86, 0.6, 10, 0.06, 2, 0, 20);
+      const n = cnt(5);
+      if (rnd() < 0.45) { dirHemi(0.25); const v = 34 + 20 * rnd(); streaks.spawn(S_TRACER, x, y, z, D[0] * v, D[1] * v * 0.7 + 6, D[2] * v, 0, 0.2 + 0.12 * rnd(), 0, 0, 0.045 * h, 0.04, 1, 0.5, 0.14, 6, 0, 5 + 5 * rnd()); }      // a round glances off and flies on
+      for (let i = 0; i < n; i++) { dirHemi(-0.2); const sp = (4 + 12 * rnd()) * hq; streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp + 1, D[2] * sp, 0, 0.15 + rnd() * 0.3, 1.2, -12, (0.026 + 0.012 * rnd()) * h, 0.03, 1, 0.92, 0.82, 1, 1.15 + 0.3 * rnd(), 0); }
+      if (rnd() < 0.4) puff(x, y, z, 0.4 * h, false, 0.34);
       return;
     }
     const gh = groundAt(x, z); if (y < gh + 0.05) y = gh + 0.05;
-    puff(x, y, z, 0.55 + 0.35 * rnd(), true, 0.68);
-    if (rnd() < 0.5) parts.spawn(P_BOOK + BOOK.dt0, x, y + 0.15, z, 0, 2.6, 0, 0, 0.42, 0.18, 0.62, 0.6, -11, dirtCol.r, dirtCol.g, dirtCol.b, 0.8, -1, 0, 0, 0, rnd() * TAU, 0);
+    puff(x, y, z, (0.55 + 0.35 * rnd()) * hq * 1.15, true, 0.74);
+    if (rnd() < 0.5) parts.spawn(P_BOOK + BOOK.dt0, x, y + 0.15, z, 0, 2.6 * hq, 0, 0, 0.42 * hq, 0.18 * h, 0.62 * h, 0.6, -11, dirtCol.r, dirtCol.g, dirtCol.b, 0.8, -1, 0, 0, 0, rnd() * TAU, 0);
   }
 
   // Scales the simulation uses: 0.55 rifle, 1.1 heavy machine gun, 1.2 missile or rocket off a rail, 2.4 interceptor off
   // its launcher, 2.6 tank gun, 3.4 howitzer
-  function muzzle(x, y, z, dx, dy, dz, scale) {
+  function muzzle(x, y, z, dx, dy, dz, scale, h = 1) {
     const gh = groundAt(x, z), low = gh >= waterY && y - gh < 5, k = thin();
+    if (scale >= 1.15) scale *= Math.pow(h, 0.3);
     if (scale < 1.15) {
-      jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.055, 0.17 + 0.23 * scale, 0.21 + 0.27 * scale, 1.9, 1.02, 0, 1.7);
-      glow(x + dx * 0.2, y + dy * 0.2, z + dz * 0.2, 0.42 + 0.4 * scale, 1, 0.74, 0.42, 2.6, 0.055, 2, 0);
-      if (rnd() < 0.35 * c.load()) sheet(BOOK.sm1, x + dx * 0.5, y + dy * 0.5, z + dz * 0.5, dx * 3, dy * 3 + 0.2, dz * 3, 0.02, 0.6 + 0.4 * rnd(), 0.2, 0.5 + 0.35 * scale, 4, 0.5, 0.42, 0.42, 0.43, 0.2, 0, 0, 0);
-      flash(x, y + 0.2, z, 1, 0.72, 0.4, 0.9, 4, 0.008, 0.04, 9 * scale, 0);
+      jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.055 + 0.02 * h, (0.17 + 0.23 * scale) * h, (0.21 + 0.27 * scale) * h, 1.9, 1.02, 0, 1.7);
+      glow(x + dx * 0.2, y + dy * 0.2, z + dz * 0.2, (0.42 + 0.4 * scale) * h, 1, 0.74, 0.42, 2.8, 0.06 + 0.015 * h, 2, 0);
+      if (rnd() < 0.35 * c.load()) sheet(BOOK.sm1, x + dx * 0.5, y + dy * 0.5, z + dz * 0.5, dx * 3, dy * 3 + 0.2, dz * 3, 0.02, 0.6 + 0.4 * rnd(), 0.2 * h, (0.5 + 0.35 * scale) * Math.sqrt(h), 4, 0.5, 0.42, 0.42, 0.43, 0.2, 0, 0, 0);
+      flash(x, y + 0.2, z, 1, 0.72, 0.4, 0.9 * h, 4 + 1.5 * h, 0.008, 0.05, 9 * scale * h, 0);
       return;
     }
-    const launch = scale < 2.5;
+    const launch = scale < 2.5 * Math.pow(h, 0.3);
     if (launch) {
       // back-blast: the flame and the smoke leave opposite to the missile, dust jumps up under the launcher
       const s = scale * 0.92;

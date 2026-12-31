@@ -2,6 +2,7 @@
 // its mean colour is moved to the side's colour, so seams, dirt and vents still show. Added to that: a painted kerb round the slab and a flag. Civil buildings never come through here.
 import { M, C } from './models-core.js';
 import { T, flag } from './models-bkit.js';
+import { gateSign } from './models-bext-sign.js';
 
 export const SIDED = new Set(['hq', 'barracks', 'power', 'supply', 'factory', 'irondome', 'sling', 'arrow', 'tech', 'airbase', 'tower', 'beam', 'dronebase',
   'ehq', 'ecamp', 'eworkshop', 'tunnel', 'erocket', 'edrone', 'eballistic', 'esam', 'etower', 'ebunker', 'pile', 'site']);
@@ -17,8 +18,9 @@ export const ROOF = {};                        // roofs stay in their own materi
 export const faded = c => { const l = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; return c.map(v => (v + (l * 0.6 + 0.12 - v) * 0.16) * 0.95); };
 
 // what the composed model gets on top; runs before the bake. nodes: [[name, pos, g], ...]
-export function dress(m, pal) {
+export function dress(m, pal, key) {
   const g = m.nodes[0][2], side = sideMat(pal), W = g.slabW, D = g.slabD; if (!W) return;
+  gateSign(g, key, side, W, D);
   const big = Math.min(W, D), k = big < 9 ? 0.15 : 0.2;
   // painted corners: a short angle on each corner of the slab and a mark on both sides of the gate, in worn paint; the edge between stays concrete
   const c = sideCol(pal), l = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15, kerb = M(c.map(v => (v * 0.62 + l * 0.38) * 0.85), 6), A = W / 2 + 0.02, Z = D / 2 + 0.02, h = T + 0.15, L = Math.min(2.4, big * 0.2), gate = Math.min(1.3, W * 0.14);

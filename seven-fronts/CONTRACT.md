@@ -219,3 +219,14 @@ Reference: pictures and timings of the user's other session; only principles and
 - Soldiers beside a burst are thrown; bodies lie 7 s and sink for 6 s.
 - Buildings have three states (60%, 30%); each step is a burst, then 2 smoke spots and 1 fire, then 5 and 3.
 - Guided missiles: a warm light line that goes out from its old end, a bright point at the head. Tank guns and explosions light the ground longer.
+
+## Round 0.10.5: seen from above (31 December, approved by the user from pictures; binding, overrides older sections)
+- Everything is judged from the height of play (`d` 46 to 90), never from a close-up: sizes, contrast, tracers, marks.
+- Vehicles are bright and clean with light tops, dark sides and dark recesses, the side's colour full; only below 60% health they get stained, below 30% black (`PUNCH` in `src/models-ext-draw.js`, `scorched` in `src/view.js`).
+- Ground is full in colour on every map, never pale (`NAT` in `src/world-ground.js`).
+- Default camera 46, start 66. Army buildings up to 1.3 times larger, each with a sign and flag for its function (`src/models-bext-sign.js`); on a site the finished building stands transparent from the first moment, with its picture, name and percentage above.
+- Every round fired has a tracer that is wide enough to be seen from above; a squad fires from several men.
+- The game pauses by itself when its window loses focus.
+- Archive: 21 authentic clips, one speaker in the picture, unaltered, with date and place, only in the menu. Clips the player adds from the own computer (`src/myclips.js`) stay there, are marked as archive and appear in battle only in quiet moments. No footage of a broadcaster is shipped.
+- Enemies locked nose to nose in a gate squeeze past each other, and a unit on its way through a gate does not give its order up (`separate`, `follow` in `src/sim.js`).
+- Approved for later rounds: 17 new units in steps, suicide attackers of armed organisations against the army only, every front fights in its own way, few and detectable road charges, Syria keeps tanks, choice of US help, barrages on small maps stay at 5 minutes.

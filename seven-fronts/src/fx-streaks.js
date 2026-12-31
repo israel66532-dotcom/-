@@ -59,9 +59,9 @@ void main() {
   // keep thin streaks at least ~a pixel wide and pay for it with brightness: no shimmering
   float w = aQ.z;
   float pxw = w * uPx / dist;
-  float minPx = 0.85;
+  float minPx = kind > 0.5 && kind < 1.5 ? 1.7 : 0.85;                              // a round in flight is a clear line from every height
   float inten = aX.w;
-  if (pxw < minPx) { inten *= max(pxw / minPx, 0.06); w = minPx * dist / uPx; }
+  if (pxw < minPx) { inten *= max(pxw / minPx, kind > 0.5 && kind < 1.5 ? 0.6 : 0.06); w = minPx * dist / uPx; }
 
   vec2 q = position.xy;
   float along = (q.y * 0.5 + 0.5) * len + q.y * w;

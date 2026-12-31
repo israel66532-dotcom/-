@@ -6,6 +6,8 @@
 // A composed model has the usual shape { nodes:[{name,pos,geo}], muzzle, height }. Its geometry additionally carries `uv`;
 // triangles of textured parts use surf = 32 + layer (see CONTRACT.md, photoreal direction) once the texture layers are loaded,
 // and a vertex-coloured preview with ordinary surface ids before that. Geometry already handed out is upgraded in place.
+import { NOW } from './models-bkit.js';
+import { MARK } from './models-bext-sign.js';
 import * as THREE from 'three';
 import { G, M, bake } from './models-core.js';
 import { siteParts, clipBody } from './models-bext-site.js';
@@ -67,7 +69,7 @@ function ghost(gh, P, x) {
 
 // Build (or rebuild) a composed model. Returns null when the key has no composition or the data is missing.
 function assemble(key, pal, budget, own = null) {
-  const m = own || BX[key](pal), side = SIDED.has(key) ? sideCol(pal) : null; if (side) dress(m, pal);
+  NOW.mark = MARK[key.split('@')[0]] || null; let m; try { m = own || BX[key](pal); } finally { if (own) NOW.mark = null; } const side = SIDED.has(key) ? sideCol(pal) : null; if (side) dress(m, pal, key); NOW.mark = null;
   const textured = bextTextured(), light = D.quality === 'low' && /^ruin/.test(key), lod = light ? 2 : lodNow(), bkey = 'bx:' + key + ':' + lod;
   const parts = m.nodes.map(([, pos, g, o]) => ({ g, pos, ...(o || {}) }));
   // resolve the stamps
@@ -196,7 +198,7 @@ function refreshLive() {
 let lastFull = null;
 const cutGeo = (geo, mass, n) => clipBody(geo, ATTRS, L => { const g = new THREE.BufferGeometry(); for (const [a, v, s] of L) g.setAttribute(a, new THREE.BufferAttribute(v, s)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }, mass, n);
 function assembleStage(key, n, pal, budget) {
-  const m = BX[key](pal), s = assemble(key + '@' + n, pal, 60000, siteParts(pal, m, n)); if (n === 3) return s;
+  const m = BX[key](pal), s = assemble(key + '@' + n, pal, 60000, siteParts(pal, m, n, key)); if (n === 3) return s;
   const id = key + '|' + pal.accent + '|' + stateNow(); if (!lastFull || lastFull.id !== id) lastFull = { id, f: assemble(key, pal, budget) };
   const f = lastFull.f.nodes[0], mass = m.mass || [[0, -(m.nodes[0][2].slabD || 10) * 0.1, (m.nodes[0][2].slabW || 10) * 0.6, (m.nodes[0][2].slabD || 10) * 0.5, 2.6]];
   s.nodes.unshift({ name: 'body', pos: [0, 0, 0], geo: cutGeo(f.geo, mass, n), far: f.far ? cutGeo(f.far, mass, n) : undefined }); return s;

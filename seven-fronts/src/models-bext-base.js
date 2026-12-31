@@ -87,8 +87,8 @@ BX.barracks = p => {
   for (const u of [4.4, 5.8]) g.lathe([[0, 0], [0.55, 0], [0.55, 1.2], [0.4, 1.36], [0, 1.4]], M(0xd6d4cc, 0), { at: [u, ry + 0.1, z - 1.9], n: 14 });
   pipeRun(g, [[-4.2, ry + 0.2, z + 0.6], [2.6, ry + 0.2, z + 0.6], [2.6, ry + 0.2, z - 0.4]], 0.09, B.alu);
   // yard: post behind sandbags, kit, the flag
-  g.part('sandbags', [4.4, T, 4.4], null, [0.9, 1.15, 0.9]); g.part('sandbags', [6.3, T, 3.4], [0, HP, 0], [0.6, 1.15, 0.9]); g.part('crates', [-6.4, T, 4.4], [0, HP, 0], 0.62);
-  jersey(g, B, -2.6, 5.3, 0, 4, { m: conc }); for (let i = 0; i < 3; i++) stripe(g, -4.6 + i * 1.7, 2.2, -4.6 + i * 1.7, 4.5, 0.09, B.lineW);
+  g.part('sandbags', [4.4, T, 4.4], null, [0.9, 1.15, 0.9]); g.part('sandbags', [6.3, T, 3.4], [0, HP, 0], [0.6, 1.15, 0.9]); g.part('crates', [2.6, T, 3.1], [0, HP, 0], 0.5);
+  g.part('tent_a', [-5.6, T, 3.75], [0, HP, 0], 0.82); g.part('tent_a', [-2.0, T, 3.9], [0, HP, 0], 0.72);
   flag(g, B, 7.2, T, 5.2, 5.6, side, { ry: 0.6, w: 2.1, h: 1.25, crest: true });
   return { nodes: [['hull', [0, 0, 0], g], ['fan', [4.6, ry + 0.6, z + 0.9], fan]], muzzle: [0, 2, 0], height: 6.4, bake: BAKE, anim: spin, mass: [[x, z, w, 7.4, 5.4]] };
 };

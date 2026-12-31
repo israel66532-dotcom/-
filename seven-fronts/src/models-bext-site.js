@@ -3,13 +3,15 @@
 // models-bext.js cuts the finished body (clipBody) and joins both. All positions are in the building's own frame and true size.
 import { G, M, sh, rng } from './models-core.js';
 import { T, bpal, rail } from './models-bkit.js';
+import { gateSign } from './models-bext-sign.js';
+import { sideMat } from './models-bext-paint.js';
 
 export const CUT = [0, 0.42, 0.78, 1];
 const HP = Math.PI / 2, EARTH = M(0x5d5038, 20), CONC = M(0xa9a598, 2), REBAR = M(0x6b4430, 1), STEEL = M(0x8b9093, 0), BRICK = M(0x9c6a4c, 2);
 const up = (q, y) => [q[0], y, q[1]];
 const TOP = (m, n) => T + m[4] * CUT[n];
 
-export function siteParts(pal, m, n) {
+export function siteParts(pal, m, n, key) {
   const B = bpal(pal), g = new G(), jib = new G(), R = rng(31), hull = m.nodes[0][2], W = hull.slabW || 10, D = hull.slabD || 10, body = !!m.mass, mass = m.mass || [[0, -D * 0.1, W * 0.6, D * 0.5, 2.6]], weld = [];
   const big = mass.filter(q => q[2] * q[3] > 12), all = big.length ? big : mass;
   // fence of steel panels, open at the gate
@@ -42,6 +44,7 @@ export function siteParts(pal, m, n) {
   // stores on the free ground in front
   const fz = Math.max(...all.map(q => q[1] + q[3] / 2)), room = D / 2 - fz;
   if (room > 2.2) { const z = D / 2 - Math.min(1.7, room / 2); g.part('pallet', [W * 0.12, T, z], null, 1.1); g.box(W * 0.12, T + 0.18, z, 1.1, 0.8, 1.2, BRICK, { b: 0.02 }); g.part('x_tarp', [W * 0.3, T, z], [0, 0.2, 0], 0.8, { lod: 1 }); if (W > 12) { g.part('crates', [-W * 0.18, T, z], [0, HP, 0], 0.55, { lod: 2 }); for (let i = 0; i < 5; i++) g.tube([W * 0.36 - 0 + 1.2, T + 0.12 + (i > 2 ? 0.2 : 0), z - 0.4 + (i % 3) * 0.22 + (i > 2 ? 0.11 : 0)], [W * 0.36 + 3.4 > W / 2 - 0.5 ? W / 2 - 0.5 : W * 0.36 + 3.4, T + 0.12 + (i > 2 ? 0.2 : 0), z - 0.4 + (i % 3) * 0.22 + (i > 2 ? 0.11 : 0)], 0.1, REBAR, { n: 6 }); } }
+  if (n < 3) gateSign(g, key, sideMat(pal), W, D);
   // tower crane in the front left corner
   const hy = Math.max(...mass.map(q => q[4])) + 3.2, k = Math.min(1, Math.max(0.5, W / 16)), cx = -W / 2 + 1.5 * k + 0.2, cz = D / 2 - 1.5 * k - 0.2, sy = hy / 13.2;
   g.box(cx, T, cz, 2.0 * k, 0.3, 2.0 * k, CONC, { b: 0.03 }); g.part('q_tmast', [cx, T + 0.25, cz], null, [k, sy, k], { ao: 0, lod: 1 }); jib.part('q_tjib', [0, 0, 0], null, k, { ao: 0, lod: 1 });

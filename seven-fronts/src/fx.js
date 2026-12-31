@@ -110,7 +110,9 @@ export function createFx(scene, world, quality) {
     for (let o = 0; o < 24; o += 4) if (fr[o] * x + fr[o + 1] * y + fr[o + 2] * z + fr[o + 3] < -r) return false;
     return true;
   }
-  const FINE = 190, WIDE = 420;
+  const FINE = 260, WIDE = 420;
+  // The battle is watched from above: small arms, their hits and their light grow with the distance of the eye, so that a firefight reads the same from every height
+  const high = (x, y, z) => Math.min(3.4, Math.max(1, Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) / 30));
   const dens = () => tier.dens * st[LOAD];
   const cnt = (v) => { const f = v * tier.dens * st[LOAD], n = f | 0; return rnd() < f - n ? n + 1 : n; };
   function dirSphere() { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u); D[0] = s * Math.cos(a); D[1] = u; D[2] = s * Math.sin(a); }
@@ -683,7 +685,7 @@ export function createFx(scene, world, quality) {
     yaw = fin(yaw, 1e6, 0); pitch = fin(pitch, 1e6, 0);
     const cp = Math.cos(pitch), fx_ = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw), ss = Math.sqrt(scale);
-    if (lib) { lib.muzzle(x, y, z, fx_, fy, fz, scale); return; }
+    if (lib) { lib.muzzle(x, y, z, fx_, fy, fz, scale, high(x, y, z)); return; }
     if (scale < 0.85) {
       glow(x + fx_ * 0.15, y + fy * 0.15, z + fz * 0.15, 0.32 + scale * 0.5, 1, 0.8, 0.5, 11, 0.055, 2, 0);
       streaks.spawn(S_TRACER, x, y, z, fx_ * 55, fy * 55, fz * 55, 0, 0.045, 0, 0, 0.07 + 0.05 * scale, 0.02, 1, 0.72, 0.36, 5, 0, 0.5 + scale);
@@ -741,11 +743,11 @@ export function createFx(scene, world, quality) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dist < 0.05 || !seen(ax + dx * 0.5, ay + dy * 0.5, az + dz * 0.5, dist * 0.5 + 2, FINE + dist)) return;
     _c.setHex(colorHex === undefined || colorHex === null ? 0xffc070 : colorHex);
-    if (lib && rnd() > (heavy ? 0.5 : 0.34)) return;          // only some of the rounds in a belt are tracers
-    const speed = heavy ? 185 : 250, len = Math.min(heavy ? 7.5 : 4.6, dist * 0.9), inv = speed / dist;
+    // every round is drawn, slow enough for the eye to follow it from the shooter to the hit
+    const kv = high(ax, ay, az), speed = heavy ? 120 : 105, len = Math.min((heavy ? 4.6 : 3.0) * (0.8 + 0.2 * kv), dist * 0.6), inv = speed / dist;
     // push the hue towards a saturated version of itself; the shader adds the white-hot core
     const m = Math.max(_c.r, _c.g, _c.b, 1e-3), r = Math.pow(_c.r / m, 1.6), g = Math.pow(_c.g / m, 1.6), b = Math.pow(_c.b / m, 1.6);
-    streaks.spawn(S_TRACER, ax, ay, az, dx * inv, dy * inv, dz * inv, 0, (dist + len) / speed, 0, 0, (heavy ? 0.105 : 0.06) * (lib ? 0.45 : 1), len / speed, r, g, b, (heavy ? 7.5 : 5.2) * (lib ? 1.25 : 1), 0, dist);
+    streaks.spawn(S_TRACER, ax, ay, az, dx * inv, dy * inv, dz * inv, 0, (dist + len) / speed, 0, 0, (heavy ? 0.085 : 0.055) * kv, len / speed, r, g, b, heavy ? 9 : 7, 0, dist);
   }
 
   function impact(x, y, z, type) {
@@ -758,7 +760,7 @@ export function createFx(scene, world, quality) {
       glow(x, wy + 0.3, z, 2.2, 0.8, 0.9, 1.0, 1.6, 0.12, 2, 0);
       return;
     }
-    if (lib) { lib.impact(x, y, z, type); return; }
+    if (lib) { lib.impact(x, y, z, type, high(x, y, z)); return; }
     if (type === 'metal') {
       glow(x, y, z, 0.42, 1, 0.86, 0.6, 12, 0.06, 2, 0);
       const n = cnt(6);

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 // painted fields, alpha of the occlusion picture = their edge line (255 none, 64 full). The light and dark of the original paint
 // (wear, stains, seams) stays in it, dust, rain and shading come on top as on the rest of the vehicle.
 const PAINT_V = 'attribute vec4 aSide;\nattribute vec3 aTrim;\nvarying vec4 vSide;\nvarying vec3 vTrim;\n', PAINT_VM = 'vSide = aSide; vTrim = aTrim;\n';
-const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\nuniform vec4 uLift;\nfloat sBand = 0.0;\n', PAINT_FM = /* glsl */`
+const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\nuniform vec4 uLift;\nuniform vec4 uPunch;\nfloat sBand = 0.0;\nfloat sWorn = 1.0;\n', PAINT_FM = /* glsl */`
 #ifdef USE_MAP
 	{
 		// from far a vehicle is a few dozen pixels: the picture is read one level finer and its light and dark are spread, so that hatches, wheels, belts and rifles stay readable
@@ -25,9 +25,23 @@ const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\
 	#endif
 		diffuseColor.rgb *= 1.0 + sG * smoothstep( 0.012, 0.045, sD ) * ( 1.0 - smoothstep( 0.16, 0.42, sD ) );
 	}
+	{
+		// strong shapes, like a painted miniature: around the mean light of its own paint every seam, hatch and wheel gets darker and every plate lighter;
+		// sun-bleached tops, deep sides, black recesses. Seen from above this is what makes a vehicle stand out of the ground
+		float pN = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), pB = dot( texture2D( map, vMapUv, 3.0 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+		float pL = max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.001 ), pU = dot( normalize( vNormal ), normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
+		float pD = clamp( pow( ( pN + 0.006 ) / ( pB + 0.006 ), uPunch.x ), 0.2, 2.4 ), pM = pow( clamp( pB / uSideL.x, 0.12, 5.0 ), 0.8 );
+		float pT = clamp( pL / max( pN, 0.002 ), 0.05, 1.7 ); sWorn = min( 1.0, pT * 1.05 );      // soot of a damaged vehicle, the coat of its side
+		float pA = 1.0;
+	#ifdef USE_AOMAP
+		pA = pow( texture2D( aoMap, vAoMapUv ).r, 1.7 );
+	#endif
+		vec3 pC = max( mix( vec3( 1.0 ), diffuseColor.rgb / pL, uPunch.y ), 0.0 );
+		diffuseColor.rgb = min( pC * ( 0.16 * pT * pM * pD * pA * mix( uPunch.z, uPunch.w, smoothstep( 0.05, 0.8, pU ) ) ), vec3( 0.92 ) );
+	}
 	float sM = clamp( ( 1.0 - sampledDiffuseColor.a ) * 1.335, 0.0, 1.0 ) * vSide.a; sBand = sM;
 	if ( sM > 0.004 ) {
-		float sL = clamp( pow( max( dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uSideL.x, 0.0 ), uSideL.y ), 0.45, 1.2 );
+		float sL = clamp( pow( max( dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uSideL.x, 0.0 ), uSideL.y ), 0.6, 1.5 ) * sWorn;
 		vec3 sC = vSide.rgb;
 	#ifdef USE_AOMAP
 		sC = mix( sC, vTrim, clamp( ( 1.0 - texture2D( aoMap, vAoMapUv ).a ) * 1.335, 0.0, 1.0 ) );
@@ -57,12 +71,14 @@ const LIFT_FM = /* glsl */`
 #endif
 `;
 /** x: how much lighter dark paint gets, y: rim, z: sky fill, w: how much of the rim does not depend on the paint. One set for all units of all sides */
-export const LIFT = new THREE.Vector4(.75, 1.4, .3, .035);
+export const LIFT = new THREE.Vector4(0, .8, .16, .015);
+/** x: contrast of the paint, y: its saturation, z: brightness of sides, w: of tops */
+export const PUNCH = new THREE.Vector4(2.1, 1.12, .66, 2.5);
 /** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays */
 export function sidePaint(mat, avg, wear = .5) {
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey, L = { value: new THREE.Vector2(Math.max(.01, avg), wear) };
   mat.onBeforeCompile = function (sh, r) {
-    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L; sh.uniforms.uLift = { value: LIFT };
+    if (before) before.call(this, sh, r); sh.uniforms.uSideL = L; sh.uniforms.uLift = { value: LIFT }; sh.uniforms.uPunch = { value: PUNCH };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_V).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VM);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_F).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_FM).replace('#include <aomap_fragment>', LIFT_FM + '#include <aomap_fragment>');
   };
