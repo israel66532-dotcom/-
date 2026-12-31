@@ -33,10 +33,16 @@ const DECK = [0, -.55, .5, -.3, .25];
 export function burning(o, e, dt, fx, sim, night, few) {
   const f = e.hp / e.mhp; if (!(f < .62) || !dt) return; const n = f < .32 ? few ? 3 : 5 : f < .45 ? 3 : 1, H = hullOf(e), top = e.k === 'ttanker' ? 1.35 : e.def.len > 14 ? 2.6 : e.def.len > 6 ? 2 : 1.1, T = o.burn ||= DECK.map(() => [Math.random() * .3, Math.random() * .45]), hot = sim.t - e.hitT < 70 || f < .45;
   for (let i = 0; i < n; i++) {
-    const k = T[i]; k[0] -= dt; k[1] -= dt; if (k[0] > 0 && k[1] > 0) continue; const small = e.def.len < 8 ? .6 : 1; V.set((i % 2 - .5) * H[2] * .5, top, H[0] * DECK[i]).applyEuler(o.g.rotation).add(o.g.position);
+    const k = T[i]; k[0] -= dt; k[1] -= dt; if (k[0] > 0 && k[1] > 0) continue; const small = e.def.len < 8 ? .6 : 1; V.set((i % 2 - .5) * H[2] * .5, top, H[0] * DECK[i]).applyEuler(o.g.rotation).add(o.g.position); if (!i && o.scar) V.set(o.scar[0] * .85, o.scar[1] + .5, o.scar[2]).applyMatrix4(o.g.matrixWorld);          // the first fire burns where it was hit
     if (k[0] <= 0) { k[0] = .28 + Math.random() * .06; if (hot) { fx.fire(V.x, V.y, V.z, (.95 + .35 * (1 - f)) * small); if (night > .3 && !i) fx.path(e.x, e.z, 6, .22 * night); } }
     if (k[1] <= 0) { k[1] = (few ? .4 : .27) + Math.random() * .06; const aft = i === 1; fx.smokePuff(V.x, V.y + .35, V.z, 1.05 * small, aft ? .4 : .88, 2.8, 2.3); }
   }
+}
+/** A damaged warship or boat trails its smoke from the engines: small puffs close together, so that they stay one plume that begins on the deck; near the end a flame. */
+export function smoking(o, e, dt, fx) {
+  const f = e.hp / e.mhp; if (!(f < .45) || !dt || (o.smT = (o.smT || 0) - dt) > 0) return; const H = hullOf(e), big = H[0] > 5, s = big ? 1.15 : .62; o.smT = big ? .2 : Math.min(.16, .75 / Math.max(3, e.sp));
+  V.set(0, big ? 2.6 : 1.1, H[1] * (big ? .3 : .55)).applyEuler(o.g.rotation).add(o.g.position); const lead = e.sp * .1; fx.smokePuff(V.x + Math.sin(e.h) * lead, V.y, V.z + Math.cos(e.h) * lead, s, .8, big ? 2.4 : 1.15, big ? 2.2 : 1.5);
+  o.smN = (o.smN | 0) + 1; if (f < .3 && o.smN % (big ? 2 : 3) === 0) fx.fire(V.x + Math.sin(e.h) * lead, V.y - .1, V.z + Math.cos(e.h) * lead, big ? .9 : .5);
 }
 /** The gas platform: a clean flame at the tip of the boom while gas flows, a roaring one when the system lets its gas out, none when it stands still. */
 export const BOOM = [-7.1, 10.6, 5.9];

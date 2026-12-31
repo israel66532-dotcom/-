@@ -11,7 +11,7 @@ import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
 import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js'; import { coatOf } from './unit-coat.js'; import { Feet } from './unit-foot.js';
-import { SeaLights } from './sealights.js'; import { Wakes } from './wakes.js'; import { ride, burning, platform, sinking, sink, Flotsam } from './ships.js';
+import { SeaLights } from './sealights.js'; import { Wakes } from './wakes.js'; import { Scars } from './scars.js'; import { ride, burning, platform, smoking, sinking, sink, Flotsam } from './ships.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js'; import { Rotors, discNodes, isCopter, lean, kick, breakTurn } from './heli.js';
 import { simplified } from './models-ext-lod.js';
@@ -299,14 +299,15 @@ export class View {
         }
         if (e.isB && e.built >= 1 && f < .6) { o.fxT = f < .3 ? .07 : .13; const n = o.fxN = (o.fxN | 0) + 1, spots = f < .3 ? 5 : 2, k = n % spots, P = this.roofOf(o.rm), q = P[(e.id + k) % P.length], S = Math.sin(e.h || 0) * (o.k || 1), K = Math.cos(e.h || 0) * (o.k || 1), x = e.x + q[0] * K + q[2] * S, y = e.y + q[1] * (o.k || 1), z = e.z - q[0] * S + q[2] * K; fx.smokePuff(x, y + .5, z, (1.6 + (1 - f) * 2.4) * (k ? .75 : 1), .75, 2.6, 2.4); if (f < .3 ? k < 3 : k === 0 && f < .5) fx.fire(x, y + .05, z, k ? 1.1 : 1.5); }   // near the end it burns in several places
         else if (e.isB && o.rm.vents && e.built >= 1 && !(e.off > s.t) && Math.random() < .45) { const q = o.rm.vents[(Math.random() * o.rm.vents.length) | 0], S = Math.sin(e.h || 0) * (o.k || 1), K = Math.cos(e.h || 0) * (o.k || 1); fx.smokePuff(e.x + q[0] * K + q[2] * S, e.y + q[1] * (o.k || 1), e.z - q[0] * S + q[2] * K, .7 * q[3], .3, 2.2, 1.6); }   // stacks of a running plant
-        else if (!e.isB && e.kind !== 'inf' && !e.def.trade && f < .45) fx.smokePuff(e.x, e.y + 1.4, e.z, 1.1, .7, 1.4, 2);
+        else if (!e.isB && e.kind !== 'inf' && e.kind !== 'ship' && f < .45) fx.smokePuff(e.x, e.y + 1.4, e.z, 1.1, .7, 1.4, 2);
       }
-      if (e.kind === 'ship') { if (e.def.trade) burning(o, e, dt, fx, s, this.world.env.lights, this.world.quality === 'low' || e.hp < e.mhp * .32 && ++fires > 2); } else if (e.k === 'crig') platform(o, e, dt, fx, s, this.world.env.lights);
+      if (e.kind === 'ship') { if (e.def.trade) burning(o, e, dt, fx, s, this.world.env.lights, this.world.quality === 'low' || e.hp < e.mhp * .32 && ++fires > 2); else smoking(o, e, dt, fx); } else if (e.k === 'crig') platform(o, e, dt, fx, s, this.world.env.lights);
     }
     for (const [id, o] of this.obs) if (!s.byId.has(id)) this.obs.delete(id); this.sweepHolos();
     this.projectiles(s.proj); this.projectiles(s.flys); this.lift.update(this, dt, this.dark ? this.world.env.lights : 0); this.charges(s.chg?.list); this.flares(dt); if (dt > 0) this.rot.wind(dt, this.tgt, this.world.quality === 'low'); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, w.end?.sea ? this.tone.copy(WHITE).lerp(BURNT, Math.min(1, .35 + w.t / 9)) : BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
+    this.scars?.update(dt, id => { const e = s.byId.get(id), o = this.obs.get(id); if (o && e) return { g: o.g, hp: e.hp / e.mhp }; const w = this.wrecks.find(w => w.e.id === id); return w ? { g: w.g, hp: 0 } : null; });
     if (this.world.water) (this.flot ||= new Flotsam(this.scene, this.world)).update(dt, s.t, this.fx, this.world.env.lights);
     if (this.world.water) (this.wakes ||= new Wakes(this.scene, this.world.water, this.world.water.U)).update(s.ents, dt, e => this.visible(e), Math.min(1, this.world.env.lights));
     this.bat.end(); this.bones.end(); this.feet.end(); this.rot.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
@@ -342,6 +343,8 @@ export class View {
     if (!F.length) return; for (const f of F) { f.t += dt; const k = Math.exp(-1.3 * dt); f.vx *= k; f.vz *= k; f.vy -= 6.5 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; this.fx.decoy?.(f.x, f.y, f.z, Math.min(1, (2.1 - f.t) * 1.4)); if ((f.f -= dt) < 0) { f.f = .07; this.fx.smokePuff(f.x, f.y, f.z, .62, .1, 1.5, .3); } }
     this.flr = F.filter(f => f.t < 2.1 && f.y > this.world.heightAt(f.x, f.z));
   }
+  /** A ship was struck: the mark stays on its hull, and if it burns later it burns there first. */
+  scar(a) { const o = this.obs.get(a.e.id); if (!o || !o.g.visible) return; const p = (this.scars ||= new Scars(this.scene)).add(a.e, o, a.x, a.y, a.z, a.r); if (p) o.scar = p; }
   die(e) {
     this.after.fall(e);
     const o = this.obs.get(e.id); if (!o) return; this.obs.delete(e.id); if (o.men && o.g.visible && !e.sold) this.fallen.all(o, e, e.hitBy); if (!o.g.visible || e.kind === 'inf' || o.quads || e.sold || e.k === 'dboat' && e.hp > 0) return; if (e.k === 'moto') return unseat(this, e);
@@ -441,7 +444,7 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.gone = true; this.feet.dispose(); this.seaL?.dispose(); this.wakes?.dispose(); this.flot?.dispose(); this.hl.dispose(); this.rot.dispose(); this.lift.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
+  dispose() { this.gone = true; this.feet.dispose(); this.seaL?.dispose(); this.wakes?.dispose(); this.flot?.dispose(); this.scars?.dispose(); this.hl.dispose(); this.rot.dispose(); this.lift.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
 // a plain mesh has no per-instance colours: the attributes become constants
 function iconPaint(m, s) { const f = m.onBeforeCompile, v = q => q.toArray().map(x => x.toFixed(4)).join(', '); m.onBeforeCompile = function (sh, r) { f.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSide;', '').replace('attribute vec3 aTrim;', '').replace('vSide = aSide; vTrim = aTrim;', `vSide = vec4( ${v(s.c)}, ${s.k.toFixed(1)} ); vTrim = vec3( ${v(s.t)} );`); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return k.call(this) + s.css; }; return m; }

@@ -43,6 +43,7 @@ void main() {
 		float n = texture2D( wFoamTex, vec2( vB.z / 6.0, vA.x * 0.22 + 0.4 ) ).r;                   // runs aft with the water; across 0 at the hull, 1 outside
 		foam = smoothstep( vA.x * 0.85, vA.x * 0.85 + 0.35, n * 0.8 + 0.28 ) * ( 1.0 - smoothstep( 0.75, 1.0, vA.x ) ) * age;
 	}
+	if ( vB.x < 1.5 ) foam = max( foam, ( 1.0 - smoothstep( 0.0, 0.55, age ) ) * ( 1.0 - smoothstep( 0.62, 0.98, aw + ( fa - 0.5 ) * 0.3 ) ) * ( 0.5 + 0.6 * fb ) );     // white right up to the stern, under it as well
 	foam = clamp( foam, 0.0, 1.0 ) * ( 0.84 - 0.24 * uNight ) * k; jade = clamp( jade, 0.0, 1.0 ) * ( 1.0 - 0.66 * uNight ) * k;          // in the dark the pale road would glow
 	float al = foam + jade * ( 1.0 - foam ); if ( al < 0.004 ) discard;
 	float sunK = wSunAt( vWPos );

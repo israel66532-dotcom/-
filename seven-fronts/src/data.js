@@ -66,6 +66,11 @@ const W = {
 // Where the hulls of the models end, measured from their middle: bow, stern, half the beam. Only for pictures (wakes, spray, lamps, fires); what ships
 // bump into is HULL in sea.js.
 export const HULLS = { saar: [10, -10.6, 1.8], mship: [10, -10.6, 1.8], patrol: [4, -3.6, 1.3], boat: [3.25, -3.6, 1.3], dboat: [2.55, -2.6, .95], tcontainer: [12, -12, 1.8], ttanker: [11, -11, 1.55], tcargo: [8.3, -8.5, 1.6], tferry: [8.2, -8.2, 1.8], tfishing: [2.7, -2.7, 1] };
+/** Where something coming from (x, z) meets the hull of ship e; deck: it falls from above and may land inboard. */
+export function onHull(e, x, z, deck) {
+  const L = (e.def.len || e.r * 2.4) / 2, H = HULLS[e.k] || [L, -L, e.r * .5], S = Math.sin(e.h), C = Math.cos(e.h), dx = x - e.x, dz = z - e.z, f = Math.max(H[1] * .85, Math.min(H[0] * .8, dx * S + dz * C)), w = H[2] * (f > H[0] * .5 ? 1.7 - 1.4 * f / H[0] : .95), u = dx * C - dz * S, a = deck ? Math.max(-w, Math.min(w, u)) : u < 0 ? -w : w;
+  return [e.x + S * f + C * a, e.z + C * f - S * a, C * Math.sign(a || 1), -S * Math.sign(a || 1)];
+}
 export const UNITS = {
   d9:      { n: 'דחפור D9', d: 'דחפור משוריין. מקים את כל המבנים ומתקן אותם.', kind: 'veh', role: 'builder', finds: 10, cost: 700, t: 12, hp: 620, ar: 'heavy', sp: 6.5, sight: 26, r: 2.3, from: 'hq' },
   truck:   { bang: 1.2, n: 'משאית אספקה', d: 'אוספת ציוד ממחסני השטח ומחזירה תקציב. עובדת לבד.', kind: 'veh', role: 'truck', cost: 450, t: 9, hp: 260, ar: 'light', sp: 10, sight: 18, r: 1.9, from: 'supply' },
