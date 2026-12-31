@@ -40,6 +40,6 @@ export function trace(p, dt) {
     const k = u * u * (3 - 2 * u), d = f.v * t * (.35 + .65 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
     f.vx = (X - f.x) / dt; f.vy = (Y - f.y) / dt; f.vz = (Z - f.z) / dt; f.x = X; f.y = Y; f.z = Z; q = f; } }
   else if (p.off && p.t < .6) { const k = 1 - p.t / .6; q = { x: p.x + p.off[0] * k, y: p.y + p.off[1] * k, z: p.z + p.off[2] * k }; }      // fired from the shoulder: from the barrel over to the path of the rules
-  if (!p.tr || p.lit) return; if (p.trT && p.t > p.trT) { p.tr.end(); p.tr = null; return; } if (p.t < p.trA) return; if (p.mz) { p.tr.add(...p.mz); p.mz = null; }      // the line starts at the muzzle, not under the barrel; trT: a howitzer's shell is seen only while it leaves
+  if (!p.tr || p.lit) return; if (p.trT && p.t > p.trT) { p.tr.end(); p.tr = null; return; } if (p.t < p.trA) return; const m = p.mz; if (m) { if (!p.mo) { p.mo = [m[0] - p.x, m[1] - p.y, m[2] - p.z]; if (p.mo[0] ** 2 + p.mo[2] ** 2 > 4) { p.tr.add(...m); p.mo[0] = p.mo[2] = 0; } } const k = Math.max(0, 1 - (p.t - p.trA) / .16); if (k) q = { x: p.x + p.mo[0] * k, y: p.y + p.mo[1] * k, z: p.z + p.mo[2] * k }; }      // the line starts at the muzzle, not under the barrel; trT: a howitzer's shell is seen only while it leaves
   const b = p.type === 'arc' && BURN[p.cls]; if (b && p.t > b * p.T) p.tr.coast?.(); p.tr.add(q.x, q.y, q.z);
 }
