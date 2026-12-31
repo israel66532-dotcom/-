@@ -902,12 +902,13 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   function smokePuff(x, y, z, size, darkness, life, rise) {
     if (disposed || !ok(x, y, z)) return;
-    if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
+    if (st[LOAD] < 1 && !(lib && darkness > 0.6) && rnd() > st[LOAD]) return;      // (the columns keep their own pace)
     size = pos(size, 30, 1); if (!seen(x, y + 9, z, 16 + size * 2, WIDE)) return;
     darkness = darkness === undefined ? 0.5 : Math.min(1, Math.max(0, +darkness || 0));
     life = pos(life, 30, 2) * (1.15 + 0.45 * rnd()); rise = rise === undefined ? 1 : fin(rise, 50, 0);
     if (lib) { lib.smokePuff(x, y, z, size, darkness, life, rise); return; }
     // size is the radius the puff visibly reaches (the billows eat about a third of the sprite)
+    if (darkness > 0.6) { size = Math.min(1.6, size * 0.6); life *= 0.75; }      // narrow, soon gone: it shows the fire, not a wall
     const a = 0.62 - 0.57 * darkness, k = 1.1, tint = 0.85 + 0.3 * rnd(), R = size * 1.5;
     parts.spawn(P_SMOKE, x + (rnd() - 0.5) * size * 0.3, y + size * 0.1, z + (rnd() - 0.5) * size * 0.3, (rnd() - 0.5) * 0.5 * size, rise * 0.7, (rnd() - 0.5) * 0.5 * size, 0, life,
       R * 0.28, R * (0.85 + 0.4 * rnd()), k, rise * k, a * tint * (1 + darkness * 0.08), a * tint, a * tint * (1 - darkness * 0.06), 0.3 + 0.42 * darkness,
@@ -1097,7 +1098,7 @@ export function createFx(scene, world, quality) {
   }
   let stepT = 0.016;      // length of the last frame
 
-  const lib = books ? makeLibraryFx({ cargo, uTime: common.uTime, flare, halo, later, BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+  const lib = books ? makeLibraryFx({ cargo, uTime: common.uTime, flare, halo, later, BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], eye: (o) => { o[0] = st[CAM_X]; o[1] = st[CAM_Y]; o[2] = st[CAM_Z]; }, flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
   const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
   const guard = (f) => (x, y, z, ...a) => { if (!disposed && ok(x, y, z)) f(x, y, z, ...a); };

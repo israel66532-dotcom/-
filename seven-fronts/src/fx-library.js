@@ -6,6 +6,7 @@ import { S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
 import { D_SHOCK, D_GLOW } from './fx-decals.js';
 import { makeTankFx } from './fx-tanks.js';
 import { makeBlasts, LOOK, BURNS } from './fx-blasts.js';
+import { makeVeil } from './fx-veil.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 
@@ -17,6 +18,8 @@ export function makeLibraryFx(c) {
   // next cloud, so that a salvo never walls off the base
   const hang = new Float64Array(1);
   const thin = () => 1 / (1 + hang[0] / 260);
+  const veil = makeVeil(c, (x, y, z, vx, vy, vz, delay, life, s0, s1, rise, r, g, b, a, top, H) => parts.spawn(P_BOOK + (rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1), x, y, z, vx, vy, vz, delay, life, s0 * 1.45, s1 * 1.65, 1.1, rise * 1.1, r, g, b, a, 0, top, 0, H, lean(), (rnd() - 0.5) * 0.12));
+  let whole = false;      // the fall of a building keeps its own measure
 
   // smoke and dust are lit from above in the source pictures: they lean by a third of a turn at most
   const lean = () => (rnd() - 0.5) * 1.3;
@@ -24,6 +27,9 @@ export function makeLibraryFx(c) {
   function sheet(book, x, y, z, vx, vy, vz, delay, life, s0, s1, drag, rise, r, g, b, a, heat, cool, gain) {
     // (the smoke fills about the middle half of its cells: sizes are given for what is seen)
     if (book === BOOK.sm0 || book === BOOK.sm1) { s0 *= 1.45; s1 *= 1.65; }
+    // what stays longer than a moment shares one thin veil over the place (fx-veil.js): thick while it is fresh, for some .6 s, then only what is left for it.
+    // Where much hangs already the fresh cloud is thinner too, so that a salvo never keeps its launcher hidden
+    if (heat <= 0 && life > 1.2 && a > 0.05) { const q = veil.share(x, y, z, Math.max(groundAt(x, z), waterY), s1, a); if (!whole) { a *= 0.6 + 0.4 * Math.min(1, q / Math.min(a, 0.3)); cool = Math.max(0, 1 - q / a); } }
     parts.spawn(P_BOOK + book, x, y, z, vx, vy, vz, delay, life, s0, s1, drag, rise * drag, r, g, b, a, heat, cool, 0, gain, lean(), (rnd() - 0.5) * 0.12);
   }
   // picture whose up axis points along (dx, dy, dz), foot at (x, y, z); size = half width, stretch = height / width
@@ -98,7 +104,7 @@ export function makeLibraryFx(c) {
     const ns = Math.max(fuel ? 2 : 1, cnt((fuel ? 2.4 + 0.3 * size : 1.2) * k));
     for (let i = 0; i < ns; i++) {
       const w = rnd() * TAU, o = R * 0.6 * rnd(), t = air ? 0.3 : (fuel ? 0.055 : 0.1) + 0.08 * rnd();
-      sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (fuel && !air ? 1.45 : 1) * (4.6 + 2.6 * rnd() + 0.9 * sq) * LIFE, R * 0.95, R * (fuel ? 2.2 : 1.9) * (1 + 0.42 * rnd()), 0.9, 0.8 + 0.7 * rnd(),
+      sheet(SM[(rnd() * 2) | 0], x + Math.cos(w) * o, cy + R * 0.4 * rnd(), z + Math.sin(w) * o, 0, R * 0.5, 0, dur * (0.3 + 0.25 * rnd()), (2.6 + 1.2 * rnd() + 0.3 * sq) * LIFE, R * 0.9, R * (fuel ? 1.75 : 1.6) * (1 + 0.35 * rnd()), 0.9, 0.8 + 0.7 * rnd(),
         t, t * 0.97, t * 0.94, 0.95 * k, 0, 0, 0);
     }
     sparks(x, cy, z, Math.min(44, cnt((5 + 3.4 * size) * (solid && !stone ? 1.8 : 1))), (14 + 5 * rnd()) * Math.pow(size, 0.34), ground ? 0.05 : -1, size, S_SPARK, 0.7);
@@ -130,7 +136,7 @@ export function makeLibraryFx(c) {
     const nl = cnt(6 * k);
     for (let i = 0; i < nl; i++) {
       const t = 0.09 + 0.08 * rnd();
-      sheet(SM[i & 1], x + (rnd() - 0.5) * R, surf + R * (0.8 + 0.5 * i), z + (rnd() - 0.5) * R, 0, 2, 0, dur * 0.4 + 0.25 * i, (8 + 3 * rnd()) * LIFE, R * 1.1, R * (1.9 + 0.5 * rnd()), 0.8, 1.8 + rnd(), t, t * 0.97, t * 0.94, 0.8 * k, 0, 0, 0);
+      sheet(SM[i & 1], x + (rnd() - 0.5) * R, surf + R * (0.8 + 0.5 * i), z + (rnd() - 0.5) * R, 0, 2, 0, dur * 0.4 + 0.25 * i, (4 + 1.5 * rnd()) * LIFE, R, R * (1.6 + 0.4 * rnd()), 0.8, 1.8 + rnd(), t, t * 0.97, t * 0.94, 0.8 * k, 0, 0, 0);
     }
     if (!wet) skirt(x, surf, z, R * 1.5, cnt(8 * k), 0.4 * k, 2.4 * LIFE, 0, 0);
     sparks(x, y + R * 0.4, z, cnt(26), 30, 0.15, size, S_FRAG, 1.2);
@@ -148,7 +154,7 @@ export function makeLibraryFx(c) {
   function stage(what, x, y, z, F, q) {
     if (what === 1) explode(x, y, z, 1.7 + F * 0.16 + rnd(), 0, 2);
     else if (what === 7) explode(x, y, z, F, 0, 3, LOOK.ammo, 0, 0);
-    else blasts.stage(what, x, y, z, F, q);
+    else { whole = true; blasts.stage(what, x, y, z, F, q); whole = false; }
   }
 
   // one small burst of soil (or grey smoke off a hard surface)
@@ -270,7 +276,7 @@ export function makeLibraryFx(c) {
     const n = Math.max(2, cnt(Q.mouth * k + 0.5));
     for (let i = 0; i < n; i++) {
       const q = i & 1 ? 1 : -1, v = (2.6 + 3.4 * rnd()) * s, t = (1.0 + 0.14 * rnd()) * Q.pale * (1 + 0.45 * nt);
-      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.35 * s, y + (rnd() - 0.55) * 0.6 * s, z + sz * q * 0.35 * s, sx * q * v + bx * 1.4 * s * rnd(), 0.9 * rnd() * s, sz * q * v + bz * 1.4 * s * rnd(), -0.13 + 0.02 * i, (3.6 + 1.6 * rnd()) * LIFE, 1.05 * s, (1.9 + 0.7 * rnd()) * s, 2.3, 0.4, t, t * (1.005 - 0.06 * nt), t * (1.03 - 0.2 * nt), 0.92 * a0, 0, 0, 0);
+      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.35 * s, y + (rnd() - 0.55) * 0.6 * s, z + sz * q * 0.35 * s, sx * q * v + bx * 1.4 * s * rnd(), 0.9 * rnd() * s, sz * q * v + bz * 1.4 * s * rnd(), -0.13 + 0.02 * i, (2.4 + 1.1 * rnd()) * LIFE, s, (1.6 + 0.6 * rnd()) * s, 2.3, 0.4, t, t * (1.005 - 0.06 * nt), t * (1.03 - 0.2 * nt), 0.92 * a0, 0, 0, 0);
     }
     if (Q.bits) for (let i = 0, m = cnt(Q.bits); i < m; i++) chunk(x, y, z, 5 * s, 12 * s, 0.1, 0.06 * s, 0.13 * s, 0.05, 0.05, 0.05, 1.6 + rnd(), 0, 0);      // the torn cover of the tube
     if (!low) return;
@@ -284,16 +290,16 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < m; i++) {
       // the slow ones stay at the foot and pile up, the quick ones run out: a bank, not a ring
       const w = o + (i + w0) / m * arc, ux = Math.cos(w), uz = Math.sin(w), f = (i * 0.618 + w0) % 1, v = (3 + (arc > 6 ? 8 : 11) * f) * Math.sqrt(s), t = 0.92 + 0.16 * rnd(), r = (2.5 + 1.0 * rnd()) * (1.1 - 0.2 * f) * s;
-      sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, X + ux * 0.6 * s, g + 0.55 * r, Z + uz * 0.6 * s, ux * v, (1.3 - f) * 0.9 * s, uz * v, -0.16 + 0.05 * f, (4.2 + 2.0 * rnd()) * LIFE, 1.5 * s, r, 1.8, 0.22,
+      sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, X + ux * 0.6 * s, g + 0.55 * r, Z + uz * 0.6 * s, ux * v, (1.3 - f) * 0.9 * s, uz * v, -0.16 + 0.05 * f, (2.6 + 1.2 * rnd()) * LIFE, 1.3 * s, r * 0.85, 1.8, 0.22,
         (wh + so * 1.25 * dustCol.r) * t, (wh + so * 1.25 * dustCol.g) * t, (wh * (1.01 - 0.2 * nt) + so * 1.25 * dustCol.b) * t, 0.84 * a0, -1, 0, 0);
     }
   }
   // the thick column behind a missile while its booster burns: k 1 at the launcher, 0 where the thin trail takes over; age: born so long ago
   const gap = (k) => (0.62 + 0.6 * (1 - k)) * Math.min(1.8, 1 + hang[0] / 500);
   function column(x, y, z, k, age, look) {
-    const Q = LOOK[look] || LOOK.dome, n = nightK(), t = (0.98 + 0.14 * rnd()) * Q.pale * (1 + 0.45 * n), r = (0.72 + 1.2 * k) * Q.wide, h = thin(), W = c.wind; hang[0] += r * r * 0.5;
+    const Q = LOOK[look] || LOOK.dome, n = nightK(), t = (0.98 + 0.14 * rnd()) * Q.pale * (1 + 0.45 * n), r = (0.55 + 0.8 * k) * Q.wide, h = thin(), W = c.wind; hang[0] += r * r * 0.5;
     // (it has the wind from the first moment: starting at rest it would stay beside the ribbon)
-    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.4 * r, y + (rnd() - 0.5) * 0.3 * r, z + (rnd() - 0.5) * 0.4 * r, W.x + (rnd() - 0.5) * 1.3 * r, 0.2, W.z + (rnd() - 0.5) * 1.3 * r, -age - 0.07 * k, (4 + 2.4 * k + 0.9 * rnd()) * LIFE, r * 0.72, r * (1.45 + 0.5 * rnd()), 1.5, 0.3, t, t * (1.005 - 0.06 * n), t * (1.03 - 0.2 * n), (0.68 + 0.3 * k) * (0.25 + 0.75 * h), 0, 0, 0);
+    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.4 * r, y + (rnd() - 0.5) * 0.3 * r, z + (rnd() - 0.5) * 0.4 * r, W.x + (rnd() - 0.5) * 1.3 * r, 0.2, W.z + (rnd() - 0.5) * 1.3 * r, -age - 0.07 * k, (3 + 1.4 * k + 0.8 * rnd()) * LIFE, r * 0.72, r * (1.45 + 0.5 * rnd()), 1.5, 0.3, t, t * (1.005 - 0.06 * n), t * (1.03 - 0.2 * n), (0.68 + 0.3 * k) * (0.25 + 0.75 * h), 0, 0, 0);
   }
 
   // the laser's kill (see fx.js)
@@ -345,16 +351,13 @@ export function makeLibraryFx(c) {
   }
 
   function smokePuff(x, y, z, size, dark, life, rise) {
-    // the callers send several puffs a second for one fire: about half of them, larger, make the same column
-    if (rnd() > (dark > 0.6 && size > 2 ? 0.85 : 0.55)) return;
-    // dark smoke is something burning: it stands as a column that is seen from the other end of the map
-    const col = dark > 0.6, k = col ? Math.max(0.7, thin()) : thin(), a = (col ? 0.22 - 0.2 * dark : 0.44 - 0.38 * dark) * (0.85 + 0.35 * rnd());
-    size *= size > 2 ? 1.25 : 1.15;
-    if (col) { life *= size > 2 ? 2.3 : 1.9; rise *= size > 2 ? 1.5 : 1.15; } else hang[0] += size * size * 0.5;
-    const grow = col ? 1.5 : 1;
-    // the column darkens the ground on the side away from the sun
-    if (col && size > 1.3 && rnd() < 0.14) blasts.shade(x + c.wind.x * 2.2, z + c.wind.z * 2.2, size * 3, size * 1.2, size * 2.6, 1.2, 4.5, 0.26);
-    sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()) * grow, 1.1, rise,
+    // dark smoke is something burning: a column (fx-veil.js), whose rhythm and thickness are its own. What hardly rises is the trail of something falling
+    if (dark > 0.6 && rise > 1) { if (rnd() < 0.05 && size > 1.3 && dark > 0.72) blasts.shade(x + c.wind.x * 1.5, z + c.wind.z * 1.5, size * 1.6, size * 0.9, size * 1.6, 1.2, 3, 0.14); veil.column(x, y, z, size, dark > 0.72, dark); return; }
+    // the callers send several puffs a second: about half of them, larger, make the same cloud
+    if (rnd() > 0.55) return;
+    const k = thin(), a = (dark > 0.6 ? 0.22 - 0.2 * dark : 0.44 - 0.38 * dark) * (0.85 + 0.35 * rnd());
+    size *= size > 2 ? 1.25 : 1.15; hang[0] += size * size * 0.5;
+    sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()), 1.1, rise,
       a * (1 + 0.06 * dark), a, a * (1 - 0.05 * dark), (0.5 + 0.48 * dark) * (0.35 + 0.65 * k), 0, 0, 0);
   }
 
@@ -385,7 +388,7 @@ export function makeLibraryFx(c) {
     if (wet) { sheet(BOOK.sm1, x, y + 0.3, z, vx * 1.6 + (rnd() - 0.5) * j, 0.9, vz * 1.6 + (rnd() - 0.5) * j, 0, 0.45 + 0.3 * rnd(), size * 0.25, size * 0.6, 2, -0.5, 0.62, 0.66, 0.7, 0.24 * k, 0, 0, 0); return; }
     // the body of the trail: soft clouds that run into each other, paler than the ground they come from (as mist: dust sprites look like balls); a small curling one at the wheel gives it life.
     // each lives for another time and drifts its own way: the trail is closed behind the wheels, then thin, then torn into single wisps
-    parts.spawn(P_MIST, x, y + size * 0.45, z, vx + (rnd() - 0.5) * j * 2, 0.4 + 0.6 * rnd(), vz + (rnd() - 0.5) * j * 2, 0, (0.9 + 0.8 * k + 2.6 * rnd() * rnd()) * (0.4 + 0.6 * LIFE), size * (0.65 + 0.4 * rnd()), size * (1.8 + 0.95 * rnd()), 1.5, 0.35, dustCol.r * 1.5 * t, dustCol.g * 1.55 * t, dustCol.b * 1.66 * t, Math.min(0.52, 0.42 * k) * (0.75 + 0.5 * rnd()), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.7);
+    parts.spawn(P_MIST, x, y + size * 0.45, z, vx + (rnd() - 0.5) * j * 2, 0.4 + 0.6 * rnd(), vz + (rnd() - 0.5) * j * 2, 0, (0.9 + 0.8 * k + 2.6 * rnd() * rnd()) * (0.4 + 0.6 * LIFE), size * (0.65 + 0.4 * rnd()), size * (1.8 + 0.95 * rnd()), 1.5, 0.35, dustCol.r * 1.5 * t, dustCol.g * 1.55 * t, dustCol.b * 1.66 * t, Math.min(0.42, 0.36 * k) * (0.75 + 0.5 * rnd()), 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.7);
     if (rnd() < 0.55) sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x, y + size * 0.25, z, vx * 1.3 + (rnd() - 0.5) * j, 0.35 + 0.3 * rnd(), vz * 1.3 + (rnd() - 0.5) * j, 0, 0.7 + 0.5 * rnd(), size * 0.34, size * 0.8, 1.6, 0.3, dustCol.r * 1.4 * t, dustCol.g * 1.42 * t, dustCol.b * 1.45 * t, Math.min(0.42, 0.34 * k), -1, 0, 0);
   }
   // A rocket out of a pack of tubes, after films of real launchers: a long tongue out of the rear end slants down and bursts on the ground behind the lorry, a small
@@ -442,5 +445,5 @@ export function makeLibraryFx(c) {
     sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x, y, z, (rnd() - 0.5) * 0.9, 0.1, (rnd() - 0.5) * 0.9, 0.03, (2.2 + 1.6 * k + rnd()) * LIFE, 0.3 * s, (0.75 + 0.35 * rnd()) * s, 1.5, 0.3, t, t * 0.97, t * 0.93, (0.4 + 0.4 * k) * (0.4 + 0.6 * h), 0, 0, 0);
   }
 
-  return { tank, blast, burn, tail: wake, explode, stage, shaft: blasts.shaft, torch: blasts.torch, glitter: blasts.glitter, shade: blasts.shade, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  return { tank, blast, burn, tail: wake, explode, stage, shaft: blasts.shaft, torch: blasts.torch, glitter: blasts.glitter, shade: blasts.shade, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { veil.tick(dt); hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }

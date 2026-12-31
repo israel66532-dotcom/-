@@ -182,6 +182,15 @@ void main() {
     else if (play < 1.5) env = press * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));
     else env = press * (1.0 - t * t);
     env *= smoothstep(0.5, 3.0 + 1.0 * size, depth);
+    if (aX.x <= 0.0 && play < 1.5) {
+      // smoke and dust carry no heat, so the two free numbers say how they thin (fx-veil.js): a column (gain = how high it is dense) keeps the share cool above
+      // that height; everything else loses the share cool after its first moment (the cloud of a large burst takes longer to thin)
+      env *= aX.w > 0.0 ? mix(1.0, aX.y, smoothstep(0.55, 1.35, (c.y - aP.y) / aX.w)) : 1.0 - clamp(aX.y, 0.0, 1.0) * smoothstep(0.3, mix(0.75, 2.4, smoothstep(5.0, 10.0, aS.y)), age);
+      // what hangs high stands between the camera and the field, the more so the lower the camera: it gives way, and so does anything that fills much of the picture
+      float gy = max(groundH(c.xz), uWaterY), hr = (c.y - gy) / max(cameraPosition.y - gy, 1.0);
+      env *= 1.0 - (aP.y - gy > 9.0 ? 0.45 : 0.75) * smoothstep(0.28, 0.62, hr);
+      env *= 1.0 - 0.6 * smoothstep(0.11, 0.3, size / max(depth, 1.0)) * smoothstep(0.3, 0.9, age);
+    }
     vA = vec4(fract(aQ.z * 5.13) > 0.5 ? 1.0 : -1.0, uBk[bk].z, play, 10.0);
     vB = vec4(T, aX.w, 0.0, 0.0);
     vD = vec4(uBk[bk].x + f0, uBk[bk].x + f1, fr - f0, env);
