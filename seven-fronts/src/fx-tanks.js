@@ -21,13 +21,13 @@ export function makeTankFx(c, h) {
 
   /** A tank gun. s: size (1.4 for 120 mm seen from near), low: the ground under the muzzle is close enough to feel the blast */
   function gun(x, y, z, dx, dy, dz, s, scale, low, gh) {
-    const k = thin(), jx = dz, jz = -dx, bx = x + dx * 1.75 * s, by = y + dy * 1.75 * s, bz = z + dz * 1.75 * s;
+    const k = thin(), jx = dz, jz = -dx, bx = x + dx * 2.1 * s, by = y + dy * 2.1 * s, bz = z + dz * 2.1 * s;
     // fire: a ball, white in its heart, thrown clear of the muzzle; the jet only ties it to the barrel
     jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.1, 0.75 * s, 1.05 * s, 1.9, 1.12, 1, 1.7);
     const first = (rnd() * 3) | 0;
-    for (let i = 0; i < 2; i++) sheet(EX[(first + i) % 3], bx + dx * 0.5 * i * s, by + 0.12 * s, bz + dz * 0.5 * i * s, dx * 7, dy * 7 + 0.4, dz * 7, 0.01 * i, 0.27 + 0.05 * i, 1.8 * s, (2.3 - 0.25 * i) * s, 5, 0.6, 0.3, 0.25, 0.2, 0.25, 1.45, 2.4, 2.3);
+    for (let i = 0; i < 2; i++) sheet(EX[(first + i) % 3], bx + dx * 0.5 * i * s, by + 0.12 * s, bz + dz * 0.5 * i * s, dx * 7, dy * 7 + 0.4, dz * 7, 0.01 * i, 0.27 + 0.05 * i, 2.35 * s, (3 - 0.3 * i) * s, 5, 0.6, 0.3, 0.25, 0.2, 0.25, 1.45, 2.4, 2.3);
     glow(bx, by, bz, 2.9 * s, 1, 0.66, 0.3, 1.8, 0.18, 1.6, 0, 4);
-    glow(x + dx * 0.9 * s, y + dy * 0.9 * s, z + dz * 0.9 * s, 2.1 * s, 1, 0.84, 0.56, 7, 0.09, 1.6, 0, 14);
+    glow(x + dx * 0.9 * s, y + dy * 0.9 * s, z + dz * 0.9 * s, 2.7 * s, 1, 0.84, 0.56, 7, 0.09, 1.6, 0, 14);
     flash(bx, by + 0.3, bz, 1, 0.72, 0.4, 3.4, 7 + 4.5 * scale, 0.01, 0.15, 9 * scale * scale, 0);
     spit(x, y, z, dx, dy, dz, 4);
     // the cloud: from the muzzle on wider and wider, dense and pale, there at once when the fire goes out; then it only drifts and thins.
