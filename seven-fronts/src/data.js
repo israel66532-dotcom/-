@@ -12,10 +12,11 @@ export const VS = {
   sam:  { inf: 0, light: 0, heavy: 0, air: 1, bld: 0 },
 };
 
+// one: a single aimed round (sniper) ; tube: a mortar ; bgap: seconds between two rounds of a burst
 // w: type bullet|shell|missile|rocket|sam ; cd seconds ; air/gnd: can hit
 const W = {
   rifle:   { type: 'bullet', vs: 'mg', dmg: 12, cd: .55, burst: 3, range: 17, gnd: 1, air: 1, snd: 'rifle' },
-  sniper:  { type: 'bullet', vs: 'mg', dmg: 95, cd: 2, range: 28, gnd: 1, snd: 'sniper' },
+  sniper:  { type: 'bullet', one: 1, vs: 'mg', dmg: 95, cd: 2, range: 28, gnd: 1, snd: 'sniper' },
   engr:    { type: 'bullet', vs: 'mg', dmg: 12, cd: .6, burst: 2, range: 15, gnd: 1, air: 1, snd: 'rifle' },
   matador: { type: 'rocket', vs: 'he', dmg: 150, cd: 5.5, range: 17, gnd: 1, speed: 34, splash: 2, model: 'rocket', snd: 'rocket', arm: 'רקטת פריצה' },
   spike:   { type: 'missile', vs: 'atgm', dmg: 170, cd: 5.5, range: 30, gnd: 1, speed: 26, model: 'missile', snd: 'missile' },
@@ -43,9 +44,9 @@ const W = {
   grad:    { type: 'rocket', vs: 'he', dmg: 55, cd: 16, burst: 8, bgap: .22, range: 70, min: 18, gnd: 1, speed: 34, arc: .32, splash: 4, scatter: 7, model: 'rocket', snd: 'salvo', arty: 1, threat: 'rocket' },
   boatrkt: { type: 'rocket', vs: 'he', dmg: 45, cd: 4, burst: 2, bgap: .2, range: 26, gnd: 1, speed: 40, arc: .06, splash: 2.5, scatter: 2, model: 'rocket', snd: 'rocket' },
   pkm:     { type: 'bullet', vs: 'mg', dmg: 8, cd: .35, burst: 3, range: 19, gnd: 1, air: 1, snd: 'mg' },
-  svd:     { type: 'bullet', vs: 'mg', dmg: 80, cd: 2.6, range: 26, gnd: 1, snd: 'sniper' },
+  svd:     { type: 'bullet', one: 1, vs: 'mg', dmg: 80, cd: 2.6, range: 26, gnd: 1, snd: 'sniper' },
   motorpg: { type: 'missile', vs: 'atgm', dmg: 110, cd: 6, range: 13, gnd: 1, speed: 40, model: 'rocket', snd: 'rocket' },
-  mortar:  { type: 'shell', vs: 'he', dmg: 45, cd: 4, range: 40, min: 10, gnd: 1, speed: 26, arc: .45, splash: 3.5, scatter: 3, snd: 'mortar', arty: 1 },
+  mortar:  { type: 'shell', tube: 1, vs: 'he', dmg: 45, cd: 4, range: 40, min: 10, gnd: 1, speed: 26, arc: .45, splash: 3.5, scatter: 3, snd: 'mortar', arty: 1 },
   fpv:     { type: 'drone', vs: 'atgm', dmg: 130, cd: 11, range: 45, min: 12, gnd: 1, speed: 14, hp: 22, model: 'quad', snd: 'drone' },
   zsu:     { type: 'bullet', vs: 'auto', dmg: 10, cd: .4, burst: 3, range: 26, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
   c115:    { type: 'shell', vs: 'ap', dmg: 66, cd: 3.8, range: 20, gnd: 1, speed: 78, splash: 2, snd: 'cannon' },
