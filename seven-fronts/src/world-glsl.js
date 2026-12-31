@@ -101,6 +101,12 @@ varying vec3 vWPos;
 uniform sampler2D wNoiseTex;
 uniform vec4 wTimeV;
 uniform vec4 wWindV;            // direction xz, amplitude, flutter
+uniform vec4 wWashV[ 3 ];       // helicopters low over the ground: middle xz, radius of the wind, strength (0: none)
+vec2 rotorWash( vec2 p, float h, float ph ) {
+	vec2 o = vec2( 0.0 );
+	for ( int i = 0; i < 3; i ++ ) { vec4 w = wWashV[ i ]; if ( w.w <= 0.0 ) continue; vec2 d = p - w.xy; float l = length( d ); o += d / max( l, 0.3 ) * ( w.w * ( 1.0 - smoothstep( 0.35 * w.z, w.z, l ) ) * smoothstep( 0.0, 0.25 * w.z, l ) * ( 0.62 + 0.38 * sin( wTimeV.x * 9.0 - l * 0.9 + ph ) ) ); }
+	return o * h * min( h, 3.0 ) * 0.1;
+}
 `;
 
 const PROJECT = /* glsl */`
@@ -127,6 +133,7 @@ export const WIND_HOOK = /* glsl */`
 	float wGust = textureLod( wNoiseTex, wIP.xz * 0.011 - wWindV.xy * wTimeV.x * 0.035, 0.0 ).r;
 	float wLean = ( 0.35 + 1.3 * wGust ) * ( 0.6 + 0.4 * sin( wTimeV.x * 1.9 + wPh ) + 0.2 * sin( wTimeV.x * 3.7 + wPh * 1.7 ) );
 	wWorld.xz += wWindV.xy * ( wLean * wHt * wHt * wWindV.z );
+	wWorld.xz += rotorWash( wIP.xz, wHt, wPh );
 	wWorld.xyz += wWindV.w * wHt * sin( wTimeV.x * vec3( 5.3, 4.1, 6.1 ) + wWorld.zxy * vec3( 2.9, 3.7, 2.3 ) + wPh );
 #endif
 `;

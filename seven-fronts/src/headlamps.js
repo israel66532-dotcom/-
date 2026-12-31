@@ -29,6 +29,12 @@ export function createHeadlamps(scene) {
       const at = (x, y, z) => [E[0] * x + E[4] * y + E[8] * z + E[12], E[1] * x + E[5] * y + E[9] * z + E[13], E[2] * x + E[6] * y + E[10] * z + E[14]];
       for (const e of [-1, 1]) { const f = at(e * b.w, b.h, b.f), r = at(e * b.w, b.h, b.r); D.add(...f, .62, ...col, on); if (on > .6) B.add(...f, h, ...col, b.h * sc); D.add(...r, .36, 1, .06, .03, .8); }
     },
+    /** The lamps of a helicopter: red on its left, green on its right, white at the tail, and the red light on its back that flashes once a second. */
+    nav(o, time, id) {
+      const E = o.g.matrixWorld.elements, at = (x, y, z) => [E[0] * x + E[4] * y + E[8] * z + E[12], E[1] * x + E[5] * y + E[9] * z + E[13], E[2] * x + E[6] * y + E[10] * z + E[14]];
+      D.add(...at(1.72, .98, .3), .5, 1, .05, .03, 1); D.add(...at(-1.72, .98, .3), .5, .05, 1, .28, 1); D.add(...at(0, 1.6, -4.2), .42, .9, .95, 1, .8);
+      const t = (time + id * .37) % 1.1, f = t < .16 ? 1 - t / .16 * .5 : 0; if (f) { D.add(...at(0, 2.05, -.7), 1.15, 1, .07, .03, f); D.add(...at(0, 2.05, -.7), 3.2, 1, .05, .02, f * .22); }
+    },
     flush(k) { D.flush(k); B.flush(k); }, dispose() { D.dispose(); B.dispose(); },
   };
 }

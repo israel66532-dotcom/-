@@ -231,6 +231,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wFowP: { value: new THREE.Vector4(...env.fow, 1) },
     wFowTint: { value: env.time === 'night' ? new THREE.Color(0.8, 0.95, 1.3) : new THREE.Color(0.95, 0.99, 1.06) },
     wVeilP: { value: new THREE.Vector4(sand ? 0.32 : 0, 1 / 170, 6, 0) },
+    wWashV: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) },
     wWindV: { value: new THREE.Vector4(windDir.x, windDir.y, sand ? 0.05 : rain ? 0.04 : 0.022, 0.012) },
     wLampTex: { value: lampTex }, wLampP: { value: new THREE.Vector4(T.lampTex ? 7.5 * nightK : 0, 0, 0, 0) },
   };
@@ -533,6 +534,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     scene, sun, heightAt, normalAt, surfaceAt, waterY: T.waterY, land: T.land, sea: T.sea_,
     unitMat, makeUnitMat, graded: post.uniforms, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
+    /** the wind of a helicopter over the plants: number 0..2, middle, reach, strength 0..1 */ setWash: (i, x, z, r, k) => { U.wWashV.value[i].set(x, z, r, k); },
     env, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },
     _debug: { T, U, TU, UU, post, tier, terrain, decor, sky, get shadowR() { return shadowR; } },

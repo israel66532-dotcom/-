@@ -43,6 +43,7 @@ const IMP_VERT_WORLD = /* glsl */`
 		float wGust = textureLod( wNoiseTex, wIP.xz * 0.011 - wWindV.xy * wTimeV.x * 0.035, 0.0 ).r;
 		float wLean = ( 0.35 + 1.3 * wGust ) * ( 0.6 + 0.4 * sin( wTimeV.x * 1.9 + wPh ) + 0.2 * sin( wTimeV.x * 3.7 + wPh * 1.7 ) );
 		wWorld.xz += wWindV.xy * ( wLean * wT * wT * wWindV.z * instanceMatrix[ 1 ].x );
+		wWorld.xz += rotorWash( wIP.xz, wT, wPh ) * min( 1.0, instanceMatrix[ 1 ].x );
 		// atlases with fewer than four yaws show the missing quarter turns mirrored: a different tree, not a repeat
 		float wQt = mod( wFr, 4.0 ), wTl = mod( wQt, wImpP.w );
 		vImpS = instanceMatrix[ 1 ].y;
