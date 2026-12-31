@@ -77,6 +77,7 @@ sheet per model; soldier poses were baked from the rig. The names in brackets ar
 "RC Controller" by gorzi, https://sketchfab.com/3d-models/rc-controller-b604ff776f9a44ce89e2e2a3c2eae9a5, CC BY 4.0, modified (recoloured, marks removed) [fpvteam]
 "Realistic FPV Kamikaze Drone" by loundzzz, https://sketchfab.com/3d-models/realistic-fpv-kamikaze-drone-cd3a5d5aef7041d7a324fe1939cd5e54, CC BY 4.0, modified (body thickened, repainted) [quad]
 "Shahed 136" by faintastic18, https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7, CC BY 4.0, modified (painted by the pipeline; enlarged, repainted) [shahed]
+"Sikorsky UH-60 Black Hawk" by helijah, https://sketchfab.com/3d-models/sikorsky-uh-60-black-hawk-ee81eb66006b4d8980d0cf9ff6304b69, CC BY 4.0, modified (geometry only, repainted; cockpit interior removed) [uh60]
 "Simple C4- Bomb" by Blender3D, https://sketchfab.com/3d-models/simple-c4-bomb-dacf9850fc6b4a03bc58ca820ad1d950, CC BY 4.0, modified (recoloured, marks removed) [bomber]
 "Soldier Full Tactical Gear" by DanlyVostok, https://sketchfab.com/3d-models/850593a8c7114c188395ba1849a66eb9, CC BY 4.0, modified (crew) [boat, bomber, commando, engineer, esniper, fpvteam, kornet, matador, medic, militant, mortar, moto, negev, patrol, pkm, rifle, rpg, spike]
 "T-72M1" by BBDAYLC, https://sketchfab.com/3d-models/t-72m1-673f659618b748c4847c659aadcd2aba, CC BY 4.0, modified (painted by the pipeline; turret rounder and larger, repainted) [t72]

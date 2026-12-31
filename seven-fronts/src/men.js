@@ -6,7 +6,7 @@
 // - manSkin(): the vertex shader part that reads that texture. All men of one model and level of detail stay one draw call.
 // Only a picture: the sim knows nothing of it, and nothing here draws from its random numbers.
 import * as THREE from 'three';
-import { readRig, mixPose, clipPose, solve, skin } from './men-rig.js';
+import { readRig, mixPose, clipPose, solve, skin } from './men-rig.js'; import { onRope } from './transport.js';
 import { GEAR } from './men-fire.js';
 
 export const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]], WIDE = [[.1, 1.25], [-1.55, .1], [1.5, -.75]];   // WIDE: the large, finely made soldiers stand further apart, every man with a pose of his own
@@ -87,7 +87,7 @@ export function muster(e, P) {
 /** one frame of a squad: q from muster(), P its poses, wide: 1, more under parachutes; ground(x, z) -> height, frame: number of the frame (a squad that was out of sight takes its places at once).
  *  w: what is going on around them, { t: time of the sim, free(x, z): may a man stand there, help(e): who heals them, or null }; left out, they only march */
 export function drill(q, e, P, dt, ground, frame, w) {
-  const drop = e.drop > 0, far = (e.x - q.ax) ** 2 + (e.z - q.az) ** 2 > 36, snap = q.f < 0 || frame - q.f > 20 || far; q.f = frame; const men = q.men, S = q.S, alive = Math.max(1, Math.ceil(e.hp / e.mhp * S.length)), aim = e.tgt ? e.th ?? e.h : null;
+  const rope = e.drop > 0 && e.rope, drop = e.drop > 0 && !rope, far = (e.x - q.ax) ** 2 + (e.z - q.az) ** 2 > 36, snap = q.f < 0 || frame - q.f > 20 || far; q.f = frame; const men = q.men, S = q.S, alive = Math.max(1, Math.ceil(e.hp / e.mhp * S.length)), aim = e.tgt ? e.th ?? e.h : null;
   if (snap || drop) {
     const k = drop ? CHUTE : 1, s = Math.sin(e.h), c = Math.cos(e.h), v = drop ? 0 : e.sp || 0; q.ax = e.x; q.az = e.z; q.h = e.h; q.vx = s * v; q.vz = c * v;
     for (const m of men) { const [ox, oz] = S[m.slot], b = v > .6 ? 1 : 0; m.x = e.x + (c * ox + s * oz) * k; m.z = e.z + (c * oz - s * ox) * k; m.h = b ? e.h : (aim ?? e.h + (P.own ? TURN[m.slot] : 0)); m.vx = q.vx; m.vz = q.vz; m.g = b; m.run = v > (WALK + RUN) / 2 ? 1 : 0; m.yr = m.lean = m.roll = 0; }
@@ -123,7 +123,9 @@ export function drill(q, e, P, dt, ground, frame, w) {
   for (const m of men) {
     // whoever comes back to the squad gets up where he lay, or runs in from the medic or from behind; he is not suddenly there
     if (m.i < alive && !m.visible && !snap && !drop && w) { const h = w.help?.(e), x = h ? h.x : m.x - Math.sin(q.h) * 3.5, z = h ? h.z : m.z - Math.cos(q.h) * 3.5; if (!w.free || w.free(x, z)) { m.kn = w.t + .5; m.to = -1; m.x = x; m.z = z; m.vx = m.vz = 0; m.h = Math.atan2(q.ax - x, q.az - z); m.g = 0; } }
-    m.visible = m.i < alive; m.y = drop ? e.y : ground(m.x, m.z); if (!m.visible) continue;
+    m.visible = m.i < alive; m.y = drop ? e.y : ground(m.x, m.z);
+    // on the rope one after the other: each comes down at its foot and runs out to his place from there
+    if (rope) { const w = onRope(e, m.i); if (w === null) { m.visible = false; m.x = rope[0]; m.z = rope[1]; } else if (w > 0) { m.x = rope[0]; m.z = rope[1]; m.y = ground(m.x, m.z) + w * 8.4; m.vx = m.vz = m.g = m.run = m.lean = m.roll = 0; m.h = e.h; } } if (!m.visible) continue;
     if (P.rig) {
       const R = P.rig, own = (aim !== null ? P.act : P.rest)[q.look[m.slot] ?? m.slot], name = m.name = (under(q, m, w) || w && m.kn > w.t) && R.pose.kneel !== undefined && R.set.kneel === R.set[own] ? 'kneel' : own, to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
       // another weapon: the old one is put away, then the new one is there

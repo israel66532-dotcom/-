@@ -186,7 +186,7 @@ export const UPGRADES = {
 export const CREW = 1.7;      // one bulldozer to a site (they no longer gather there by themselves), so he works faster than def.t says
 export const POWERS = {
   sat:    { n: 'לוויין אופק', d: 'חושף אזור גדול ל-20 שניות.', rank: 1, cd: 70, r: 34, icon: 'tech' },
-  para:   { n: 'הצנחת חי"ר', d: 'ארבע חוליות צונחות בנקודה שתבחר.', rank: 1, cd: 150, r: 9, icon: 'c130' },
+  para:   { n: 'הנחתת חי"ר', d: 'שני מסוקי סער מורידים בחבלים ארבע חוליות בנקודה שתבחר.', rank: 1, cd: 150, r: 9, icon: 'uh60' },
   strike: { n: 'גיחת חיל האוויר', d: 'שלושה מטוסים מפציצים בקו.', rank: 2, cd: 130, r: 13, icon: 'f15' },
   cyber:  { n: 'מתקפת סייבר', d: 'משתקת מבני אויב ומשגרים ל-30 שניות.', rank: 2, cd: 140, r: 24, icon: 'ew' },
   tlam:   { n: 'טומהוק (ארה"ב)', d: 'שמונה טילי שיוט מספינות הצי האמריקאי.', rank: 3, cd: 190, r: 14, icon: 'tomahawk' },

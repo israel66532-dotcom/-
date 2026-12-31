@@ -26,7 +26,7 @@ Israeli: `d9` armoured bulldozer 2.8x4.4, `truck` supply truck 1.8x4.2 , `rifle`
 proportions, `walk` = two stride frames, hull = standing), `namer` heavy APC w/ remote turret 2.7x5, `merkava` Mk4 (wedge turret, rear chain-ball curtain, APS panels) 2.8x5.4,
 `roem` wheeled 155mm howitzer long barrel 2.2x6, `lahak` tracked rocket launcher (turret= pod) 2.2x5, `ew` electronic-warfare truck with antennas+radar 2x4.5,
 `f35`, `f15` (twin tail, big) ~6 span 7 long, `apache` heli w/ longbow mast (rotor, trotor) 6 long, `hermes` long-wing UAV 7 span, `harop` loitering munition delta 2.4 span, `quad` one small quadcopter 0.9, `saar` corvette 4.5x16 (turret= bow gun, radar),
-US: `abrams` tank 2.8x5.6, `c130` 4-prop transport 16 span, `b2` flying wing 16 span, `tomahawk` cruise missile 2.4 long.
+US: `abrams` tank 2.8x5.6, `c130` 4-prop transport 16 span, `uh60` transport helicopter 8.6 long (hull, rotor, trotor), `b2` flying wing 16 span, `tomahawk` cruise missile 2.4 long.
 Enemy: `militant` / `kornet` (tube ATGM) (soldier with `walk`), `technical` pickup w/ HMG turret 1.9x4, `bmp` 2.4x4.8, `t72` 2.7x5.2, `grad` 6x6 truck w/ rocket tubes turret 2x5.4, `boat` fast attack boat 1.8x5, `shahed` delta-wing drone 2.6 span, `fpv` 0.8.
 Projectiles: `missile` 1.2 long, `rocket` 1.6 long, `interceptor` slim 1.8, `ballistic` 5 long, `bomb` 1.2. All point +Z, centred on origin.
 Buildings, footprint (x by z), Israeli: `hq` 12x12 (command post, comms masts, helipad mark, radar), `power` 8x8, `supply` 10x10 (warehouse + loading yard with crates), `barracks` 10x8, `factory` 12x10 (big doors at +Z),
@@ -55,6 +55,7 @@ Beyond the map edge the terrain continues ~100 units and dissolves in haze (neve
  explosion(x,y,z,size, kind) kind 'ground'|'air'|'nuke-less big' : size 0.5 bullet hit .. 1 grenade .. 2 shell .. 4 vehicle .. 8 building .. 14 bunker-buster (flash, fireball, sparks, dirt, shockwave ring, lingering smoke, scorch decal when on ground)
  intercept(x,y,z) bright high-altitude interception burst with streaking fragments ; muzzle(x,y,z,yaw,scale) ; tracer(ax,ay,az,bx,by,bz,colorHex,heavy) ; impact(x,y,z,'dirt'|'metal'|'water')
  laser(ax,ay,az,bx,by,bz) call every frame while on ; smokePuff(x,y,z,size,darkness,life,rise) ; fire(x,y,z,size) call repeatedly for burning things ; dust(x,y,z,size,colorHex?) ; 
+ helicopters (src/fx-heli.js): wash(x,y,z,radius,strength,vx,vz) wind of a rotor, y = ground or water ; chain(x,y,z,yaw,i,X,Y,Z,vel) one 30 mm round and where it strikes ; hellfire(x,y,z,yaw,vx,vz) a missile leaves its rail ; blades(x,y,z,vx,vz) the rotor breaks on the ground
  trail(kind) -> { add(x,y,z), end() } kinds 'interceptor' (long luminous white-orange, lingering smoke), 'missile','rocket','ballistic','drone'(faint),'cruise','jet' (thin contrail/afterburner) ; smooth ribbon or dense sprites, no gaps at 100 units/s
  debris(x,y,z,n,colorHex,power) tumbling chunks ; ring(x,y,z,r,colorHex,life) ground pulse e.g. order marker / EW pulse ; wake(x,z,yaw,size) ; paraFlash etc. optional ; shake() -> current camera shake amount (decays)
  update(dt, camera) ; dispose().  Fixed pools, zero per-frame allocation, 8000+ particles on 'ultra', <3 ms CPU per frame in a heavy battle. Constant number of dynamic lights.

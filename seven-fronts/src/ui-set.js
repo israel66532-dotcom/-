@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import hills from '../assets/ui/bg-hills.webp'; import rock from '../assets/ui/bg-rock.webp'; import sky from '../assets/ui/bg-sky.webp'; import sea from '../assets/ui/bg-sea.webp';
 import { UNITS, BLDS } from './data.js';
-const PLACE = { hills, rock, sky, sea }, FLY = new Set(['jet', 'heli', 'uav']), AIR = new Set(['c130', 'b2', 'tomahawk', 'interceptor', 'bomb']);
+const PLACE = { hills, rock, sky, sea }, FLY = new Set(['jet', 'heli', 'uav']), AIR = new Set(['c130', 'uh60', 'b2', 'tomahawk', 'interceptor', 'bomb']);
 const TOP = { b2: .95, f35: .62, f15: .62, c130: .5 };   // shown nose on and tipped down towards the viewer: the wing tells which aircraft it is
 const placeOf = k => { const d = UNITS[k] || BLDS[k]; return AIR.has(k) || !BLDS[k] && FLY.has(d?.kind) ? 'sky' : d?.kind === 'ship' || d?.sea ? 'sea' : BLDS[k] ? 'hills' : 'rock'; };
 /** Loads the backdrops and returns the set for renderIcons. */

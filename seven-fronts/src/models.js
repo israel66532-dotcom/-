@@ -43,7 +43,7 @@ const BIG = { hq: 45000, supply: 24000, power: 24000, barracks: 20000, factory: 
 export const budgetOf = k => k.includes('@') ? budgetOf(k.split('@')[0]) : BIG[k] || (C_INF.has(k) ? 1500 : C_AIR.has(k) ? 6000 : C_SMALL.has(k) ? 500 : C_VEH.has(k) ? 7000 : 14000);
 
 // units that only exist as downloaded models: what is drawn when the file is missing
-const STANDIN = { engineer: 'rifle', matador: 'spike', rpg: 'militant', bomber: 'militant', pkm: 'militant', esniper: 'militant', mortar: 'kornet', fpvteam: 'militant', moto: 'technical', negev: 'rifle', medic: 'rifle', puma: 'namer', jeep: 'technical', carbomb: 'technical', shilka: 'bmp', t62: 't72' };
+const STANDIN = { uh60: 'apache', engineer: 'rifle', matador: 'spike', rpg: 'militant', bomber: 'militant', pkm: 'militant', esniper: 'militant', mortar: 'kornet', fpvteam: 'militant', moto: 'technical', negev: 'rifle', medic: 'rifle', puma: 'namer', jeep: 'technical', carbomb: 'technical', shilka: 'bmp', t62: 't72' };
 const FALLBACK_PAL = { main: 0x8a8a68, dark: 0x4c4f3c, light: 0xb9b48f, accent: 0x3f78c9 };
 // Buildings and props composed from library parts (models-bext*.js) take over when their data is bundled; without it
 // (plain node, missing files) the procedural models below are used. Same return shape either way.

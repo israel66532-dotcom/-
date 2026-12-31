@@ -56,4 +56,5 @@ import tfishing from '../assets/models/tfishing.bin';
 import tomahawk from '../assets/models/tomahawk.bin';
 import truck from '../assets/models/truck.bin';
 import ttanker from '../assets/models/ttanker.bin';
-export const EXT_FILES = { abrams, apache, b2, ballistic, bmp, boat, bomb, bomber, c130, carbomb, chute, commando, d9, engineer, esniper, ew, f15, f35, fpvteam, grad, harop, hermes, interceptor, jeep, kornet, lahak, matador, medic, merkava, militant, missile, mortar, moto, namer, negev, patrol, pkm, puma, quad, rifle, rocket, roem, rpg, saar, shahed, shilka, spike, t62, t72, tcargo, tcontainer, technical, tferry, tfishing, tomahawk, truck, ttanker };
+import uh60 from '../assets/models/uh60.bin';
+export const EXT_FILES = { abrams, apache, b2, ballistic, bmp, boat, bomb, bomber, c130, carbomb, chute, commando, d9, engineer, esniper, ew, f15, f35, fpvteam, grad, harop, hermes, interceptor, jeep, kornet, lahak, matador, medic, merkava, militant, missile, mortar, moto, namer, negev, patrol, pkm, puma, quad, rifle, rocket, roem, rpg, saar, shahed, shilka, spike, t62, t72, tcargo, tcontainer, technical, tferry, tfishing, tomahawk, truck, ttanker, uh60 };
