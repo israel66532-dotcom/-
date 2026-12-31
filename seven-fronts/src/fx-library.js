@@ -211,6 +211,10 @@ export function makeLibraryFx(c) {
     // guns (fx-tanks.js). cal: the calibre against a 120 mm gun; a barrel that points up is a howitzer's
     const s = scale / 2.1 * (cal || 1);
     if (dy > 0.25) tank.howitzer(x, y, z, dx, dy, dz, s, scale, gh, gh < waterY); else tank.gun(x, y, z, dx, dy, dz, s, scale * (cal || 1), low, gh);
+    if (gh < waterY && y - waterY < 6) {      // a gun at sea: a brown ball that stays behind the ship, the water under the muzzle pressed flat
+      sheet(BOOK.sm0, x + dx * 1.2 * s, y + dy * s + 0.2, z + dz * 1.2 * s, dx * 2.5, 0.5, dz * 2.5, 0.05, 2.4 * LIFE, 0.85 * s, 1.9 * s, 3, 0.35, 0.4, 0.36, 0.31, 0.62 * (0.5 + 0.5 * k), 0, 0, 0);
+      decals.spawn(D_SHOCK, false, x + dx * 1.4 * s, z + dz * 1.4 * s, 0.8, 4.2, 0, 0.32, rnd() * TAU, 0.85, 0.9, 0.93, 0.32, waterY + 0.04, 0, 0);
+    }
   }
 
   // ---- shoulder weapons and crews on foot. Each has a sign of its own, so that one learns from above who has fired
@@ -416,7 +420,7 @@ export function makeLibraryFx(c) {
   }
   // spray hanging over a hit on water
   function splashSmoke(x, y, z, s) {
-    for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
+    for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.sm1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
   const tank = makeTankFx(c, { sheet, jet, skirt, thin, EX, SM, hang });

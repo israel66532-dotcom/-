@@ -14,7 +14,7 @@ const WARN = 40, CUT = 120;         // seconds of warning; seconds the insurers 
 
 export class Sea {
   constructor(sim) {
-    const m = sim.m, v = this.v = m.naval; this.s = sim; this.n = 0; this.now = null; this.acc = 0; this.fxT = 0; this.ships = []; this.cut = 0; this.wins = 0; this.lost = 0; this.next = v.first * sim.D.wave; this.calm = 0; this.big = 0;
+    const m = sim.m, v = this.v = m.naval; this.s = sim; this.n = 0; this.now = null; this.acc = 0; this.ships = []; this.cut = 0; this.wins = 0; this.lost = 0; this.next = v.first * sim.D.wave; this.calm = 0; this.big = 0;
     // small theatres have no economy (sim.econ): their platform and passing merchant ships are kept here
     this.rigs = sim.econ ? sim.econ.sites.filter(q => q.k === 'crig').map(q => ({ e: q.e, n: q.n })) : (v.rigs || []).map(([x, z, n]) => { const e = sim.addT('crig', x, z, 0, 0); e.name = n; return { e, n, own: 1, state: 'open' }; });
     this.lanes = sim.econ ? [] : (v.lanes || []).map((p, i) => ({ c: curve(p), next: 8 + i * 45, n: i }));
@@ -76,7 +76,7 @@ export class Sea {
     if (u.aim2 > s.t) return; u.aim2 = s.t + 2.2; const far = u.k === 'mship' ? 92 : 17 + (t.def.len || t.r * 2) * .25; if (u.k === 'mship' && Math.abs(d - far) < 16) { if (u.o !== 'idle') s.stop([u]); return; }
     const b = a + (d < far + 9 && u.k !== 'mship' ? .75 * (u.id % 2 ? 1 : -1) : 0), p = s.nav.near(t.x + Math.sin(b) * far, t.z + Math.cos(b) * far, 'sea'); if (p) s.go(u, p[0], p[1], 'move');
   }
-  blast(u, t) { const s = this.s; s.remove(u); s.on('die', u); s.fx.explosion(u.x, s.world.waterY + .6, u.z, 5.5, 'ground', 'metal'); s.snd('explosion_l', u.x, u.z); s.dmg(t, 360 * s.D.dmg, 'he', u); s.near(u.x, u.z, 6, e => { if (e !== t && e.team === 0 && !e.def.alt) s.dmg(e, 170 * s.D.dmg, 'he', u); }); }
+  blast(u, t) { const s = this.s; s.remove(u); s.on('die', u); s.fx.impact(u.x, s.world.waterY, u.z, 'water', 6); s.fx.explosion(u.x, s.world.waterY + 1.6, u.z, 3.6, 'ground', 'metal'); s.snd('explosion_l', u.x, u.z); s.dmg(t, 360 * s.D.dmg, 'he', u); s.near(u.x, u.z, 6, e => { if (e !== t && e.team === 0 && !e.def.alt) s.dmg(e, 170 * s.D.dmg, 'he', u); }); }
   // how far a point is from the hull of a long ship
   along(t, u) { if (t.isB) return Math.max(Math.abs(u.x - t.x), Math.abs(u.z - t.z)) - t.def.s[0] / 2; const S = Math.sin(t.h), C = Math.cos(t.h), L = (t.def.len || t.r * 2) / 2 - 1.5, f = clamp((u.x - t.x) * S + (u.z - t.z) * C, -L, L); return hyp(u.x - t.x - S * f, u.z - t.z - C * f) - 1.6; }
   finish(A) {
@@ -140,13 +140,10 @@ export class Sea {
     this.fleet = []; this.foes = []; this.hulls = []; for (const e of s.ents) if (e.kind === 'ship' && !e.dead) { if (e.def.trade) { if (!e.lame || e.sp > 0) this.hulls.push(e); } else (e.team === 1 ? this.foes : this.fleet).push(e); }
     for (const L of [this.fleet, this.foes]) for (const u of L) this.keepOff(u, dt);
     for (const p of s.proj) if (p.tgtE && !p.dead) { const t = p.tgtE; if (t.dead) p.tgtE = p.hitE = null; else { p.tx = t.x; p.tz = t.z; } }
-    if ((this.fxT -= dt) <= 0) { this.fxT = .3; this.smoke(); }
     if ((this.acc += dt) < .25) return; const d = this.acc; this.acc = 0;
     const by = new Map(); for (const u of this.fleet) if (u.def.w) { const g = u.guard, i = by.get(g) || 0; by.set(g, i + 1); this.own(u, i); }
     // ships are repaired beside their port (without one: where new ships arrive) once nobody shoots at them
     const H = s.econ ? s.econ.sites.filter(q => q.k === 'cport' && !q.down).map(q => [q.e.x, q.e.z]) : this.v.home ? [this.v.home] : []; for (const u of this.fleet) if (u.hp < u.mhp && s.t - u.hitT > 8 && H.some(h => hyp(h[0] - u.x, h[1] - u.z) < 52)) u.hp = Math.min(u.mhp, u.hp + u.mhp * .02 * d);
     if (this.now) this.run(this.now, d); else if (s.t >= this.next) this.plan();
   }
-  // fire and smoke over what was hit; no random numbers of the sim here
-  smoke() { const s = this.s, w = s.world.waterY, i = this.fxI = (this.fxI | 0) + 1; for (const e of [...this.hulls, ...this.rigs.map(r => r.e)]) { const f = e.hp / e.mhp; if (f > .62) continue; const L = e.isB ? 2 : e.def.len * .2, q = (i % 3 - 1) * L, x = e.x + Math.sin(e.h) * q, z = e.z + Math.cos(e.h) * q, y = w + (e.isB ? 7 : 3), k = 1 - f; s.fx.smokePuff(x, y + 1, z, 2.2 + k * 2.6, .85, 4.4, 3.2); if (f < .45 && s.t - e.hitT < 70) s.fx.fire(x, y, z, 1.3 + k); } }
 }

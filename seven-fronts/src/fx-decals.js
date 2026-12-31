@@ -152,9 +152,10 @@ void main() {
     vec4 n2 = texture(uNoise, vec3(nl * 3.3 + 0.37, seed * 2.0 + age * 0.12));
     float x = (r - 0.7) / 0.2;
     float shape = mix(1.0 - r2, exp(-x * x), vQ.y);
-    float lace = (1.0 - n.r) * 0.7 + (1.0 - n2.r) * 0.5;               // bright seams between the cells
-    float er = mix(0.2, 0.9, t);
-    float d = smoothstep(er, er + 0.3, shape * (0.25 + 0.85 * lace) + (n.a - 0.5) * 0.25);
+    vec4 n3 = texture(uNoise, vec3(nl * 9.1 + 0.71, seed * 7.0 + age * 0.05));
+    float lace = (1.0 - n.r) * 0.55 + (1.0 - n2.r) * 0.45 + (0.5 - n3.r) * 0.5;               // bright seams between the cells, fine bubbles over them
+    float er = mix(0.14, 0.82, t) + 0.25 * vQ.y * n2.a;
+    float d = smoothstep(er, er + 0.4, shape * (0.25 + 0.9 * lace) + (n.a - 0.5) * 0.4) * (0.72 + 0.28 * (1.0 - n3.r));
     float fade = pow(1.0 - t, 1.3) * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.8, 1.0, r));
     alpha = d * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;

@@ -1,6 +1,6 @@
 // Seven Fronts — combat FX. See CONTRACT.md "src/fx.js".
 // createFx(scene, world, quality) -> { explosion, intercept, muzzle, tracer, impact, laser, smokePuff, fire, dust,
-//   trail, debris, ring, wake, shake, update, dispose, ... }
+//   trail, debris, ring, foam, spray, steam, path, shake, update, dispose, ... }
 // Six instanced meshes (decals, debris, sprites, ribbons, streaks, beams), every pool fixed in size, all
 // particle motion evaluated on the GPU from spawn data. Colours are linear HDR, tuned for ACES + bloom.
 import * as THREE from 'three';
@@ -15,6 +15,8 @@ import { Beams } from './fx-beams.js';
 import { BOOK, getBooks } from './fx-books.js';
 import { makeLibraryFx } from './fx-library.js';
 import { makeHeliFx } from './fx-heli.js';
+import { makeSeaFx } from './fx-sea.js';
+import { Plumes } from './fx-plume.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
@@ -64,7 +66,8 @@ export function createFx(scene, world, quality) {
   const ribbons = new Ribbons(tier, common, 911, !!books);
   const streaks = new Streaks(tier, common, 920, IMM_DOTS);
   const beams = new Beams(tier, common, 921, MAX_BEAMS);
-  root.add(decals.mesh, debris.mesh, parts.mesh, ribbons.mesh, streaks.mesh, beams.mesh);
+  const plumes = new Plumes(tier, common, 909);
+  root.add(plumes.mesh, decals.mesh, debris.mesh, parts.mesh, ribbons.mesh, streaks.mesh, beams.mesh);
 
   // constant set of real lights (terrain / unit illumination by the strongest flashes)
   const lights = [];
@@ -766,14 +769,11 @@ export function createFx(scene, world, quality) {
     streaks.spawn(S_TRACER, ax, ay, az, dx * inv, dy * inv, dz * inv, 0, (dist + len) / speed, 0, 0, (heavy ? 0.085 : 0.055) * kv, len / speed, r, g, b, heavy ? 9 : 7, 0, dist);
   }
 
-  function impact(x, y, z, type) {
+  function impact(x, y, z, type, k = 2.3) {
     if (disposed || !ok(x, y, z)) return;
     if (!seen(x, y, z, 5, type === 'water' ? WIDE : FINE)) return;
     if (type === 'water') {
-      // only shells and rockets end up here: a tall plume, a thump of light under the surface
-      const wy = Math.max(y, waterY);
-      splash(x, wy, z, 2.3); if (lib) lib.splashSmoke(x, wy, z, 2.3);
-      glow(x, wy + 0.3, z, 2.2, 0.8, 0.9, 1.0, 1.6, 0.12, 2, 0);
+      sea.hit(x, z, k); if (k > 1) glow(x, waterY + 0.35, z, k, 0.8, 0.9, 1.0, 1.6, 0.12, 2, 0);
       return;
     }
     if (lib) { lib.impact(x, y, z, type, high(x, y, z)); return; }
@@ -973,16 +973,9 @@ export function createFx(scene, world, quality) {
     decals.spawn(D_PULSE, false, x, z, r * 0.1, r, 0, life, 0, _c.r, _c.g, _c.b, 3.0, flat, Math.min(0.42, 0.09 + r * 0.02), 0);
   }
 
-  function wake(x, z, yaw, size) {
-    if (disposed || !ok(x, 0, z)) return;
-    size = pos(size, 40, 2); yaw = fin(yaw, 1e6, 0); if (!seen(x, waterY, z, size * 3 + 6, WIDE)) return;
-    const sx = Math.sin(yaw), cz = Math.cos(yaw), bx = x - sx * size * 0.85, bz = z - cz * size * 0.85;
-    decals.spawn(D_FOAM, false, bx + (rnd() - 0.5) * size * 0.2, bz + (rnd() - 0.5) * size * 0.2, size * 0.3, size * (0.7 + 0.25 * rnd()), 0, 3.2 + rnd() * 1.6, rnd() * TAU, 0.9, 0.94, 0.97, 0.34, waterY + 0.02, 0, 0);
-    if (rnd() < 0.55 * st[LOAD]) {
-      const s = rnd() < 0.5 ? 1 : -1, fx_ = x + sx * size * 0.8 + cz * s * size * 0.25, fz = z + cz * size * 0.8 - sx * s * size * 0.25;
-      parts.spawn(P_MIST, fx_, waterY + 0.15, fz, cz * s * 1.6 - sx * 0.5, 1.1 + rnd(), -sx * s * 1.6 - cz * 0.5, 0, 0.6 + rnd() * 0.4, size * 0.1, size * 0.3, 1.5, -5, 0.85, 0.9, 0.93, 0.4, 0, 0, 0, 0, rnd() * TAU, 0);
-    }
-  }
+  // effects on water (fx-sea.js); the ones the view calls are held back when they lie off the screen
+  const sea = makeSeaFx({ plumes, parts, decals, rnd, cnt, glow, waterY, D, dirCone, load: () => st[LOAD], smoke: (...a) => smokePuff(...a), eye: () => [st[CAM_X], st[CAM_Y], st[CAM_Z]] });
+  const wet = (f, r) => (x, z, ...a) => { if (!disposed && ok(x, 0, z) && seen(x, waterY, z, r, WIDE)) f(x, z, ...a); };
 
   // team: 0 ours, 1 the enemy's; left out, the types only one side flies are told by themselves
   const SIDE_OF = { interceptor: 1, jet: 1, ballistic: 2, drone: 2 };
@@ -1054,7 +1047,7 @@ export function createFx(scene, world, quality) {
     st[TIME] += dt;
     if (st[TIME] > 1500) rebase(1000);
     common.uTime.value = st[TIME]; common.uGain.value = config.emissive;
-    parts.time = streaks.time = ribbons.time = decals.time = st[TIME];
+    parts.time = plumes.time = streaks.time = ribbons.time = decals.time = st[TIME];
     if (camera && camera.matrixWorld) { const e = camera.matrixWorld.elements; st[CAM_X] = e[12]; st[CAM_Y] = e[13]; st[CAM_Z] = e[14]; if (camera.projectionMatrix && camera.matrixWorldInverse) readFrustum(camera); }
     ribbons.tick(dt);
     if ((st[PROBE_T] -= dt) <= 0 || lightsScanned < 0) { st[PROBE_T] = 0.25; probeScene(); }
@@ -1101,12 +1094,12 @@ export function createFx(scene, world, quality) {
       }
     }
     updateFlashes(dt);
-    decals.flush(); parts.flush(); ribbons.flush(); streaks.flush();
+    decals.flush(); plumes.flush(); parts.flush(); ribbons.flush(); streaks.flush();
   }
 
   function rebase(d) {
     st[TIME] -= d; for (let o = 4; o < TK * 7; o += 7) tk[o] -= d; last[3] -= d;
-    parts.rebase(d); streaks.rebase(d); ribbons.rebase(d); decals.rebase(d);
+    parts.rebase(d); plumes.rebase(d); streaks.rebase(d); ribbons.rebase(d); decals.rebase(d);
   }
 
   function dispose() {
@@ -1114,7 +1107,7 @@ export function createFx(scene, world, quality) {
     disposed = true; st[SHAKE] = 0; exs[1] = 0;
     scene.remove(root);
     for (const l of lights) { root.remove(l); if (l.dispose) l.dispose(); }
-    decals.dispose(); debris.dispose(); parts.dispose(); ribbons.dispose(); streaks.dispose(); beams.dispose();
+    decals.dispose(); debris.dispose(); plumes.dispose(); parts.dispose(); ribbons.dispose(); streaks.dispose(); beams.dispose();
     noiseTex.dispose(); hf.tex.dispose(); rampTex.dispose();
     parts.mesh.onBeforeRender = () => {};
     common.uNoise.value = null; common.uHTex.value = null; common.uRamp.value = null;
@@ -1123,7 +1116,7 @@ export function createFx(scene, world, quality) {
 
   const api = {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
-    debris: debrisBurst, scrap, glint, decoy, ring, wake, weld, aps, jolt, roofJet, exhaust, flak,
+    debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
