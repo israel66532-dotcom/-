@@ -47,6 +47,22 @@ export function flat(b, s, a, y, reach = 2.6) {
   const { S, w, h, a0 } = b.skin[s]; let best = null, bd = reach; for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const A = a0 + (i + .5) * D, Y = b.y0 + (j + .5) * D, d = Math.hypot(A - a, Y - y); if (d >= bd) continue; const q = S[j * w + i]; if (q < -50) continue; let ok = true; for (const k of [-1, 1, -w, w]) if (Math.abs(S[j * w + i + k] - q) > .16) ok = false; if (ok) { bd = d; best = [A, Y, q]; } } return best;
 }
 
+// What the view from above is too coarse for: the flags (cloth has no area from above; it bears the surface numbers 30 and 31, models-bkit.js) and thin
+// things that stand high: antennas, lamps, the sign at the gate. They fall too. at(x, z): the block there; got: boxes that are pieces already
+function thin(nd, at, got) {
+  const g = nd.geo.attributes, A = g.position.array, F = g.surf?.array, U = g.uv?.array, ix = nd.geo.index?.array, n = ix ? ix.length : g.position.count, [ox, oy, oz] = nd.pos, flags = [], cells = new Map(), P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  const read = i => { for (let j = 0; j < 3; j++) { const k = (ix ? ix[i + j] : i + j) * 3; P[j][0] = A[k] + ox; P[j][1] = A[k + 1] + oy; P[j][2] = A[k + 2] + oz; } }, cloth = i => { const k = ix ? ix[i] : i; return F && U && (F[k] === 30 || F[k] === 31) && U[k * 2] > 3.9; };
+  for (let i = 0; i < n; i += 3) { if (!cloth(i)) continue; read(i); for (let j = 0; j < 3; j++) { const u = U[(ix ? ix[i + j] : i + j) * 2] % 4; if (u > .01) continue; const [x, y, z] = P[j]; let f = flags.find(q => Math.hypot(q.x - x, q.z - z) < .3); if (!f) flags.push(f = { x, z, top: y, y0: y, e: [0, 0, 0] }); f.top = Math.max(f.top, y); } }
+  for (let i = 0; i < n; i += 3) { read(i); const m = [0, 1, 2].map(k => (P[0][k] + P[1][k] + P[2][k]) / 3), f = flagAt(flags, P, cloth(i)); if (f) { if (cloth(i)) { f.e[0] += m[0] - f.x; f.e[2] += m[2] - f.z; } else f.y0 = Math.min(f.y0, P[0][1], P[1][1], P[2][1]); continue; }
+    const b = at(m[0], m[2]), hi = Math.max(P[0][1], P[1][1], P[2][1]); if (hi < (b ? b.h + 1.1 : 1.9)) continue; if (got.some(q => m[0] > q.x0 - .3 && m[0] < q.x1 + .3 && m[2] > q.z0 - .3 && m[2] < q.z1 + .3)) continue;
+    const L = Math.min(24, 1 + Math.ceil(Math.max(Math.hypot(P[0][0] - P[1][0], P[0][2] - P[1][2]), Math.hypot(P[2][0] - P[1][0], P[2][2] - P[1][2]), Math.hypot(P[0][0] - P[2][0], P[0][2] - P[2][2])) / D)); for (let j = 0; j < 3; j++) for (let k = 0; k < L; k++) { const a = P[j], c = P[(j + 1) % 3], x = Math.floor((a[0] + (c[0] - a[0]) * k / L) / D), z = Math.floor((a[2] + (c[2] - a[2]) * k / L) / D), key = (x + 200) * 1000 + z + 200, q = cells.get(key); if (!q) cells.set(key, { x, z, hi, b }); else if (hi > q.hi) q.hi = hi; } }
+  const L = []; for (const [key, c] of cells) { if (c.done) continue; c.done = 1; const S = [key], q = { x0: c.x, x1: c.x, z0: c.z, z1: c.z, h: c.hi, on: c.b }; while (S.length) { const k = S.pop(), e = cells.get(k); q.x0 = Math.min(q.x0, e.x); q.x1 = Math.max(q.x1, e.x); q.z0 = Math.min(q.z0, e.z); q.z1 = Math.max(q.z1, e.z); q.h = Math.max(q.h, e.hi); for (const i of [-1001, -1000, -999, -1, 1, 999, 1000, 1001]) { const o = cells.get(k + i); if (o && !o.done && o.b === q.on) { o.done = 1; S.push(k + i); } } }
+    q.x0 *= D; q.z0 *= D; q.x1 = (q.x1 + 1) * D; q.z1 = (q.z1 + 1) * D; if (q.x1 - q.x0 <= 3.6 && q.z1 - q.z0 <= 3.6) L.push(q); }
+  return { flags, things: L.sort((a, b) => b.h - a.h) };
+}
+// whose cloth or pole is this triangle?
+function flagAt(flags, P, cloth) { if (!flags.length) return null; const x = (P[0][0] + P[1][0] + P[2][0]) / 3, z = (P[0][2] + P[1][2] + P[2][2]) / 3; let f = null, d = cloth ? 9 : .1; for (const q of flags) { const e = Math.hypot(q.x - x, q.z - z); if (e < d) { d = e; f = q; } } return f && (cloth || P.every(p => Math.hypot(p[0] - f.x, p[2] - f.z) < .13)) ? f : null; }
+
 /** nodes: [{ name, pos, geo }] of the finished model; more nodes than the first one are moving parts (radar, turret) and become pieces of their own */
 export function plan(nodes, seed = 7) {
   const R = rng(seed + 11), H = above(nodes.slice(0, 1)), of = new Int32Array(N * N).fill(-1), L = [], stack = [];
@@ -75,6 +91,8 @@ export function plan(nodes, seed = 7) {
   for (const t of [...tips]) if (!blocks.includes(t.on)) tips.splice(tips.indexOf(t), 1);
   for (const b of blocks) if (b.on && !blocks.includes(b.on)) { b.on = null; b.y0 = BASE; }
 
+  const atop = (x, z) => { let b = null; for (const q of blocks) if (x > q.x0 - .3 && x < q.x1 + .3 && z > q.z0 - .3 && z < q.z1 + .3 && (!b || q.h > b.h)) b = q; return b; }, fine = thin(nodes[0], atop, [...tips, ...poles]);
+  for (const q of fine.things) if (q.on) { if (tips.length < 9) tips.push({ ...q, y: q.on.h }); } else if (poles.length < 8) poles.push({ ...q, y: BASE });
   const parts = [{ kind: 'still', piv: [0, 0, 0] }], add = p => { p.i = parts.length; parts.push(p); return p.i; }, room = () => MAXP - parts.length;
   const chunkMax = Math.max(2, Math.round(9 / blocks.length));
   blocks.forEach((b, bi) => {
@@ -118,9 +136,10 @@ export function plan(nodes, seed = 7) {
     for (let m = 0; m < 1 << n; m++) { if (near && m === 2) continue; const P = roofPiece(b, m); if (P.length < 3) continue; let x = 0, z = 0; for (const p of P) { x += p[0] / P.length; z += p[1] / P.length; } if (room() < 6) { b.roofOf.set(m, b.roof[0]); continue; } const i = add({ kind: 'roof', b: b.i, piv: [x, b.h - .2, z], poly: P, own: b.tall ? b.storeys[(b.floors - 1) * b.halves + (b.halves > 1 ? m & 1 : 0)] : undefined }); b.roofOf.set(m, i); b.roof.push(i); } }
   for (const t of tips) { if (room() < 4) break; const b = t.on, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2; let own = 0; if (b.tall) own = b.storeys[(b.floors - 1) * b.halves + (b.halves > 1 && x * b.split[0] + z * b.split[1] > b.splitC ? 1 : 0)]; else own = b.roofOf.get(maskOf(b, x, z)) ?? b.roof[0]; t.part = add({ kind: 'tip', b: b.i, own, high: t.h - t.y, w: Math.max(t.x1 - t.x0, t.z1 - t.z0), piv: [x, t.y, z] }); }
   for (const t of poles) { if (room() < 3) break; t.part = add({ kind: 'pole', high: t.h - BASE, piv: [(t.x0 + t.x1) / 2, BASE + .1, (t.z0 + t.z1) / 2] }); }
+  for (const f of fine.flags) { if (room() < 2) break; const b = atop(f.x, f.z), on = b && f.y0 > b.h - .9 ? b : null, l = Math.hypot(f.e[0], f.e[2]) || 1; let own = 0; if (on) own = on.tall ? on.storeys[(on.floors - 1) * on.halves + (on.halves > 1 && f.x * on.split[0] + f.z * on.split[1] > on.splitC ? 1 : 0)] : on.roofOf.get(maskOf(on, f.x, f.z)) ?? on.roof[0]; f.part = add({ kind: 'flag', b: on ? on.i : -1, own, high: f.top - f.y0, w: .6, cloth: [f.e[0] / l, f.e[2] / l], piv: [f.x, f.y0, f.z] }); }
   const moving = nodes.slice(1).map((nd, i) => { if (room() < 1) return 0; let on = null; for (const b of blocks) if (nd.pos[0] > b.x0 - .3 && nd.pos[0] < b.x1 + .3 && nd.pos[2] > b.z0 - .3 && nd.pos[2] < b.z1 + .3 && nd.pos[1] > b.y0 + .8 && (!on || b.h > on.h)) on = b; let own = 0; if (on) own = on.tall ? on.storeys[on.storeys.length - 1] : on.roofOf.get(maskOf(on, nd.pos[0], nd.pos[2])) ?? on.roof[0]; if (!nd.geo.boundingBox) nd.geo.computeBoundingBox(); const bb = nd.geo.boundingBox; return add({ kind: 'node', node: i + 1, b: on ? on.i : -1, own, high: Math.max(.6, bb.max.y), w: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), piv: [...nd.pos] }); });
   let r = 0, top = 0; for (const b of blocks) { r = Math.max(r, Math.hypot(Math.max(Math.abs(b.x0), Math.abs(b.x1)), Math.max(Math.abs(b.z0), Math.abs(b.z1)))); top = Math.max(top, b.h); }
-  return { H, blocks, tips: tips.filter(t => t.part), poles: poles.filter(t => t.part), parts, moving, r, top };
+  return { H, blocks, tips: tips.filter(t => t.part), poles: poles.filter(t => t.part), flags: fine.flags.filter(f => f.part), parts, moving, r, top };
 }
 const maskOf = (b, x, z) => { let m = 0; b.cuts.forEach(([nx, nz, c], i) => { if (x * nx + z * nz > c) m |= 1 << i; }); return m; };
 // outline of one piece of the roof: the rectangle of the block between the lines
@@ -189,7 +208,7 @@ export function* cutting(nodes, pl, far = false) {
   const roofing = (b, up) => { let Q = [up]; for (const [nx, nz, c] of b.cuts) { const M = []; for (const p of Q) for (const r of split(p, v => v[0] * nx + v[2] * nz - c)) if (r) M.push(r); Q = M; } for (const p of Q) out.poly(p, b.roofOf.get(maskOf(b, mid(p, 0), mid(p, 2))) ?? b.roof[0]); };
   for (let i = 0; i < n0; i += 3) {
     if (i % 900 === 0) yield;
-    for (let j = 0; j < 3; j++) read(g0, ix ? ix[i + j] : i + j, o0, T[j]); const y = mid(T, 1), hi = Math.max(T[0][1], T[1][1], T[2][1]); if (hi < BASE + .02) { out.poly(T, 0); continue; }
+    for (let j = 0; j < 3; j++) read(g0, ix ? ix[i + j] : i + j, o0, T[j]); const y = mid(T, 1), hi = Math.max(T[0][1], T[1][1], T[2][1]); if (hi < BASE + .02) { out.poly(T, 0); continue; } const fl = flagAt(pl.flags, T, T[0][10] > 29.5 && T[0][10] < 31.5 && T[0][11] > 3.9); if (fl) { out.poly(T, fl.part); continue; }
     const s = small(T); if (s) { out.poly(T, s); continue; } const b = blockAt(mid(T, 0), y, mid(T, 2)); if (!b) { out.poly(T, 0); continue; }
     let L = [T];
     // bites first: what lies inside their box belongs to them
