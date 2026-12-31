@@ -21,5 +21,5 @@ BX.pile = p => { const g = new G(), DRY = { tint: [0.9, 0.84, 0.7] };
 BX.site = p => { const B = bpal(p), g = new G(), R = rng(77);
   slab(g, 10, 10, { top: B.slab, panel: 2.5, stain: 0.4 });
   g.part('scaf', [0, T, 0]);
-  pallets(g, R, -3.6, 3.7, 3, 0.1); g.part('crates', [3.4, T, 3.6], [0, HP, 0], 0.5); g.part('cbar_s', [-1.2, T, 4.5]); 
+  for (let i = 0; i < 3; i++) g.part('pallet', [-3.6, T + i * 0.16, 3.7], [0, 0.1 + (R() - 0.5) * 0.12, 0], 0.95); g.part('crates', [3.4, T, 3.6], [0, Math.PI / 2, 0], 0.5); g.part('cbar_s', [-1.2, T, 4.5]); 
   return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 1, 0], height: 5, bake: BAKE }; };

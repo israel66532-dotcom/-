@@ -234,6 +234,8 @@ export class View {
     else if (e.kind === 'veh') {
       const yaw = this.drive.yaw(o, e, dt, init), s = Math.sin(yaw), c = Math.cos(yaw), L = e.r * .9, W = e.r * .6, hf = w.heightAt(e.x + s * L, e.z + c * L), hb = w.heightAt(e.x - s * L, e.z - c * L), hr = w.heightAt(e.x + c * W, e.z - s * W), hl = w.heightAt(e.x - c * W, e.z + s * W);
       Z.set(s * 2 * L, hf - hb, c * 2 * L); X.set(c * 2 * W, hr - hl, -s * 2 * W); Y.crossVectors(Z, X).normalize(); if (init || !o.up) o.up = Y.clone(); else o.up.lerp(Y, Math.min(1, dt * 9)).normalize(); Y.copy(o.up); Z.set(s, -(s * Y.x + c * Y.z) / Y.y, c).normalize(); X.crossVectors(Y, Z); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); g.position.set(e.x, Math.max((hf + hb) / 2, (hr + hl) / 2) * .6 + w.heightAt(e.x, e.z) * .4 + .02, e.z); this.drive.body(o, e, dt, g);
+      // a tank goes through an orchard: the trees in its way fall away from the hull and stay lying
+      if (e.def.ar === 'heavy' && !e.dead && !((e.x - o.tx) ** 2 + (e.z - o.tz) ** 2 < 1.2)) { o.tx = e.x; o.tz = e.z; w.fell?.(e.x - s * .6, e.z - c * .6, e.r * .8); }
     } else if (isCopter(e)) lean(o, e, dt, this.time, init);
     else if (e.kind === 'ship') ride(o, e, dt, this.time, this.fx, init);
     else { g.position.set(e.x, e.y, e.z); let p = 0, r = 0; if (e.kind === 'jet') { r = (e.bank || 0) * 1.1; p = e.pitch || 0; } if (e.kind === 'uav') { r = e.bank || 0; p = e.pitch || 0; } g.rotation.set(p, e.h, r); }

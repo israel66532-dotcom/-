@@ -231,7 +231,7 @@ export const PROPS = {
       for (let i = 0; i < 9; i++) k.box(s * 4.7 - s * i * 0.085, 1.0 + i * 0.42, s * 1.35, 0.14, 0.43, 0.09, i % 2 ? RED : WHT, 1);      // the arm, up
       k.box(s * 4.72, 0, s * 1.35, 0.42, 1.05, 0.42, 0xc9a227, 1); k.box(s * 4.72, 1.05, s * 1.35, 0.16, 0.14, 0.16, RED_L, 3, 2);
     }
-    k.box(0, 3.72, 0, 10, 0.28, 0.42, 0x6d737a, 1); k.box(0, 3.46, 0, 3.4, 1.16, 0.3, BLUE, 1); for (const z of [-1, 1]) for (const y of [3.5, 4.52]) k.box(0, y, z * 0.16, 3.2, 0.05, 0.03, WHT, 0);
+    k.box(0, 3.72, 0, 10, 0.28, 0.22, 0x6d737a, 1); k.box(0, 3.46, 0, 3.4, 1.16, 0.3, BLUE, 1); for (const z of [-1, 1]) for (const y of [3.5, 4.52]) k.box(0, y, z * 0.16, 3.2, 0.05, 0.03, WHT, 0);
     for (const z of [-1, 1]) {      // the letters, read from right to left on either side
       const b = (u, y, w, h) => k.box(z * u, y, z * 0.175, w, h, 0.04, 0xf2f1ec, 0, -0.6);
       b(0.95, 3.66, 0.62, 0.12); b(1.2, 3.7, 0.12, 0.6); b(0.95, 3.7, 0.12, 0.6); b(0.7, 3.7, 0.12, 0.6);                                 // shin
