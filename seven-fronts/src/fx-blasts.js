@@ -54,7 +54,8 @@ export function makeBlasts(c) {
   const flashes = (x, y, z, R, sq, size, fk, k) => {
     glow(x, y, z, R * 2.5 / (1 + R * 0.05), 1, 0.8, 0.52, 9 * fk * k, 0.07 + 0.004 * size, 2.2, 0, 40);
     flash(x, y + R * 0.5, z, 1, 0.66, 0.34, (2.2 * sq + 1) * fk * k, 6 + R * 6, 0.015, 0.14 + 0.03 * sq, 26 * R * R * fk * k / (1 + size * 0.05), 0);
-    decals.spawn(D_GLOW, false, x, z, R * 4.6, R * 4.6, 0, 0.24 + 0.05 * sq, 0, 1, 0.62, 0.32, 0.8 * fk * k, DRAPE, 2.2, 0);
+    flash(x, y + R * 0.8, z, 1, 0.5, 0.18, (0.9 * sq + 0.5) * fk * k, 5 + R * 5, 0.05, 0.42 + 0.05 * sq, 9 * R * R * fk * k, 0);      // and a warm rest on the walls and hulls around
+    decals.spawn(D_GLOW, false, x, z, R * 4.6, R * 4.6, 0, 0.36 + 0.06 * sq, 0, 1, 0.62, 0.32, 0.8 * fk * k, DRAPE, 2.2, 0);
   };
 
   // High explosive in the open. low: a mortar bomb bursts on touch, its star is wide and flat. hot: how much fire stays inside
@@ -81,6 +82,8 @@ export function makeBlasts(c) {
         const w = o + (i + 0.5 * rnd()) / n * TAU, el = low ? 0.35 + 0.4 * rnd() : 0.8 + 0.6 * rnd(), h = R * (low ? 1.3 : 1.7) * (0.7 + 0.5 * rnd()), ce = Math.cos(el);
         spike(x + Math.cos(w) * R * 0.3, surf + 0.1, z + Math.sin(w) * R * 0.3, Math.cos(w) * ce + fx * 0.25, Math.sin(el), Math.sin(w) * ce + fz * 0.25, 0.015 * rnd(), (0.4 + 0.16 * sq) * (0.8 + 0.4 * rnd()), h * 0.3, h, soil, 0.5 + 0.35 * rnd(), 0.8);
       }
+      // whole clods, large enough to be seen from the height of play
+      const cl = Math.min(8, cnt(4 + size)); for (let i = 0; i < cl; i++) { const w = o + i / cl * TAU, el = low ? 0.7 + 0.3 * rnd() : 1.0 + 0.4 * rnd(), sp = (7 + 4 * rnd()) * Math.pow(R, 0.35), s = (0.2 + 0.2 * rnd()) * Math.pow(R, 0.4), u = 0.55 + 0.4 * rnd(); parts.spawn(P_CLOD, x + Math.cos(w) * R * 0.2, surf + 0.2, z + Math.sin(w) * R * 0.2, Math.cos(w) * Math.cos(el) * sp, Math.sin(el) * sp, Math.sin(w) * Math.cos(el) * sp, 0, 2 * Math.sin(el) * sp / 14, s, s, 0.15, -14, soil[0] * u, soil[1] * u, soil[2] * u, 1, 0, 0, 0.8, 0, rnd() * TAU, 0); }
       const m = cnt(5 + 4 * R);
       for (let i = 0; i < m; i++) { dirCone(low ? 20 : 40, low ? 55 : 82); const sp = (4 + 6.5 * rnd()) * Math.sqrt(R), s = 0.05 + 0.07 * rnd(); parts.spawn(P_CLOD, x, surf + 0.1, z, D[0] * sp, D[1] * sp, D[2] * sp, 0, Math.min(2.6, 2 * D[1] * sp / 14 + 0.2), s, s * 1.1, 0.3, -14, soil[0] * 0.7, soil[1] * 0.7, soil[2] * 0.7, 0.95, 0, 0, 1.2, 0, rnd() * TAU, 0); }
     } else bits(x, y, z, 6 + size * 1.5, true, 6 + 1.6 * sq);
@@ -101,10 +104,13 @@ export function makeBlasts(c) {
     // the black heart of a burst of TNT, thinning out within two seconds
     if (!low) for (let i = 0; i < 2; i++) sheet(SM[i], x + (rnd() - 0.5) * R * 0.5, cy + R * (0.3 + 0.55 * i), z - R * 0.1, fx * R * 0.4, R * (1.3 + 0.7 * i), fz * R * 0.4, 0.1 + 0.05 * i, (1.7 + 0.35 * sq) * LIFE, R * 0.5, R * 1.0, 1.7, 0.6, 0.085, 0.075, 0.065, 0.85 * (0.5 + 0.5 * k), 0, 0, 0);
     if (stone) { ground(x, z, R, size, sq, fk, surf, 0.6, k); mark(x, z, R, size, 0); return; }
+    disc(x, z, R * (low ? 1.2 : 1));
     skirt(x, surf, z, R * (low ? 1.15 : 1), Math.max(3, cnt((4 + 0.5 * size) * k)), 0.75 * k, (1.5 + 0.35 * sq) * LIFE, fx * R, fz * R);
     ground(x, z, R, size, sq, fk, surf, 1, k); mark(x, z, R, size, low || size < 2.2 ? 0 : Math.min(1.5, 0.75 + 0.05 * size));
     shade(x, z, R * 1.0 * tall, R * 0.9, R * 2.3, 0.06, (2.8 + 0.6 * sq) * LIFE, 0.55 * (0.5 + 0.5 * k));
   }
+  // the second substance of a hit on earth: when the dark clods come down a pale flat sheet of dust lies there, units stand clear in it
+  function disc(x, z, R) { decals.spawn(D_DUST, false, x, z, R * 1.6, R * 3.2, 0.28, 2.6, rnd() * TAU, pale[0] * 1.1, pale[1] * 1.1, pale[2] * 1.1, 0.55, DRAPE, 0, 0); }
   function ground(x, z, R, size, sq, fk, surf, a, k) { if (size >= 1.5) dustRing(x, surf, z, R, 3.8, 0.5 * a, 0.34 + 0.035 * size); }
 
   // A shaped charge: a hard white star, a needle of sparks on through the target, a small dirty puff. No soil.
@@ -146,7 +152,7 @@ export function makeBlasts(c) {
     const n = 4;
     for (let i = 0; i < n; i++) { const a = any ? Math.atan2(fz, fx) + (rnd() - 0.5) * 1.1 : rnd() * TAU, el = 0.35 + 0.6 * rnd(), h = R * (1.5 + 0.9 * rnd()); spike(x, surf + 0.1, z, Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el), 0.02 * rnd(), 0.6 + 0.35 * rnd(), h * 0.3, h, soil, 0.6 + 0.4 * rnd(), 0.85); }
     for (let i = 0; i < 6; i++) { const s = R * (0.75 + 0.07 * i), t = 0.9 + 0.25 * rnd(), soft = i > 2; sheetD(soft ? SM[i & 1] : i === 1 ? BOOK.ex1 : EX[i >> 1], x + fx * R * 0.4 * (i % 3), surf + s * 0.55, z + fz * R * 0.4 * (i % 3), fx * R * (1.2 + 0.7 * (i % 3)) + (rnd() - 0.5) * R, R * 0.9, fz * R * (1.2 + 0.7 * (i % 3)) + (rnd() - 0.5) * R, soft ? 0.08 : 0.015 * i, (soft ? 3.6 : 1.7) * (0.9 + 0.3 * rnd()) * LIFE, s * 0.65, s * 1.4, 2.4, 0.25, pale, t, soft ? 0.75 : 0.95); }
-    dustRing(x, surf, z, R, 2.6, 0.35, 0.36); mark(x, z, R * 0.75, size, 0); shade(x + fx * R, z + fz * R, R * 0.6, R * 0.8, R * 1.7, 0.05, 2 * LIFE, 0.4);
+    disc(x, z, R * 0.9); dustRing(x, surf, z, R, 2.6, 0.35, 0.36); mark(x, z, R * 0.75, size, 0); shade(x + fx * R, z + fz * R, R * 0.6, R * 0.8, R * 1.7, 0.05, 2 * LIFE, 0.4);
   }
 
   // The bunker bomb goes off deep in the ground: a needle of light where it enters, the ground jumps, half a second of nothing,
@@ -188,7 +194,7 @@ export function makeBlasts(c) {
     shade(x, z, R * 2.2, R * 1.1, R * 2.4, 0.12, (3.4 + 0.7 * sq) * LIFE, 0.5);
     if (wet || look !== 6) return;
     decals.spawn(D_GLOW, false, x, z, R * 8, R * 8, 0, 1.1, 0, 1, 0.5, 0.2, 0.55, DRAPE, 1.4, 0);
-    glitter(x, surf + R * 1.6, z, cnt(16), 6 + R);
+    if (size >= 3) c.later(0.28, 10, x, surf, z, R, size >= 6 ? 8 : 4);
   }
   // burning grains thrown out of a store, falling slowly
   function glitter(x, y, z, n, v) { for (let i = 0; i < n; i++) { dirHemi(-0.1); const sp = v * (0.4 + 0.8 * rnd()); parts.spawn(P_TWINKLE, x, y, z, D[0] * sp, D[1] * sp + 2, D[2] * sp, 0.1 + 0.3 * rnd(), 1.2 + 1.6 * rnd(), 0.26, 0.14, 1.5, -4.2, 1, 0.8, 0.5, 0, 0, 0, 0, 5, 0, 0); } }
@@ -196,6 +202,11 @@ export function makeBlasts(c) {
   // The fall of a building. F: half its side, q: which wave. Dust starts at the foot, runs out as a low lumpy wall about three
   // half-sides beyond it, and when the roof is down the whole cloud swells upwards and thins.
   function stage(what, x, y, z, F, q) {
+    if (what === 10) {      // the store throws its goods about: a fan of sparks upwards, then whole crates and tubes in front of the ball
+      const hi = Math.min(2.4, Math.max(1, camDist(x, y, z) / 34));
+      for (let i = cnt(34); i > 0; i--) { const a = rnd() * TAU, el = 0.75 + 0.75 * rnd(), sp = (22 + 14 * rnd()) * (0.75 + 0.05 * F), h = Math.cos(el) * sp; streaks.spawn(i % 4 ? S_SPARK : S_FRAG, x, y + F, z, Math.cos(a) * h, Math.sin(el) * sp, Math.sin(a) * h, 0.12 * rnd(), 0.45 + 0.4 * rnd(), 1.7, -9, 0.04 * hi, 0.06, 1, 0.86, 0.6, 1.5, 1.35, 0); }
+      glitter(x, y + F * 1.6, z, cnt(14), 6 + F); c.cargo(x, y + F * 0.8, z, q, 11 + F); return;
+    }
     if (what === 9) { const g = groundAt(x, z); he(x, y, z, F, q, false, 0, 0, 0, g < waterY, g, true); return; }
     const surf = groundAt(x, z), k = thin(), a = 0.62 + 0.38 * k; if (surf < waterY) return; colours(true);
     // sunlit dust is warm, its hollows are bluish

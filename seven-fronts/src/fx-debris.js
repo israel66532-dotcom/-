@@ -17,10 +17,15 @@ varying vec3 vFl;
 varying vec3 vFlDir;
 varying float vHeat;
 varying float vFog;
+varying vec4 vBox;
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main() {
-  vec3 P = iP.xyz + qrot(iQ, position * iS.xyz * iP.w);
-  vN = normalize(qrot(iQ, normal / iS.xyz));
+  // iC.w 1: a crate or a tube, straight edges and an even frame, instead of a broken lump
+  vec3 an = abs(normal), bn = an.x > an.y && an.x > an.z ? vec3(sign(normal.x), 0.0, 0.0) : an.y > an.z ? vec3(0.0, sign(normal.y), 0.0) : vec3(0.0, 0.0, sign(normal.z));
+  vec3 lp = mix(position, sign(position) * 0.5, iC.w), ln = mix(normal, bn, iC.w);
+  vBox = vec4(abs(lp) * 2.0, iC.w);
+  vec3 P = iP.xyz + qrot(iQ, lp * iS.xyz * iP.w);
+  vN = normalize(qrot(iQ, ln / iS.xyz));
   vCol = iC.rgb; vHeat = iS.w;
   flashLight(iP.xyz, vFl, vFlDir);
   vec4 mv = viewMatrix * vec4(P, 1.0);
@@ -35,11 +40,14 @@ varying vec3 vFl;
 varying vec3 vFlDir;
 varying float vHeat;
 varying float vFog;
+varying vec4 vBox;
 void main() {
   vec3 N = normalize(vN);
   vec3 amb = mix(uAmbGnd, uAmbSky, N.y * 0.5 + 0.5);
   vec3 light = amb + uSunCol * max(dot(N, uSunDir), 0.0) + vFl * max(0.25 + 0.75 * dot(N, normalize(vFlDir)), 0.0);
-  vec3 col = vCol * light + fireRamp(vHeat * (0.75 + 0.25 * (1.0 - N.y))) * 0.8 * uGain;
+  // the middle one of the three is how near the point lies to the edge of its face
+  float mid = max(min(vBox.x, vBox.y), min(max(vBox.x, vBox.y), vBox.z));
+  vec3 col = vCol * (1.0 - 0.55 * vBox.w * smoothstep(0.7, 0.78, mid)) * light + fireRamp(vHeat * (0.75 + 0.25 * (1.0 - N.y))) * 0.8 * uGain;
   col = mix(col, uFogCol, vFog);
   gl_FragColor = vec4(col, 1.0);
   ${GLSL_TONE}
@@ -89,7 +97,7 @@ export class Debris {
     this.s = new Float32Array(M * 3); this.c = new Float32Array(M * 3);
     this.age = new Float32Array(M); this.life = new Float32Array(M); this.heat = new Float32Array(M);
     this.state = new Uint8Array(M);              // bounce count, 255 = at rest
-    this.trail = new Int32Array(M); this.trailT = new Float32Array(M);
+    this.box = new Uint8Array(M); this.trail = new Int32Array(M); this.trailT = new Float32Array(M);
     // hooks set by fx.js
     this.onBounce = null;     // (x, y, z, speed, size, wet)
     this.trailAdd = null;     // (trailId, x, y, z)
@@ -97,7 +105,7 @@ export class Debris {
   }
 
   // trailId: ribbon id or -1
-  spawn(x, y, z, vx, vy, vz, sx, sy, sz, r, g, b, life, heat, trailId, trailTime) {
+  spawn(x, y, z, vx, vy, vz, sx, sy, sz, r, g, b, life, heat, trailId, trailTime, box = 0) {
     let i = this.count;
     if (i >= this.max) {
       // pool full: recycle the chunk closest to the end of its life
@@ -114,7 +122,7 @@ export class Debris {
     this.s[i3] = sx; this.s[i3 + 1] = sy; this.s[i3 + 2] = sz;
     this.c[i3] = r; this.c[i3 + 1] = g; this.c[i3 + 2] = b;
     this.age[i] = 0; this.life[i] = life; this.heat[i] = heat; this.state[i] = 0;
-    this.trail[i] = trailId; this.trailT[i] = trailTime;
+    this.box[i] = box; this.trail[i] = trailId; this.trailT[i] = trailTime;
   }
 
   update(dt) {
@@ -134,7 +142,7 @@ export class Debris {
           p[a3] = p[b3]; p[a3 + 1] = p[b3 + 1]; p[a3 + 2] = p[b3 + 2]; v[a3] = v[b3]; v[a3 + 1] = v[b3 + 1]; v[a3 + 2] = v[b3 + 2];
           s[a3] = s[b3]; s[a3 + 1] = s[b3 + 1]; s[a3 + 2] = s[b3 + 2]; c[a3] = c[b3]; c[a3 + 1] = c[b3 + 1]; c[a3 + 2] = c[b3 + 2];
           q[a4] = q[b4]; q[a4 + 1] = q[b4 + 1]; q[a4 + 2] = q[b4 + 2]; q[a4 + 3] = q[b4 + 3]; w[a4] = w[b4]; w[a4 + 1] = w[b4 + 1]; w[a4 + 2] = w[b4 + 2]; w[a4 + 3] = w[b4 + 3];
-          this.age[i] = this.age[n]; this.life[i] = this.life[n]; this.heat[i] = this.heat[n]; this.state[i] = this.state[n]; this.trail[i] = this.trail[n]; this.trailT[i] = this.trailT[n];
+          this.age[i] = this.age[n]; this.life[i] = this.life[n]; this.heat[i] = this.heat[n]; this.state[i] = this.state[n]; this.box[i] = this.box[n]; this.trail[i] = this.trail[n]; this.trailT[i] = this.trailT[n];
           i--;
         }
         continue;
@@ -183,7 +191,7 @@ export class Debris {
       A[o] = p[i3]; A[o + 1] = p[i3 + 1]; A[o + 2] = p[i3 + 2]; A[o + 3] = left < 0.7 ? left / 0.7 : 1;
       A[o + 4] = q[i4]; A[o + 5] = q[i4 + 1]; A[o + 6] = q[i4 + 2]; A[o + 7] = q[i4 + 3];
       A[o + 8] = s[i3]; A[o + 9] = s[i3 + 1]; A[o + 10] = s[i3 + 2]; A[o + 11] = this.heat[i] * Math.exp(-age * 1.1);
-      A[o + 12] = c[i3]; A[o + 13] = c[i3 + 1]; A[o + 14] = c[i3 + 2]; A[o + 15] = 0;
+      A[o + 12] = c[i3]; A[o + 13] = c[i3 + 1]; A[o + 14] = c[i3 + 2]; A[o + 15] = this.box[i];
     }
     this.count = n;
     this.geo.instanceCount = n;

@@ -325,6 +325,16 @@ export function createFx(scene, world, quality) {
     debris.spawn(x + D[0] * 0.3, y + D[1] * 0.3, z + D[2] * 0.3, D[0] * sp, D[1] * sp, D[2] * sp, s * (0.6 + rnd() * 0.9), s * (0.4 + rnd() * 0.7), s * (0.6 + rnd() * 0.9), r, g, b, life, heat, tid, 0.9 + rnd() * 0.9);
   }
 
+  // the goods of a store, thrown out whole: crates and tubes tumbling, most of them towards the player
+  function cargo(x, y, z, n, v) {
+    const cx = st[CAM_X] - x, cz = st[CAM_Z] - z, a0 = Math.atan2(cz, cx);
+    for (let i = 0; i < n; i++) {
+      const a = i % 3 ? a0 + (rnd() - 0.5) * 2.4 : rnd() * TAU, el = 0.75 + 0.55 * rnd(), sp = v * (0.7 + 0.5 * rnd()), h = Math.cos(el) * sp, tube = i % 3 === 1, s = 0.8 + 0.5 * rnd(), k = 0.8 + 0.4 * rnd();
+      const c = tube ? [0.16, 0.18, 0.12] : i & 1 ? [0.3, 0.2, 0.105] : [0.17, 0.19, 0.1];
+      debris.spawn(x + Math.cos(a), y, z + Math.sin(a), Math.cos(a) * h, Math.sin(el) * sp, Math.sin(a) * h, tube ? 0.34 : s * 1.25, tube ? 0.34 : s * 0.8, tube ? 2.6 : s * 0.9, c[0] * k, c[1] * k, c[2] * k, 9 + 4 * rnd(), i % 4 ? 0 : 0.7, i % 4 ? -1 : ribbons.begin(trailKindIdx.debris, 14), 0.9 + 0.5 * rnd(), 1);
+    }
+  }
+
   // ----------------------------------------------------------------------------------------
   // water
   // ----------------------------------------------------------------------------------------
@@ -1068,7 +1078,7 @@ export function createFx(scene, world, quality) {
   }
   let stepT = 0.016;      // length of the last frame
 
-  const lib = books ? makeLibraryFx({ uTime: common.uTime, flare, halo, later, BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+  const lib = books ? makeLibraryFx({ cargo, uTime: common.uTime, flare, halo, later, BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
   const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
   const guard = (f) => (x, y, z, ...a) => { if (!disposed && ok(x, y, z)) f(x, y, z, ...a); };
@@ -1156,6 +1166,7 @@ export function createFx(scene, world, quality) {
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     blast, burn, tail,
     const torch = (x, y, z, size) => { if (disposed || !ok(x, y, z) || !seen(x, y, z, 14, WIDE)) return; if (lib) lib.torch(x, y, z, size); else fire(x, y, z, size); };, return {, cookoff, shaft, torch,
+    const collapse = (x, y, z, half, phase = 1, step = 0) => { if (disposed || !ok(x, y, z) || !lib || !seen(x, y, z, 30, WIDE)) return; lib.stage(phase ? 3 : 2, x, y, z, Math.min(9, Math.max(2, half)), Math.min(2, step)); };, collapse,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
