@@ -97,9 +97,9 @@ void main() {
     vec3 col = (mix(vec3(0.03, 0.026, 0.022), soil * 0.36, 0.7) * soot + soil * 0.8 * apron * (1.0 - soot)) * vLight;
     if (vQ.z > 0.01) {
       float cr = r / (0.25 * vQ.z) + (n.a - 0.5) * 0.5 + (rays - 0.5) * 0.35, rim = exp(-(cr - 1.0) * (cr - 1.0) * 16.0);
-      float bowl = 1.0 - smoothstep(0.7, 1.05, cr), m = max(bowl * 0.95, rim * 0.5);
+      float bowl = 1.0 - smoothstep(0.62, 1.15, cr), m = max(bowl * 0.95, rim * 0.5);
       // slope of the dug ground along the radius: falls into the bowl, climbs to the rim, runs off outside
-      float sl = cr < 1.0 ? -1.1 * smoothstep(0.1, 0.75, cr) : 0.9 * exp(-(cr - 1.0) * 3.0);
+      float sl = mix(-1.1 * smoothstep(0.1, 0.7, cr), 0.9 * exp(-max(cr - 1.0, 0.0) * 3.0), smoothstep(0.78, 1.22, cr));     // (a round crest: a sharp one draws a thin line)
       vec2 dw = l / max(r, 1e-3); dw = vec2(vRot.x * dw.x - vRot.y * dw.y, vRot.y * dw.x + vRot.x * dw.y);
       vec3 N = normalize(vec3(dw.x * sl + (n2.g - 0.5) * 1.2, 1.0, dw.y * sl + (n2.b - 0.5) * 1.2));
       float sh = 0.35 + 0.65 * clamp(dot(N, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.9);

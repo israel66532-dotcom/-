@@ -1068,9 +1068,9 @@ export function createFx(scene, world, quality) {
   }
   let stepT = 0.016;      // length of the last frame
 
-  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+  const lib = books ? makeLibraryFx({ uTime: common.uTime, flare, halo, later, BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
-  const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, flare, halo, later, sun: common.uSunDir.value, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
+  const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
   const guard = (f) => (x, y, z, ...a) => { if (!disposed && ok(x, y, z)) f(x, y, z, ...a); };
 
   // ----------------------------------------------------------------------------------------

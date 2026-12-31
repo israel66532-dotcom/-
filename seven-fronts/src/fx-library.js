@@ -1,7 +1,7 @@
 // Seven Fronts — combat FX built on the library sequences (fx-books.js): simulated fire, explosions and smoke.
 // Few, large, well-made sprites instead of many small round ones: an explosion is two or three sequences from different
 // books, mirrored and turned at random, over dust and dirt taken from the same smoke in the colour of the soil.
-import { P_BOOK, P_CLOD, P_MIST } from './fx-particles.js';
+import { P_TWINKLE, P_BOOK, P_CLOD, P_MIST } from './fx-particles.js';
 import { S_SPARK, S_TRACER, S_FRAG } from './fx-streaks.js';
 import { D_SHOCK, D_GLOW } from './fx-decals.js';
 import { makeTankFx } from './fx-tanks.js';
@@ -352,6 +352,8 @@ export function makeLibraryFx(c) {
     size *= size > 2 ? 1.25 : 1.15;
     if (col) { life *= size > 2 ? 2.3 : 1.9; rise *= size > 2 ? 1.5 : 1.15; } else hang[0] += size * size * 0.5;
     const grow = col ? 1.5 : 1;
+    // the column darkens the ground on the side away from the sun
+    if (col && size > 1.3 && rnd() < 0.14) blasts.shade(x + c.wind.x * 2.2, z + c.wind.z * 2.2, size * 3, size * 1.2, size * 2.6, 1.2, 4.5, 0.26);
     sheet(rnd() < 0.65 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * size * 0.4, y + size * 0.3, z + (rnd() - 0.5) * size * 0.4, (rnd() - 0.5) * 0.4 * size, rise * 0.8, (rnd() - 0.5) * 0.4 * size, 0, life * (0.95 + 0.4 * rnd()), size * 0.7, size * (1.55 + 0.6 * rnd()) * grow, 1.1, rise,
       a * (1 + 0.06 * dark), a, a * (1 - 0.05 * dark), (0.5 + 0.48 * dark) * (0.35 + 0.65 * k), 0, 0, 0);
   }
@@ -365,6 +367,7 @@ export function makeLibraryFx(c) {
       jet(FL[(rnd() * 2) | 0], x + ox, y - size * 0.15, z + oz, (rnd() - 0.5) * 0.25 + 0.12, 1, (rnd() - 0.5) * 0.25, rnd() * 0.1, 0.6 + 0.45 * rnd(), s * 0.85, s * 1.1, 1.5 + 0.5 * rnd(), 0.86, 0.15, 1);
     }
     glow(x, y + size * 0.4, z, size * 1.3, 1, 0.5, 0.16, 0.45, 0.4, 1.2, 0);
+    if (rnd() < 0.35 * (c.dayAdapt() - 0.3)) parts.spawn(P_TWINKLE, x + (rnd() - 0.5) * size, y + size * 0.6, z + (rnd() - 0.5) * size, (rnd() - 0.5) * 1.4, 2.6 + 2 * rnd(), (rnd() - 0.5) * 1.4, 0, 1.6 + 1.4 * rnd(), 0.14, 0.07, 0.5, 0.8, 1, 0.55, 0.2, 0, 0, 0, 0, 3, 0, 0);      // embers, seen by night
     if (rnd() < 0.3) streaks.spawn(S_SPARK, x, y + size * 0.4, z, (rnd() - 0.5) * 2, 2 + 3 * rnd(), (rnd() - 0.5) * 2, 0, 0.6 + rnd() * 0.9, 1.3, 1.6, 0.018, 0.03, 1, 0.9, 0.8, 1, 1.0, 0);
     flashKeep(x, y + size * 0.5, z, 1, 0.52, 0.18, (0.6 + 0.4 * rnd()) * ss, 5 + size * 3.5, 0.3, 9 * size * size);
   }

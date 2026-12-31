@@ -95,7 +95,7 @@ void main() {
   vec3 v0 = aV.xyz - vt;
   vec3 c = aP.xyz + v0 * e + vt * age;
   // near the ground there is little wind, higher up more: what rises is taken along faster and faster, so a column bends
-  c.xz += uWind.xz * (K.x * age * 0.75 * min(age / 3.2, 1.5));
+  c.xz += uWind.xz * (K.x * age * 0.5 * min(age / 3.5, 1.5));
   float gr = (1.0 - exp(-K.z * t)) / (1.0 - exp(-K.z));
   // fireballs: an explosive first burst of expansion (tied to the drag time scale), then the slow billowing
   if (type == 0) gr = mix(gr, 1.0 - exp(-age * k * 2.6), 0.5);
@@ -168,16 +168,17 @@ void main() {
 #ifdef FX_BOOKS
   if (book) {
     float n = uBk[bk].y, r1 = fract(aQ.z * 13.71), fr;
-    if (play < 0.5) fr = (n - 1.0) * pow(t, 0.6667);                                   // one burst: the frames are packed denser at the start
+    // one burst: the frames are packed denser at the start. A cloud of dust stops before the late ones, where the picture falls apart into threads
+    if (play < 0.5) fr = (n - 1.0) * (aX.x < 0.0 ? 0.13 + 0.44 * pow(t, 0.6) : pow(t, 0.6667));
     else if (play < 1.5) { float o = r1 * 0.3; fr = (n - 1.0) * (o + (1.0 - o) * t); }  // smoke: unfolds over its life
     else if (play < 2.5) { float len = min(age * 26.0 * n / 32.0, n - 1.0), all = min(aV.w * 26.0 * n / 32.0, n - 1.0); fr = r1 * (n - 1.0 - all) + len; }   // flames
     else fr = floor(r1 * n * 0.9999);                                                   // stills
     float f0 = min(floor(fr), n - 1.0), f1 = min(f0 + 1.0, n - 1.0);
     bool dusty = aX.x < 0.0;
-    if (dusty) vCol.rgb *= uView.z;
+    if (dusty) vCol.rgb *= uView.z * mix(0.66, 1.0, smoothstep(0.0, 0.3, t));      // fresh dust is thick with soil and darker, it pales as it thins
     float T = dusty ? 0.0 : aX.x * exp(-aX.y * age);
     if (play > 1.5 && play < 2.5) env = press * smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.62, 1.0, t));
-    else if (play < 0.5) env = press * (1.0 - smoothstep(0.55, 1.0, t));
+    else if (play < 0.5) env = press * (1.0 - smoothstep(dusty ? 0.3 : 0.55, 1.0, t));
     else if (play < 1.5) env = press * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));
     else env = press * (1.0 - t * t);
     env *= smoothstep(0.5, 3.0 + 1.0 * size, depth);
