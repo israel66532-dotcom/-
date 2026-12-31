@@ -348,7 +348,7 @@ export class Sim {
     const tur = e.isB || e.kind === 'veh' || e.kind === 'ship', a = tur ? e.th : Math.atan2(t.x - e.x, t.z - e.z), L = e.kind === 'inf' ? .9 : e.isB ? 2 : e.kind === 'ship' ? 6 : e.def.alt ? 1 : 3.2;
     const mx = e.x + Math.sin(a) * L, mz = e.z + Math.cos(a) * L, my = e.y + (e.isB ? 3.4 : e.def.alt ? -.4 : e.kind === 'inf' ? 1.05 : 1.75), ty = this.aim(t), m = this.mult(e), vis = this.see(e.x, e.z) || this.see(t.x, t.z);
     // guns ordered to fire together: flash, smoke and thunder follow one another by a tenth of a second or two, never all at once. The shell itself is on its way (nothing in the rules waits)
-    const late = w.type === 'shell' && !w.tube && vis && (!w.arty || e.def.mzp) ? this.apart(e, hyp(t.x - e.x, t.z - e.z) / w.speed) : 0;
+    const late = w.type === 'shell' && !w.tube && vis && (!w.arty || e.def.mzp) ? this.stagger(e, hyp(t.x - e.x, t.z - e.z) / w.speed) : 0;
     if (!late && (w.type !== 'bullet' || e.burst === (w.burst || 1) - 1)) this.snd(w.snd, e.x, e.z, vis ? 1 : .4); this.heat = Math.min(1, this.heat + .004);
     if (!late) e.fireT = this.t; if (e.def.raider) this.away(e, t);
     // where the flash is drawn: the end of the barrel of the enlarged models (def.mz: [forward, up, side], measured from the model). The shot itself still starts at mx/mz, so ranges and hits stay as they were
@@ -385,7 +385,7 @@ export class Sim {
     this.proj.push(p);
   }
   // how long the picture of this shot waits for that of its neighbour (seconds; at most a good part of the shell's flight)
-  apart(e, fly) {
+  stagger(e, fly) {
     const v = this.volley ||= [], q = v[e.team] ||= { t: -9, n: 0, x: 0, z: 0 }; if (this.t > q.t + .05 || hyp(e.x - q.x, e.z - q.z) > 34) { q.n = 0; q.t = this.t; } else q.n++;
     q.x = e.x; q.z = e.z; if (!q.n) return 0; const cap = Math.min(.32, fly * .85), d = q.n * Math.min(.1, cap / 3.1); return d < cap ? d : cap * (.3 + .7 * (q.n * .618 % 1));
   }
