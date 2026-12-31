@@ -734,6 +734,16 @@ export function createFx(scene, world, quality) {
     if (scale >= 2.4) addShake(x, y, z, 0.022 * scale);
   }
 
+  /** a launcher on a man's shoulder or on a tripod: r = { x, y, z: its mouth, tail: { x, y, z } its rear end }, kind rpg | kornet | spike | matador */
+  function backblast(r, yaw, kind) {
+    if (disposed || !ok(r.x, r.y, r.z)) return; if (!lib || !r.tail) { muzzle(r.x, r.y, r.z, yaw, 1.2); return; } if (!seen(r.x, r.y, r.z, 12, WIDE)) return;
+    yaw = fin(yaw, 1e6, 0); lib.backblast(r.x, r.y, r.z, r.tail.x, r.tail.y, r.tail.z, Math.sin(yaw), 0, Math.cos(yaw), kind, high(r.x, r.y, r.z));
+  }
+  function ignite(x, y, z) { if (!disposed && lib && ok(x, y, z) && seen(x, y, z, 5, WIDE)) lib.ignite(x, y, z, high(x, y, z)); }
+  function mortar(x, y, z, yaw) { if (disposed || !ok(x, y, z)) return; if (!lib) { muzzle(x, y, z, yaw, 1.4, 1.3); return; } if (!seen(x, y, z, 12, WIDE)) return; yaw = fin(yaw, 1e6, 0); lib.mortar(x, y, z, Math.sin(yaw), Math.cos(yaw), high(x, y, z)); }
+  /** what a machine gun or a sniper's rifle does to the ground under its muzzle; first: first round of a burst */
+  function under(x, y, z, yaw, first, power = 1) { if (disposed || !lib || !ok(x, y, z) || !seen(x, y, z, 6, FINE)) return; yaw = fin(yaw, 1e6, 0); lib.under(x, y, z, Math.sin(yaw), Math.cos(yaw), first, power, high(x, y, z)); }
+
   function tracer(ax, ay, az, bx, by, bz, colorHex, heavy) {
     if (disposed || !ok(ax, ay, az) || !ok(bx, by, bz)) return;
     const dx = bx - ax, dy = by - ay, dz = bz - az, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1099,7 +1109,7 @@ export function createFx(scene, world, quality) {
   }
 
   const api = {
-    explosion, intercept, burnt, launch, ripple, muzzle, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
+    explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, wake, weld,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,

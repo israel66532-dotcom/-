@@ -228,6 +228,43 @@ export function makeLibraryFx(c) {
     addShake(x, y, z, 0.02 * scale);
   }
 
+  // ---- shoulder weapons and crews on foot. Each has a sign of its own, so that one learns from above who has fired
+  // the launcher: (x, y, z) its mouth, (tx, ty, tz) its rear end, d the way of the shot, h how much the height of the eye enlarges it
+  function backblast(x, y, z, tx, ty, tz, dx, dy, dz, kind, h) {
+    const s = Math.pow(h, 0.35), g = groundAt(tx, tz), low = g >= waterY, k = thin(), kk = 0.45 + 0.55 * k, bx = -dx, bz = -dz, sx = dz, sz = -dx, by = -0.1 - dy; hang[0] += kind === 'kornet' ? 16 : 7;
+    const cloud = (n, r0, r1, v, life, r, gr, b, a, ahead) => { for (let i = 0; i < n; i++) { const f = (i + rnd() * 0.6) / n, w = (rnd() - 0.5) * 1.6, t = 0.92 + 0.16 * rnd(); sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, ahead ? x : tx + bx * f * 1.2, (ahead ? y : ty) + (rnd() - 0.5) * 0.3, ahead ? z : tz + bz * f * 1.2, (ahead ? dx : bx) * v * (0.35 + 0.9 * f) + sx * w, 0.35 + 0.4 * rnd(), (ahead ? dz : bz) * v * (0.35 + 0.9 * f) + sz * w, 0.02 + 0.03 * i, life * (0.8 + 0.4 * rnd()) * LIFE, r0 * s, r1 * (0.8 + 0.4 * rnd()) * s, 3, 0.45, r * t, gr * t, b * t, a * kk, 0, 0, 0); } };
+    if (kind === 'rpg' || kind === 'kornet') {
+      // a tongue of fire out of the rear, as long as a man is tall and longer, and the ground under it lit
+      const R = kind === 'rpg', W = (R ? 0.62 : 0.55) * s, cg = R ? 0.8 : 0.62, cb = R ? 0.5 : 0.28, gain = R ? 2 : 2.3;
+      jet(BOOK.mz0, tx, ty, tz, bx, by, bz, 0, R ? 0.12 : 0.17, W, W * 1.45, R ? 2.3 : 2.9, 1.1, 1, gain); jet(BOOK.mz0, tx + bx * 0.5, ty, tz + bz * 0.5, bx, by, bz, 0.02, R ? 0.1 : 0.14, W * 0.7, W * 1.1, 2, 1.02, 2, gain);
+      glow(tx + bx * 0.9 * s, ty, tz + bz * 0.9 * s, 1.25 * s, 1, cg, cb, 4.2, 0.16, 2, 0, 20); glow(x + dx * 0.15, y, z + dz * 0.15, 0.5 * s, 1, 0.8, 0.5, 4, 0.08, 2, 0, 20);
+      if (low) decals.spawn(D_GLOW, false, tx + bx * 1.6, tz + bz * 1.6, 4.6 * s, 4.6 * s, 0, 0.26, 0, 1, cg * 0.9, cb, 0.62, DRAPE, 2, 0);
+      flash(tx + bx, ty + 0.4, tz + bz, 1, cg, cb, 2.2, 11, 0.01, 0.16, 26, 0);
+    } else { glow(x, y, z, 0.45 * s, 1, 0.82, 0.56, 3.4, 0.09, 2, 0, 20); flash(x, y + 0.3, z, 1, 0.8, 0.5, 1, 7, 0.01, 0.08, 9, 0); }
+    const n = Math.max(2, cnt(3 * k + 1));
+    if (kind === 'rpg') { cloud(n + 1, 0.42, 1.15, 9, 2, 0.47, 0.5, 0.56, 0.66); cloud(1, 0.24, 0.62, 5, 0.7, 0.6, 0.62, 0.66, 0.5, true); if (low) skirt(tx + bx, g, tz + bz, 0.9 * s, Math.max(2, cnt(3 * k)), 0.42 * kk, 1.5 * LIFE, bx * 3.4, bz * 3.4); }
+    else if (kind === 'kornet') {      // the light charge of a tripod launcher throws up the ground: a tan cloud that stays, long and low, and gives the crew away
+      cloud(2, 0.4, 1.0, 8, 1.6, 0.52, 0.51, 0.5, 0.5); cloud(1, 0.25, 0.7, 4, 0.8, 0.62, 0.6, 0.56, 0.5, true);
+      if (low) for (let i = 0, m = Math.max(4, cnt(6 * k + 1)); i < m; i++) { const f = i / m, v = 2 + 7 * f, w = (rnd() - 0.5) * 2.2, t = 1.1 + 0.18 * rnd(); sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, tx + bx * f * 1.5 + sx * w * 0.5, g + 0.55 * s, tz + bz * f * 1.5 + sz * w * 0.5, bx * v + sx * w, 0.45, bz * v + sz * w, 0.02 + 0.04 * rnd(), (2.6 + 1.3 * rnd()) * LIFE, 0.6 * s, (1.25 + 0.6 * f + 0.3 * rnd()) * s, 2, 0.25, dustCol.r * t, dustCol.g * t, dustCol.b * t, 0.66 * kk, -1, 0, 0); }
+    } else if (kind === 'spike') { cloud(2, 0.3, 0.85, 5, 1, 0.7, 0.7, 0.71, 0.55); cloud(1, 0.2, 0.55, 3, 0.7, 0.74, 0.74, 0.74, 0.5, true); if (low) skirt(tx + bx * 0.5, g, tz + bz * 0.5, 0.65 * s, 2, 0.34 * kk, 1.1 * LIFE, bx * 2, bz * 2); }      // soft launch: a white puff, the motor lights outside
+    else { jet(BOOK.mz0, tx, ty, tz, bx, by, bz, 0, 0.07, 0.24 * s, 0.4 * s, 1.8, 0.8, 0, 0.9); cloud(n, 0.28, 0.9, 11, 0.95, 0.72, 0.71, 0.68, 0.6); cloud(1, 0.2, 0.6, 5, 0.6, 0.66, 0.65, 0.64, 0.5, true); if (low) skirt(tx + bx * 0.6, g, tz + bz * 0.6, 0.6 * s, 2, 0.34 * kk, 1 * LIFE, bx * 2.4, bz * 2.4); }      // a counterweight flies out at the back, hardly any fire
+  }
+  // the motor of a missile lights some metres in front of the man who fired it
+  function ignite(x, y, z, h) { const s = Math.pow(h, 0.35); glow(x, y, z, 0.85 * s, 1, 0.84, 0.58, 6, 0.12, 2, 0, 20); sheet(BOOK.sm1, x, y, z, 0, 0.3, 0, 0.02, 0.9 * LIFE, 0.25 * s, 0.7 * s, 3, 0.4, 0.7, 0.69, 0.68, 0.5, 0, 0, 0); }
+  // a mortar on its base plate: a small flame straight out of the tube, a white column as high as two men, a ring of dust on the ground
+  function mortar(x, y, z, dx, dz, h) {
+    const s = Math.pow(h, 0.35), g = groundAt(x, z), k = thin(), kk = 0.45 + 0.55 * k; hang[0] += 6;
+    jet(BOOK.mz0, x, y, z, dx * 0.2, 0.96, dz * 0.2, 0, 0.09, 0.3 * s, 0.44 * s, 2, 1.1, 0, 1.8); glow(x, y + 0.3 * s, z, 0.8 * s, 1, 0.72, 0.36, 5, 0.1, 2, 0, 20); flash(x, y + 0.6, z, 1, 0.72, 0.4, 1.8, 9, 0.01, 0.1, 18, 0);
+    for (let i = 0; i < 4; i++) { const v = [8.5, 6, 4, 2.2][i], t = 0.8 + 0.05 * rnd(); sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x, y + 0.15 + 0.1 * i, z, dx * v * 0.2 + (rnd() - 0.5) * 0.5, v, dz * v * 0.2 + (rnd() - 0.5) * 0.5, 0.02 * i, (1.5 + 0.7 * rnd()) * LIFE, 0.3 * s, (0.95 - 0.1 * i + 0.2 * rnd()) * s, 1.7, 0.3, t, t, t * 0.985, 0.7 * kk, 0, 0, 0); }
+    if (g >= waterY) { dustRing(x, g, z, 0.8 * s, 2.6 * s, 0.4, 0.34); skirt(x, g, z, 0.7 * s, 3, 0.36 * kk, 1.1 * LIFE, 0, 0); }
+  }
+  // under a machine gun or a sniper's rifle: the first round beats dust out of the ground ahead of the muzzle; by night every flash lights the ground there
+  function under(x, y, z, dx, dz, first, power, h) {
+    const g = groundAt(x, z), s = Math.sqrt(h); if (g < waterY || y - g > 4) return;
+    if (first) for (let i = 0; i < 2; i++) { const o = 0.9 + 1.2 * i, t = 1.02 + 0.16 * rnd(); sheet(i ? BOOK.sm0 : BOOK.sm1, x + dx * o, g + 0.35 * s, z + dz * o, dx * 2.6 + (rnd() - 0.5), 0.35, dz * 2.6 + (rnd() - 0.5), 0.03 * i, (0.9 + 0.5 * rnd()) * LIFE, 0.3 * s, (0.8 + 0.3 * rnd()) * s * power, 2.4, 0.25, dustCol.r * t, dustCol.g * t, dustCol.b * t, 0.42 * (0.4 + 0.6 * thin()), -1, 0, 0); }
+    const n = Math.min(1, c.dayAdapt()); if (n > 0.02) decals.spawn(D_GLOW, false, x + dx * 1.5, z + dz * 1.5, 2.5 * s * power, 2.5 * s * power, 0, 0.09, 0, 1, 0.5, 0.22, 0.55 * n, DRAPE, 2, 0);
+  }
+
   // A missile leaves its launcher, after photographs of real launches. Everything is there in the first instant: a white flame in the mouth of
   // the tube, two pale billows that burst sideways out of it, and the blast on the ground that rolls out as a low bank to both sides and behind.
   // The launcher itself stays free. Per type: flame, billows at the mouth and sheets on the ground (how many), share of the soil in the ground
@@ -397,5 +434,5 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  return { explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }
