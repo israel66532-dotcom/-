@@ -435,8 +435,8 @@ export class Sim {
       const d = hyp(p.x - e.x, p.z - e.z); if (d > ad.range * (e.isB ? this.m.reach || 1 : 1)) continue; const left = p.type === 'arc' ? p.T - p.t : hyp(p.tx - p.x, p.tz - p.z) / p.sp; if (left < .7) continue; if (p.type === 'arc' && p.t < Math.min(1, p.T * .25)) continue; if (left < bt) { bt = left; best = p; }
     }
     if (!best) return; e.ammo--; if (!e.team) this.econ?.fired(e); e.gap = ad.gap; best.locks++; const a = Math.atan2(best.x - e.x, best.z - e.z); e.th = a; e.fireT = this.t;
-    const v = ad.minAlt ? 1 : .8, h = Math.sqrt(1 - v * v); this.proj.push({ type: 'int', team: e.team, pal: e.pal, tgt: best, x: e.x + Math.sin(a), y: e.y + 3.5, z: e.z + Math.cos(a), vx: Math.sin(a) * h * ad.speed * .7, vy: v * ad.speed * .7, vz: Math.cos(a) * h * ad.speed * .7, sp: ad.speed, pk: best.cls === 'ballistic' ? .8 : .93, model: 'interceptor', t: 0, tr: this.fx.trail('interceptor', e.team) });
-    this.fx.muzzle(e.x, e.y + 3.5, e.z, a, 2.4); this.fx.smokePuff(e.x, e.y + 2, e.z, 3, .25, 2.4, 1.4); this.snd('interceptor', e.x, e.z); this.heat = Math.min(1, this.heat + .04);
+    const v = ad.minAlt ? 1 : .8, h = Math.sqrt(1 - v * v), tr = this.fx.trail('interceptor', e.team); this.proj.push({ type: 'int', team: e.team, pal: e.pal, tgt: best, x: e.x + Math.sin(a), y: e.y + 3.5, z: e.z + Math.cos(a), vx: Math.sin(a) * h * ad.speed * .7, vy: v * ad.speed * .7, vz: Math.cos(a) * h * ad.speed * .7, sp: ad.speed, pk: best.cls === 'ballistic' ? .8 : .93, model: 'interceptor', t: 0, tr });
+    this.fx.launch(e.x, e.y + (e.isB ? 4.2 : 3), e.z, a, Math.asin(v), ad.minAlt ? 1.3 : 1, tr); this.snd('interceptor', e.x, e.z); this.heat = Math.min(1, this.heat + .04);
   }
   laser(e, L, dt) {
     if (this.lowPower) { e.lt = null; return; } const wet = this.m.weather ? .65 : 1, R = L.range * wet * (this.m.reach || 1); let p = e.lt;   // rain, cloud and dust weaken the beam

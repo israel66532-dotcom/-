@@ -20,7 +20,7 @@ const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
 
 // engine glow at the head of each trail kind: radius, r, g, b, intensity
 const HEAD_GLOW = {
-  interceptor: [1.1, 1.0, 0.92, 0.8, 5.0], missile: [0.65, 1.0, 0.78, 0.5, 3.6], rocket: [0.8, 1.0, 0.72, 0.42, 4.0],
+  interceptor: [1.1, 1.0, 0.86, 0.66, 5.0, 2.6, 0.62], missile: [0.65, 1.0, 0.78, 0.5, 3.6], rocket: [0.8, 1.0, 0.72, 0.42, 4.0],
   ballistic: [1.7, 1.0, 0.8, 0.56, 6.0], cruise: [0.4, 1.0, 0.74, 0.5, 2.4], jet: [0.42, 1.0, 0.62, 0.36, 1.8],
   drone: null, debris: null, frag: [0.3, 1.0, 0.7, 0.4, 2.6],
 };
@@ -976,6 +976,13 @@ export function createFx(scene, world, quality) {
     if (trailKindIdx[kind] === undefined) kind = 'missile';
     return new Trail(kind, team === 0 ? 1 : team === 1 ? 2 : SIDE_OF[kind] || 0);
   }
+  /** An interceptor leaves its launcher at (x, y, z), scale 1 for a small one; its trail starts as a thick white column. */
+  function launch(x, y, z, yaw, pitch, scale = 1, tr) {
+    if (disposed || !ok(x, y, z)) return;
+    if (!lib) { muzzle(x, y, z, yaw, 2.4 * scale, pitch); smokePuff(x, y - 1.5, z, 3, 0.25, 2.4, 1.4); return; }
+    if (tr) tr.boost = 26 * scale;
+    if (!seen(x, y, z, 16, WIDE)) return; const cp = Math.cos(pitch); lib.launch(x, y, z, Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp, scale);
+  }
   // a missile's trail exists only while the missile is in (or near) the picture: it is cut on the way out and begun anew on the way in
   class Trail {
     constructor(kind, side) { this.k = kind; this.s = side; this.h = null; }
@@ -983,6 +990,10 @@ export function createFx(scene, world, quality) {
       if (disposed || !ok(x, y, z)) return;
       if (!seen(x, y, z, 28, WIDE)) { this.end(); return; }
       (this.h || (this.h = ribbons.handle(this.k, this.s))).add(x, y, z);
+      if (this.boost > 0) {      // evenly spaced along the way, however long a step is
+        if (this.x === undefined) { this.x = x; this.y = y; this.z = z; this.b0 = this.boost; }
+        const step = 1.25 / Math.max(0.35, st[LOAD]); let d; while (this.boost > 0 && (d = Math.hypot(x - this.x, y - this.y, z - this.z)) >= step) { const q = step / d; this.x += (x - this.x) * q; this.y += (y - this.y) * q; this.z += (z - this.z) * q; this.boost -= step; lib.column(this.x, this.y, this.z, Math.max(0, this.boost / this.b0)); }
+      }
     }
     end() { if (this.h) { this.h.end(); this.h = null; } }
   }
@@ -1038,7 +1049,7 @@ export function createFx(scene, world, quality) {
         if (hg && ribbons.headInto(i, head)) {
           const f = 0.86 + 0.28 * rnd();
           const l = lib ? Math.sqrt(head.dx * head.dx + head.dy * head.dy + head.dz * head.dz) : 0;
-          if (l > 1e-3) streaks.flame(head.x, head.y, head.z, head.dx / l, head.dy / l, head.dz / l, hg[0] * 1.1 * f, hg[0] * 0.8, hg[1], hg[2], hg[3], hg[4] * 0.8 * f);
+          if (l > 1e-3) streaks.flame(head.x, head.y, head.z, head.dx / l, head.dy / l, head.dz / l, (hg[5] || hg[0] * 1.1) * f, hg[6] || hg[0] * 0.8, hg[1], hg[2], hg[3], hg[4] * 0.8 * f);
           else if (!lib) streaks.dot(head.x, head.y, head.z, hg[0] * f, hg[1], hg[2], hg[3], hg[4] * f);
         }
       }
@@ -1065,7 +1076,7 @@ export function createFx(scene, world, quality) {
   }
 
   return {
-    explosion, intercept, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
+    explosion, intercept, launch, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, wake, weld,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,

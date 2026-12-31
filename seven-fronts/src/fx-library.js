@@ -230,6 +230,34 @@ export function makeLibraryFx(c) {
 
   // The signature moment: a white blink, a ball of fire with two lobes, a ring of light running outwards, long bright streaks in all
   // directions, burning pieces that fall with smoke behind them, and a grey cloud that stays in the sky for some seconds.
+  // An interceptor leaves its launcher, after photographs of real launches: two pale lobes of smoke burst sideways out of the mouth of the
+  // box and hide its upper edge, the back-blast rolls a long low bank of dust over the ground behind it, and the launcher stands in it for a while.
+  function launch(x, y, z, dx, dy, dz, s) {
+    const g = groundAt(x, z), low = g >= waterY, k = thin(), L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, sx = dz / L, sz = -dx / L;
+    hang[0] += 26 * s * s;
+    jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.16, 0.5 * s, 0.75 * s, 2.6, 1.1, 1, 1.7);
+    glow(x + dx * s, y + dy * s, z + dz * s, 2.1 * s, 1, 0.8, 0.52, 4.2, 0.22, 2, 0, 20);
+    flash(x, y + 0.6, z, 1, 0.76, 0.46, 2.6, 12 + 6 * s, 0.02, 0.3, 46 * s * s, 0.06);
+    const n = Math.max(2, cnt(5 * k + 1));
+    for (let i = 0; i < n; i++) {
+      const q = i & 1 ? 1 : -1, v = (2.2 + 2.2 * rnd()) * s, t = 0.62 + 0.14 * rnd();
+      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.4 * s, y + (rnd() - 0.3) * 0.5 * s, z + sz * q * 0.4 * s, sx * q * v + bx * 1.2 * s, 0.7 * rnd(), sz * q * v + bz * 1.2 * s, 0.01 + 0.03 * i, (2.6 + 1.2 * rnd()) * LIFE, 0.5 * s, (1.25 + 0.5 * rnd()) * s, 2.6, 0.5, t, t * 0.97, t * 0.94, 0.8 * (0.4 + 0.6 * k), 0, 0, 0);
+    }
+    if (!low) return;
+    // the bank of dust: far behind, a little in front, none of it higher than the box
+    const m = Math.max(3, cnt(8 * k + 1));
+    for (let i = 0; i < m; i++) {
+      const f = i / m, back = i % 4 !== 3, v = (back ? 4 + 9 * f : 3.5) * s, w = (rnd() - 0.5) * 2.4 * s, X = back ? bx : -bx, Z = back ? bz : -bz, t = 1.02 + 0.2 * rnd();
+      sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, x + X * s * 1.6 + sx * w, g + 0.7 * s, z + Z * s * 1.6 + sz * w, X * v + sx * w * 0.8, 0.5, Z * v + sz * w * 0.8, 0.03 + 0.05 * rnd(), (3.2 + 1.6 * rnd()) * LIFE, 0.6 * s, (1.35 + 0.65 * rnd()) * s, 1.9, 0.22,
+        dustCol.r * t * 1.15, dustCol.g * t * 1.15, dustCol.b * t * 1.15, 0.72 * (0.4 + 0.6 * k), -1, 0, 0);
+    }
+  }
+  // the thick white column behind a missile while its booster burns: k 1 at the launcher, 0 where the thin trail takes over
+  function column(x, y, z, k) {
+    const t = 0.64 + 0.12 * rnd(), r = 0.42 + 0.5 * k, h = thin(); hang[0] += r * r;
+    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.3, y, z + (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.9, 0.2, (rnd() - 0.5) * 0.9, 0.05, (2.4 + 1.8 * k + 0.8 * rnd()) * LIFE, r * 0.5, r * (1.5 + 0.5 * rnd()), 1.6, 0.35, t, t * 0.98, t * 0.95, (0.42 + 0.4 * k) * (0.4 + 0.6 * h), 0, 0, 0);
+  }
+
   function intercept(x, y, z) {
     const alt = y - Math.max(groundAt(x, z), waterY), ka = Math.min(1, Math.max(0, (alt - 2.5) / 6.5)), S = 0.5 + 0.5 * ka, k = thin();
     const F = S * Math.min(1.25, Math.max(0.6, c.camDist(x, y, z) / 58)), fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2));
@@ -298,5 +326,5 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, stage, intercept, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  return { explode, stage, intercept, launch, column, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }

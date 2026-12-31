@@ -8,7 +8,7 @@ const SHOTS = [
   { id: 'wake', cloud: 0.95, bars: 1, hour: 7.2, setup(F) {
       F.clear(330, 480, 60, e => !e.isB); F.prune([346, 512, 9], [336, 506, 9], [326, 504, 9], [316, 504, 8], [340, 498, 8]); F.b('barracks', 352, 462); F.b('tower', 300, 486);
       for (let i = 0; i < 6; i++) F.pup('merkava', F.still(300 + i * 8.5, 488, 0));
-      for (let i = 0; i < 8; i++) F.pup('rifle', F.line(300 + (i >> 1) * 9, 503 + (i & 1) * 3.4, E_, 5.6)); F.pup('namer', F.line(318, 511, E_, 6)); },
+      for (let i = 0; i < 8; i++) F.pup('rifle', F.line(300 + (i >> 1) * 9, 503 + (i & 1) * 3.4, E_, 5.6)); F.pup('namer', F.line(318, 511, E_, 6)); F.pup('puma', F.line(306, 511.5, E_, 6)); F.pup('jeep', F.line(329, 511, E_, 6.4)); },
     cam(F, t) { const k = t / F.dur; F.look([F.lerp(351, 344, k), F.H(348, 510) + F.lerp(1.9, 3.4, k), 510.5], [316, F.H(320, 486) + 4.6, 484], 32); } },
   { id: 'radar', cloud: 0.9, bars: 1, hour: 18.25, setup(F) {
       F.clear(330, 480, 60, e => !e.isB); F.prune([326, 508, 9], [336, 506, 9], [322, 514, 6]); F.A = F.b('arrow', 340, 492); F.D = F.b('irondome', 324, 494); for (let i = 0; i < 4; i++) F.pup('rifle', F.line(318 + i * 6, 507 + (i % 2) * 3, E_, 6.4)); },
@@ -21,10 +21,10 @@ const SHOTS = [
     each(F, t) { F.cue(t, [-1.2, -1, -.8, -.6, -.45, -.3, -.15, 0, .15, .3, .45, .6, .75, .9, 1.05, 1.2], i => { F.threat('rocket', 200 + i * 5, 118 + (i % 3) * 12, 400 - i * 5, 300 + (i % 5) * 9, 330 + (i % 3) * 7, { speed: 22, arc: .4 }); });
       F.cue(t, [.1, .3, .46, .62, .74, .92, 1.08, 1.22, 1.34, 1.5, 1.7, 1.86], i => F.icpt(F.D[[0, 1, 2, 1, 0, 2][i % 6]], null, { high: 1 })); },
     cam(F, t) { const k = t / F.dur; F.look([F.lerp(379, 375, k), F.H(376, 372) + 2.2, F.lerp(377, 375, k)], [348, F.H(350, 350) + F.lerp(8, 17, F.ease(k)), 346], 44); } },
-  { id: 'dome2', hide: 'folk|umbrella|lamps', cloud: 0.5, bars: 1, hour: 20.5, pre: 1.6, setup(F) { F.D = [F.b('irondome', 352, 352)]; F.D[0].th = -1.1; F.D[0].gap = 1e9; F.prune([335, 362, 9], [342, 358, 7], [330, 366, 8], [344, 366, 8]); },
+  { id: 'dome2', hide: 'folk|umbrella|lamps', cloud: 0.5, bars: 1, hour: 20.5, pre: 1.6, setup(F) { F.D = [F.b('irondome', 352, 352)]; F.D[0].th = -1.1; F.D[0].gap = 1e9; F.prune([335, 362, 9], [342, 358, 7], [330, 366, 8], [344, 366, 8], [362, 362, 9], [356, 366, 7]); },
     each(F, t) { F.cue(t, [-1.2, -1, -.8, -.6, -.45, -.3, -.15, 0, .15, .3, .45, .6, .75, .9, 1.05, 1.2], i => { F.threat('rocket', 236 + i * 5, 126 + (i % 3) * 12, 392 - i * 5, 290 + (i % 5) * 9, 340 + (i % 3) * 7, { speed: 20, arc: .4 }); });
       F.cue(t, [-.15, .15, .38, .58, .75, .95, 1.15, 1.35, 1.6, 1.85], () => F.icpt(F.D[0], null, { high: 1, up: .9 })); },
-    cam(F, t) { const k = t / F.dur, D = F.D[0]; F.look([D.x - 17, D.y + 1.6, D.z + 17], [D.x + 1, D.y + F.lerp(4.6, 11, F.ease(k * 1.2)), D.z], 38); } },
+    cam(F, t) { const k = t / F.dur, D = F.D[0]; const x = D.x + F.lerp(11.5, 10.5, k), z = D.z + F.lerp(8.5, 10, k); F.look([x, Math.max(D.y + 1.6, F.H(x, z) + 1.5, F.H(x - 3, z - 3) + 1.3), z], [D.x - 1, D.y + F.lerp(5, 11, F.ease(k * 1.2)), D.z - 2], 46); } },
   { id: 'inter', hide: 'folk|umbrella|lamps', cloud: 0.5, bars: 1.5, hour: 21.2, pre: 2.4, setup(F) { F.D = [[352, 352], [364, 358], [344, 372], [330, 384]].map(([x, z]) => F.b('irondome', x, z)); F.D.forEach(e => { e.gap = 1e9; }); },
     each(F, t) { const L = [], M = []; for (let i = 0; i < 30; i++) { L.push(-1.9 + i * .2); M.push(-1.35 + i * .2); }
       F.cue(t, L, i => { const x = 336 + Math.sin(i * 2.4) * 26, z = 338 + Math.cos(i * 1.9) * 44; F.threat('rocket', x, 100 + (i % 3) * 8, z, x - 36, z - 6 + (i % 5) * 4, { speed: 12, arc: .05 }); }); F.cue(t, M, i => F.icpt(F.D[i % 4])); },
@@ -53,6 +53,20 @@ const SHOTS = [
   { id: 'tanks', cloud: 1, bars: .75, hour: 6.9, pre: 1.6, setup(F) { F.U = []; const X = 566, Z = 612; F.prune([586, 630, 8], [590, 626, 10], [580, 624, 8], [594, 620, 14], [600, 606, 12], [588, 606, 10], [X, Z, 14], [X + 4, Z + 20, 14], [X + 14, Z + 34, 10], [X + 10, Z + 26, 10], [X - 12, Z, 12]); for (let i = 0; i < 21; i++) F.U.push(F.pup(i % 5 === 4 ? 'namer' : 'merkava', F.line(X - 6 + (i % 3) * 10 - (i / 3 | 0) * 4, Z - 6 - (i / 3 | 0) * 14 - (i % 3) * 5, .2, 9, { wob: .03 }))); },
     each(F, t) { if (!F.cut) { F.cut = 1; for (const u of F.U) for (let q = -2; q < 2; q += .4) { const p = u.fn(q); F.prune([p.x, p.z, 3]); } } F.cue(t, [.12, .38, .62, .9, 1.15, 1.42], i => F.fire(F.U[[1, 3, 0, 5, 2, 4][i]], [640 + i * 6, 690])); F.cue(t, [-.7, .3, .8, 1.3], i => { const x = [552, 588, 560, 578][i], z = [560, 552, 566, 558][i]; F.fx.explosion(x, F.H(x, z) + .3, z, 3.6, 'ground', 'earth'); }); F.cue(t, [-1], () => F.sfx('tank', 560, 620)); F.N = (F.N || 0) + 1; F.U.forEach((u, i) => { if ((F.N + i) % 2 === 0) F.fx.dust(u.x + (F.N % 4 < 2 ? 1.3 : -1.3), u.y + .3, u.z - 3.6, 3.4); }); },
     cam(F, t) { const k = t / F.dur; F.look([F.lerp(581, 578, k), F.H(580, 637) + 1.9, F.lerp(638, 636, k)], [567, F.H(567, 612) + 3.4, 612], 33); } },
+  // engineers and the Puma on the road: a hidden charge is found and blown up where it lies, the column drives on
+  { id: 'road', cloud: 0.95, bars: .75, hour: 9.2, pre: 1.2, setup(F) { const [X, Z, h] = F.at = F.road(120, 470, 90), s = Math.sin(h), c = Math.cos(h), P = (a, b) => [X + s * a + c * b, Z + c * a - s * b]; F.P = P; F.hd = h; F.clear(X, Z, 45, e => !e.isB); for (let a = -40; a < 46; a += 5) for (const b of [-6, 0, 6, 12]) F.prune([...P(a, b), 6]);
+      F.C = { id: 990, x: X, z: Z, known: true, k: 0, front: 'gaza' }; F.s.chg.list = [F.C]; F.s.chg.step = () => {};
+      const U = (k, a, b, v, o) => F.pup(k, F.line(...P(a, b), h, v, o)); F.V = [U('puma', -13, 0, 2.2), U('merkava', -24, -.4, 3.2), U('merkava', -36, .6, 3.4), U('namer', -48, 0, 3.4)]; U('engineer', -9, 5.5, 1.5); U('engineer', -14, -5.5, 1.5); },
+    each(F, t) { F.cue(t, [.42], () => { const { x, z } = F.C; F.s.chg.list = []; const y = F.H(x, z); F.fx.explosion(x, y + .4, z, 4.4, 'ground', 'earth'); F.fx.dust(x, y, z, 7); F.sfx('explosion_l', x, z); }); F.cue(t, [-.9], () => F.sfx('tank', F.at[0], F.at[1])); },
+    cam(F, t) { const k = t / F.dur, p = F.P(F.lerp(11, 10, k), F.lerp(7.5, 6.5, k)), q = F.P(-9, -.5); F.look([p[0], F.H(p[0], p[1]) + 2.1, p[1]], [q[0], F.H(q[0], q[1]) + 2.2, q[1]], 40); } },
+  // infantry at work: the machine gun holds them down, the rocket opens the post
+  { id: 'squad', foe: 1, cloud: 0.95, bars: .75, hour: 10.2, pre: 1.3, setup(F) { const [X, Z, h] = F.at = F.field(98, 480, 56, [-1, 0]), s = Math.sin(h), c = Math.cos(h), P = (a, b) => [X + s * a + c * b, Z + c * a - s * b]; F.P = P; F.clear(X, Z, 60, () => true); for (let a = -20; a < 44; a += 6) for (const b of [-14, -7, 0, 7, 14]) F.prune([...P(a, b), 6]);
+      F.T = F.b('etower', ...P(27, 2), { team: 1, side: 'gaza', fit: false }); F.E = [[22, -7, 'rpg'], [24, 9, 'militant'], [30, -2, 'pkm']].map(([a, b, k]) => F.pup(k, F.still(...P(a, b), h + PI), { team: 1, side: 'gaza', hp: .5 }));
+      F.N = F.pup('negev', F.still(...P(2, -4), h)); F.M = F.pup('matador', F.still(...P(-1, 3.6), h)); F.R = [[4, 8.5], [-5, -1]].map(([a, b]) => F.pup('rifle', F.line(...P(a - 3, b), h, 2.6))); F.pup('merkava', F.line(...P(-9, 13), h, 4)); },
+    each(F, t) { const L = [], R = [], Q = []; for (let q = -1.2; q < 1.9; q += .11) L.push(q); for (let q = -1.1; q < 1.9; q += .19) R.push(q); for (let q = -1; q < 1.8; q += .3) Q.push(q); const E = F.E.filter(e => !e.dead), T = F.P(27, 2);
+      F.cue(t, L, i => F.fire(F.N, E.length ? E[i % E.length] : T)); F.cue(t, R, i => F.fire(F.R[i % 2], E.length ? E[(i + 1) % E.length] : T)); F.cue(t, Q, i => E.length && F.fire(E[i % E.length], [[...F.P(3, -9)], [...F.P(8, 1)], [...F.P(-2, 8)]][i % 3]));
+      F.cue(t, [.3], () => F.fire(F.M, [...T, F.H(...T) + 3])); F.cue(t, [1.02], () => { F.fx.explosion(T[0], F.H(...T) + 2, T[1], 6.5, 'ground', 'concrete'); F.s.kill(F.T, null); F.sfx('explosion_l', ...T); }); },
+    cam(F, t) { const k = t / F.dur, p = F.P(F.lerp(-13, -11.5, k), F.lerp(-6, -4.5, k)), q = F.P(14, 1.5); F.look([p[0], F.H(p[0], p[1]) + F.lerp(4, 3.4, k), p[1]], [q[0], F.H(q[0], q[1]) + 2, q[1]], 40); } },
   { id: 'arty', cloud: 1, bars: .5, hour: 11.5, pre: .5, setup(F) { F.U = []; for (let i = 0; i < 5; i++) F.U.push(F.pup('roem', F.still(410 + i * 9, 610 + i * 2, 2.6))); F.prune([404, 596, 9], [416, 598, 9], [428, 600, 9], [440, 600, 9]); },
     each(F, t) { F.cue(t, [.04, .18, .32, .46, .6], i => F.fire(F.U[4 - i], [450 - i * 4, 530], { scatter: 0 })); },
     cam(F, t) { const k = t / F.dur; F.look([F.lerp(401, 402.5, k), F.H(402, 598) + 2.4, 597], [430, F.H(430, 611) + 4.6, 611], 34); } },
@@ -62,7 +76,7 @@ const SHOTS = [
   { id: 'helis', cloud: 0.9, bars: .5, hour: 17.2, pre: .8, setup(F) { F.U = [[0, 0], [-11, 9], [-13, -10], [-25, 2]].map(([a, b]) => F.pup('apache', F.line(460 + a, 130 + b, E_ + .12, 17, { alt: F.H(470, 130) + 12, bob: .5 }))); },
     each(F, t) { F.cue(t, [.3, .42, .62, .74], i => F.fire(F.U[i >> 1], [540, 112 + i * 5], { free: 1 })); F.cue(t, [-.7], () => F.sfx('heli', 470, 130)); },
     cam(F, t) { const k = t / F.dur, x = 460 + 17 * t; F.look([x + F.lerp(20, 13, k), F.H(480, 145) + 9, 147], [x - 4, F.H(470, 130) + 12.5, 130], 36); } },
-  { id: 'battle', foe: 1, cloud: 0.95, bars: 2, hour: 17.5, pre: 2, setup(F) { battle(F); }, each(F, t) { F.B(t); },
+  { id: 'battle', foe: 1, cloud: 0.95, bars: 2.5, hour: 17.5, pre: 2, setup(F) { battle(F); }, each(F, t) { F.B(t); },
     cam(F, t) { const k = F.ease(t / F.dur), a = F.lerp(.5, .2, k), R = F.lerp(54, 70, k), x = 646, z = 150; F.look([x - Math.cos(a) * R, F.H(x, z) + F.lerp(13, 27, k), z + Math.sin(a) * R], [x + 8, F.H(x, z) + F.lerp(3, 9, k), z - 4], 44); } },
   { id: 'title', hide: 'folk|umbrella', cloud: 0.8, bars: 2, tail: 1.6, hour: 19, pre: .5, setup(F) { F.pup('saar', F.line(186, 322, -.7, 4)); F.pup('tcontainer', F.line(176, 292, 2.45, 4)); },
     cam(F, t) { const k = t / F.dur, y = F.w.waterY; F.look([F.lerp(176, 164, k), y + F.lerp(26, 34, k), F.lerp(392, 400, k)], [292, y + 14, 330], 32); } },
@@ -71,8 +85,9 @@ function battle(F) {
   F.clear(645, 133, 8, e => e.isB); F.clear(625, 161, 8, e => e.isB); F.prune([640, 130, 14], [634, 150, 14], [656, 146, 14], [640, 170, 14], [660, 166, 12], [660, 126, 12]);
   const U = [], X = [], r = (i, k) => Math.sin(i * 12.9898 + k * 78.233) * .5 + .5;
   for (let i = 0; i < 14; i++) U.push(F.pup(i % 5 === 4 ? 'namer' : 'merkava', F.line(630 + (i / 5 | 0) * -15 + r(i, 1) * 5, 118 + (i % 5) * 15 + r(i, 2) * 5, E_, 6.5, { wob: .05 })));
-  for (let i = 0; i < 6; i++) F.pup('rifle', F.line(616 - r(i, 5) * 14, 126 + i * 11, E_, 5.4));
-  for (let i = 0; i < 11; i++) X.push(F.pup(i % 3 === 2 ? 'bmp' : 't72', F.line(690 + r(i, 3) * 22, 112 + (i % 6) * 14 + r(i, 4) * 6, W_, 4, { wob: .05 }), { team: 1, side: 'syr', hp: .16 }));
+  for (let i = 0; i < 7; i++) U.push(F.pup(['rifle', 'negev', 'rifle', 'matador', 'rifle', 'jeep', 'medic'][i], F.line(620 - r(i, 5) * 12, 122 + i * 11, E_, 5.4)));
+  for (let i = 0; i < 6; i++) X.push(F.pup(['rpg', 'militant', 'pkm'][i % 3], F.line(676 + r(i, 6) * 12, 108 + i * 15, W_, 2.4), { team: 1, side: 'syr', hp: .3 }));
+  for (let i = 0; i < 11; i++) X.push(F.pup(i % 3 === 2 ? 'bmp' : i % 3 ? 't62' : 't72', F.line(690 + r(i, 3) * 22, 112 + (i % 6) * 14 + r(i, 4) * 6, W_, 4, { wob: .05 }), { team: 1, side: 'syr', hp: .16 }));
   const J = [0, 1, 2].map(i => { const u = F.pup('f15', F.line(560 - i * 10, 128 + i * 13, E_, 60, { t0: 1.5, alt: F.H(646, 150) + 34 })); u.tr = F.fx.trail('jet', 0); return u; });
   const live = a => a.filter(e => !e.dead), L = [], M = [], A = [], R = []; for (let t = -1.8; t < 5; t += .13) L.push(t); for (let t = -1.4; t < 5; t += .25) M.push(t); for (let t = -1; t < 5; t += .3) A.push(t); for (let t = -1.9; t < 1.6; t += .3) R.push(t);   // the rockets rise behind the enemy and cross the horizon, never towards the camera
   for (const u of [...U, ...X]) for (let t = -2; t < 5.2; t += .4) { const p = u.fn(t); F.prune([p.x, p.z, 3.2]); }   // no tank drives through a tree

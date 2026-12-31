@@ -37,7 +37,7 @@ export const TRAIL_KINDS = {
 // by type: an interceptor is a thin bright arc that glows for a while, a ballistic missile a thick column, a rocket a brown
 // rope, a guided missile a short white thread, a cruise missile a low pale line, a drone a wisp of exhaust
 const LIB_KINDS = {
-  interceptor: { w0: 0.055, w1: 0.36, grow: 0.6, life: 7, hot: 0.75, hotI: 2.1, hotC: [1.0, 0.95, 0.88], alb: [1.15, 1.15, 1.17], op: 0.78, turb: 0.8 },
+  interceptor: { w0: 0.1, w1: 0.62, grow: 0.7, life: 8.5, hot: 0.4, hotI: 2.1, hotC: [1.0, 0.93, 0.82], alb: [1.15, 1.15, 1.17], op: 0.86, turb: 1.1 },
   missile:     { w0: 0.085, w1: 0.34, grow: 0.9,  life: 2.1, hot: 0.4, hotI: 1.5, hotC: [1.0, 0.86, 0.6], alb: [1.22, 1.12, 0.94], op: 0.95, turb: 0.3 },
   rocket:      { w0: 0.08, w1: 0.82, grow: 0.8,  life: 5.2, hot: 0.2, hotI: 1.4, alb: [0.82, 0.78, 0.72], op: 0.88, turb: 0.7 },
   ballistic:   { w0: 0.15, w1: 1.4, grow: 0.55,  life: 7.5, hot: 0.3, hotI: 1.5, alb: [1.0, 0.98, 0.95], op: 0.9, turb: 1.2 },
