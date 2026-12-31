@@ -5,7 +5,9 @@ import { known } from './foe-works.js';
 import * as THREE from 'three';
 import { noPower, repairs } from './ui-marks.js';
 import { SeaLights } from './sealights.js';
+import { UNITS } from './data.js';
 
+const UP = new THREE.Vector3(0, 1, 0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = k => (k = clamp(k, 0, 1), k * k * (3 - 2 * k)), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // radar in radians a second: what searches the sky turns fast (real ones up to 30 a minute, that would only flicker from high above), large dishes hardly move
 const SPIN = { irondome: 1.9, sling: 1.9, arrow: 1.5, esam: 1.9, airbase: 1.3, hq: .35, tech: .35, ehq: .35, ebunker: .35 };
@@ -14,7 +16,7 @@ const TIPS = { power: [[-4.45, 14.6, 1], [-1.55, 14.6, 1]], hq: [[8, 14.6, -6.9]
 // steam of the coast's plants [x, y, z, size]; pale, because dark smoke on a civil place means it was hit
 const STEAM = { cpower: [[-4.5, 6.2, -3.05, 1], [-1.5, 6.2, -3.05, 1], [1.5, 6.2, -3.05, 1], [4.6, 6.2, -3.05, 1]], cindustry: [[-3.6, 3.4, 2.9, .8], [-1.9, 3.4, -2.45, .8]] };
 const BACK = [40, 55, 70];                                          // seconds after a salvo at which the drones stand on their racks again
-const GATE = [2.4, .2, 6.45];                                       // where the hull stands in front of the gate of the vehicle works (models-bext-base.js)
+const GATE = [2.4, .2, 5.9];                                       // where the hull stands in front of the gate of the vehicle works (models-bext-base.js)
 
 export class Alive {
   constructor(view) { this.v = view; this.fix = new Set(); this.fixT = 0; this.gates = []; }
@@ -67,14 +69,22 @@ export class Alive {
     if (e.outU !== undefined && o.outT !== e.outT) { if (o.outT !== undefined || out < .5) { o.load = 0; if (out < .5) this.gates.push({ e, o, u: e.outU, t: s.t }); } o.outT = e.outT; }
     const load = busy && out > 3.4, L = o.load = clamp((o.load || 0) + (load ? dt / 2.2 : -dt / 1.2), 0, 1), open = busy || out < 4 || L > 0;
     o.door = clamp((o.door || 0) + (open ? dt / 1.1 : -dt / 1.7), 0, 1); n.door.scale.y = 1 - .86 * soft(o.door);
-    n.load.visible = L > .02 && o.door > .6; n.load.position.z = GATE[2] - 3.6 * (1 - soft(L));
+    this.hull(e, o, L);
     if (busy && L > .95 && !cut) this.arc(e, o, () => [GATE[0] + (Math.random() - .5) * 2.1, 1.1 + Math.random() * .7, GATE[2] + (Math.random() - .5) * 2.8]);
+  }
+  // the very vehicle that is being built, in the size it will have: red-brown primer first, then its own paint, last the colour of the side
+  hull(e, o, L) {
+    const v = this.v, q = e.q?.[0], d = q && UNITS[q.k]; if (d && d.kind === 'veh' && !d.swarm && o.jobK !== q.k) { o.jobK = q.k; const rm = v.rmodel(d.model, e.pal), h = v.spawn(rm), g = new THREE.Group(); g.add(h.g); o.job = { g, rm, body: h, n: h.n, lod: 1 }; }
+    const J = o.job; if (!J || L < .02 || o.door < .6) return; if (q && q.k !== o.jobK) return;
+    const p = this.at(e, o, [GATE[0], GATE[1], GATE[2] - 4.6 * (1 - soft(L))]), k = J.k = q ? clamp(1 - q.t / (q.T || q.t0 || d.t || 20), 0, 1) : J.k ?? 1, a = soft((k - .35) / .45), P = J.rm.paint, c = this.col ||= new THREE.Color();
+    J.g.position.set(...p); J.g.rotation.y = e.h || 0; J.g.scale.setScalar(v.grow(J.g.position)); c.setRGB(.8 + .2 * a, .5 + .5 * a, .4 + .6 * a).multiply(J.rm.tint); v.draw(J, c, P ? { ...P, k: P.k * soft((k - .72) / .22) } : P);
   }
   /** A vehicle fresh from the works is drawn on its way from the gate to where the battle has it. */
   roll(e, g, dt) {
     for (const q of this.gates) if (q.u === e.id) {
       const f = (this.v.sim.t - q.t) / 1.8; if (f >= 1) return; const p = this.at(q.e, q.o, GATE); q.dx ??= p[0] - e.x; q.dz ??= p[2] - e.z; if (Math.hypot(q.dx, q.dz) > 12) return;
-      const k = 1 - soft(f); g.position.x += q.dx * k; g.position.z += q.dz * k; g.position.y = Math.max(g.position.y, q.e.y + .2 * (q.o.k || 1) * (k > .3 ? 1 : k / .3));
+      const k = 1 - soft(f); g.position.x += q.dx * k; g.position.z += q.dz * k; g.position.y = Math.max(g.position.y, q.e.y + .2 * (q.o.k || 1) * (k > .3 ? 1 : k / .3)); g.quaternion.premultiply((this.quat ||= new THREE.Quaternion()).setFromAxisAngle(UP, turn(e.h, q.e.h || 0) * k));      // it turns on its way
+     
       if ((q.d = (q.d || 0) - dt) <= 0) { q.d = .2; this.v.fx.dust(g.position.x, g.position.y, g.position.z - 2.4, 1.3); }
     }
   }
