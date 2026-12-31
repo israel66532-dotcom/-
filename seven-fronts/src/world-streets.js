@@ -192,6 +192,7 @@ export function paintStreets(T, res) {
       // the middle of a place: in a village an open patch of earth, in a town a small green with a path across it and a paved ring
       if (f.t === 'plaza') { if (vill) { patch(f.x, f.z, f.w / 1.7 + 0.8, '#003c3c'); patch(f.x, f.z, f.w / 1.7, EARTH); continue; }
         box(f, -w, -d, w, d, KERB); box(f, -w + 0.22, -d + 0.22, w - 0.22, d - 0.22, SLAB); box(f, -w + 1, -d + 1, w - 1, d - 1, LAWN); box(f, -0.6, -d, 0.6, d, SLAB); box(f, -w, -0.6, w, 0.6, SLAB); g.fillStyle = SLAB; g.beginPath(); g.arc(f.x, f.z, w * 0.5, 0, 7); g.fill(); continue; }
+      if (f.t === 'hall') { box(f, -w, -d, w, d, LAWN); box(f, -w + 0.4, -d + 0.4, w - 0.4, d, SLAB); continue; }
       if (vill && f.t === 'cars') { box(f, -w, -d, w, d + 1, EARTH); continue; }
       if (f.t === 'cars') { box(f, -w, -d, w, d, KERB); box(f, -w + 0.25, -d + 0.25, w - 0.25, d - 0.25, ROAD); }
       else { box(f, -w, -d, w, d, LAWN); if (f.t !== 'garden') { box(f, -0.6, -d, 0.6, d + 0.3, SLAB); box(f, -w, -0.6, w, 0.6, SLAB); g.fillStyle = SLAB; g.beginPath(); g.arc(f.x, f.z, f.t === 'square' ? 2.6 : 1.7, 0, 7); g.fill(); } else box(f, -0.45, 0, 0.45, d + 0.3, SLAB); } }

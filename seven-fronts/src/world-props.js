@@ -294,6 +294,27 @@ export const PROPS = {
     k.quad([-0.6, 0.42, 0], [-0.6, 0, -0.3], [0.6, 0, -0.3], [0.6, 0.42, 0], 0xd0d0d0, 5); k.quad([0.6, 0.42, 0], [0.6, 0, -0.3], [-0.6, 0, -0.3], [-0.6, 0.42, 0], 0xd0d0d0, 5);
     return k.build();
   },
+  // ---- small places: the playground in the middle, the hall of the community (no signs on it), the green gate at the entrance, wide open
+  playground() {
+    const k = new Kit(), RED = 0xa84a3a, BLUE = 0x4f7396, SUN = 0xc9a04a; k.box(0, 0, 0, 4.4, 0.04, 3.4, 0xa88a5c, 2);
+    k.box(-1.2, 0.85, -0.4, 0.7, 0.06, 0.7, BLUE, 1); for (const u of [-1.5, -0.9]) for (const v of [-0.7, -0.1]) k.cyl(u, 0, v, 0.04, 0.04, 1.45, SUN, 1, 0, 5); k.box(-1.2, 1.45, -0.4, 0.9, 0.05, 0.9, RED, 1, 0, 0, 0.3);
+    k.quad([-1.4, 0.86, -0.05], [-1.4, 0.1, 1.25], [-1.0, 0.1, 1.25], [-1.0, 0.86, -0.05], SUN, 1); for (const u of [-1.42, -0.98]) k.quad([u, 0.98, -0.05], [u, 0.2, 1.25], [u, 0.08, 1.25], [u, 0.84, -0.05], RED, 1), k.quad([u, 0.84, -0.05], [u, 0.08, 1.25], [u, 0.2, 1.25], [u, 0.98, -0.05], RED, 1);
+    for (const u of [0.3, 1.8]) for (const v of [-0.45, 0.45]) { const n = 5; for (let i = 0; i < n; i++) k.box(u, i * 0.29, v * (1 - i / n) , 0.06, 0.31, 0.07, BLUE, 1); } k.box(1.05, 1.42, 0, 1.6, 0.06, 0.06, BLUE, 1);
+    for (const u of [0.7, 1.4]) { for (const o of [-0.16, 0.16]) k.box(u + o, 0.4, 0, 0.018, 1.03, 0.018, 0x5a5f63, 1); k.box(u, 0.38, 0, 0.38, 0.04, 0.16, RED, 1); }
+    return k.build();
+  },
+  hall() {
+    const k = new Kit(), WALL = 0xddd6c6, TILE = 0x9c5038, GLASS = 0x28343e; k.box(0, -1, 0, 9.4, 1.12, 6.8, 0x9b958a, 2); k.box(0, 0.12, 0, 8.4, 2.9, 5.6, WALL, 2);
+    const a = 4.5, b = 3.1, h = 3.0, t = 4.35; k.quad([-a, h, b], [a, h, b], [a, t, 0], [-a, t, 0], TILE, 2); k.quad([a, h, -b], [-a, h, -b], [-a, t, 0], [a, t, 0], TILE, 2); k.tri([4.2, h, 2.8], [4.2, h, -2.8], [4.2, t - 0.1, 0], WALL, 2); k.tri([-4.2, h, -2.8], [-4.2, h, 2.8], [-4.2, t - 0.1, 0], WALL, 2);
+    for (const u of [-3.1, -1.9, 1.9, 3.1]) for (const s of [-1, 1]) { k.box(u, 1.0, s * 2.8, 0.66, 1.25, 0.06, GLASS, 3); k.box(u, 0.9, s * 2.84, 0.8, 0.09, 0.12, 0xb5ae9f, 2); } k.box(0, 0.12, 2.82, 1.5, 2.0, 0.08, 0x5a4634, 2); k.box(0, 2.3, 3.2, 2.3, 0.12, 1.1, 0xb5ae9f, 2); for (const u of [-1, 1]) k.cyl(u, 0.12, 3.6, 0.09, 0.09, 2.2, WALL, 2, 0, 6);
+    for (const u of [-2.2, 2.4]) k.box(u, 3.35, 1.6, 0.9, 0.35, 0.7, 0xd8d8d4, 1); return k.build();
+  },
+  vgate() {               // the road runs along z through the middle
+    const k = new Kit(), GREEN = 0x3f6b4c, POST = 0xc9c3b4; for (const s of [-1, 1]) { k.box(s * 2.6, -0.4, 0, 0.45, 2.2, 0.45, POST, 2); k.box(s * 2.6, 1.8, 0, 0.56, 0.1, 0.56, 0xa7a194, 2); }
+    k.box(4.6, 0.12, -0.32, 3.8, 0.09, 0.07, GREEN, 1); k.box(4.6, 1.35, -0.32, 3.8, 0.09, 0.07, GREEN, 1); for (let i = 0; i <= 12; i++) k.box(2.75 + i * 0.31, 0.15, -0.32, 0.05, 1.25, 0.05, GREEN, 1);
+    k.box(-3.9, -0.3, 0.2, 1.5, 2.3, 1.5, 0xddd6c6, 2); k.box(-3.9, 2.0, 0.2, 1.9, 0.12, 1.9, 0x8e8a80, 2); k.box(-3.13, 0.9, 0.2, 0.05, 0.75, 1.0, 0x28343e, 3); k.box(-3.9, 0.9, 0.97, 1.0, 0.75, 0.05, 0x28343e, 3);
+    return k.build();
+  },
   // ---- oil field
   pumpjack(seed) {
     const k = new Kit(), tilt = [0.22, -0.2, 0.02][seed % 3]; k.box(0, 0, 0, 0.9, 0.12, 2.6, CONC_D, 2);
@@ -491,7 +512,7 @@ export const PROP_META = {
   pole: { v: 3, shadow: 1 }, wire: { v: 1, span: 1, minTier: 0.4 }, lamp: { v: 1, shadow: 1 }, flood: { v: 1, shadow: 1 }, sign: { v: 4 }, board: { v: 4, shadow: 1 },
   car: { v: 6, shadow: 1, tint: 1 }, wreck: { v: 3, shadow: 1 }, crate: { v: 4, shadow: 1 }, barrel: { v: 4 }, sandbag: { v: 2, shadow: 1, hug: 1 }, tank: { v: 2, shadow: 1 }, wtower: { v: 1, shadow: 1 },
   wall: { v: 4, hug: 1, shadow: 1 }, fence: { v: 5, hug: 1 }, bfence: { v: 1, hug: 1, shadow: 1 }, border: { v: 1, hug: 1 }, bgate: { v: 1, shadow: 1 }, twall: { v: 1, hug: 1, shadow: 1 }, hesco: { v: 2, hug: 1, shadow: 1 }, guard: { v: 1, shadow: 1 },
-  rubble: { v: 4, hug: 1 }, ruin: { v: 4, shadow: 1 }, ghouse: { v: 1, shadow: 1 }, shed: { v: 3, shadow: 1 }, umbrella: { v: 5 }, goal: { v: 1 },
+  rubble: { v: 4, hug: 1 }, ruin: { v: 4, shadow: 1 }, ghouse: { v: 1, shadow: 1 }, shed: { v: 3, shadow: 1 }, umbrella: { v: 5 }, goal: { v: 1 }, playground: { v: 1, shadow: 1 }, hall: { v: 1, shadow: 1 }, vgate: { v: 1, shadow: 1 },
   pumpjack: { v: 3, shadow: 1 }, otank: { v: 2, shadow: 1 }, pipe: { v: 1, hug: 1, shadow: 1 }, flare: { v: 1, shadow: 1 },
   crane: { v: 2, shadow: 1 }, cont: { v: 6, shadow: 1 }, whouse: { v: 2, shadow: 1 }, boat: { v: 3, shadow: 1 }, lhouse: { v: 1, shadow: 1 },
   portal: { v: 1, shadow: 1 }, vent: { v: 1, shadow: 1 }, pylon: { v: 1, shadow: 1 }, hwire: { v: 1, span: 1, minTier: 0.4 }, mast: { v: 1, shadow: 1 }, turbine: { v: 1, shadow: 1 },
