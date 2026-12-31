@@ -62,14 +62,18 @@ vec3 wFow( vec3 col, vec3 p ) {
 #ifdef W_SEA
 // the sea out of sight keeps its colour; water nobody has seen yet lies under a light haze
 vec3 wFowSea( vec3 col, vec3 p ) {
+	// the sight map ends with the land map: past it every value on the rim would be drawn out into a straight band. So the border is bent far and wide,
+	// blurred, and past the rim it runs out into open sea
+	vec2 w = texture2D( wNoiseTex, p.xz * 0.0071 ).rg - 0.5, q = p.xz + w * 46.0 + ( texture2D( wNoiseTex, p.zx * 0.031 ).rg - 0.5 ) * 11.0;
 #ifdef W_PLAIN
-	vec2 f = texture2D( wFogTex, p.xz / wGrid.w ).rg;
+	vec2 f = texture2D( wFogTex, q / wGrid.w ).rg;
 #else
-	vec2 f = texture2D( wFogTex, ( p.xz + ( texture2D( wNoiseTex, p.xz * 0.043 ).rg - 0.5 ) * 2.8 ) / wGrid.w ).rg;
+	vec2 f = ( texture2D( wFogTex, ( q + vec2( 6.0, 2.5 ) ) / wGrid.w ).rg + texture2D( wFogTex, ( q + vec2( - 2.5, 6.0 ) ) / wGrid.w ).rg + texture2D( wFogTex, ( q - vec2( 6.0, 2.5 ) ) / wGrid.w ).rg + texture2D( wFogTex, ( q + vec2( 2.5, - 6.0 ) ) / wGrid.w ).rg ) * 0.25;
 #endif
+	f = mix( f, vec2( 1.0 ), smoothstep( 0.0, 34.0, wOutside( p.xz ) + w.g * 20.0 ) );
 	float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
-	col = mix( col, vec3( l ), ( 1.0 - f.g ) * 0.15 ) * mix( 0.94, 1.0, f.r );
-	return mix( col, wHazeCol * wFowP.y, ( 1.0 - f.g ) * 0.13 * wFowP.w );
+	col = mix( col, vec3( l ), ( 1.0 - f.g ) * 0.1 ) * mix( 0.95, 1.0, f.r );
+	return mix( col, wHazeCol * wFowP.y, ( 1.0 - f.g ) * 0.08 * wFowP.w );
 }
 #endif
 vec3 wHaze( vec3 col, vec3 p ) {
