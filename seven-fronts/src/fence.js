@@ -75,7 +75,7 @@ export class Fence {
     if (k < .1) { if (u.gw === undefined || t - u.gw > 9) u.gw = t; if (t - u.gw > 5) return 1; } return k;      // five seconds at most: then he drives as in open country
   }
   /** in the gate, or close before or behind it with others coming after: he fights on the move and does not stop */
-  pass(u) { const g = this.gateAt(u.x, u.z); if (g) return true; const q = this.R?.get(u); return !!q && !q.last && q.r < 15; }
+  pass(u) { const g = this.gateAt(u.x, u.z, u.kind === 'veh' ? 2.5 : 0); if (g) return true; const q = this.R?.get(u); return !!q && !q.last && q.r < 15; }
   count(ents) { for (const g of this.gates) g.busy = 0; for (const e of ents) if (!e.dead && !e.isB && !e.def.alt && e.gt) { const g = e.gt; if (hyp(e.x - g.x, e.z - g.z) < 18) g.busy++; } }
 }
 export { toBorder };

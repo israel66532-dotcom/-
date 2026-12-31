@@ -154,7 +154,7 @@ export class Sim {
     const took = []; us.forEach((u, i) => { u.room = room; let p = [clamp(s[i][0], 2, this.size - 2), clamp(s[i][1], 2, this.size - 2)]; if (this.fence && !u.def.alt && u.lay === 'land') p = this.beside(x, z, p); if (u.kind === 'veh' && u.lay === 'land') { p = roomy(this, p, took); took.push(p); } if (add && u.o !== 'idle' && u.o !== 'hold') (u.wq ||= []).push([o, ...p]); else { u.wq = null; this.go(u, p[0], p[1], o); } });
   }
   // a place of a formation: on the same side of the fence as the point of the order, and not in the lane of a gate
-  beside(x, z, p) { const F = this.fence; let q = F.same(x, z, ...p) || [x, z]; const g = F.gateAt(...q, 1); if (!g) return q; const s = F.at(x, z) ? -1 : 1, k = 11 + Math.abs((q[0] - g.x) * g.nx + (q[1] - g.z) * g.nz) * .5; return F.same(x, z, q[0] + g.nx * s * k, q[1] + g.nz * s * k) || q; }
+  beside(x, z, p) { const F = this.fence; let q = F.same(x, z, ...p) || [x, z]; const g = F.gateAt(...q, 2); if (!g) return q; const s = F.at(x, z) ? -1 : 1, k = 11 + Math.abs((q[0] - g.x) * g.nx + (q[1] - g.z) * g.nz) * .5; return F.same(x, z, q[0] + g.nx * s * k, q[1] + g.nz * s * k) || q; }
   go(u, x, z, o) {
     u.back = null; u.auto = 0;
     if (u.jobs) u.jobs.length = 0;
@@ -532,6 +532,7 @@ export class Sim {
   /** Ordered and not getting on for almost two seconds: a little back, then round the other side. The next time it squeezes past whoever will not move:
    *  a bulldozer or a lorry never waits for good behind a parked tank. */
   loosen(u) { if (u.bk > this.t - 8 && !(u.sqT > this.t)) u.sqT = this.t + 5; else if (!(u.bk > this.t - 2)) { u.bk = this.t + .8; u.byL = !u.byL; u.byT = this.t + 3; } }
+  squeeze(u) { return u.sqT > this.t && !!u.path && this.t - u.fT < .2; }      // only while he drives: whoever stops to fight stands clear of the others again
   back(u, dt) { const v = Math.min(3, u.def.sp * .4), x = u.x - Math.sin(u.h) * v * dt, z = u.z - Math.cos(u.h) * v * dt; if (this.layerOk(u, x, z) && !(this.fence && this.fence.at(x, z) !== this.fence.at(u.x, u.z))) { u.x = x; u.z = z; u.sp = -v; } else { u.bk = 0; u.sp = 0; } u.cv = 0; u.fT = this.t; return false; }
   // the way is at its end: on land the rest of the speed rolls out (coast), all others stand
   rest(u) { if (u.lay !== 'land' || u.def.alt) u.sp = 0; return true; }
@@ -558,7 +559,7 @@ export class Sim {
   separate(u, dt) {
     let px = 0, pz = 0, hx = 0, hz = 0; const V = u.kind === 'veh', U = V ? hull(u.def) : null; this.near(u.x, u.z, V ? 10 : u.kind === 'inf' ? u.r + 4 : u.r + 1, o => {
       if (o === u || o.isB || !!o.def.alt !== !!u.def.alt || o.kind === 'jet' || o.lay !== u.lay || o.team !== u.team && o.team + u.team === 1 && (o.kind === 'veh' && u.kind === 'inf' && o.sp > 1 || V && o.kind === 'inf' && u.sp > 1)) return; let dx = u.x - o.x, dz = u.z - o.z, d = hyp(dx, dz); const both = V && o.kind === 'veh'; let m = (u.r + o.r) * .92;
-      if (both) { const O = hull(o.def); if (d >= U.R + O.R || !meet(u, o, U, O)) return; m = hyp(OUT[0], OUT[1]); if (u.sqT > this.t || o.sqT > this.t) return; dx = OUT[0]; dz = OUT[1]; d = m || 1; m *= 2; }      /* as drawn: box against box. Whoever has been locked in for seconds squeezes past */
+      if (both) { const O = hull(o.def); if (d >= U.R + O.R || !meet(u, o, U, O)) return; m = hyp(OUT[0], OUT[1]); if (this.squeeze(u) || this.squeeze(o)) return; dx = OUT[0]; dz = OUT[1]; d = m || 1; m *= 2; }      /* as drawn: box against box. Whoever has been locked in for seconds squeezes past */
       else if (u.kind === 'inf' && o.kind === 'veh') { const O = hull(o.def), S = Math.sin(o.h), C = Math.cos(o.h), f = dx * S + dz * C - O.m, l = dx * C - dz * S, e = Math.max(0, Math.abs(f) - O.l) * Math.sign(f), g = Math.max(0, Math.abs(l) - O.w) * Math.sign(l); if (e || g) { dx = S * e + C * g; dz = C * e - S * g; d = hyp(dx, dz); } else { const q = l < 0 ? -1 : 1; dx = C * q; dz = -S * q; d = .3; dx *= d; dz *= d; } m = u.r * .55; if (d >= m) return; }
       else if (d >= m) return; if (d < .01) { dx = u.id < o.id ? .5 : -.5; dz = this.rnd() - .5; d = hyp(dx, dz); }
       if (o.kind === 'veh' && o.team === u.team && !(u.path && u.sp > .3) && u.o === 'idle' && !u.tgt && o.path && o.sp > .3) { const sx = Math.cos(o.h), sz = -Math.sin(o.h), k = (dx * sx + dz * sz < 0 ? -1 : 1) * 3.2 * dt; hx += sx * k; hz += sz * k; }      // standing in somebody's way: a step to the side
@@ -580,7 +581,7 @@ export class Sim {
   passing(u) { return !!this.fence && this.fence.pass(u) || !!u.esc && this.nav.steep[this.nav.cell(u.x, u.z)] === 1; }
   // an idle vehicle does not stay in the lane of a gate or where a building is going up
   footing(u) {
-    if (u.clT > this.t) return false; u.clT = this.t + .9; let p = null; if (!this.layerOk(u, u.x, u.z)) { const q = this.nav.near(u.x, u.z); if (q) p = roomy(this, q, [], 14); } else if (this.fence && this.fence.gateAt(u.x, u.z, 1)) { p = this.beside(u.x, u.z, [u.x, u.z]); if (p) p = roomy(this, p, []); }
+    if (u.clT > this.t) return false; u.clT = this.t + .9; let p = null; if (!this.layerOk(u, u.x, u.z)) { const q = this.nav.near(u.x, u.z); if (q) p = roomy(this, q, [], 14); } else if (this.fence && this.fence.gateAt(u.x, u.z, 2)) { p = this.beside(u.x, u.z, [u.x, u.z]); if (p) p = roomy(this, p, []); }
     if (!p || hyp(p[0] - u.x, p[1] - u.z) < 1) return false; this.go(u, p[0], p[1], 'move'); return true;
   }
   unit(u, dt) {

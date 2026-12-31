@@ -46,7 +46,7 @@ export function there(s, u, p, d) {
 
 const RING = [[3.2, 0], [-3.2, 0], [0, 3.2], [0, -3.2], [2.4, 2.4], [-2.4, 2.4], [2.4, -2.4], [-2.4, -2.4]];
 export function roomy(s, p, took, n = 10) {
-  const N = s.nav, F = s.fence, side = F ? F.at(p[0], p[1]) : 0, ok = (x, z) => { if (!N.free(x, z) || F && (F.at(x, z) !== side || F.gateAt(x, z, 1))) return false; for (const q of RING) if (!N.free(x + q[0], z + q[1])) return false; for (const t of took) if (hyp(t[0] - x, t[1] - z) < 5.2) return false; return true; };
+  const N = s.nav, F = s.fence, side = F ? F.at(p[0], p[1]) : 0, ok = (x, z) => { if (!N.free(x, z) || F && (F.at(x, z) !== side || F.gateAt(x, z, 2))) return false; for (const q of RING) if (!N.free(x + q[0], z + q[1])) return false; for (const t of took) if (hyp(t[0] - x, t[1] - z) < 5.2) return false; return true; };
   if (ok(p[0], p[1])) return p; for (let r = 2; r <= n; r += 2) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = p[0] + Math.sin(a) * r, z = p[1] + Math.cos(a) * r; if (ok(x, z) && N.clear(p[0], p[1], x, z, 'land')) return [x, z]; } return p;
 }
 export function aside(s, o, u, D) {
