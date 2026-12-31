@@ -88,3 +88,6 @@ The release stopped once in the sea test (yem: warships lying in each other). Th
 
 ## State after version 0.11.0
 Sixteen new units (`eitan` is left out until squads can be carried), the raid film in Iran and the closing shot of a battle are in. The launcher crew and the T-62 have a paint of their own (`OWN` in `src/view.js`). The car bomb does 413. Iran's side colour is dark red. Iran on hard: about half of the scripted games are won.
+
+## 0.11.1
+Road charges (`src/charges.js`, `test/charges.mjs`) and no empty button in the title menu. A battle saved in 0.11.0 is not offered.
