@@ -307,8 +307,9 @@ export class View {
     for (const p of list) {
       if (!p.model || p.dead) continue; const pal = p.pal || (p.team ? this.sim.m.pal : 'il'), k = p.model + '|' + pal; let l = this.pool.get(k); if (!l) this.pool.set(k, l = []);
       let m = p.mesh; if (!m) { m = l.find(q => !q.own); if (!m) { m = this.spawn(this.rmodel(p.model, pal)); l.push(m); } m.own = p; p.mesh = m; }
-      m.used = true; const g = m.g, q = seenAt(p); g.position.set(q.x, q.y, q.z); g.scale.setScalar(p.type !== 'int' || p.sp < 65 ? 1 : p.sp < 90 ? 1.3 : 1.7); if (p.type === 'homing' || p.type === 'int') this.fx.glint(q.x, q.y, q.z, p.type === 'int' ? 1.2 : .9);
-      if (p.L) g.rotation.set(0, p.h, 0); else { V.set(q.vx || 0, q.vy || 0, q.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); } } }
+      m.used = true; const g = m.g, q = seenAt(p); g.position.set(q.x, q.y, q.z); g.scale.setScalar(p.type !== 'int' ? 1 : p.sp < 65 ? 1.2 : p.sp < 90 ? 1.3 : 1.7); if (p.type === 'homing' || p.type === 'int') this.fx.glint(q.x, q.y, q.z, p.type === 'int' ? 1.2 : .9);
+      if (p.L) g.rotation.set(0, p.h, 0); else { V.set(q.vx || 0, q.vy || 0, q.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); }
+        if (p.type === 'int') { const k = g.scale.x; g.scale.z = k * 1.3; g.position.addScaledVector(V, k * 1.25); } } }      // the flame burns at its tail, not over it: a slender body rides ahead of it
       const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;

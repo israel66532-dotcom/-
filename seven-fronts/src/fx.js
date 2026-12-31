@@ -271,7 +271,7 @@ export function createFx(scene, world, quality) {
     } else common.uFogP.value.set(0, 0, 1, 0);
     dayK = dayK < 0 ? 0 : dayK > 1 ? 1 : dayK;
     st[ADAPT] = 1 - 0.7 * dayK * dayK * (3 - 2 * dayK);
-    const nk = Math.max(0, (st[ADAPT] - 0.3) / 0.7); if (lib) { ribbons.glowing('boost', 0.1 + 0.4 * nk, 1.5 + 2.6 * nk, 0.2 + 0.16 * nk); ribbons.glowing('interceptor', 0.26 + 0.24 * nk, 2 + 1.2 * nk, 0.1 + 0.12 * nk); }      // to a night eye the way of a booster stays a white shaft for a moment
+    const nk = Math.max(0, (st[ADAPT] - 0.3) / 0.7); if (lib) { ribbons.glowing('boost', 0.15 + 0.4 * nk, 1.5 + 1.7 * nk, 0.2 + 0.16 * nk); ribbons.glowing('interceptor', 0.26 + 0.28 * nk, 2 + 0.6 * nk, 0.1 + 0.12 * nk); }      // to a night eye the way of a booster stays a white shaft for a moment
     applyView(dayK);
   }
   // The grade the picture is shown through: stated by the caller, published by the world, or judged from the scene.
@@ -1076,8 +1076,10 @@ export function createFx(scene, world, quality) {
         const hg = headGlowByIdx[kindOf(ribbons.kind[i])];
         if (hg && ribbons.headInto(i, head)) {
           const f = 0.86 + 0.28 * rnd();
+          // the farther the eye, the larger the flame against its missile, or it would be lost among the pixels
+          const far = Math.min(1.75, Math.max(1, Math.hypot(head.x - st[CAM_X], head.y - st[CAM_Y], head.z - st[CAM_Z]) / 46));
           const l = lib ? Math.sqrt(head.dx * head.dx + head.dy * head.dy + head.dz * head.dz) : 0;
-          if (l > 1e-3) streaks.flame(head.x, head.y, head.z, head.dx / l, head.dy / l, head.dz / l, (hg[5] || hg[0] * 1.1) * f, hg[6] || hg[0] * 0.8, hg[1], hg[2], hg[3], hg[4] * 0.8 * f);
+          if (l > 1e-3) streaks.flame(head.x, head.y, head.z, head.dx / l, head.dy / l, head.dz / l, (hg[5] || hg[0] * 1.1) * f * far, (hg[6] || hg[0] * 0.8) * far, hg[1], hg[2], hg[3], hg[4] * 0.8 * f);
           else if (!lib) streaks.dot(head.x, head.y, head.z, hg[0] * f, hg[1], hg[2], hg[3], hg[4] * f);
         }
       }

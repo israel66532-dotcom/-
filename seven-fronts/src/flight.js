@@ -1,6 +1,6 @@
 // How a missile is seen at the two ends of its flight. The rules (src/sim.js) let it start in the middle of its launcher and burn all
 // the way; the picture lets it leave the mouth of one tube, in the direction the tube points, and swing onto the path of the rules within
-// a second. When the motor has burnt out the smoke ends and only a glowing point with a short tail goes on. Nothing here changes a hit.
+// a second, gathering speed like a real one: the eye has time to catch it. When the motor has burnt out the smoke ends and only a glowing point with a short tail goes on. Nothing here changes a hit.
 
 // the mouths of the tubes in the axes of the building model (times def.sc): [middle of the turntable | null], mouths, pitch of the tubes,
 // size of the blast, name of its look in src/fx-library.js. They follow models-bext-il2.js and models-bext-foe.js.
@@ -32,7 +32,7 @@ const BURN = { rocket: .34, ballistic: .3 };
 export function trace(p, dt) {
   const f = F.get(p); let q = p;
   if (f) { const u = p.t / f.T; if (u >= 1) F.delete(p); else {
-    const k = u * u * (3 - 2 * u), d = f.v * p.t * (.7 + .3 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
+    const k = u * u * (3 - 2 * u), d = f.v * p.t * (.35 + .65 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
     f.vx = (X - f.x) / dt; f.vy = (Y - f.y) / dt; f.vz = (Z - f.z) / dt; f.x = X; f.y = Y; f.z = Z; q = f; } }
   if (!p.tr) return; const b = p.type === 'arc' && BURN[p.cls]; if (b && p.t > b * p.T) p.tr.coast?.(); p.tr.add(q.x, q.y, q.z);
 }

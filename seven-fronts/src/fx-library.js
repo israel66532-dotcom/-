@@ -244,7 +244,7 @@ export function makeLibraryFx(c) {
   const reach = (look) => (LOOK[look] || LOOK.dome).reach;
   const nightK = () => Math.min(1, Math.max(0, (c.dayAdapt() - 0.3) / 0.7));
   function launch(x, y, z, dx, dy, dz, s, look) {
-    const Q = LOOK[look] || LOOK.dome, g = groundAt(x, z), low = g >= waterY && y - g < 14, k = thin(), L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, sx = dz / L, sz = -dx / L, nt = nightK(), a0 = 0.45 + 0.55 * k;
+    const Q = LOOK[look] || LOOK.dome, g = groundAt(x, z), low = g >= waterY && y - g < 14, k = 1 / (1 + hang[0] / 120), L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, sx = dz / L, sz = -dx / L, nt = nightK(), a0 = 0.3 + 0.7 * k;      // (in a salvo each further launch adds less: the launcher has to be found in its smoke)
     hang[0] += 30 * s * s;
     jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.2, 0.6 * s, 0.95 * s, 2.5, 1.12, 0.6, 1.8);
     glow(x + dx * s * 0.6, y + dy * s * 0.6, z + dz * s * 0.6, 2.5 * s, 1, 0.82, 0.55, 4.4, 0.3, 1.8, 0, 14);
@@ -252,8 +252,8 @@ export function makeLibraryFx(c) {
     // (born a moment ago: smoke fades in over its first frames, and here it has to stand at once)
     const n = Math.max(2, cnt(Q.mouth * k + 0.5));
     for (let i = 0; i < n; i++) {
-      const q = i & 1 ? 1 : -1, v = (2.6 + 3.4 * rnd()) * s, t = (1.0 + 0.14 * rnd()) * Q.pale * (1 - 0.25 * nt);
-      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.35 * s, y + (rnd() - 0.55) * 0.6 * s, z + sz * q * 0.35 * s, sx * q * v + bx * 1.4 * s * rnd(), 0.9 * rnd() * s, sz * q * v + bz * 1.4 * s * rnd(), -0.13 + 0.02 * i, (3.6 + 1.6 * rnd()) * LIFE, 1.05 * s, (1.9 + 0.7 * rnd()) * s, 2.3, 0.4, t, t * (1.005 - 0.12 * nt), t * (1.03 - 0.37 * nt), 0.92 * a0, 0, 0, 0);
+      const q = i & 1 ? 1 : -1, v = (2.6 + 3.4 * rnd()) * s, t = (1.0 + 0.14 * rnd()) * Q.pale * (1 + 0.45 * nt);
+      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.35 * s, y + (rnd() - 0.55) * 0.6 * s, z + sz * q * 0.35 * s, sx * q * v + bx * 1.4 * s * rnd(), 0.9 * rnd() * s, sz * q * v + bz * 1.4 * s * rnd(), -0.13 + 0.02 * i, (3.6 + 1.6 * rnd()) * LIFE, 1.05 * s, (1.9 + 0.7 * rnd()) * s, 2.3, 0.4, t, t * (1.005 - 0.06 * nt), t * (1.03 - 0.2 * nt), 0.92 * a0, 0, 0, 0);
     }
     if (Q.bits) for (let i = 0, m = cnt(Q.bits); i < m; i++) chunk(x, y, z, 5 * s, 12 * s, 0.1, 0.06 * s, 0.13 * s, 0.05, 0.05, 0.05, 1.6 + rnd(), 0, 0);      // the torn cover of the tube
     if (!low) return;
@@ -263,20 +263,20 @@ export function makeLibraryFx(c) {
     const lit = Math.max(3.4 * nt, 2.4 * (Q.foot - 1));      // by night, and under the large missiles by day too, the fire lights the bank from inside
     if (lit > 0.3) flash(X, g + 1.2, Z, 1, 0.5, 0.16, lit, 10 + 5 * s, 0.03, 0.6, 12 * s * s * lit, 0.02);
     decals.spawn(D_GLOW, false, X, Z, 7.5 * s * Q.foot, 7.5 * s * Q.foot, 0, 0.8, 0, 1, 0.58, 0.24, 0.12 + 0.6 * nt, DRAPE, 2.6, 0);
-    const m = Math.max(4, cnt(Q.bank * k + 1)), so = Q.soil, wh = (1 - so) * (1 - 0.25 * nt) * Q.pale, o = Math.atan2(bz, bx) - arc / 2, w0 = rnd();
+    const m = Math.max(4, cnt(Q.bank * k + 1)), so = Q.soil, wh = (1 - so) * (1 + 0.45 * nt) * Q.pale, o = Math.atan2(bz, bx) - arc / 2, w0 = rnd();
     for (let i = 0; i < m; i++) {
       // the slow ones stay at the foot and pile up, the quick ones run out: a bank, not a ring
       const w = o + (i + w0) / m * arc, ux = Math.cos(w), uz = Math.sin(w), f = (i * 0.618 + w0) % 1, v = (3 + (arc > 6 ? 8 : 11) * f) * Math.sqrt(s), t = 0.92 + 0.16 * rnd(), r = (2.5 + 1.0 * rnd()) * (1.1 - 0.2 * f) * s;
       sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, X + ux * 0.6 * s, g + 0.55 * r, Z + uz * 0.6 * s, ux * v, (1.3 - f) * 0.9 * s, uz * v, -0.16 + 0.05 * f, (4.2 + 2.0 * rnd()) * LIFE, 1.5 * s, r, 1.8, 0.22,
-        (wh + so * 1.25 * dustCol.r) * t, (wh + so * 1.25 * dustCol.g) * t, (wh * (1.01 - 0.36 * nt) + so * 1.25 * dustCol.b) * t, 0.84 * a0, -1, 0, 0);
+        (wh + so * 1.25 * dustCol.r) * t, (wh + so * 1.25 * dustCol.g) * t, (wh * (1.01 - 0.2 * nt) + so * 1.25 * dustCol.b) * t, 0.84 * a0, -1, 0, 0);
     }
   }
   // the thick column behind a missile while its booster burns: k 1 at the launcher, 0 where the thin trail takes over; age: born so long ago
   const gap = (k) => (0.62 + 0.6 * (1 - k)) * Math.min(1.8, 1 + hang[0] / 500);
   function column(x, y, z, k, age, look) {
-    const Q = LOOK[look] || LOOK.dome, n = nightK(), t = (0.98 + 0.14 * rnd()) * Q.pale * (1 - 0.3 * n), r = (0.72 + 1.2 * k) * Q.wide, h = thin(), W = c.wind; hang[0] += r * r * 0.5;
+    const Q = LOOK[look] || LOOK.dome, n = nightK(), t = (0.98 + 0.14 * rnd()) * Q.pale * (1 + 0.45 * n), r = (0.72 + 1.2 * k) * Q.wide, h = thin(), W = c.wind; hang[0] += r * r * 0.5;
     // (it has the wind from the first moment: starting at rest it would stay beside the ribbon)
-    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.4 * r, y + (rnd() - 0.5) * 0.3 * r, z + (rnd() - 0.5) * 0.4 * r, W.x + (rnd() - 0.5) * 1.3 * r, 0.2, W.z + (rnd() - 0.5) * 1.3 * r, -age - 0.07 * k, (4 + 2.4 * k + 0.9 * rnd()) * LIFE, r * 0.72, r * (1.45 + 0.5 * rnd()), 1.5, 0.3, t, t * (1.005 - 0.12 * n), t * (1.03 - 0.39 * n), (0.68 + 0.3 * k) * (0.25 + 0.75 * h), 0, 0, 0);
+    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.4 * r, y + (rnd() - 0.5) * 0.3 * r, z + (rnd() - 0.5) * 0.4 * r, W.x + (rnd() - 0.5) * 1.3 * r, 0.2, W.z + (rnd() - 0.5) * 1.3 * r, -age - 0.07 * k, (4 + 2.4 * k + 0.9 * rnd()) * LIFE, r * 0.72, r * (1.45 + 0.5 * rnd()), 1.5, 0.3, t, t * (1.005 - 0.06 * n), t * (1.03 - 0.2 * n), (0.68 + 0.3 * k) * (0.25 + 0.75 * h), 0, 0, 0);
   }
 
   // the laser's kill (see fx.js)
