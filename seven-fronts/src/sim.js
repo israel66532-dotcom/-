@@ -383,7 +383,7 @@ export class Sim {
     for (let i = 0; i < n; i++) this.later(i * (src.gap * (y === undefined ? .55 : 1)), () => {
       if (this.rnd() < .5) t = this.homeTarget(x, z, from) || t; let l = src; if (cls === 'drone' && this.lvl >= 4 && this.rnd() < .3) l = LAUNCH_CRUISE;
       let X = x, Z = z; if (X === undefined) { const a = this.rnd(); const S = this.size; X = a < .6 ? S - 2 : (this.rnd() * 170 + 60) / 240 * S; Z = a < .6 ? this.rnd() * (S - 4) + 2 : a < .8 ? 2 : S - 2; }
-      this.launch(l, X, y ?? this.H(X, Z) + 14, Z, t.x, t.z, pal || from); this.snd('rocket', X, Z, .8);
+      this.launch(l, X, y ?? this.H(X, Z) + 14, Z, t.x, t.z, pal || from); this.snd(cls === 'drone' ? 'drone' : 'salvo', X, Z, .8);
     });
     this.on('launch', cls, n);
   }
@@ -602,7 +602,7 @@ export class Sim {
   powerState(k) { const p = POWERS[k]; if (k === 'strike' && this.gift) return 0; if (this.rank < p.rank) return -1; return Math.max(0, (this.pcd[k] || 0) - this.t); }
   power(k, x, z) {
     const L0 = 190;
-    if (this.powerState(k) !== 0) return 'עוד לא זמין'; const p = POWERS[k]; if (k === 'strike' && this.gift) this.gift--; else this.pcd[k] = this.t + p.cd; const [bx, bz] = this.m.player, a = Math.atan2(x - bx, z - bz), fly = (model, sp, alt, off, drops, pal = 'il') => { const s = Math.sin(a), c = Math.cos(a), L = 190; this.flys.push({ model, pal, x: x - s * L + c * off, z: z - c * L - s * off, h: a, sp, alt, t: 0, T: L * 2 / sp, L, drops, y: alt + this.H(x, z), tr: this.fx.trail('jet') }); this.later(L / sp - 2.2, () => this.snd('jet', x, z)); };
+    if (this.powerState(k) !== 0) return 'עוד לא זמין'; const p = POWERS[k]; if (k === 'strike' && this.gift) this.gift--; else this.pcd[k] = this.t + p.cd; const [bx, bz] = this.m.player, a = Math.atan2(x - bx, z - bz), fly = (model, sp, alt, off, drops, pal = 'il') => { const s = Math.sin(a), c = Math.cos(a), L = 190; this.flys.push({ model, pal, x: x - s * L + c * off, z: z - c * L - s * off, h: a, sp, alt, t: 0, T: L * 2 / sp, L, drops, y: alt + this.H(x, z), tr: this.fx.trail('jet') }); this.later(L / sp - 2.2, () => this.snd('jet', x, z, 1, { pass: 2.2, vx: s * sp, vz: c * sp, burner: model === 'f15' })); };
     const bomb = (dmg, spl, boom, pal = 'il') => (f) => { const v = f.sp; this.proj.push({ type: 'bomb', team: 0, pal, src: null, x: f.x, y: f.y - 1, z: f.z, vx: Math.sin(f.h) * v, vy: 0, vz: Math.cos(f.h) * v, dmg: dmg * (this.up.ammo ? 1.25 : 1), vs: 'bomb', splash: spl, boom, model: 'bomb', t: 0 }); };
     const lead = (v, alt) => v * Math.sqrt(2 * alt / 22);
     if (k === 'sat') { this.scans.push({ x, z, r: p.r, until: this.t + 20 }); this.fx.ring(x, this.H(x, z) + .5, z, p.r, 0x9fe0ff, 1.6); }

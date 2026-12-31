@@ -69,7 +69,7 @@ export class Cine {
   // ---------------------------------------------------------------- a raid
   play({ T, jet = 'f15', short = false }) {
     if (this.mode) return false; const g = this.g; this.mode = 'raid'; this.last = this.clock; this.shown++; this.job = { T, jet, short }; this.i = -1; this.S = null; this.err = null; this.why = '';
-    try { g.keys = {}; g.drag = g.orb = null; this.spkWas = g.spk; g.spk?.pause?.(true); audio.siren(false); this.layer(true); } catch (e) { this.fail(e); return false; }
+    try { g.keys = {}; g.drag = g.orb = null; this.spkWas = g.spk; g.spk?.pause?.(true); audio.siren(false); audio.silence(true); this.layer(true); } catch (e) { this.fail(e); return false; }
     return true;
   }
   fail(e) { console.error('cine', e); this.err = e; this.stop('error'); }
@@ -114,7 +114,7 @@ export class Cine {
     S.at = (e, x, y, z) => { obj.position.set(e.x, e.y, e.z); obj.rotation.set(e.pitch || 0, e.h, (e.bank || 0) * 1.1); obj.updateMatrix(); return S.p.set(x, y, z).applyMatrix4(obj.matrix); }; S.p = new THREE.Vector3();
     S.look = (x, y, z, X, Y, Z, fov, roll = 0) => { const c = S.cam; c.position.set(x, y, z); c.up.set(0, 1, 0); c.lookAt(X, Y, Z); if (roll) c.rotateZ(roll); if (Math.abs(c.fov - fov) > .001) { c.fov = fov; } c.updateProjectionMatrix(); };
     S.jolt = (t) => { let k = 0; for (const [a, p, l] of S.jolts) if (t >= a && t < a + l) k += p * (1 - (t - a) / l) ** 2; return k; };
-    S.now = (n, gain, p) => { this.log?.push([+(S.wall).toFixed(3), n, gain, p ? +(p[0] - S.cam.position.x).toFixed(1) : null, p ? +(p[1] - S.cam.position.z).toFixed(1) : null, +Math.atan2(-S.v.x, -S.v.z).toFixed(3)]); p ? audio.sfx(n, p[0], p[1], gain) : audio.sfx(n, undefined, undefined, gain); };
+    S.now = (n, gain, p) => { this.log?.push([+(S.wall).toFixed(3), n, gain, p ? +(p[0] - S.cam.position.x).toFixed(1) : null, p ? +(p[1] - S.cam.position.z).toFixed(1) : null, +Math.atan2(-S.v.x, -S.v.z).toFixed(3)]); p ? audio.sfx(n, p[0], p[1], gain, { film: 1 }) : audio.sfx(n, undefined, undefined, gain); };
     /** A sound, now or late; with a place it comes from there. */
     S.snd = (n, gain = 1, late = 0, p = null) => { late > 0 ? S.late.push({ n, g: gain, p, t: late }) : S.now(n, gain, p); };
     /** The light of a shot. moon: [heading it stands at, height in radians, strength]; stage: 'air', 'runway' or 'land'. */

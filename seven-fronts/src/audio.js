@@ -3,8 +3,11 @@
 // synthesised version here that is used when its recording is missing. The siren and the interface tones are generated here.
 // The music is recorded too and streams from files of its own: score.js.
 //
-// Public API: talkLoad, talkVolume, talkAt, talk (voices in the street), initAudio, setVolumes, setListener, setListenerYaw, sfx, siren, ambient, music,
-// setIntensity, pauseAudio, audioReady, SFX_NAMES, _test (hooks for the harness).
+// Public API: talkLoad, talkVolume, talkAt, talk (voices in the street), initAudio, setVolumes, setListener, setListenerYaw, setPace, sfx, engines,
+// silence, siren, ambient, music, setIntensity, pauseAudio, audioReady, SFX_NAMES, _test (hooks for the harness).
+//
+// How a battle is mixed: big sounds come late from far away (LATE), turn into their distant recordings with distance and height, and push the
+// small ones (SMALL) down for a moment, so that an interception, an alert or a tank gun is heard through any amount of rifle fire.
 
 import { BANK, BANK_DATA } from './audio-bank.js';
 import * as score from './score.js';
@@ -410,16 +413,17 @@ const R = {
 // name: [variants, minGap s, maxVoices, pitchVar, range, level]
 const SFX = {
   rifle: [3, 0.045, 7, 0.05, 1, 0.5], mg: [3, 0.09, 5, 0.04, 1.1, 0.55], autocannon: [3, 0.1, 5, 0.04, 1.3, 0.65],
+  sniper: [0, 0.06, 3, 0.04, 1.4, 0.66], hmg: [0, 0.06, 4, 0.04, 1.3, 0.65], salvo: [0, 0.07, 5, 0.05, 1.8, 0.55], navgun: [0, 0.1, 3, 0.04, 1.9, 0.8], mortar: [0, 0.1, 3, 0.05, 1.5, 0.7],
   cannon: [3, 0.07, 5, 0.05, 1.8, 0.85], artillery: [2, 0.1, 4, 0.05, 2.4, 0.9], missile: [3, 0.08, 4, 0.06, 1.4, 0.45],
-  rocket: [3, 0.07, 5, 0.07, 1.5, 0.5], interceptor: [3, 0.1, 4, 0.05, 2.0, 0.6], intercept: [3, 0.1, 4, 0.06, 3.0, 0.7],
+  rocket: [3, 0.07, 5, 0.07, 1.5, 0.5], interceptor: [3, 0.1, 4, 0.05, 2.8, 0.85], intercept: [3, 0.1, 4, 0.06, 3.0, 0.95],
   laser: [2, 0.08, 3, 0.03, 1.2, 0.4], bomb: [2, 0.12, 3, 0.04, 2.4, 0.9], explosion_s: [3, 0.06, 5, 0.08, 1.3, 0.6], crush: [2, 0.12, 2, 0.08, 0.9, 0.5],
   explosion_m: [3, 0.08, 4, 0.07, 1.8, 0.8], explosion_l: [2, 0.12, 3, 0.06, 2.6, 1.0], collapse: [2, 0.25, 2, 0.06, 2.2, 0.85],
   jet: [2, 0.4, 2, 0.06, 2.5, 0.6], drone: [3, 0.15, 3, 0.08, 1.0, 0.35], build: [1, 0.15, 2, 0.04, 1, 0.5],
   ready: [1, 0.2, 2, 0, 1, 0.6], place: [1, 0.05, 2, 0.03, 1, 0.6], click: [1, 0.02, 3, 0.02, 1, 0.6], hover: [1, 0.03, 2, 0.02, 1, 0.6],
   error: [1, 0.15, 1, 0, 1, 0.6], select: [1, 0.05, 2, 0.02, 1, 0.5], move: [1, 0.06, 2, 0.02, 1, 0.5], attack: [1, 0.06, 2, 0.02, 1, 0.5],
-  cash: [1, 0.08, 2, 0.03, 1, 0.5], alert: [1, 7, 1, 0, 1, 0.6], rank: [1, 0.4, 1, 0, 1, 0.7],
+  cash: [1, 0.08, 2, 0.03, 1, 0.5], alert: [1, 7, 1, 0, 1, 0.9], rank: [1, 0.4, 1, 0, 1, 0.7],
   thunder: [2, 0.6, 2, 0.08, 4, 0.8],
-  // recordings only (no synthesised version). Engines last about 5 s with soft ends: call again every 2.5–4 s while the unit moves.
+  // recordings only (no synthesised version). In the battle the engines run as loops (engines()); the films play them once.
   metal: [0, 0.07, 3, 0.1, 1, 0.45], tank: [0, 2.2, 3, 0.07, 0.9, 0.35], truck: [0, 2.2, 3, 0.08, 0.7, 0.3], dozer: [0, 2.2, 2, 0.05, 0.8, 0.3],
   heli: [0, 2.2, 3, 0.04, 1.6, 0.4], uav: [0, 2.0, 3, 0.08, 0.9, 0.25],
 };
@@ -427,7 +431,16 @@ export const SFX_NAMES = Object.keys(SFX);
 const UI_FIRST = ['click', 'hover', 'select', 'move', 'attack', 'error', 'place', 'ready', 'cash', 'alert', 'build'];
 const sfxState = Object.create(null);
 let voices = [];
-const MAX_VOICES = 32;
+const MAX_VOICES = 32, MAX_SMALL = 16, MAX_ARMS = 8;
+const RATE = { salvo: 0.85 };                                                       // borrows the clips of another sound
+const FIRST = new Set(['interceptor', 'intercept', 'alert', 'ready']);              // what the player must hear
+const HEAVY = new Set(['cannon', 'navgun', 'artillery', 'bomb', 'explosion_m', 'explosion_l', 'collapse', 'thunder', 'jet']);
+const ARMS = new Set(['rifle', 'sniper', 'mg', 'hmg', 'autocannon']);
+const SMALL = new Set([...ARMS, 'explosion_s', 'crush', 'metal', 'build', 'place', 'cash', 'tank', 'truck', 'dozer', 'heli', 'uav']);
+const LATE = new Set(['cannon', 'navgun', 'artillery', 'bomb', 'explosion_m', 'explosion_l', 'intercept', 'collapse', 'thunder']);
+const BLEND = new Set(['cannon', 'navgun', 'artillery', 'explosion_m', 'explosion_l']);  // near and distant recording together in between
+const SOUND = 200;      // units per second. True would be 300 (a unit is 1.15 m); a little slower, so that it is noticed
+let pace = 1, salvo = { t: -9, n: 0 }, musicDip = 0;
 
 // ───────────────────────────── sample generation queue (time-sliced) ─────────────────────────────
 function startGeneration(sr) {
@@ -513,7 +526,7 @@ function buildGraph(c) {
   const gn = (v = 1) => { const n = c.createGain(); n.gain.value = v; return n; };
   g.master = gn(vol.master);
   g.sfxVol = gn(vol.sfx); g.sirenVol = gn(vol.siren);
-  g.sfxIn = gn(1); g.uiIn = gn(1); g.ambIn = gn(1); g.sirenIn = gn(1);
+  g.sfxIn = gn(1); g.small = gn(1); g.battle = gn(1); g.first = gn(1); g.small.connect(g.battle); g.battle.connect(g.first); g.first.connect(g.sfxIn); g.uiIn = gn(1); g.ambIn = gn(1); g.sirenIn = gn(1);
   g.revIn = gn(1); g.rev = c.createConvolver(); g.rev.buffer = makeImpulse(c, g.sr); g.revOut = gn(0.9);
   g.revIn.connect(g.rev); g.rev.connect(g.revOut);
   g.sfxComp = c.createDynamicsCompressor();
@@ -580,6 +593,8 @@ export function setListener(x, z, height) {
 }
 // yaw: rotation of the camera about +Y in radians (three.js convention: at yaw 0 the view looks along -Z and +X is to the right)
 export function setListenerYaw(yaw) { if (isFinite(yaw)) listener.yaw = yaw; }
+/** How fast the battle runs: what is timed to it (delay, a jet passing over) keeps up. Slow motion does not stretch the delay. */
+export function setPace(v) { if (v > 0) pace = clamp(v, 1, 4); }
 export function pauseAudio(p) {
   paused = !!p; score.pause(paused);
   if (!ctx) return;
@@ -587,56 +602,158 @@ export function pauseAudio(p) {
 }
 
 // ───────────────────────────── sfx ─────────────────────────────
-export function sfx(name, x, z, gain = 1) {
+// Seconds to the loudest moment of a clip, found once.
+const peaks = new WeakMap();
+function peakOf(b) {
+  let p = peaks.get(b); if (p !== undefined) return p;
+  const d = b.getChannelData(0), w = (b.sampleRate * 0.1) | 0; let m = 0, s = 0; p = 0;
+  for (let i = 0; i < d.length; i++) { s += d[i] * d[i]; if (i % w === w - 1) { if (s > m) { m = s; p = (i - w / 2) / b.sampleRate; } s = 0; } }
+  peaks.set(b, p); return p;
+}
+const reachOf = (k) => (30 + 0.9 * listener.h) * k;
+const panOf = (dx, dz) => clamp((dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw)) / (reachOf(1) * 0.9), -1, 1) * 0.85;
+const heightGain = () => clamp(1.15 - listener.h / 260, 0.5, 1);
+// The rest of the battle steps back for a moment for what the player must hear (first), the small sounds for big guns and bombs (small). Pushes come late and out of order (a far bomb
+// is planned before a near one), so the plan is laid out again each time: joined where they overlap.
+const push = { first: { to: 0.33, hold: 0.4, back: 0.2, L: [] }, small: { to: 0.63, hold: 0.15, back: 0.13, L: [] } };
+function duck(kind, t, now) {
+  const d = push[kind], P = G[kind].gain; d.L = d.L.filter((x) => x > now - 1); d.L.push(t); d.L.sort((a, b) => a - b);
+  P.cancelScheduledValues(now);
+  for (let i = 0; i < d.L.length;) {
+    const a = d.L[i]; let e = a + d.hold; while (++i < d.L.length && d.L[i] <= e) e = d.L[i] + d.hold;
+    if (a >= now) P.setTargetAtTime(d.to, a, 0.006); else if (e > now) P.setTargetAtTime(d.to, now, 0.006);
+    P.setTargetAtTime(1, Math.max(now, e), d.back);
+  }
+}
+/** Plays a sound, at a place if x and z are given. o: { film: no delay, the picture is cut to it;
+ *  pass, vx, vz, burner: an aircraft that is over x, z in that many seconds: the roar comes just after it and moves with it }.
+ *  Returns what was started (for tests), or undefined. */
+export function sfx(name, x, z, gain = 1, o = null) {
   if (!G || paused) return;
-  const def = SFX[name]; let bufs = SMP[name];
+  const def = SFX[name]; const bufs = SMP[name];
   if (!def || !bufs || ctx.state !== 'running') return;
-  const now = ctx.currentTime, st = sfxState[name] || (sfxState[name] = { last: -1, v: 0 });
+  const now = ctx.currentTime, st = sfxState[name] || (sfxState[name] = { last: -1, v: 0 }), small = SMALL.has(name), first = FIRST.has(name);
   if (now - st.last < def[1]) return;
-  let g = def[5] * clamp(gain, 0, 2) * (def[3] ? 0.85 + 0.3 * Math.random() : 1), pan = 0, fc = 0;
+  let g = def[5] * clamp(gain, 0, 2) * (def[3] ? 0.85 + 0.3 * Math.random() : 1), pan = 0, fc = 0, wait = 0, far = 0;
   const positional = typeof x === 'number' && typeof z === 'number' && isFinite(x) && isFinite(z);
   if (positional) {
-    const dx = x - listener.x, dz = z - listener.z, d = Math.hypot(dx, dz), Rr = (30 + 0.9 * listener.h) * def[4], q = d / Rr;
-    g *= clamp(1.15 - listener.h / 260, 0.5, 1) / (1 + 1.5 * q * q);
-    if (g < 0.012) return;
-    const cs = Math.cos(listener.yaw), sn = Math.sin(listener.yaw);
-    pan = clamp((dx * cs - dz * sn) / ((30 + 0.9 * listener.h) * 0.9), -1, 1) * 0.85;
-    if (q > 0.45) fc = Math.max(700, 18000 / (1 + 3 * q * q));                    // air absorption
-    if (q > 0.8 + 0.3 * Math.random() && SMP[name + '~']) bufs = SMP[name + '~'];   // recorded from far away
+    // loudness follows the distance on the ground; tone and delay also count how high the camera is
+    const dx = x - listener.x, dz = z - listener.z, d = Math.hypot(dx, dz), D = Math.hypot(d, listener.h * 0.5), Rr = reachOf(def[4]), q = d / Rr, Q = D / Rr;
+    g *= heightGain() / (1 + 1.5 * q * q);
+    if (g < 0.012 || small && q > 1.2 && voices.length > 20) return;
+    pan = panOf(dx, dz);
+    if (Q > 0.3) fc = Math.max(d < 40 ? 5000 : 900, 18000 / (1 + 4 * Q * Q));     // air absorption
+    if (SMP[name + '~']) far = BLEND.has(name) ? clamp((Q - 0.4) / 0.3, 0, 1) : Q > 0.5 + 0.1 * Math.random() ? 1 : 0;   // recorded from far away
+    if (LATE.has(name) && !(o && o.film)) wait = (clamp((D - 30) / SOUND, 0, 0.8) + (name === 'intercept' ? 0.25 : 0)) / pace;   // an interception is high up
   }
   // voice bookkeeping
-  let same = 0, oldestSame = null;
+  let same = 0, oldestSame = null, smalls = 0, arms = 0, weak = null, weakSmall = null, weakArm = null;
+  const arm = ARMS.has(name), less = (a, v) => (!a || v.eg < a.eg ? v : a);
   for (let i = voices.length - 1; i >= 0; i--) {
     const v = voices[i];
     if (v.end <= now) { voices.splice(i, 1); continue; }
     if (v.name === name) { same++; if (!oldestSame || v.start < oldestSame.start) oldestSame = v; }
     v.eg = v.g * clamp((v.end - now) / (v.end - v.start), 0.05, 1);      // a dying tail gives way first
+    weak = less(weak, v);
+    if (v.small) { smalls++; weakSmall = less(weakSmall, v); if (ARMS.has(v.name)) { arms++; weakArm = less(weakArm, v); } }
   }
   if (same >= def[2]) { if (oldestSame && oldestSame.eg <= g * 1.5) killVoice(oldestSame, now); else return; same--; }
-  if (voices.length >= MAX_VOICES) {
-    let q = null; for (const v of voices) if (!q || v.eg < q.eg) q = v;
-    if (q && q.eg < g) killVoice(q, now); else return;
+  else if (arm && arms >= MAX_ARMS) { if (weakArm.eg < g) killVoice(weakArm, now); else return; }
+  else if (small && smalls >= MAX_SMALL) { if (weakSmall.eg < g) killVoice(weakSmall, now); else return; }
+  else if (voices.length >= MAX_VOICES) {      // the small ones make room for the others whatever their loudness
+    if (!small && weakSmall) killVoice(weakSmall, now); else if (weak.eg < g || first) killVoice(weak, now); else return;
   }
-  g /= Math.sqrt(1 + 0.5 * same);
+  let rate = (RATE[name] || 1) * (1 + (Math.random() * 2 - 1) * def[3]);
+  if (name === 'interceptor') {      // a salvo: each launch a little different and a little softer than the one before
+    salvo.n = now - salvo.t < 0.6 ? salvo.n + 1 : 0; salvo.t = now; rate = 1 + [0, 0.06, -0.06, 0.03, -0.035][salvo.n % 5]; g *= [1, 0.8, 0.64, 0.5][Math.min(3, salvo.n)];
+  } else g /= Math.sqrt(1 + 0.5 * same);
   st.last = now; st.v = (st.v + 1 + ((Math.random() * (bufs.length - 1)) | 0)) % bufs.length;
-  const b = bufs[st.v], src = ctx.createBufferSource(), gn = ctx.createGain();
-  src.buffer = b; src.playbackRate.value = 1 + (Math.random() * 2 - 1) * def[3];
+  // what sounds: { b: clip, r: rate, g: share, at: seconds after the start, off: seconds left out at its beginning, lp: tone }
+  const L = [], other = far > 0 ? SMP[name + '~'] : null, b = bufs[st.v];
+  if (far < 1) L.push({ b, r: rate, g: Math.cos(far * Math.PI / 2), at: 0, off: 0 });
+  if (other) L.push({ b: other[(Math.random() * other.length) | 0], r: rate, g: Math.sin(far * Math.PI / 2), at: 0, off: 0 });
+  if (name === 'intercept' && positional && !(o && o.film) && SMP['intercept~'] && Math.random() < 0.6) L.push({ b: SMP['intercept~'][(Math.random() * SMP['intercept~'].length) | 0], r: rate * 0.94, g: 0.56, at: 0.18 + 0.14 * Math.random(), off: 0, lp: 900 });   // a second, duller boom
+  let move = null;
+  if (o && o.pass >= 0 && positional) {      // the noise of a fast jet is behind it: loudest a third of a second after it has gone over
+    const over = o.pass / pace, lead = over + 0.35 - peakOf(b) / rate; wait = Math.max(0, lead); L[0].off = Math.max(0, -lead) * rate;
+    move = { x, z, vx: (o.vx || 0) * pace, vz: (o.vz || 0) * pace, t: now + over };
+    if (o.burner && SMP.jetburn) { const low = SMP.jetburn[0], r2 = rate, at = over + 1.15 - peakOf(low) / r2 - wait; L.push({ b: low, r: r2, g: 0.7, at: Math.max(0, at), off: Math.max(0, -at) * r2 }); }
+    pan = panOf(x - move.vx * over - listener.x, z - move.vz * over - listener.z);
+  }
+  const start = now + wait, gn = ctx.createGain(), srcs = []; let end = start, node = gn, p = null;
   gn.gain.value = g;
-  let node = src;
   if (fc) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = fc; f.Q.value = 0.5; node.connect(f); node = f; }
-  node.connect(gn); node = gn;
-  if (pan && G.pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; node.connect(p); node = p; }
-  node.connect(positional ? G.sfxIn : G.uiIn);
+  if ((pan || move) && G.pan) { p = ctx.createStereoPanner(); p.pan.value = pan; node.connect(p); node = p; }
+  node.connect(!positional ? G.uiIn : first ? G.sfxIn : small ? G.small : G.battle);
   if (!positional && (name === 'rank' || name === 'thunder')) { const s = ctx.createGain(); s.gain.value = 0.25; gn.connect(s); s.connect(G.revIn); }
-  const v = { name, g, eg: g, start: now, end: now + b.duration / src.playbackRate.value, src, gn, out: node };
-  src.onended = () => { try { v.out.disconnect(); } catch (e) { /* */ } v.end = 0; };
-  src.start(now);
-  voices.push(v);
+  const v = { name, g, eg: g, start, end, small, placed: positional, srcs, gn, p, move, out: node, layers: L, wait, far, fc, pan };
+  let live = L.length;
+  for (const l of L) {
+    const src = ctx.createBufferSource(), t = start + l.at, lg = ctx.createGain(); src.buffer = l.b; src.playbackRate.value = l.r; let n = src;
+    if (l.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = l.lp; f.Q.value = 0.5; n.connect(f); n = f; }
+    if (l.off) { lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(l.g, t + 0.15); } else lg.gain.value = l.g;
+    n.connect(lg); lg.connect(gn); src.start(t, l.off); srcs.push(src); end = Math.max(end, t + (l.b.duration - l.off) / l.r);
+    src.onended = () => { if (--live) return; try { v.out.disconnect(); } catch (e) { /* */ } v.end = 0; };
+  }
+  // in a dense battle every shot of a big gun lies over the tails of those before it, instead of all of them making one long rumble
+  if (BLEND.has(name)) for (const j of voices) if (HEAVY.has(j.name) && !j.move && start - j.start > 0.35 && !j.low) { j.low = true; j.gn.gain.setTargetAtTime(j.g * 0.5, start, 0.08); }
+  v.end = end; voices.push(v);
+  if (name === 'bomb') for (const j of voices) if (j.name === 'jet' && !j.dip) { j.dip = true; j.gn.gain.setTargetAtTime(j.g * 0.7, start, 0.03); }   // the bombs of a strike are heard through its engines
+  if (first ? !positional || g >= 0.15 : HEAVY.has(name) && positional && g >= 0.3) duck(first ? 'first' : 'small', start, now);
+  if (first) musicDip = Math.max(musicDip, start + 0.5);
+  return v;
 }
 function killVoice(v, now) {
-  try { v.gn.gain.cancelScheduledValues(now); v.gn.gain.setTargetAtTime(0, now, 0.035); v.src.stop(now + 0.2); } catch (e) { /* */ }
+  try { v.gn.gain.cancelScheduledValues(now); v.gn.gain.setTargetAtTime(0, now, 0.035); } catch (e) { /* */ }
+  for (const s of v.srcs) try { s.stop(now + 0.2); } catch (e) { /* */ }
   v.end = 0; const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1);
 }
+/** The battle is left (or a film begins: waiting = true, only what has not been heard yet): nothing of it may sound later. The interface goes on. */
+export function silence(waiting = false) {
+  if (!G) return; const now = ctx.currentTime;
+  for (const v of [...voices]) if (v.placed && (!waiting || v.start > now + 0.01)) killVoice(v, now);
+  engines([]);
+}
+
+// ───────────────────────────── engines ─────────────────────────────
+// A few loops that follow the units nearest to the view, instead of clips that go on after their unit has stopped. slot: [recording, which, level, reach]
+const LOOP = {
+  heavy: ['tank', 0, 0.35, 0.9], heavy2: ['tank', 0, 0.3, 0.9], light: ['truck', 0, 0.3, 0.7], dozer: ['dozer', 0, 0.3, 0.8],
+  heli: ['heli', 1, 0.4, 1.6], uav: ['uav', 0, 0.25, 0.9], drone: ['uav', 0, 0.4, 1.6], ship: ['ship', 0, 0.34, 1.3],
+};
+const MAX_LOOPS = 5, loops = Object.create(null), loopBufs = Object.create(null); let enginesAt = -9;
+// the clips fade in and out over 0.7 s: laid over each other at equal power they make a loop without a seam
+function loopOf(name, i) {
+  const k = name + i; if (loopBufs[k]) return loopBufs[k];
+  const b = SMP[name] && SMP[name][Math.min(i, SMP[name].length - 1)]; if (!b) return null;
+  const s = b.getChannelData(0), sr = b.sampleRate, x = (0.7 * sr) | 0, n = s.length - x, o = ctx.createBuffer(1, n, sr), d = o.getChannelData(0);
+  d.set(s.subarray(0, n)); for (let j = 0; j < x; j++) { const w = j / x, c = Math.cos(w * Math.PI / 2) ** 2; d[j] = (s[j] + s[n + j]) / Math.max(0.3, Math.hypot(w, c)); }
+  return (loopBufs[k] = o);
+}
+/** What runs near the view now: { slot: { x, z, rate, gain } }. Call it several times a second; a slot that is missing falls silent within 0.4 s. */
+export function engines(list) {
+  if (!G) return; const t = ctx.currentTime, on = []; enginesAt = t;
+  if (!paused && ctx.state === 'running' && !Array.isArray(list)) for (const k in list) {
+    const def = LOOP[k], e = list[k]; if (!def) continue; const dx = e.x - listener.x, dz = e.z - listener.z, Rr = reachOf(def[3]), q = Math.hypot(dx, dz) / Rr, Q = Math.hypot(dx, dz, listener.h * 0.5) / Rr;
+    const g = def[2] * (e.gain ?? 1) * heightGain() / (1 + 1.5 * q * q); if (g > 0.006) on.push({ k, def, g, rate: e.rate || 1, pan: panOf(dx, dz), fc: Math.max(900, 18000 / (1 + 3 * Q * Q)), sort: k === 'drone' ? 9 : g });
+  }
+  on.sort((a, b) => b.sort - a.sort); if (on.length > MAX_LOOPS) on.length = MAX_LOOPS;
+  for (const o of on) {
+    let l = loops[o.k];
+    if (!l) {
+      const b = loopOf(o.def[0], o.def[1]); if (!b) continue; const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = G.pan ? ctx.createStereoPanner() : ctx.createGain();
+      src.buffer = b; src.loop = true; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = o.fc; g.gain.value = 0; src.playbackRate.value = o.rate; if (p.pan) p.pan.value = o.pan;
+      src.connect(f); f.connect(g); g.connect(p); p.connect(G.small); src.start(t, Math.random() * b.duration); l = loops[o.k] = { src, f, g, p, off: 0 };
+    }
+    l.off = 0; l.want = o.g; l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(o.g, t, 0.2); l.f.frequency.setTargetAtTime(o.fc, t, 0.15); l.src.playbackRate.setTargetAtTime(o.rate, t, 0.25); if (l.p.pan) l.p.pan.setTargetAtTime(o.pan, t, 0.15);
+  }
+  for (const k in loops) if (!on.some((o) => o.k === k)) hushLoop(k, t);
+}
+function hushLoop(k, t) {
+  const l = loops[k]; if (!l.off) { l.off = t; l.want = 0; l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, 0.09); }
+  else if (t - l.off > 1) { try { l.src.stop(); l.p.disconnect(); } catch (e) { /* */ } delete loops[k]; }
+}
+function engineTick(t) { if (t - enginesAt > 1) for (const k in loops) hushLoop(k, t); }      // nobody steers them any more: a film, the table at the end
 
 // ───────────────────────────── voices in the street ─────────────────────────────
 // People near the camera and the crowd of a demonstration (src/street.js). They have their own volume, the one of the speakers, and close ears:
@@ -672,8 +789,9 @@ export function siren(on) {
   sirenOn = on;
   const t = ctx.currentTime;
   if (on) {
-    if (sirenNodes) { clearTimeout(sirenNodes.to); sirenNodes.out.gain.cancelScheduledValues(t); sirenNodes.out.gain.setTargetAtTime(1, t, 0.4); return; }
-    const out = ctx.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(1, t, 0.45);
+    for (let i = 0; i < 8; i++) duck('first', t + 0.2 + i * 0.35, t);      // its first three seconds are heard over any battle
+    if (sirenNodes) { clearTimeout(sirenNodes.to); sirenNodes.out.gain.cancelScheduledValues(t); sirenNodes.out.gain.setTargetAtTime(1.7, t, 0.4); return; }
+    const out = ctx.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(1.7, t, 0.45);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 0.8;
     const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 850; pk.Q.value = 1.2; pk.gain.value = 7;
     const trem = ctx.createGain(); trem.gain.value = 0.85;
@@ -767,9 +885,11 @@ export function music(mode) { score.play(mode); }
 export function setIntensity(v) { if (isFinite(v)) intensity = clamp(v, 0, 1); }
 function tick() {
   if (!G) return;
-  score.update(vol.master * vol.music, intensity, paused);
-  if (ctx.state !== 'running') return;
   const t = ctx.currentTime;
+  score.update(vol.master * vol.music * (t < musicDip ? 0.7 : 1), intensity, paused);      // the music leaves a little room for launches and interceptions
+  if (ctx.state !== 'running') return;
+  engineTick(t);
+  for (const v of voices) if (v.move && v.p && v.end > t) { const m = v.move, s = t - m.t; v.p.pan.setTargetAtTime(panOf(m.x + m.vx * s - listener.x, m.z + m.vz * s - listener.z), t, 0.05); }
   ambientTick(t);
   if (voices.length > 24) voices = voices.filter((v) => v.end > t);
 }
@@ -779,6 +899,7 @@ export const _test = {
   stats: () => ({ gen: genStats, voices: voices.length, allReady, limiterComp, sfxCompComp, recorded: Object.keys(recorded), state: ctx ? ctx.state : 'none', sr: ctx ? ctx.sampleRate : 0 }),
   buffers: () => SMP,
   context: () => ctx,
+  voices: () => voices, loops: () => loops, table: () => SFX, tick,
   graph: () => G,
   music: () => score.state(),
 };
