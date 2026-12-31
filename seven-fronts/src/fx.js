@@ -999,6 +999,10 @@ export function createFx(scene, world, quality) {
     if (disposed || !ok(x, y, z)) return; if (!lib) { muzzle(x, y, z, yaw, 1.2 * scale, pitch); return; }
     if (!seen(x, y, z, 16, WIDE)) return; const cp = Math.cos(pitch); lib.ripple(x, y, z, Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp, len, scale);
   }
+  /** A rocket or ballistic missile leaves a launcher on the ground: dust and flame at the site; then burn() every frame at its nozzle while the motor works, plume() for the smoke behind it. */
+  function blast(x, y, z, dx, dz, s) { if (!disposed && lib && ok(x, y, z) && seen(x, y, z, 26, WIDE)) { lib.blast(x, y, z, dx, dz, s); addShake(x, y, z, 0.1 * s); } }
+  function burn(x, y, z, dx, dy, dz, s, k, dt) { if (!disposed && lib && ok(x, y, z) && seen(x, y, z, 10, WIDE)) lib.burn(x, y, z, dx, dy, dz, s, k, dt); }
+  function plume(x, y, z, s, k) { if (!disposed && lib && ok(x, y, z) && seen(x, y, z, 10, WIDE)) lib.plume(x, y, z, s, k); }
   // a missile's trail exists only while the missile is in (or near) the picture: it is cut on the way out and begun anew on the way in
   class Trail {
     constructor(kind, side) { this.k = kind; this.s = side; this.h = null; this.boost = 0; }
@@ -1118,6 +1122,7 @@ export function createFx(scene, world, quality) {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), splash: wet(sea.hit, 6), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
+    blast, burn, wake,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras

@@ -424,5 +424,29 @@ export function makeLibraryFx(c) {
   }
 
   const tank = makeTankFx(c, { sheet, jet, skirt, thin, EX, SM, hang });
-  return { tank, explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  // A heavy rocket leaves the ground (after photographs of launches from trucks): its jet tears the soil loose and drives it out behind the launcher as a
+  // brown wall, wider than high, with paler smoke in front of it. (dx, dz): the way it flies, s: 1 a rocket, 2.4 a ballistic missile
+  function blast(x, y, z, dx, dz, s) {
+    const g = groundAt(x, z), k = thin(), L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, sx = -bz, sz = bx; if (g < waterY) return; hang[0] += 34 * s * s;
+    jet(BOOK.mz0, x, y, z, bx * 0.8, -0.35, bz * 0.8, 0, 0.2, 0.55 * s, 0.85 * s, 2.2, 1.1, 1, 1.6); glow(x, g + 0.8 * s, z, 3.4 * s, 1, 0.72, 0.38, 3.4, 0.34, 1.6, 0, 14); flash(x, y + 1, z, 1, 0.72, 0.4, 3, 14 + 7 * s, 0.02, 0.5, 60 * s * s, 0.04);
+    const n = Math.max(6, cnt((9 + 4 * s) * k + 2));
+    for (let i = 0; i < n; i++) {
+      const f = (i + rnd()) / n, side = (rnd() - 0.5) * 2, front = i % 5 === 4, v = (front ? 2 : 3 + 8.5 * f) * s, X = front ? -bx : bx, Z = front ? -bz : bz, t = 0.62 + 0.3 * rnd();
+      sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, x + X * s + sx * side * 0.6 * s, g + (0.5 + 0.35 * f) * s, z + Z * s + sz * side * 0.6 * s, X * v + sx * side * 2.6 * s, 0.5 + 1.1 * f * s, Z * v + sz * side * 2.6 * s, 0.02 + 0.1 * rnd(), (3.6 + 2.6 * rnd()) * LIFE, 0.6 * s, (1.5 + 0.9 * rnd()) * s, 1.7, 0.28,
+        dustCol.r * t, dustCol.g * t * 0.97, dustCol.b * t * 0.94, 0.78 * (0.45 + 0.55 * k), -1, 0, 0);
+    }
+    for (let i = Math.max(2, cnt(4 * k)); i > 0; i--) { const t = 0.74 + 0.14 * rnd(), a = rnd() * TAU; sheet(BOOK.sm1, x + bx * s * rnd(), y + 0.2 * s, z + bz * s * rnd(), Math.cos(a) * 1.3 * s + bx * 1.5 * s, 0.8 * s, Math.sin(a) * 1.3 * s + bz * 1.5 * s, 0.05 + 0.1 * rnd(), (3 + rnd()) * LIFE, 0.55 * s, (1.3 + 0.5 * rnd()) * s, 1.8, 0.5, t, t * 0.98, t * 0.95, 0.7 * (0.4 + 0.6 * k), 0, 0, 0); }
+  }
+  // its burning tail, called every frame: (x, y, z) the nozzle, (dx, dy, dz) the way it flies, k: 1 at the launch .. 0 burnt out. The smoke it leaves is laid by the caller
+  function burn(x, y, z, dx, dy, dz, s, k, dt) {
+    const f = 0.85 + 0.3 * rnd(), l = Math.max(0.06, dt * 1.7);
+    jet(BOOK.mz0, x, y, z, -dx, -dy, -dz, 0, l, 0.24 * s * f, 0.3 * s * f, 4.2 + 1.4 * k, 1.15, 0.7, 1.7 + k); glow(x - dx * s * 0.5, y - dy * s * 0.5, z - dz * s * 0.5, 0.95 * s * f, 1, 0.78, 0.46, 3.2 + 2.4 * k, l, 1, 0, 10);
+    flashKeep(x, y, z, 1, 0.68, 0.36, 1.2 * k + 0.5, 9 + 5 * s, 0.12, 22 * s * s);
+  }
+  function wake(x, y, z, s, k) {
+    const t = 0.7 + 0.16 * rnd(), h = thin(); hang[0] += 0.5 * s * s;
+    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x, y, z, (rnd() - 0.5) * 0.9, 0.1, (rnd() - 0.5) * 0.9, 0.03, (2.2 + 1.6 * k + rnd()) * LIFE, 0.3 * s, (0.75 + 0.35 * rnd()) * s, 1.5, 0.3, t, t * 0.97, t * 0.93, (0.4 + 0.4 * k) * (0.4 + 0.6 * h), 0, 0, 0);
+  }
+
+  return { tank, blast, burn, tail: wake, explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, backblast, ignite, mortar, under, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }
