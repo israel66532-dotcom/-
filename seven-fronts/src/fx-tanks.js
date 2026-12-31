@@ -25,22 +25,22 @@ export function makeTankFx(c, h) {
     // fire: a ball, white in its heart, thrown clear of the muzzle; the jet only ties it to the barrel
     jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.1, 0.75 * s, 1.05 * s, 1.9, 1.12, 1, 1.7);
     const first = (rnd() * 3) | 0;
-    for (let i = 0; i < 2; i++) sheet(EX[(first + i) % 3], bx + dx * 0.5 * i * s, by + 0.12 * s, bz + dz * 0.5 * i * s, dx * 7, dy * 7 + 0.4, dz * 7, 0.012 * i, 0.2 + 0.06 * i, 1.6 * s, (2.15 - 0.25 * i) * s, 5, 0.6, 0.3, 0.25, 0.2, 0.25, 1.3, 0.8, 2);
+    for (let i = 0; i < 2; i++) sheet(EX[(first + i) % 3], bx + dx * 0.5 * i * s, by + 0.12 * s, bz + dz * 0.5 * i * s, dx * 7, dy * 7 + 0.4, dz * 7, 0.01 * i, 0.27 + 0.05 * i, 1.8 * s, (2.3 - 0.25 * i) * s, 5, 0.6, 0.3, 0.25, 0.2, 0.25, 1.45, 2.4, 2.3);
     glow(bx, by, bz, 2.9 * s, 1, 0.66, 0.3, 1.8, 0.18, 1.6, 0, 4);
-    glow(x + dx * 0.9 * s, y + dy * 0.9 * s, z + dz * 0.9 * s, 1.7 * s, 1, 0.84, 0.56, 6, 0.09, 1.6, 0, 22);
+    glow(x + dx * 0.9 * s, y + dy * 0.9 * s, z + dz * 0.9 * s, 2.1 * s, 1, 0.84, 0.56, 7, 0.09, 1.6, 0, 14);
     flash(bx, by + 0.3, bz, 1, 0.72, 0.4, 3.4, 7 + 4.5 * scale, 0.01, 0.15, 9 * scale * scale, 0);
     spit(x, y, z, dx, dy, dz, 4);
     // the cloud: from the muzzle on wider and wider, dense and pale, there at once when the fire goes out; then it only drifts and thins.
     // Many guns together make thinner clouds, so a tank battle stays readable
     hang[0] += 4 * s * s;
-    const m = k < 0.4 ? 2 : k < 0.65 ? 3 : 5, pale = (0.5 + 0.5 * k);
-    for (let i = 0; i < m; i++) { const q = (i + 0.35) / m, f = 0.35 + 1.6 * q, w = (rnd() - 0.5) * 1.5 * q * s, t = 0.7 + 0.1 * rnd(), r = (0.8 + 1.35 * q) * s;
-      sheet(smoke(), x + dx * f * s + jx * w, y + dy * f * s + (0.1 + 0.35 * rnd()) * s * q, z + dz * f * s + jz * w, dx * (2 + 8 * q) * s, dy * 5 + 0.5, dz * (2 + 8 * q) * s, 0.015 * i - 0.1, (2.9 + 1.1 * rnd()) * LIFE, 0.72 * r, 1.2 * r, 6, 0.32, t, t * 0.94, t * 0.82, 0.84 * pale, 0, 0, 0); }      // (it starts a little before its time: it must stand there when the fire goes out)
+    const m = k < 0.4 ? 2 : k < 0.65 ? 4 : 7, pale = 0.35 + 0.65 * k;
+    for (let i = 0; i < m; i++) { const q = (i + 0.35) / m, f = 0.3 + 2.1 * q, w = (rnd() - 0.5) * 1.5 * q * s, t = 0.7 + 0.1 * rnd(), r = (0.85 + 1.45 * q) * s;
+      sheet(smoke(), x + dx * f * s + jx * w, y + dy * f * s + (0.1 + 0.35 * rnd()) * s * q, z + dz * f * s + jz * w, dx * (2 + 8 * q) * s, dy * 5 + 0.5, dz * (2 + 8 * q) * s, 0.015 * i - 0.1, (3.5 + 1.2 * rnd()) * LIFE, 0.8 * r, 1.2 * r, 6, 0.32, t, t * 0.94, t * 0.82, 0.84 * pale, 0, 0, 0); }      // (it starts a little before its time: it must stand there when the fire goes out)
     if (!low) { addShake(x, y, z, 0.02 * scale); return; }
     // the ground answers: a flat sheet of dust pressed out under the muzzle, most of it forward and to both sides
     const gx = x + dx * 1.7 * s, gz = z + dz * 1.7 * s, n = Math.max(3, cnt(7 * k));
     for (let i = 0; i < n; i++) { const w = (i + 0.6 * rnd()) / n * TAU, X = Math.cos(w), Z = Math.sin(w), f = X * dx + Z * dz, sp = (3.4 + 2.2 * rnd() + 1.6 * Math.max(0, f)) * s; dusty(gx + X * 0.7 * s, gh + 0.95 * s, gz + Z * 0.7 * s, X * sp + dx * 2, 0.5, Z * sp + dz * 2, 0.02 * rnd() - 0.06, (1.9 + 0.9 * rnd()) * LIFE, 0.75 * s, (1.45 + 0.5 * rnd()) * s, 2.7, 0.2, 0.66 * (0.35 + 0.65 * k), 1.75); }
-    decals.spawn(D_DUST, false, gx - sun.x / Math.max(0.35, sun.y) * 2, gz - sun.z / Math.max(0.35, sun.y) * 2, 2.2 * s, 2.7 * s, 0.02, 3 * LIFE, rnd() * TAU, 0, 0, 0, 0.4 * k, DRAPE, 0, 0);      // its shadow
+    decals.spawn(D_DUST, false, gx - sun.x / Math.max(0.35, sun.y) * 2, gz - sun.z / Math.max(0.35, sun.y) * 2, 2.2 * s, 2.7 * s, 0.02, 3 * LIFE, rnd() * TAU, 0, 0, 0, 0.6 * k, DRAPE, 0, 0);      // its shadow
     decals.spawn(D_SHOCK, false, gx, gz, 0.8 * s, 4.4 * s, 0, 0.36, rnd() * TAU, dustCol.r * 1.25, dustCol.g * 1.25, dustCol.b * 1.25, 0.42, DRAPE, 0, 1);
     decals.spawn(D_GLOW, false, gx, gz, 6.8 * s, 6.8 * s, 0, 0.3, 0, 1, 0.7, 0.34, 0.85, DRAPE, 2, 0);
     // and the vehicle shakes its own dust off: two lines beside the tracks, a moment later
@@ -52,8 +52,8 @@ export function makeTankFx(c, h) {
   function howitzer(x, y, z, dx, dy, dz, s, scale, gh, wet) {
     const k = thin(), H = Math.hypot(dx, dz) || 1, jx = dz / H, jz = -dx / H;
     jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.09, 0.55 * s, 0.75 * s, 1.9, 1.1, 1, 1.6);
-    for (let q = -1; q <= 1; q += 2) sheet(EX[q > 0 ? 0 : 2], x + (jx * q * 0.95 - dx * 0.15) * s, y, z + (jz * q * 0.95 - dz * 0.15) * s, jx * q * 8, 0.3, jz * q * 8, 0, 0.19, 0.8 * s, 1.25 * s, 5, 0.4, 0.26, 0.21, 0.17, 0.3, 1.25, 0.8, 1.9);
-    sheet(EX[1], x + dx * 0.9 * s, y + dy * 0.9 * s, z + dz * 0.9 * s, dx * 7, dy * 7, dz * 7, 0, 0.2, 0.9 * s, 1.35 * s, 5, 0.4, 0.26, 0.21, 0.17, 0.3, 1.25, 0.8, 1.9);
+    for (let q = -1; q <= 1; q += 2) sheet(EX[q > 0 ? 0 : 2], x + (jx * q * 0.62 - dx * 0.1) * s, y, z + (jz * q * 0.62 - dz * 0.1) * s, jx * q * 8, 0.3, jz * q * 8, 0, 0.25, 1.05 * s, 1.45 * s, 5, 0.4, 0.26, 0.21, 0.17, 0.3, 1.4, 2.2, 2.1);
+    sheet(EX[1], x + dx * 0.9 * s, y + dy * 0.9 * s, z + dz * 0.9 * s, dx * 7, dy * 7, dz * 7, 0, 0.27, 1.1 * s, 1.55 * s, 5, 0.4, 0.26, 0.21, 0.17, 0.3, 1.4, 2.2, 2.1);
     glow(x, y, z, 2.8 * s, 1, 0.7, 0.34, 1.9, 0.17, 1.6, 0, 5); glow(x, y, z, 1.6 * s, 1, 0.84, 0.56, 6, 0.09, 1.6, 0, 24);
     flash(x, y + 0.3, z, 1, 0.72, 0.4, 3.4, 8 + 4.5 * scale, 0.01, 0.15, 9 * scale * scale, 0);
     spit(x, y, z, dx, dy, dz, 5); hang[0] += 3 * s * s;
@@ -105,7 +105,7 @@ export function makeTankFx(c, h) {
 
   /** Diesel at full throttle: one breath out of the grille. dark 0..1, (dx, dz) the way it leaves */
   function exhaust(x, y, z, dx, dz, dark, size) {
-    const t = 0.6 - 0.42 * dark, n = dark < 0.3 ? 1 : 2; for (let i = 0; i < n; i++) sheet(smoke(), x, y, z, dx * (1.6 + i), 0.9 + 0.4 * rnd(), dz * (1.6 + i), 0.04 * i, 0.65 + 0.3 * rnd(), 0.22 * size, (0.6 + 0.2 * rnd()) * size, 2, 0.7, t, t * 0.98, t * 0.96, 0.2 + 0.2 * dark, 0, 0, 0);
+    const t = 0.62 - 0.3 * dark, n = dark < 0.3 ? 1 : 2; for (let i = 0; i < n; i++) sheet(smoke(), x, y, z, dx * (1.6 + i), 0.9 + 0.4 * rnd(), dz * (1.6 + i), 0.04 * i, 0.65 + 0.3 * rnd(), 0.22 * size, (0.6 + 0.2 * rnd()) * size, 2, 0.7, t, t * 0.98, t * 0.96, 0.2 + 0.1 * dark, 0, 0, 0);
   }
   /** a shell of an anti-aircraft gun at the end of its way: a small dark puff in the sky */
   function flak(x, y, z) {
