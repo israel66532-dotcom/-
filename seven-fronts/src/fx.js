@@ -375,15 +375,16 @@ export function createFx(scene, world, quality) {
     flash(x, y + r, z, 1, 0.62, 0.3, 4, 8 + r * 7, 0.02, 0.2, 60 * r * r, delay);
   }
 
-  // burn mark of a hit, with a crater where a heavy one lands in open ground. Marks last the whole battle, so a place that is
+  // burn mark of a hit, with a crater where a heavy one lands in open ground. Craters last the whole battle, the lighter burn of a hit without one
+  // fades within a minute, or a tank battle would leave the ground black. A place that is
   // already burnt does not take a new one unless the new one is clearly larger
-  const MK = tier.decalLong, mk = new Float32Array(MK * 3), mkn = new Int32Array(1);
+  const MK = tier.decalLong, mk = new Float32Array(MK * 3), mkT = new Float64Array(MK), mkn = new Int32Array(1);
   function mark(x, z, R, size, crater) {
     const sr = R * 1.6 * (0.9 + 0.25 * rnd());
     let n = 0;
-    for (let i = 0; i < MK; i++) { const o = i * 3, r = mk[o + 2]; if (r < sr * 0.72) continue; const dx = mk[o] - x, dz = mk[o + 1] - z, q = r * 0.45; if (dx * dx + dz * dz < q * q && ++n > 1) return; }
-    const o = (mkn[0]++ % MK) * 3; mk[o] = x; mk[o + 1] = z; mk[o + 2] = sr;
-    decals.spawn(D_SCORCH, 1, x, z, sr * 1.5, sr * 1.5, 0.04, 1e6, rnd() * TAU, dustCol.r, dustCol.g, dustCol.b, 0.9, DRAPE, 2 + size * 0.7, crater ? 0.75 + 0.25 * rnd() : 0);
+    for (let i = 0; i < MK; i++) { const o = i * 3, r = mk[o + 2]; if (r < sr * 0.72 || mkT[i] < st[TIME]) continue; const dx = mk[o] - x, dz = mk[o + 1] - z, q = r * 0.45; if (dx * dx + dz * dz < q * q && ++n > 1) return; }
+    const o = (mkn[0]++ % MK) * 3; mk[o] = x; mk[o + 1] = z; mk[o + 2] = sr; const life = crater ? 1e6 : 34 + 9 * size; mkT[o / 3] = st[TIME] + life;
+    decals.spawn(D_SCORCH, 1, x, z, sr * 1.5, sr * 1.5, 0.04, life, rnd() * TAU, dustCol.r, dustCol.g, dustCol.b, crater ? 0.8 : 0.6, DRAPE, 2 + size * 0.7, crater ? 0.75 + 0.25 * rnd() : 0);
   }
   /** A strip of marks in the ground from (ax, az) to (bx, bz); hw: half its width, tread: 0 tracks, 1 car, 2 lorry, 3 one wheel, a: how clear, secs: how long it stays, dark: rubber on asphalt */
   function scar(ax, az, bx, bz, hw, tread, a, secs, dark) {

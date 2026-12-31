@@ -91,10 +91,10 @@ void main() {
 #endif
     soot = min(soot * (vQ.z > 0.01 ? 1.45 : 1.0), 1.0) * vCol.a * (1.0 - smoothstep(0.66, 0.95, r));
     float apron = (1.0 - smoothstep(0.35, 1.0, r + (n.a - 0.5) * 0.3 + (rays - 0.5) * 0.9 * r)) * (0.4 + 0.6 * n.r) * 0.24 * vQ.z;
-    float fin = smoothstep(0.0, 0.35, age), fout = 1.0 - smoothstep(0.82, 1.0, t), k = fin * fout * env;
+    float fin = smoothstep(0.0, 0.35, age), fout = 1.0 - smoothstep(vQ.z > 0.01 ? 0.82 : 0.35, 1.0, t), k = fin * fout * env;
     vec3 soil = mix(vCol.rgb, vec3(dot(vCol.rgb, vec3(0.33))), 0.45) * uView.z;
     alpha = soot + apron * (1.0 - soot);
-    vec3 col = (vec3(0.02, 0.017, 0.015) * soot + soil * 0.8 * apron * (1.0 - soot)) * vLight;
+    vec3 col = (mix(vec3(0.03, 0.026, 0.022), soil * 0.36, 0.7) * soot + soil * 0.8 * apron * (1.0 - soot)) * vLight;
     if (vQ.z > 0.01) {
       float cr = r / (0.25 * vQ.z) + (n.a - 0.5) * 0.5 + (rays - 0.5) * 0.35, rim = exp(-(cr - 1.0) * (cr - 1.0) * 16.0);
       float bowl = 1.0 - smoothstep(0.7, 1.05, cr), m = max(bowl * 0.95, rim * 0.5);
