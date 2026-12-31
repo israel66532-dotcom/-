@@ -55,7 +55,7 @@ export function makeLibraryFx(c) {
 
   // a ring of dust racing outwards along the ground: a broken front with low rolling smoke behind it
   function dustRing(x, surf, z, R, reach, a, life) {
-    decals.spawn(D_SHOCK, false, x, z, R * 0.8, R * reach, 0, life, rnd() * TAU, dustCol.r * 1.25, dustCol.g * 1.25, dustCol.b * 1.25, a, DRAPE, 0, 0.6);
+    decals.spawn(D_SHOCK, false, x, z, R * 0.8, R * reach, 0, life, rnd() * TAU, dustCol.r * 1.08, dustCol.g * 1.08, dustCol.b * 1.08, a, DRAPE, 0, 0.6);
   }
   const blasts = makeBlasts({ ...c, sheet, jet, skirt, dustRing, thin, hang });
   // target: 0 not told, 1 earth, 2 concrete, 3 metal; look: which weapon it was (LOOK in fx-blasts.js), 0 not told; fx, fz: the way it flew
@@ -77,8 +77,8 @@ export function makeLibraryFx(c) {
     // the core: white for a blink, then a small yellow heart that the fire takes over
     glow(x, cy, z, R * 2.6 / (1 + R * 0.05), 1, 0.74, 0.4, 8.6 * fk, 0.08 + 0.005 * size, 2.2, 0, 40);
     glow(x, cy - H * 0.12, z, R * 0.85 / (1 + R * 0.04), 1, 0.72, 0.36, 5 * fk, 0.2 + 0.03 * sq, 1.5, 0.02, 14);
-    flash(x, cy + R * 0.5, z, 1, 0.62, 0.3, (2.2 * sq + 1) * fk, 6 + R * 6, 0.02, 0.17 + 0.04 * sq, 30 * R * R * fk / (1 + size * 0.05), 0);
-    if (fuel) flash(x, cy + R * 0.7, z, 1, 0.42, 0.13, 1.35 * sq * fk, 6 + R * 6.5, 0.08, 0.5 * dur, 7 * R * R, 0.05);
+    flash(x, cy + R * 0.5, z, 1, 0.62, 0.3, (2.2 * sq + 1) * fk, 5 + R * 3.2, 0.02, 0.13 + 0.03 * sq, 12 * R * R * fk / (1 + size * 0.05), 0);      // (its light stays near: a pale ground hides road, hulls and side colours)
+    if (fuel) flash(x, cy + R * 0.7, z, 1, 0.42, 0.13, 1.35 * sq * fk, 5 + R * 3.4, 0.08, 0.35 * dur, 3.6 * R * R, 0.05);
     addShake(x, y, z, 0.1 * Math.pow(size, 1.15) * (air ? 0.5 : 1));
 
     const first = (rnd() * 3) | 0, dark = air ? 0.2 : 0.07;
@@ -88,7 +88,7 @@ export function makeLibraryFx(c) {
     // a second and third lobe from other books, off centre and a moment later
     const lobes = size < 1.6 ? 0 : hang[0] > 520 ? 1 : fuel ? (size >= 6 ? 3 : 2) : 1;
     for (let i = 0; i < lobes; i++) {
-      const w = rnd() * TAU, o = H * (0.32 + 0.25 * rnd()), h = H * (0.5 + 0.25 * rnd()), tint = dark * (0.9 + 0.7 * rnd());
+      const w = rnd() * TAU, o = H * (0.17 + 0.17 * rnd()), h = H * (0.5 + 0.25 * rnd()), tint = dark * (0.9 + 0.7 * rnd());
       sheet(EX[(first + 1 + i) % 3], x + Math.cos(w) * o, cy + (ground ? h * 0.1 * i : (rnd() - 0.5) * o), z + Math.sin(w) * o, Math.cos(w) * R * 0.6, ground ? R * 0.5 : 0, Math.sin(w) * R * 0.6, 0.04 + 0.1 * rnd() + 0.07 * i, dur * (0.75 + 0.3 * rnd()), h * 0.9, h * 1.1, 1.6, ground ? 0.8 : 0.2,
         tint, tint * 0.95, tint * 0.9, (fuel ? 0.88 : 0.5) * (0.5 + 0.5 * k), fuel ? 0.82 : 0.76, fuel ? 0.12 : 1.2, 1);
     }
@@ -113,8 +113,8 @@ export function makeLibraryFx(c) {
       mark(x, z, R, size, !solid && !BURNS[look] && size >= 2.2 ? 0.75 + 0.03 * size : 0);
       if (fuel) blasts.burning(x, y, z, size, look, surf, wet);
       if (size >= 2 && !wet) decals.spawn(D_GLOW, false, x, z, R * 1.5, R * 1.1, 0, 1.7 + 0.12 * size, 0, 1, 0.2, 0.04, 0.55 * fk, DRAPE, 1.6, 0);      // the ground stays hot for a moment
-      if (size >= 1.5) dustRing(x, surf, z, R, 3.6, 0.42, 0.36 + 0.035 * size);
-      decals.spawn(D_GLOW, false, x, z, R * 4.8, R * 4.8, 0, 0.3 + 0.5 * dur, 0, 1, 0.55, 0.24, 0.72 * fk, DRAPE, 2.4, 0);
+      if (size >= 1.5) dustRing(x, surf, z, R, 3.0, 0.3, 0.36 + 0.035 * size);
+      decals.spawn(D_GLOW, false, x, z, R * 2.1, R * 2.1, 0, 0.3, 0, 1, 0.45, 0.14, 0.6 * fk, DRAPE, 2.4, 0);
     }
     if (size >= 2.5) {
       const n = Math.min(6, cnt(0.8 + size * 0.45));
@@ -122,7 +122,7 @@ export function makeLibraryFx(c) {
     }
     if (!big) return;
     // a bunker or a large store going up: the fire climbs, the smoke stands over it for a while
-    flash(x, y + R * 1.2, z, 1, 0.66, 0.34, 6 * fk, 26 + R * 9, 0.03, 0.4, 26 * R * R * fk, 0);
+    flash(x, y + R * 1.2, z, 1, 0.66, 0.34, 5 * fk, 12 + R * 4, 0.03, 0.3, 10 * R * R * fk, 0);
     for (let i = 0; i < 3; i++) {
       const h = H * (0.78 - 0.1 * i), t = 0.055 + 0.03 * rnd();
       sheet(EX[(first + i) % 3], x + (rnd() - 0.5) * R * 0.7, surf + H * (0.8 + 0.42 * i), z + (rnd() - 0.5) * R * 0.7, 0, R * 1.2, 0, 0.12 + 0.16 * i, dur * (1.1 + 0.2 * rnd()), h * 0.9, h * 1.15, 1, 1.6 + 0.2 * R, t, t * 0.95, t * 0.9, 0.9 * (0.5 + 0.5 * k), 0.82, 0.1, 1);

@@ -80,7 +80,8 @@ export function createFx(scene, world, quality) {
   const config = { emissive: 1, light: 1, shake: 1, view: null };
   const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.085, 0.068, 0.05);
   // dust has the colour of the land it comes from: red earth in the north, black basalt in the east, sand in the south
-  { const L = world && world.env && world.env.look; if (L && L.track && L.soil) { const t = L.track, o = L.soil, q = 0.5 * (0.4 + 0.33 + 0.24) / Math.max(0.2, t[0] + t[1] + t[2]) + 0.5; dustCol.lerp(new THREE.Color(t[0] * q, t[1] * q, t[2] * q), 0.65); dirtCol.lerp(new THREE.Color(o[0] * 0.4, o[1] * 0.4, o[2] * 0.4), 0.6); } }
+  { const L = world && world.env && world.env.look; if (L && L.track && L.soil) { const t = L.track, o = L.soil, q = 0.5 * (0.4 + 0.33 + 0.24) / Math.max(0.2, t[0] + t[1] + t[2]) + 0.5; dustCol.lerp(new THREE.Color(t[0] * q, t[1] * q, t[2] * q), 0.65); dirtCol.lerp(new THREE.Color(o[0] * 0.4, o[1] * 0.4, o[2] * 0.4), 0.6);
+    const m = (dustCol.r + dustCol.g + dustCol.b) / 3; for (const k of ['r', 'g', 'b']) dustCol[k] = Math.max(0.02, m + (dustCol[k] - m) * 1.45); }      // (the blue of the sky takes away much of it again) }
   if (world && world.wind) common.uWind.value.set(world.wind.x * 1.8, 0, world.wind.y * 1.8);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
