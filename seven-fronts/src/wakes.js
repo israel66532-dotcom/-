@@ -22,7 +22,7 @@ varying vec3 vWPos; varying vec4 vA; varying vec4 vB;
 #define W_SEA
 ${GLSL_COMMON}
 uniform vec3 wFoamCol; uniform vec3 wSunCol; uniform vec3 wSkyCol;
-uniform sampler2D wFoamTex;
+uniform sampler2D wFoamTex; uniform float uNight;
 void main() {
 	vec2 xz = vWPos.xz; float w = clamp( vA.x, - 1.0, 1.0 ), aw = abs( w ), age = vA.y, k = vA.w, hw = vB.w;
 	float fa = texture2D( wFoamTex, xz / 7.3 ).r, fb = texture2D( wFoamTex, xz.yx / 3.1 + 0.37 ).r, fm = fa * 0.5 + fb * 0.5;
@@ -43,7 +43,7 @@ void main() {
 		float n = texture2D( wFoamTex, vec2( vB.z / 6.0, vA.x * 0.22 + 0.4 ) ).r;                   // runs aft with the water; across 0 at the hull, 1 outside
 		foam = smoothstep( vA.x * 0.85, vA.x * 0.85 + 0.35, n * 0.8 + 0.28 ) * ( 1.0 - smoothstep( 0.75, 1.0, vA.x ) ) * age;
 	}
-	foam = clamp( foam, 0.0, 1.0 ) * 0.84 * k; jade = clamp( jade, 0.0, 1.0 ) * k;
+	foam = clamp( foam, 0.0, 1.0 ) * ( 0.84 - 0.24 * uNight ) * k; jade = clamp( jade, 0.0, 1.0 ) * ( 1.0 - 0.66 * uNight ) * k;          // in the dark the pale road would glow
 	float al = foam + jade * ( 1.0 - foam ); if ( al < 0.004 ) discard;
 	float sunK = wSunAt( vWPos );
 	vec3 lum = wSkyCol * 0.3 + wSunCol * 0.27 * sunK, col = mix( vec3( 0.17, 0.44, 0.50 ) * lum, wFoamCol * vec3( 0.93, 1.0, 1.06 ) * lum * ( 0.74 + 0.36 * fb ), foam / al );
@@ -56,12 +56,13 @@ export class Wakes {
     this.list = new Map(); this.scene = scene; const g = this.g = new THREE.BufferGeometry(), b = this.b = new THREE.InterleavedBuffer(new Float32Array(NV * F), F); b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aP', new THREE.InterleavedBufferAttribute(b, 2, 0)); g.setAttribute('aA', new THREE.InterleavedBufferAttribute(b, 4, 2)); g.setAttribute('aB', new THREE.InterleavedBufferAttribute(b, 4, 6));
     const ix = this.ix = new THREE.BufferAttribute(new Uint16Array(NI), 1); ix.setUsage(THREE.DynamicDrawUsage); g.setIndex(ix); g.setDrawRange(0, 0);
-    const u = { uY: { value: water.mesh.position.y + .03 } }; for (const k in U) u[k] = U[k]; for (const k of ['wFoamCol', 'wSunCol', 'wSkyCol', 'wFoamTex', 'wNoiseTex']) if (water.uniforms[k]) u[k] = water.uniforms[k];
+    const u = { uNight: { value: 0 }, uY: { value: water.mesh.position.y + .03 } }; for (const k in U) u[k] = U[k]; for (const k of ['wFoamCol', 'wSunCol', 'wSkyCol', 'wFoamTex', 'wNoiseTex']) if (water.uniforms[k]) u[k] = water.uniforms[k];
     this.m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: water.plain ? { W_PLAIN: 1 } : {} }); this.m.toneMapped = false;
     const o = this.o = new THREE.Mesh(g, this.m); o.name = 'wakes'; o.renderOrder = 2; o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; scene.add(o);
   }
   /** Once a frame. dt 0 (pause) stops the ageing. seen(e): only what the player sees leaves a trace. */
-  update(ents, dt, seen) {
+  update(ents, dt, seen, night = 0) {
+    this.m.uniforms.uNight.value = night;
     const L = this.list;
     for (const e of ents) if (e.kind === 'ship' && !e.dead && e.sp > .8 && !L.has(e.id) && L.size < SHIPS && seen(e)) { const h = hullOf(e), boat = h[0] < 5 && !e.def.trade; L.set(e.id, { e, h, boat, T: boat ? 7 : e.def.trade ? 12 : 14, P: [], turn: 0, v: Math.min(1, e.sp / e.def.sp), way: 0, run: 0, lh: e.h, x: e.x, z: e.z }); }
     const A = this.b.array, I = this.ix.array; let v = 0, n = 0;

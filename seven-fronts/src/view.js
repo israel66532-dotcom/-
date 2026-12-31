@@ -11,7 +11,7 @@ import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
 import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js'; import { coatOf } from './unit-coat.js'; import { Feet } from './unit-foot.js';
-import { SeaLights } from './sealights.js'; import { Wakes } from './wakes.js'; import { ride, burning, platform, sinking, sink } from './ships.js';
+import { SeaLights } from './sealights.js'; import { Wakes } from './wakes.js'; import { ride, burning, platform, sinking, sink, Flotsam } from './ships.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js'; import { Rotors, discNodes, isCopter, lean, kick, breakTurn } from './heli.js';
 import { simplified } from './models-ext-lod.js';
@@ -307,7 +307,8 @@ export class View {
     this.projectiles(s.proj); this.projectiles(s.flys); this.lift.update(this, dt, this.dark ? this.world.env.lights : 0); this.charges(s.chg?.list); this.flares(dt); if (dt > 0) this.rot.wind(dt, this.tgt, this.world.quality === 'low'); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, w.end?.sea ? this.tone.copy(WHITE).lerp(BURNT, Math.min(1, .35 + w.t / 9)) : BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
-    if (this.world.water) (this.wakes ||= new Wakes(this.scene, this.world.water, this.world.water.U)).update(s.ents, dt, e => this.visible(e));
+    if (this.world.water) (this.flot ||= new Flotsam(this.scene, this.world)).update(dt, s.t, this.fx, this.world.env.lights);
+    if (this.world.water) (this.wakes ||= new Wakes(this.scene, this.world.water, this.world.water.U)).update(s.ents, dt, e => this.visible(e), Math.min(1, this.world.env.lights));
     this.bat.end(); this.bones.end(); this.feet.end(); this.rot.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
   }
   // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles
@@ -365,7 +366,7 @@ export class View {
     return { T: big ? T : null, y0: T ? T.position.y : 0, at: big && R() < .5 ? 1.7 + R() * .6 : .06, v: null, s, pops: big ? [.17 + R() * .25, .45 + R() * .25] : [], hop: 0, vh: big ? 1.6 : 4.2, big };
   }
   stepEnd(w, dt) {
-    if (w.end.sea) { sink(w, dt, this.fx, this.world.waterY, this.world.env.lights); return; }
+    if (w.end.sea) { sink(w, dt, this.fx, this.world.waterY, this.world.env.lights, this.flot); return; }
     const E = w.end, g = w.g, p = g.position, fx = this.fx, H = (x, z) => Math.max(this.world.heightAt(x, z), this.world.waterY);
     if (E.light) return burn(this, w, dt);
     if (E.heavy) return stepHeavy(this, w, dt);
@@ -440,7 +441,7 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.gone = true; this.feet.dispose(); this.seaL?.dispose(); this.wakes?.dispose(); this.hl.dispose(); this.rot.dispose(); this.lift.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
+  dispose() { this.gone = true; this.feet.dispose(); this.seaL?.dispose(); this.wakes?.dispose(); this.flot?.dispose(); this.hl.dispose(); this.rot.dispose(); this.lift.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
 // a plain mesh has no per-instance colours: the attributes become constants
 function iconPaint(m, s) { const f = m.onBeforeCompile, v = q => q.toArray().map(x => x.toFixed(4)).join(', '); m.onBeforeCompile = function (sh, r) { f.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSide;', '').replace('attribute vec3 aTrim;', '').replace('vSide = aSide; vTrim = aTrim;', `vSide = vec4( ${v(s.c)}, ${s.k.toFixed(1)} ); vTrim = vec3( ${v(s.t)} );`); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return k.call(this) + s.css; }; return m; }

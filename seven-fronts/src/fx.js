@@ -1116,7 +1116,7 @@ export function createFx(scene, world, quality) {
 
   const api = {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
-    debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
+    debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), splash: wet(sea.hit, 6), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,

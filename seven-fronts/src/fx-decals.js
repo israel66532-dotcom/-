@@ -157,6 +157,10 @@ void main() {
     float er = mix(0.14, 0.82, t) + 0.25 * vQ.y * n2.a;
     float d = smoothstep(er, er + 0.4, shape * (0.25 + 0.9 * lace) + (n.a - 0.5) * 0.4) * (0.72 + 0.28 * (1.0 - n3.r));
     float fade = pow(1.0 - t, 1.3) * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.8, 1.0, r));
+    if (vQ.y > 1.5) {                                                   // waves running out from where something fell in: three thin rings, broken
+      float s3 = 0.0; for (int i = 0; i < 3; i++) { float z = (r + (n.a - 0.5) * 0.13 - 0.86 + 0.24 * float(i)) / 0.026; s3 += exp(-z * z) * (1.0 - 0.25 * float(i)); }
+      d = s3 * smoothstep(0.42, 0.72, n2.a * 0.45 + n.a * 0.55); fade = (1.0 - t) * smoothstep(0.0, 0.08, t);
+    }
     alpha = d * vCol.a * fade * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
   } else if (type > 5.5) {

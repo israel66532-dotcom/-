@@ -22,7 +22,7 @@ export function makeSeaFx({ plumes, parts, decals, rnd, cnt, glow, waterY, D, di
     jet(x, z, 0.12 * (rnd() - 0.5), 0.12 * (rnd() - 0.5), 1.15 + 0.12 * k, 0.5 * q, 3.1 * q, 0.95);
     for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5 * rnd()) / n * TAU, l = 0.35 + 0.35 * rnd(); jet(x, z, Math.cos(a) * l, Math.sin(a) * l, 0.8 + 0.1 * k, 0.42 * q, (1.5 + 0.7 * rnd()) * q, 0.85); }
     for (let i = cnt(3); i > 0; i--) { const a = rnd() * TAU; mist(x, y + 0.2, z, Math.cos(a) * 1.4 * q, 0.7, Math.sin(a) * 1.4 * q, 0.15 + 0.2 * rnd(), 1.1, k * 0.25, k * 0.7, 1.8, -0.6, 0.2, 0); }
-    foam(x, z, k * 0.35, k * 1.5, 4, 0.8, 0, 0.05); foam(x, z, k * 0.5, k * 1.9, 1.4, 0.4, 1);
+    foam(x, z, k * 0.35, k * 1.5, 4, 0.8, 0, 0.05); foam(x, z, k * 0.5, k * 2.1, 1.5, 0.4, 2);
   }
   /** A heavy charge at the surface: hard white jets in a fan, higher than a deck; foam and low mist run out from under it. */
   function burst(x, z, k) {
@@ -31,8 +31,8 @@ export function makeSeaFx({ plumes, parts, decals, rnd, cnt, glow, waterY, D, di
     for (let j = 0; j < n; j++) { const a = a0 + (j + 0.6 * rnd()) / n * TAU, l = 0.3 + 0.95 * rnd(); jet(x + Math.cos(a) * 0.5 * s, z + Math.sin(a) * 0.5 * s, Math.cos(a) * l, Math.sin(a) * l, 1.35 + 0.5 * rnd(), (1.1 + 0.6 * rnd()) * s, (5 + 4.2 * rnd()) * s, 1, 0.06 * rnd()); }
     for (let i = cnt(8 * half); i > 0; i--) { const a = rnd() * TAU, sp = (3 + 3 * rnd()) * s; mist(x + Math.cos(a) * s, y + 0.3, z + Math.sin(a) * s, Math.cos(a) * sp, 1.2, Math.sin(a) * sp, 0.2 + 0.4 * rnd(), 1.8 + rnd(), 0.9 * s, 2.5 * s, 1.6, -0.6, 0.26, 0); }
     glow(x, y + 0.6, z, 5 * s, 0.9, 0.95, 1, 5, 0.09, 2, 0);
-    decals.spawn(D_SHOCK, false, x, z, 1.5 * s, 12 * s, 0, 0.35, rnd() * TAU, 0.85, 0.9, 0.93, 0.2, waterY + 0.04, 0, 0);
-    foam(x, z, 3 * s, 9 * s, 1.5, 0.5, 1); foam(x, z, 1.8 * s, 5.6 * s, 6.5, 0.95, 0, 0.1); foam(x + s, z - s, 1.2 * s, 4.4 * s, 5, 0.8, 0, 0.35);
+    decals.spawn(D_SHOCK, false, x, z, 1.5 * s, 12 * s, 0, 0.35, rnd() * TAU, 0.85, 0.9, 0.93, 0.12, waterY + 0.04, 0, 0);
+    foam(x, z, 3 * s, 9 * s, 1.6, 0.5, 1); foam(x, z, 1.8 * s, 5.6 * s, 6.5, 0.95, 0, 0.1); foam(x + s, z - s, 1.2 * s, 4.4 * s, 5, 0.8, 0, 0.35);
   }
   /** Spray leaving a hull to one side: (dx, dz) is where it is thrown. */
   function spray(x, z, dx, dz, s, life, up) { if (load() < 0.45 && rnd() < 0.5) return; mist(x, waterY + 0.15, z, dx, up, dz, 0, life * (0.85 + 0.3 * rnd()), s * 0.32, s, 1.1, -7, 0.5, 0.9); }
@@ -41,7 +41,9 @@ export function makeSeaFx({ plumes, parts, decals, rnd, cnt, glow, waterY, D, di
   /** A fire at night lays a path of light on the water towards the eye. */
   function path(x, z, s, a) {
     const e = eye(), dx = e[0] - x, dz = e[2] - z, L = Math.hypot(dx, dz) || 1;
-    for (let i = 0; i < 3; i++) decals.spawn(D_GLOW, false, x + dx / L * s * (0.35 + 1.05 * i), z + dz / L * s * (0.35 + 1.05 * i), s * (1.3 - 0.22 * i), s * (1.3 - 0.22 * i), 0, 0.75, 0, 1, 0.46, 0.14, a * (1 - 0.27 * i), waterY + 0.05, 1.2, 0);
+    // a soft pool at the ship, then narrow glints that jump about on the waves, fewer and weaker towards the eye
+    const put = (d, o, r, k, life) => decals.spawn(D_GLOW, false, x + (dx * d + dz * o) / L * s, z + (dz * d - dx * o) / L * s, s * r, s * r, 0, life, 0, 1, 0.46, 0.14, a * k, waterY + 0.05, 1.2, 0);
+    put(0.3, 0, 1.05, 0.7, 0.75); for (let i = 0; i < 6; i++) { const u = (i + rnd()) / 6; put(0.7 + 2.1 * u, (rnd() - 0.5) * (0.5 - 0.2 * u), 0.2 + 0.16 * rnd(), 1.5 * (1 - 0.7 * u), 0.35 + 0.35 * rnd()); }
   }
   return { hit, foam: (x, z, s0, s1, life, a, ring) => foam(x, z, s0, s1, life, a, ring), spray, steam, path };
 }

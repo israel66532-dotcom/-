@@ -423,7 +423,7 @@ export class Sim {
   boom(p, e) {
     p.dead = true; p.tr?.end?.(); const g = this.H(p.x, p.z), w = this.world.waterY, wet = g < w, vis = this.see(p.x, p.z) || p.cls, s = p.boom || (p.splash >= 8 ? 8 : p.splash >= 4 ? 3.6 : p.splash > 1.8 ? 2.4 : 1.8);
     const on = e || (p.hitE && hyp(p.hitE.x - p.x, p.hitE.z - p.z) < p.hitE.r + 2 ? p.hitE : null); // what was struck: metal, concrete or earth flies
-    if (vis) { if (wet && !on) this.fx.impact(p.x, w, p.z, 'water', p.cls === 'cruise' || p.cls === 'ballistic' ? 4.5 : p.splash >= 3 ? 2.6 : 1.7); else this.fx.explosion(p.x, Math.max(g, w) + .4, p.z, s, 'ground', on ? on.isB ? 'concrete' : on.ar === 'inf' ? undefined : 'metal' : undefined); this.snd(p.type === 'bomb' && s <= 7 ? 'bomb' : s > 7 ? 'explosion_l' : s > 3 ? 'explosion_m' : 'explosion_s', p.x, p.z); }
+    if (vis) { if (wet && !on) this.fx.impact(p.x, w, p.z, 'water', p.cls === 'cruise' || p.cls === 'ballistic' ? 4.5 : p.splash >= 3 ? 2.6 : 1.7); else this.fx.explosion(p.x, Math.max(g, w) + (on?.kind === 'ship' ? 1.6 : .4), p.z, s, 'ground', on ? on.isB ? 'concrete' : on.ar === 'inf' ? undefined : 'metal' : undefined); this.snd(p.type === 'bomb' && s <= 7 ? 'bomb' : s > 7 ? 'explosion_l' : s > 3 ? 'explosion_m' : 'explosion_s', p.x, p.z); }
     if (p.hitE && !p.hitE.dead && hyp(p.hitE.x - p.x, p.hitE.z - p.z) < p.hitE.r + 2) { this.dmg(p.hitE, p.dmg, p.vs, p.src); if (p.splash) { const h = p.hitE; this.near(p.x, p.z, p.splash, o => { if (o !== h && o.team !== p.team && o.team !== 2 && !o.def.alt) (p.sp2 ||= []).push(o); }); for (const o of p.sp2 || []) this.dmg(o, p.dmg * .3, p.vs, p.src); } }
     else if (p.splash) this.splash(p.x, p.z, p.splash, p.dmg, p.vs, p.team, p.src);
     if (p.cls && p.danger) this.stats.leaked++;
