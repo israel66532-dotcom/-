@@ -95,7 +95,7 @@
 .pban{position:absolute;right:10px;bottom:calc(var(--hh) + 36px);max-width:250px;display:flex;align-items:center;gap:9px;padding:4px 5px 6px 12px;z-index:7;pointer-events:auto;cursor:pointer;text-align:right;color:#f4efdc;background:linear-gradient(#2c3024f2,#14170ff2);border:0;border-radius:4px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #b99a4e,0 8px 22px #000a;overflow:hidden;animation:pbin .32s ease-out}
 .flip .pban{right:auto;left:10px}.pban img{width:51px;height:34px;flex:none;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px #000}.pban b{display:block;font-size:16px;line-height:1.1;color:#ffd878;white-space:nowrap}.pban small{display:block;font-size:13px;line-height:1.15;opacity:.92;white-space:nowrap}
 .pban i{position:absolute;right:0;bottom:0;height:3px;width:100%;background:#ffce5c;transform-origin:right;animation:pbt 4s linear forwards}.pban:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 2px #ffd878,0 8px 22px #000a}.pban.out{opacity:0;transition:opacity .3s}
-@keyframes pbin{from{opacity:0;transform:translate(-50%,24px)}}@keyframes pbt{to{transform:scaleX(0)}}
+@keyframes pbin{from{opacity:0;transform:translateY(14px)}}@keyframes pbt{to{transform:scaleX(0)}}
 
 /* a question from the country behind the army (src/card-ui.js): same metal as the banner of a power, at the right edge. Quiet on purpose: no red, no blinking */
 .cplate{position:absolute;right:12px;width:348px;z-index:5;padding:15px 19px 15px;color:var(--ink);border:0 solid transparent;border-image:var(--i-thin) 32 fill/16px;pointer-events:auto;text-align:right;filter:drop-shadow(0 6px 14px #0008);animation:cpin .4s ease-out}.cplate.out{opacity:0;transition:opacity .3s}
