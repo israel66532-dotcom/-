@@ -328,7 +328,7 @@ export class View {
   ending(e, o) {
     const n = o.n || {}, R = Math.random, s = R() < .5 ? -1 : 1;
     if (e.kind === 'heli' && !e.def.swarm) return { heli: 1, yaw: 1.75 * s, side: s };
-    if (e.kind !== 'veh') return null; const T = n.turret, big = !!T && e.r > 1.5;
+    if (e.kind !== 'veh' || e.def.suicide) return null;   /* a car bomb stopped in time burns out without a blast */ const T = n.turret, big = !!T && e.r > 1.5;
     return { T: big ? T : null, y0: T ? T.position.y : 0, at: big && R() < .5 ? 1.7 + R() * .6 : .06, v: null, s, pops: big ? [.17 + R() * .25, .45 + R() * .25] : [], hop: 0, vh: big ? 1.6 : 4.2, big };
   }
   stepEnd(w, dt) {
