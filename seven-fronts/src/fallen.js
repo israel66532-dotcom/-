@@ -31,7 +31,7 @@ export class Fallen {
       const fly = f.up && down < 1 ? f.up * f.t - 7.5 * f.t * f.t : 0; const sx = Math.sin(f.h), sz = Math.cos(f.h), sg = f.back ? -1 : 1, yh = w.heightAt(f.x + sx * sg * 2.4, f.z + sz * sg * 2.4), slope = Math.atan2(yh - y, 2.4) * g;
       {
         const q = Math.max(0, (f.t - BODY) / SINK), old = Math.min(1, f.t / BODY), low = q * q * 1.5 * big; Q.setFromAxisAngle(UP, f.h); Q2.setFromAxisAngle(RX, sg * lean - sg * slope); Q.multiply(Q2); const s = big; K.setScalar(s); M.compose(V.set(f.x, y + .26 * g + fly - low, f.z), Q, K);
-        C.copy(f.tint).lerp(DUST, .3 * old + .4 * q); const mix = f.rm.pose.mix ? MIX[f.i] : MIX[0], P = f.rm.pose, G = P.nodes[f.s.set].lods, geo = G[lod] || G[2] || G[1] || G[0]; const n = limp(v.bones, P, f.s, down, P.names);
+        C.copy(f.tint).lerp(DUST, .3 * old + .4 * q); const mix = f.rm.pose.mix ? MIX[f.i] : MIX[0], P = f.rm.pose, G = P.nodes[f.s.set].lods, geo = G[lod] || G[2] || G[1] || G[0]; const n = limp(v.bones, P, f.s, down, P.names, f.back);
         if (geo) { v.bat.push(v.batch(geo, f.rm.mat), M, C.r * mix[0], C.g * mix[1], C.b * mix[2], f.rm.paint, n); v.uTri += geo.index.count / 3; } if (v.casts(M.elements, rad)) v.cast(G, f.rm, M, 4, n);
       }
     }

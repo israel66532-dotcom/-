@@ -166,10 +166,12 @@ export function pose(B, P, m, time) {
 /** the limp body of a man who falls: from the pose he was hit in (keepsake) into loose limbs, k 0..1. Writes his bones, returns his number in the texture */
 export function keepsake(P, m) { const R = P.rig, s = { q: new Float32Array(R.nq), t: new Float32Array(9) }, g = m.g * m.g * (3 - 2 * m.g); if (g > .5) clipPose(R, s.q, s.t, m.run > .5 ? R.run : R.walk, m.ph); else if (m.to >= 0) mixPose(s.q, s.t, R.q, R.t, m.to, R.q, R.t, m.to, 0, R.nq); s.set = m.set; return s; }
 const JOINT = { lUpperarm: 1, rUpperarm: 1, lForearm: 1, rForearm: 1, lThigh: 1, rThigh: 1, lCalf: 1, rCalf: 1, head: 1 };
-export function limp(B, P, s, k, names) {
+export function limp(B, P, s, k, names, back) {
   const R = P.rig, n = B.take(), o = B.at(n), u = k * k * (3 - 2 * k), q = QB, t = TB; q.fill(0); for (let b = 0; b < R.nb; b++) q[b * 4 + 3] = 1; t.set(s.t); for (let i = 0; i < 3; i++) t[i] = R.r[i];
   names.forEach((b, i) => { if (!JOINT[b]) return; const r = s.seed * (i * 7.13 + 1), v = (r - Math.floor(r)) * 2 - 1, a = (b === 'head' ? .5 : /arm/i.test(b) ? .45 : .22) * v, l = b[0] === 'l' ? 1 : -1, z = /Upperarm/.test(b) ? -l * (.25 + .5 * Math.abs(v)) : a * .5; q[i * 4] = Math.sin(a / 2); q[i * 4 + 2] = Math.sin(z / 2); q[i * 4 + 3] = Math.sqrt(Math.max(0, 1 - q[i * 4] ** 2 - q[i * 4 + 2] ** 2)); });
-  mixPose(QA, TA, s.q, s.t, 0, q, t, 0, u * .85, R.nq); solve(R, QA, TA, 1, 1, 0, B.a, o); return n;
+  // what he carried does not stay upright: it slips out of his hands and comes to lie flat at his side, the barrel towards his head
+  const side = s.seed % 1 < .5 ? -1 : 1, z = back ? -.12 : .12; for (const b of [R.gun, R.heavy]) if (b >= 0) { q[b * 4] = -.5; q[b * 4 + 1] = q[b * 4 + 2] = .5 * side; q[b * 4 + 3] = .5; if (b === R.gun) { t[3] = .85 * side; t[4] = -.8; t[5] = z; } else { t[6] = -1.2 * side; t[7] = 1.1; t[8] = back ? .1 : -.45; } }
+  mixPose(QA, TA, s.q, s.t, 0, q, t, 0, u * .85, R.nq); if (u > .6) for (const b of [R.gun, R.heavy]) if (b >= 0) for (let i = b * 4; i < b * 4 + 4; i++) QA[i] += (q[i] - QA[i]) * (u - .6) * 2.5; solve(R, QA, TA, 1, 1, 0, B.a, o); return n;
 }
 /** a plain shape of one pose, for pictures */
 export function statue(P, name) {
