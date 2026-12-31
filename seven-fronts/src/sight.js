@@ -10,12 +10,12 @@ export const EYES = {
   truck: 1.2, d9: 1.5, roem: .5, lahak: .5, puma: 3, namer: 4, merkava: 6, abrams: 6, ew: 6, jeep: 10,
   // in the air: height helps, a wide camera on a small drone does not
   quad: 3, harop: 5, apache: 8, hermes: 20, f15: 15, f35: 20,
-  // ships: radar and a tall mast, up to the horizon
-  patrol: 12, saar: 25,
+  // ships: what their cameras find ashore. Their radar reaches the horizon, but it sees ships and aircraft, not a launcher among trees
+  patrol: 3, saar: 8,
   // army buildings with a mast, cameras or a control tower. The others keep their table value
   hq: 5, airbase: 3, tower: 4,
   // the other side: older sights, few thermal ones
-  militant: 1.2, rpg: 1.2, bomber: 1, pkm: 1.5, esniper: 2, kornet: 5, mortar: .5, fpvteam: 5, moto: 1, technical: 1.5, carbomb: 1, bmp: 2.5, t62: 2, t72: 3, shilka: 4, grad: .5, boat: 5, dboat: 3, mship: 25, etower: 2, esam: 5, ehq: 4,
+  militant: 1.2, rpg: 1.2, bomber: 1, pkm: 1.5, esniper: 2, kornet: 5, mortar: .5, fpvteam: 5, moto: 1, technical: 1.5, carbomb: 1, bmp: 2.5, t62: 2, t72: 3, shilka: 4, grad: .5, boat: 2.5, dboat: 1.5, mship: 8, etower: 2, esam: 5, ehq: 4,
 };
 const S = Object.fromEntries(Object.entries(EYES).map(([k, km]) => [k, Math.round(64.5 * km ** .2)]));
 /** what a unit or building uncovers around itself, in map units. Not in the table: army buildings twice their table value, civil ones and ships of trade as it stands */
