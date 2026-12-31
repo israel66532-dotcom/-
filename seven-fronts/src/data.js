@@ -54,7 +54,7 @@ const W = {
 
 // ---------- units ----------
 // kind: inf|veh|heli|uav|jet|ship ; armor class ; r radius ; sapper: takes sites faster, fills tunnel shafts, blows up positions, mends army buildings
-// raider: shoots once, drives away and comes back, looks for supply trucks ; spy: uncovers hidden enemies (stealth) within this distance ; medic: health a second for soldiers beside him
+// raider: shoots once, drives away and comes back, looks for supply trucks ; spy: uncovers hidden enemies (stealth) within this distance ; medic: health a second for soldiers beside him ; fix: part of their health a second for vehicles beside him, while he stands
 // w.setup: seconds he has to stand before he fires ; w.slow: soldiers who are hit are slowed by this part for a second and a half ; w.type drone: a flying charge that can be shot down or jammed
 // suicide without alt: walks or drives into army units and army buildings only (sim.charge). max at once, gap seconds between two, from: earliest second
 export const UNITS = {
@@ -71,6 +71,7 @@ export const UNITS = {
   merkava: { n: 'מרכבה סימן 4', d: 'טנק המערכה של צה"ל. "מעיל רוח" מיירט טילי נ"ט שנורים אליו. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 1000, ar: 'heavy', sp: 7.6, sight: 27, r: 2.65, w: W.c120, aps: 7, from: 'factory' },
   roem:    { mz: [6.78, 4.83], n: 'תומ"ת רועם', d: 'תותח 155 מ"מ מתנייע. טווח ארוך, פגיע מקרוב.', kind: 'veh', cost: 1100, t: 16, hp: 340, ar: 'light', sp: 7, sight: 22, r: 2.55, w: W.h155, from: 'factory' },
   lahak:   { mz: [0.95, 3.33], n: 'משגר רקטות "להב"', d: 'מטח של 6 רקטות לטווח ארוך מאוד. טעינה איטית.', kind: 'veh', cost: 1500, t: 20, hp: 500, ar: 'light', sp: 6.6, sight: 22, r: 2.4, w: W.mlrs, from: 'factory', req: 'tech' },
+  puma:    { mz: [1.85, 3.74], n: 'פומ"ה, הנדסה וחילוץ', d: 'רכב הנדסה כבד עם מחרשה. כשהוא עומד הוא מתקן רכבי צבא סביבו. חלש מול קורנט, רחפן נפץ וטנקים.', kind: 'veh', cost: 850, t: 13, hp: 900, ar: 'heavy', sp: 7, sight: 24, r: 2.6, fix: .025, w: W.engr, from: 'factory' },
   jeep:    { mz: [1.77, 3.17], n: 'ג\'יפ סיור ממוגן', d: 'סיור מהיר שרואה רחוק ומגלה אויב מסתתר מקרוב. חזק נגד אופנועים וחי"ר. חלש מול RPG, נגמ"שים וטנקים.', kind: 'veh', cost: 350, t: 7, hp: 260, ar: 'light', sp: 12.5, sight: 36, r: 1.9, spy: 14, w: W.hmgil, from: 'factory' },
   ew:      { n: 'רכב לוחמה אלקטרונית', d: 'משבש ומפיל רחפנים וכטב"מים עוינים סביבו.', kind: 'veh', cost: 900, t: 14, hp: 320, ar: 'light', sp: 8, sight: 32, r: 2.15, jam: 24, from: 'factory' },
   apache:  { mz: [2.06, 0.82, 1.1], n: 'מסוק אפאצ\'י', d: 'מסוק קרב עם טילי נ"ט. מהיר וקטלני נגד שריון.', kind: 'heli', cost: 1600, t: 18, hp: 460, ar: 'air', sp: 16, sight: 34, r: 2.4, alt: 9, w: W.hellfire, from: 'airbase' },

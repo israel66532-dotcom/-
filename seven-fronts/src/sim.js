@@ -518,6 +518,7 @@ export class Sim {
     if (d.alt) { const g = Math.max(this.H(u.x, u.z), this.world.waterY); u.y += (g + d.alt - u.y) * Math.min(1, dt * 1.5); } else if (u.lay === 'sea') u.y = this.world.waterY; else u.y = this.H(u.x, u.z);
     if (d.jam && !(u.jt > this.t)) { u.jt = this.t + .4; let n = 0; for (const p of this.proj) if (p.cls === 'drone' && p.team !== u.team && !p.dead && hyp(p.x - u.x, p.z - u.z) < d.jam) { p.hp -= 14; n++; if (p.hp <= 0) this.popThreat(p); } if (n) this.fx.ring(u.x, u.y + .5, u.z, d.jam * .5, 0x7fd0ff, .9); }
     if (d.sapper && u.sp < .3 && !(u.mt > this.t)) this.mend(u);
+    if (d.fix && u.sp < .3 && !(u.mt > this.t)) { u.mt = this.t + 1; this.near(u.x, u.z, 10, o => { if (o === u || o.team !== u.team || o.kind !== 'veh' || o.def.trade || o.hp >= o.mhp || o.mdT > this.t) return; o.mdT = this.t + .95; o.hp = Math.min(o.mhp, o.hp + o.mhp * d.fix); if (this.rnd() < .4) this.fx.ring(o.x, o.y + .3, o.z, o.r + .6, 0x9fe8b0, .8); }); }
     // carriers and medics: two beside each other do not heal twice as fast, the better one counts
     if (d.medic && !(u.mt > this.t)) { u.mt = this.t + 1; this.near(u.x, u.z, w ? 10 : 9, o => { if (o.team !== u.team || o.kind !== 'inf' || o === u && !w || o.hp >= o.mhp) return; const got = o.mdT > this.t ? o.mdV : 0; if (got >= d.medic) return; o.mdT = this.t + .95; o.mdV = d.medic; o.hp = Math.min(o.mhp, o.hp + d.medic - got); }); }
   }
@@ -540,7 +541,7 @@ export class Sim {
   charge(u, t, dt) {
     if (!this.prey(t)) { u.tgt = null; u.path = null; u.o = 'idle'; u.arr = 1; u.res = 0; return false; }
     if (this.gapTo(u, t) <= 2.2) { this.detonate(u, t); return true; }
-    if ((u.rp -= dt) <= 0 && !u.pend) { u.rp = t.isB ? 2.5 : .7; if (!u.path && (u.tries = (u.tries || 0) + 1) > 4) { u.skip = t; u.tgt = null; u.o = 'idle'; u.arr = 1; return false; } if (!u.path || !t.isB) { const [x, z] = t.isB ? this.edge(t, u.x, u.z) : [t.x, t.z], a = Math.atan2(u.x - x, u.z - z); this.ask(u, x + Math.sin(a) * (t.isB ? 1 : 0), z + Math.cos(a) * (t.isB ? 1 : 0)); } }
+    if ((u.rp = (u.rp || 0) - dt) <= 0 && !u.pend) { u.rp = t.isB ? 2.5 : .7; if (!u.path && (u.tries = (u.tries || 0) + 1) > 4) { u.skip = t; u.tgt = null; u.o = 'idle'; u.arr = 1; return false; } if (!u.path || !t.isB) { const [x, z] = t.isB ? this.edge(t, u.x, u.z) : [t.x, t.z], a = Math.atan2(u.x - x, u.z - z); this.ask(u, x + Math.sin(a) * (t.isB ? 1 : 0), z + Math.cos(a) * (t.isB ? 1 : 0)); } }
     this.follow(u, dt); return false;
   }
   // flash, dust and smoke. Only the army is hurt: homes, the economy, merchant ships and neutral villages never
