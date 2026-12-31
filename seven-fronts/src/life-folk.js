@@ -100,11 +100,13 @@ export function createFolk(scene, world, max, fine) {
 }
 
 // ---------- clothes ----------
-const SHIRT = [0xf6f5f0, 0xf6f5f0, 0xe23a30, 0x2c72d8, 0xf6c623, 0x1fb0a8, 0xf4822a, 0xee6fa4, 0x3fae5e, 0x8a5cc8, 0x8fcdf4, 0xc7e04a].map(lin), PANTS = [0x3a5f96, 0x3a5f96, 0xd2be96, 0x24262c, 0xeeeae0, 0x7b8794, 0x9c5a3c].map(lin), NAVY = lin(0x16294f), NAVY2 = lin(0x101a30);
+// what people wear, seen from a helicopter: pale and dark, now and then a coloured shirt. Strong colours belong to the sides and to warnings; nobody
+// wears olive or khaki, green is the army. On the beach and for children a little more colour
+const SHIRT = [0xf1efe8, 0xf1efe8, 0xf1efe8, 0xd9d2c2, 0xd9d2c2, 0x8f9aa3, 0x8f9aa3, 0x4a5563, 0x3a4250, 0x6f9ac4, 0xb0564a, 0xd6b356].map(lin), GAY = [0xf6f5f0, 0xf6f5f0, 0xd9574c, 0x4a86cf, 0xe8c04a, 0xe59a5a, 0xd98aa6, 0x9cc9e8].map(lin), PANTS = [0x3a5f96, 0x3a5f96, 0xd2be96, 0x24262c, 0xeeeae0, 0x7b8794, 0x9c5a3c].map(lin), NAVY = lin(0x16294f), NAVY2 = lin(0x101a30);
 /** r: random generator. kind: 'town' | 'beach' | 'kid' | 'police' */
 export function dress(r, kind) {
   if (kind === 'police') return { shirt: NAVY, pants: NAVY2, skin: (r() * 3 | 0) + 4 * (r() * 2 | 0), flags: 17, kind, s: 1.05 };
-  const w = r() < .5, beach = kind === 'beach', kid = kind === 'kid', gown = w && r() < (beach ? .6 : .35), short = !gown && r() < (beach || kid ? .85 : .25), hat = r() < (beach ? .55 : kid ? .3 : .14);
-  const pick = L => L[r() * L.length | 0], old = !kid && r() < .16; return { shirt: pick(SHIRT), pants: pick(PANTS), skin: pickSkin(r()) + 4 * (old ? 3 : r() < .55 ? 0 : r() < .7 ? 1 : 2), flags: (hat ? 1 : 0) + (gown ? 2 : 0) + (w ? 4 : 0) + (short || gown ? 8 : 0) + (hat && r() < .5 ? 16 : 0), kind, s: kid ? .58 + r() * .2 : w ? .95 + r() * .06 : 1 + r() * .07 };
+  const w = r() < .5, beach = kind === 'beach', kid = kind === 'kid', gown = w && r() < (beach ? .6 : .35), short = !gown && r() < (beach || kid ? .85 : .25), hat = r() < (beach ? .55 : kid ? .2 : .07);
+  const pick = L => L[r() * L.length | 0], old = !kid && r() < .16; return { shirt: pick(beach || kid ? GAY : SHIRT), pants: pick(PANTS), skin: pickSkin(r()) + 4 * (old ? 3 : r() < .55 ? 0 : r() < .7 ? 1 : 2), flags: (hat ? 1 : 0) + (gown ? 2 : 0) + (w ? 4 : 0) + (short || gown ? 8 : 0) + (hat && r() < .5 ? 16 : 0), kind, s: kid ? .58 + r() * .2 : w ? .95 + r() * .06 : 1 + r() * .07 };
 }
 const pickSkin = v => v < .38 ? 0 : v < .78 ? 1 : v < .92 ? 2 : 3;

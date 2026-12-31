@@ -113,7 +113,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   function closeRoads() {
     let sig = 0; const B = []; for (const e of sim.ents) if (e.isB && !e.dead && e.def.s && !e.def.civ && !e.def.econ && !e.def.neutral && (e.team === 0 || e.spot)) { sig = (sig * 31 + e.id + 1) | 0; B.push([e.x, e.z, Math.cos(e.h || 0), Math.sin(e.h || 0), e.def.s[0] / 2 + (e.k === 'hq' ? HQ : WALL), e.def.s[1] / 2 + (e.k === 'hq' ? HQ : WALL)]); }
     if (sig === built) return; built = sig;
-    for (const e of G.edges) { let a = -1, b = -1; for (const y of B) { if (hyp(y[0] - e.x, y[1] - e.z) > e.len / 2 + 30) continue; for (let i = 0; i < e.pts.length; i++) { const dx = e.pts[i][0] - y[0], dz = e.pts[i][1] - y[1]; if (Math.abs(dx * y[2] - dz * y[3]) < y[4] && Math.abs(dx * y[3] + dz * y[2]) < y[5]) { if (a < 0 || e.D[i] < a) a = e.D[i]; if (e.D[i] > b) b = e.D[i]; } } } e.cut = a < 0 ? null : [a - 1.5, b + 1.5]; if (e.yard) e.cut = e.cut ? [Math.min(e.cut[0], e.yard[0]), Math.max(e.cut[1], e.yard[1])] : e.yard; }
+    for (const e of G.edges) { let a = -1, b = -1; for (const y of B) { if (hyp(y[0] - e.x, y[1] - e.z) > e.len / 2 + 30) continue; for (let i = 0; i < e.pts.length; i++) { const dx = e.pts[i][0] - y[0], dz = e.pts[i][1] - y[1]; if (Math.abs(dx * y[2] - dz * y[3]) < y[4] && Math.abs(dx * y[3] + dz * y[2]) < y[5]) { if (a < 0 || e.D[i] < a) a = e.D[i]; if (e.D[i] > b) b = e.D[i]; } } } e.cut = a < 0 ? null : [a - 1.5, b + 1.5]; if (e.yard) e.cut = e.cut ? [Math.min(e.cut[0], e.yard[0]), Math.max(e.cut[1], e.yard[1])] : e.yard; if (e.k === 'street' && e.w < 3.5) e.cut = [0, e.len]; }      // (the short lanes of a village: on foot only)
     for (const g of goals) g.D = null; for (const c of cars) if (c.on) { const s = c.f ? c.s : c.e.len - c.s; if (c.e.cut && s > c.e.cut[0] && s < c.e.cut[1]) c.on = false; else aim(c); }
   }
   function look() {
@@ -124,7 +124,7 @@ export function createLife(scene, world, sim, quality = 'high') {
   }
 
   // ---------- road traffic ----------
-  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1.15 : 0.92) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
+  const cars = [], lane = e => e.k === 'street' ? (wide(e.w) ? 1.15 : e.w < 4.2 ? 0.8 : 0.92) : Math.max(0.85, e.w / 4), P = [0, 0, 0, 0];
   const along = (e, s) => { const D = e.D, n = D.length; let a = 0, b = n - 1; s = clamp(s, 0, e.len); while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= s) a = m; else b = m; } const p = e.pts[a], q = e.pts[b], l = D[b] - D[a] || 1, f = (s - D[a]) / l; P[0] = p[0] + (q[0] - p[0]) * f; P[1] = p[1] + (q[1] - p[1]) * f; P[2] = (q[0] - p[0]) / l; P[3] = (q[1] - p[1]) / l; return P; };
   // point of a traveller: s runs in his own direction, he keeps to the right (seen along +dir the right side is (-dz, dx))
   const spot = (c, s, o) => { const e = c.e, p = along(e, c.f ? s : e.len - s), k = c.f ? 1 : -1, dx = p[2] * k, dz = p[3] * k; c.tx = p[0] - dz * o; c.tz = p[1] + dx * o; c.dx = dx; c.dz = dz; };
