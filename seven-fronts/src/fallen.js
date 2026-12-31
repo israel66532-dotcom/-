@@ -10,11 +10,13 @@ export class Fallen {
   /** one man of the squad picture o goes down. src: from where he was hit (or null) */
   man(o, e, m, src) {
     const P = o.rm.pose; if (!P?.rig || m.set < 0) return; const a = src ? Math.atan2(m.x - src.x, m.z - src.z) : m.h + Math.PI, back = Math.cos(a - m.h) < 0, seed = m.seed * 9 + this.v.time % 1;
-    const s = keepsake(P, m), B = e.blast && this.v.sim.t - e.blast[2] < .3 ? e.blast : null; s.seed = seed; const f = { rm: o.rm, s, x: m.x, z: m.z, h: m.h + ((seed * 13.7) % 1 - .5) * .7, back, vx: m.vx * .35, vz: m.vz * .35, t: 0, k: m.s, tint: o.rm.tint, i: m.i, v: .85 + (seed * 3.1 % 1) * .3, T: 0 }; f.T = FALL * f.v; this.list.push(f);
+    const s = keepsake(P, m), B = e.blast && this.v.sim.t - e.blast[2] < .3 ? e.blast : null; s.seed = seed; const f = { rm: o.rm, s, x: m.x, z: m.z, h: m.h + ((seed * 13.7) % 1 - .5) * .7, back, vx: m.vx * .35, vz: m.vz * .35, t: 0, k: m.s, tint: o.rm.tint, i: m.i, e: e.id, v: .85 + (seed * 3.1 % 1) * .3, T: 0 }; f.T = FALL * f.v; this.list.push(f);
     // a shell bursting beside him throws him: up at a steep angle, away from it
     if (B) { const r = Math.atan2(m.x - B[0], m.z - B[1]) + (seed * 7.3 % 1 - .5), up = 5 + (seed * 5.9 % 1) * 2.6, out = up * (.42 + (seed * 2.3 % 1) * .25); f.up = up; f.T = up / 7.5; f.vx = Math.sin(r) * out; f.vz = Math.cos(r) * out; }
     if (this.list.length > this.max) { const w = this.list.find(q => q.t < BODY); if (w) w.t = BODY; } if (this.list.length > this.max * 1.3) this.list.shift();
   }
+  /** a man of squad e is well again: he gets up where he lay. Returns that place, or null when he has been gone too long */
+  rise(e) { const n = this.list.findIndex(f => f.e === e.id && f.t > f.T && f.t < BODY); return n < 0 ? null : this.list.splice(n, 1)[0]; }
   /** once a frame, before the men are drawn: who is missing in a squad that lives on? */
   watch(o, e) { const n = Math.max(1, Math.ceil(e.hp / e.mhp * o.men.length)); if (o.alive !== undefined && n < o.alive && !(e.drop > 0)) for (const m of o.men) if (m.i >= n && m.i < o.alive) this.man(o, e, m, e.hitBy); o.alive = n; }
   all(o, e, src) { if (!(e.drop > 0)) for (const m of o.men) if (m.i < (o.alive ?? 3)) this.man(o, e, m, src); }

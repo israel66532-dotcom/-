@@ -15,6 +15,13 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), step = (a, b, x) => { co
 const WALK = 2.9, RUN = 4.1;                                                       // units a second: up to here he walks, from here on he runs
 const PACE = 180 / 120, SPREAD = 1.1;      // PACE: double steps a second; whoever is faster takes longer steps, not more of them. SPREAD: on the move they keep further apart
 
+// who stands how, for squads in which every man has the same weapon: which of the three poses each place takes
+const LOOKS = [[0, 1, 2], [1, 0, 1], [2, 1, 0], [1, 2, 0], [0, 2, 1], [1, 0, 2], [0, 1, 1]], hash = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
+/** no two squads stand alike: the triangle is turned, mirrored and pulled a little out of shape. free: only for men who are not tied to a piece of equipment in their middle */
+function vary(S, id, free) {
+  if (S.length < 3) return S; const a = (hash(id, 11) - .5) * (free ? .9 : .2), s = Math.sin(a), c = Math.cos(a), f = free && hash(id, 12) < .5 ? -1 : 1, j = free ? .5 : .16;
+  return S.map(([x, z], i) => { const X = x * f + (hash(id, 13 + i) - .5) * j, Z = z + (hash(id, 17 + i) - .5) * j; return [X * c + Z * s, Z * c - X * s]; });
+}
 /** what a squad model can do: { rig, own, rest, act } (rest and act: a pose for each of the three places) or, for the built-in models, whole shapes { stand, walk } */
 export function squadPose(nodes, rig) {
   if (!rig) return null;
@@ -74,8 +81,8 @@ function airOf(R) {
   let sum = 0; for (let i = 0; i < n; i++) sum += v[i] = step(.018, .035, y[i]); return { n, v, mean: Math.max(.02, sum / n), most: 2.2 };
 }
 export function muster(e, P) {
-  const S = P.S || (P.own ? WIDE : SQUAD), men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), kick: 0, duck: 0, bend: 0, ox: 0, oz: 0, kn: 0, name: '', rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
-  return { men, S, gear: GEAR[e.def.model || e.k] || null, wide: 1, hs: null, next: 0, turnNo: 0, lh: 0, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
+  const G = GEAR[e.def.model || e.k] || null, free = !!P.rig && !!G && G.slots.length > 2, S = P.own ? vary(P.S || WIDE, e.id, free) : P.S || SQUAD, men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), kick: 0, duck: 0, bend: 0, ox: 0, oz: 0, kn: 0, name: '', rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
+  return { men, S, gear: G, look: free ? LOOKS[hash(e.id, 7) * LOOKS.length | 0] : LOOKS[0], wide: 1, hs: null, next: 0, turnNo: 0, lh: 0, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
 }
 /** one frame of a squad: q from muster(), P its poses, wide: 1, more under parachutes; ground(x, z) -> height, frame: number of the frame (a squad that was out of sight takes its places at once).
  *  w: what is going on around them, { t: time of the sim, free(x, z): may a man stand there, help(e): who heals them, or null }; left out, they only march */
@@ -102,7 +109,7 @@ export function drill(q, e, P, dt, ground, frame, w) {
         m.vx += fx * t; m.vz += fz * t; const u = Math.hypot(m.vx, m.vz); if (u > top) { m.vx *= top / u; m.vz *= top / u; } m.x += m.vx * t; m.z += m.vz * t;
       }
       // he faces the way he goes; what is only a step or two he takes without turning round
-      const sp = Math.hypot(m.vx, m.vz), going = m.going = sp > (m.going ? .7 : 1.1), want = v > .7 && sp < 2.4 ? to : going ? Math.atan2(m.vx, m.vz) : aim ?? q.h + (P.own ? TURN[m.slot] : 0), dh = near(want - m.h), yr = clamp(dh * (going || v > .7 ? 9 : 5), v > .7 ? -9 : -6.5, v > .7 ? 9 : 6.5); m.yr += (yr - m.yr) * (1 - Math.exp(-dt * 14)); if (Math.abs(m.yr * dt) > Math.abs(dh)) m.yr = dh / dt; m.h = near(m.h + m.yr * dt);
+      const sp = Math.hypot(m.vx, m.vz), going = m.going = sp > (m.going ? .7 : 1.1), want = v > .7 && sp < 2.4 ? to : going ? Math.atan2(m.vx, m.vz) : aim !== null ? aim + (P.own ? (m.seed - .5) * .16 : 0) : q.h + (P.own ? TURN[m.slot] + (m.seed - .5) * .5 : 0), dh = near(want - m.h), yr = clamp(dh * (going || v > .7 ? 9 : 5), v > .7 ? -9 : -6.5, v > .7 ? 9 : 6.5); m.yr += (yr - m.yr) * (1 - Math.exp(-dt * 14)); if (Math.abs(m.yr * dt) > Math.abs(dh)) m.yr = dh / dt; m.h = near(m.h + m.yr * dt);
       const sh = Math.sin(m.h), ch = Math.cos(m.h), along = m.vx * sh + m.vz * ch, acc = ((m.vx - vx0) * sh + (m.vz - vz0) * ch) / dt; m.lean += (clamp(acc * .012, -.08, .07) - m.lean) * (1 - Math.exp(-dt * 7)); m.bend += (clamp(acc * .006, 0, .05) + (hot && going ? .1 : 0) - m.bend) * (1 - Math.exp(-dt * 7)); m.roll += (clamp(-m.yr * sp * .009, -.13, .13) - m.roll) * (1 - Math.exp(-dt * 7));
       // walk or run, and how much of it; the step follows the ground covered
       if (P.rig) {
@@ -114,11 +121,11 @@ export function drill(q, e, P, dt, ground, frame, w) {
   // the weapon the squad is there for is not lost with the man who had it: the one who is left takes it up
   const G = q.gear; if (G && G.slots.length < men.length && !men.some(m => m.i < alive && G.slots.includes(m.slot))) { const l = men.find(m => m.slot === G.slots[0]), z = men[0].slot; if (l) { men[0].slot = l.slot; l.slot = z; } }
   for (const m of men) {
-    // whoever comes back to the squad runs in from the medic, or from behind; he is not suddenly there
-    if (m.i < alive && !m.visible && !snap && !drop && w) { const h = w.help?.(e), x = h ? h.x : m.x - Math.sin(q.h) * 3.5, z = h ? h.z : m.z - Math.cos(q.h) * 3.5; if (!w.free || w.free(x, z)) { m.x = x; m.z = z; m.vx = m.vz = 0; m.h = Math.atan2(q.ax - x, q.az - z); m.g = 0; } }
+    // whoever comes back to the squad gets up where he lay, or runs in from the medic or from behind; he is not suddenly there
+    if (m.i < alive && !m.visible && !snap && !drop && w) { const h = w.help?.(e), x = h ? h.x : m.x - Math.sin(q.h) * 3.5, z = h ? h.z : m.z - Math.cos(q.h) * 3.5; if (!w.free || w.free(x, z)) { m.kn = w.t + .5; m.to = -1; m.x = x; m.z = z; m.vx = m.vz = 0; m.h = Math.atan2(q.ax - x, q.az - z); m.g = 0; } }
     m.visible = m.i < alive; m.y = drop ? e.y : ground(m.x, m.z); if (!m.visible) continue;
     if (P.rig) {
-      const R = P.rig, own = (aim !== null ? P.act : P.rest)[m.slot], name = m.name = (under(q, m, w) || w && m.kn > w.t) && R.pose.kneel !== undefined && R.set.kneel === R.set[own] ? 'kneel' : own, to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
+      const R = P.rig, own = (aim !== null ? P.act : P.rest)[q.look[m.slot] ?? m.slot], name = m.name = (under(q, m, w) || w && m.kn > w.t) && R.pose.kneel !== undefined && R.set.kneel === R.set[own] ? 'kneel' : own, to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
       // another weapon: the old one is put away, then the new one is there
       m.gait = m.gait ? m.g > .3 : m.g > .55; const set = m.gait ? P.carry?.[m.slot] ?? R.walk.set : R.set[name]; if (m.set < 0 || snap) { m.set = set; m.size = 1; } if (m.set !== set) { if ((m.size -= dt * 8) <= 0) { m.set = set; m.size = 0; } } else if (m.size < 1) m.size = Math.min(1, m.size + dt * 8);
     }
