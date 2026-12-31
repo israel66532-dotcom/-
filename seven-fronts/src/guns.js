@@ -9,16 +9,16 @@ const R = Math.random, P = new THREE.Vector3(), E = new THREE.Euler(), Q = new T
  *  Eastern tanks keep their ammunition under the crew, so their turrets fly; western ones let it out (an Abrams always). station: only a small weapon on the roof */
 const GUN = { run: .6, T: .45, up: 0 }, RWS = { run: .14, T: .09, up: 0 };
 export const HEAVY = {
-  merkava: { ...GUN, tr: 1.3, pipe: [1.55, 1.45, 1.5, 1, 0], dark: .3, size: 1, end: [.1, .15], vent: [0, 1.7, -2.7] },
+  merkava: { ...GUN, tr: 1.3, pipe: [1.55, 1.45, 1.5, 1, 0], dark: .12, size: 1, end: [.1, .15], vent: [0, 1.7, -2.7] },
   abrams: { ...GUN, tr: 1.4, pipe: [0, 1.1, -3.8, 0, -1], dark: .08, size: 1.1, end: [0, 0], vent: [0, 2.5, -2.3] },
-  t72: { ...GUN, tr: 1.2, pipe: [1.6, 1.1, -1.7, 1, -.3], dark: .62, size: 1.1, end: [.45, .4], vent: [0, 1.9, 0] },
-  t62: { ...GUN, tr: 1.1, run: .55, T: .55, pipe: [1.6, 1.1, -1.6, 1, -.3], dark: .7, size: 1.1, end: [.45, .4], vent: [0, 1.9, 0] },
+  t72: { ...GUN, tr: 1.2, pipe: [1.6, 1.1, -1.7, 1, -.3], dark: .5, size: 1.1, end: [.45, .4], vent: [0, 1.9, 0] },
+  t62: { ...GUN, tr: 1.1, run: .55, T: .55, pipe: [1.6, 1.1, -1.6, 1, -.3], dark: .55, size: 1.1, end: [.45, .4], vent: [0, 1.9, 0] },
   bmp: { ...GUN, tr: 1.6, run: .35, T: .3, pipe: [-1.25, 1.6, .7, -1, 0], dark: .55, size: .9, end: [.25, .25], vent: [0, 1.7, -.4] },
-  roem: { ...GUN, tr: 0.9, run: .95, T: .8, up: .42, pipe: [1.3, 1.5, 1, 1, 0], dark: .4, size: 1, end: [0, 0], vent: [0, 2.8, -1.6] },
+  roem: { ...GUN, tr: 0.9, run: .95, T: .8, up: .42, pipe: [1.3, 1.5, 1, 1, 0], dark: .15, size: 1, end: [0, 0], vent: [0, 2.8, -1.6] },
   shilka: { ...RWS, tr: 2.2, pipe: [1.2, 1.4, -2.6, 1, -.3], dark: .55, size: .9, end: [0, 0], vent: [0, 2.4, -.3] },
-  namer: { ...RWS, tr: 2.2, pipe: [1.55, 1.45, 1.5, 1, 0], dark: .3, size: 1, end: [0, 0], vent: [0, 2.2, -.6], station: 1 },
-  puma: { ...RWS, tr: 2.2, pipe: [1.55, 1.45, 1.5, 1, 0], dark: .3, size: 1, end: [0, 0], vent: [0, 2.2, -.6], station: 1 },
-  d9: { ...RWS, pipe: [0, 3.1, 1.1, 0, -.4], dark: .6, size: 1, end: [0, 0], vent: [0, 2.2, 1] },
+  namer: { ...RWS, tr: 2.2, pipe: [1.55, 1.45, 1.5, 1, 0], dark: .12, size: 1, end: [0, 0], vent: [0, 2.2, -.6], station: 1 },
+  puma: { ...RWS, tr: 2.2, pipe: [1.55, 1.45, 1.5, 1, 0], dark: .12, size: 1, end: [0, 0], vent: [0, 2.2, -.6], station: 1 },
+  d9: { ...RWS, pipe: [0, 3.1, 1.1, 0, -.4], dark: .4, size: 1, end: [0, 0], vent: [0, 2.2, 1] },
 };
 /** how far back the gun is, q seconds after the shot: back in a twentieth of a second, then slower and slower into battery */
 const back = (q, g) => q < 0 ? 0 : q < .05 ? q / .05 * g.run : q > .05 + g.T ? 0 : g.run * (1 - (q - .05) / g.T) ** 2;
@@ -48,7 +48,7 @@ export function alive(v, o, e, dt) {
     o.blow = e.blow[2]; const [ux, uz, , ap] = e.blow; if (t - e.blow[2] < .2) { fx.jolt?.(e.x, e.y, e.z, e.r, ux, uz, ap); v.drive?.kick?.(o, Math.atan2(ux, uz), .024); }
   }
   if (dt > 0) {      // full throttle: from standing, and as long as it still gathers speed
-    const up = (sp - (o.sp0 ?? sp)) / dt, go = sp > .15 && up > e.def.sp * .35; o.sp0 = sp; if (go && !(o.pufT > t)) { if (!(o.pufE > t - 1.5)) o.pufN = 0; o.pufE = t; if (o.pufN < 5) { o.pufN++; o.pufT = t + .17; const [x, y, z, X, Z] = g.pipe; fx.exhaust?.(e.x + x * c + z * s, e.y + y, e.z - x * s + z * c, X * c + Z * s, -X * s + Z * c, g.dark, g.size); } }
+    const up = (sp - (o.sp0 ?? sp)) / dt, go = sp > .15 && up > e.def.sp * .35; o.sp0 = sp; if (go && !(o.pufT > t)) { if (!(o.pufE > t - 1.5)) o.pufN = 0; o.pufE = t; if (o.pufN < 4) { o.pufN++; o.pufT = t + .17; const [x, y, z, X, Z] = g.pipe; fx.exhaust?.(e.x + x * c + z * s, e.y + y, e.z - x * s + z * c, X * c + Z * s, -X * s + Z * c, g.dark, g.size); } }
   }
   if (g.run < .3 && e.fireT && e.fireT !== o.ft2) { const first = !(e.fireT - (o.ft2 ?? -9) < .2); o.ft2 = e.fireT; const mz = e.def.mz; if (first && mz) { const a = e.th, X = Math.sin(a), Z = Math.cos(a), F = mz[0] + .5; fx.exhaust?.(e.x + X * F, e.y + mz[1], e.z + Z * F, X, Z, .12, .8); } }
 }
