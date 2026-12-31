@@ -17,7 +17,7 @@ import { createHeadlamps } from './headlamps.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
 import { barrel } from './men-fire.js'; import { SQUAD, squadPose, Bones, muster, drill, pose, statue } from './men.js';
-import { Fallen } from './fallen.js'; import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js'; import { Drive } from './drive.js'; import { rollWheels } from './hubs.js'; import { FRAIL, burnout, burn, unseat } from './burnout.js';
+import { aimed, HEAVY, recoil, alive, heavyEnd, stepHeavy } from './guns.js'; import { Fallen } from './fallen.js'; import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js'; import { Drive } from './drive.js'; import { rollWheels } from './hubs.js'; import { FRAIL, burnout, burn, unseat } from './burnout.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
 // Civil buildings and ships never wear a side's colours: whatever palette the entity has, they are built with this neutral one.
@@ -276,11 +276,11 @@ export class View {
       else {
         const n = o.n, on = !(e.off > s.t) && !(e.isB && (e.built < 1 || noPower(e, s)));
         if (n.turret) {
-          n.turret.rotation.y = e.isB || e.kind === 'ship' || e.kind === 'veh' ? (e.th ?? 0) - (o.ride?.yaw ?? e.h) : 0; if (e.def.ad || e.def.launch) n.turret.rotation.y = o.ty = (o.ty ?? 0) + Math.atan2(Math.sin((e.th || 0) - (o.ty ?? 0)), Math.cos((e.th || 0) - (o.ty ?? 0))) * Math.min(1, dt * 5); if (e.fireT && e.fireT !== o.ft) { o.ft = e.fireT; o.kick = e.def.w?.type === 'shell' ? .45 : .12; } o.kick *= Math.exp(-dt * 7); const p = n.turret.userData.p, a = n.turret.rotation.y;
+          n.turret.rotation.y = aimed(o, e, s.t) ? o.th - (o.ride?.yaw ?? e.h) : e.isB || e.kind === 'ship' || e.kind === 'veh' ? (e.th ?? 0) - (o.ride?.yaw ?? e.h) : 0; if (e.def.ad || e.def.launch) n.turret.rotation.y = o.ty = (o.ty ?? 0) + Math.atan2(Math.sin((e.th || 0) - (o.ty ?? 0)), Math.cos((e.th || 0) - (o.ty ?? 0))) * Math.min(1, dt * 5); if (e.fireT && e.fireT !== o.ft) { o.ft = e.fireT; o.kick = e.def.w?.type === 'shell' ? .45 : .12; } o.kick *= Math.exp(-dt * 7); const p = n.turret.userData.p, a = n.turret.rotation.y;
           // a model with its own barrel lets the gun recoil into the turret; otherwise the whole turret nudges back
-          if (n.barrel) { n.barrel.position.z = n.barrel.userData.p[2] - o.kick * .9; n.turret.position.set(p[0] - Math.sin(a) * o.kick * .12, p[1], p[2] - Math.cos(a) * o.kick * .12); } else n.turret.position.set(p[0] - Math.sin(a) * o.kick, p[1], p[2] - Math.cos(a) * o.kick);
+          if (recoil(o, e, s.t)) ; else if (n.barrel) { n.barrel.position.z = n.barrel.userData.p[2] - o.kick * .9; n.turret.position.set(p[0] - Math.sin(a) * o.kick * .12, p[1], p[2] - Math.cos(a) * o.kick * .12); } else n.turret.position.set(p[0] - Math.sin(a) * o.kick, p[1], p[2] - Math.cos(a) * o.kick);
         }
-        if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; if (n.radar && on) n.radar.rotation.y += dt * 1.1; if (o.rm.anim && on && o.lod < 2 && this.inView(o.g.position, o.rm.radius + 6)) o.rm.anim(n, t); const pr = o.body && o.body.props; if (pr && pr.length) for (const q of pr) q.rotation.z = t * 38 % 6.283;
+        alive(this, o, e, dt); if (n.rotor) n.rotor.rotation.y = t * 26 % 6.283; if (n.trotor) n.trotor.rotation.x = t * 34 % 6.283; if (n.radar && on) n.radar.rotation.y += dt * 1.1; if (o.rm.anim && on && o.lod < 2 && this.inView(o.g.position, o.rm.radius + 6)) o.rm.anim(n, t); const pr = o.body && o.body.props; if (pr && pr.length) for (const q of pr) q.rotation.z = t * 38 % 6.283;
       }
       if (e.isB && e.built >= 1 && (e.k === 'barracks' || e.k === 'ecamp')) this.ranks(e, o, dt);
       const site = e.isB && e.built < 1 && !isCivil(e.def) && this.siteOf(e, o, fx); if (!(e.isB && e.built < 1)) o.site = null;
@@ -348,17 +348,19 @@ export class View {
     g.add(b.g); g.position.set(e.x, e.y, e.z); g.rotation.y = e.h + (e.id & 2 ? Math.PI : 0); g.scale.set(q.sx, q.sy, q.sz); g.updateMatrixWorld(true);
     this.ruins.push({ g, rm, body: b, lod: 1, still: true, x: e.x, z: e.z, r: Math.max(w, d) / 2, t: this.sim.t + .9, burn: this.sim.t + 38 + Math.max(w, d) * 2, f: 0 }); if (this.ruins.length > 80) this.ruins.shift(); return true;
   }
-  // How a vehicle or a helicopter ends. Tanks in two ways, as chance has it: the turret is thrown up at once, or the hull burns for two seconds first.
+  // How a vehicle or a helicopter ends. The heavy ones are in guns.js: each kind has its own way, a turret that flies or a hull that burns out through the roof.
   // Only a picture: for the rules it is dead already.
   ending(e, o) {
     const n = o.n || {}, R = Math.random, s = R() < .5 ? -1 : 1;
     if (e.kind === 'heli' && !e.def.swarm) return { heli: 1, yaw: 1.75 * s, side: s };
+    if (HEAVY[e.k]) return heavyEnd(e, o);
     if (FRAIL[e.k]) return burnout(e, o); if (e.kind !== 'veh' || e.def.suicide) return null;   /* a car bomb stopped in time burns out without a blast */ const T = n.turret, big = !!T && e.r > 1.5;
     return { T: big ? T : null, y0: T ? T.position.y : 0, at: big && R() < .5 ? 1.7 + R() * .6 : .06, v: null, s, pops: big ? [.17 + R() * .25, .45 + R() * .25] : [], hop: 0, vh: big ? 1.6 : 4.2, big };
   }
   stepEnd(w, dt) {
     const E = w.end, g = w.g, p = g.position, fx = this.fx, H = (x, z) => Math.max(this.world.heightAt(x, z), this.world.waterY);
     if (E.light) return burn(this, w, dt);
+    if (E.heavy) return stepHeavy(this, w, dt);
     if (E.heli) {
       if (!E.down) {   // it spins faster and faster on a circle and sinks slowly; after a second and a half the blades are gone and nothing holds it any more
         E.yaw = Math.sign(E.yaw) * Math.min(5.3, Math.abs(E.yaw) + 2.1 * dt); g.rotation.y += E.yaw * dt; g.rotation.z += (E.side * .38 - g.rotation.z) * dt * 1.4; g.rotation.x += (.3 - g.rotation.x) * dt; const c = Math.cos(E.yaw * dt * .5), d = Math.sin(E.yaw * dt * .5), vx = w.v[0] * c + w.v[2] * d; w.v[2] = w.v[2] * c - w.v[0] * d; w.v[0] = vx;
