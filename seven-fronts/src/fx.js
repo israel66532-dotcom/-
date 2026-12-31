@@ -14,6 +14,7 @@ import { Debris } from './fx-debris.js';
 import { Beams } from './fx-beams.js';
 import { BOOK, getBooks } from './fx-books.js';
 import { makeLibraryFx } from './fx-library.js';
+import { makeHeliFx } from './fx-heli.js';
 
 const TAU = Math.PI * 2, DRAPE = -1e5;
 const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
@@ -1040,6 +1041,9 @@ export function createFx(scene, world, quality) {
 
   const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, sun: common.uSunDir.value, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
+  const heli = makeHeliFx({ books, BOOK, tier, parts, decals, debris, rnd, cnt, glow, flash, groundAt, waterY, dustCol, dirtCol, seen, high, muzzle, load: () => st[LOAD], wet: () => (1 - common.uView.value.z) * 2 });
+  const guard = (f) => (x, y, z, ...a) => { if (!disposed && ok(x, y, z)) f(x, y, z, ...a); };
+
   // ----------------------------------------------------------------------------------------
   // per frame
   // ----------------------------------------------------------------------------------------
@@ -1120,6 +1124,7 @@ export function createFx(scene, world, quality) {
   const api = {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, wake, weld, aps, jolt, roofJet, exhaust, flak,
+    wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras
