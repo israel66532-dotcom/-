@@ -1,12 +1,12 @@
 // The sea: one large quad out to the horizon. Swell from a sea-spectrum slope map, colour from the water column over a sandy bed, breakers that
-// follow the distance to the shore, foam (scanned, CC0), sun glitter, sky mirror, wakes. Rivers and the salt lake share the material.
+// follow the distance to the shore, foam (scanned, CC0), sun glitter, sky mirror. Rivers and the salt lake share the material.
 import * as THREE from 'three';
 import WAVES from '../assets/sea/waves.webp';
 import FOAM from '../assets/sea/foam.webp';
 import { MAP, EXT, HN, HS } from './world-terrain.js';
 import { GLSL_COMMON } from './world-glsl.js';
 
-const REACH = 1500, WAKES = 8;
+const REACH = 1500, RIGS = 3;
 
 const VERT = /* glsl */`
 #include <common>
@@ -51,7 +51,7 @@ uniform sampler2D wFarTex;      // heights beyond the map
 uniform vec4 wFarP;             // origin, 1 / size, on
 uniform vec4 wSwell;            // direction the swell runs (xz)
 #ifndef W_PLAIN
-uniform vec4 wWake[ ${WAKES} ]; // x, z, heading, half length (negative: a fixed platform of that radius)
+uniform vec4 wWake[ ${RIGS} ];  // platforms: x, z, unused, radius
 uniform vec4 wWakeP;            // number
 #endif
 vec3 wTap( vec2 p, float ang, float per, float run ) {
@@ -146,18 +146,11 @@ void main() {
 	foam = max( foam, smoothstep( 0.18, 0.62, roll * ( 0.55 + 0.75 * fm ) ) );
 	foam = max( foam, edge * mix( 1.0, 0.2, river ) * ( 0.45 + 0.55 * fb ) * ( 1.0 - 0.6 * lake ) );
 #ifndef W_PLAIN
-	// --- wakes: churned water astern, two arms spreading from the bow; a ring of broken water at a platform
-	for ( int i = 0; i < ${WAKES}; i++ ) {
+	// --- a ring of broken water at a platform (the wakes of ships are a mesh of their own: wakes.js)
+	for ( int i = 0; i < ${RIGS}; i++ ) {
 		if ( float( i ) >= wWakeP.x ) break;
-		vec4 k = wWake[ i ]; vec2 q = xz - k.xy; float L = abs( k.w );
-		if ( dot( q, q ) > L * L * 90.0 ) continue;
-		if ( k.w < 0.0 ) { float r = length( q ) + ( fb - 0.5 ) * 1.6; foam = max( foam, smoothstep( L + 1.4, L * 0.7, r ) * smoothstep( 0.35, 0.75, fm + 0.15 ) * 0.8 ); continue; }
-		vec2 fw = vec2( sin( k.z ), cos( k.z ) ); float a = L - dot( q, fw ), b = abs( dot( q, vec2( fw.y, - fw.x ) ) );      // a: way behind the bow
-		if ( a < 0.0 ) continue;
-		float fade = exp( - a / ( L * 3.6 ) ), arm = b - a * 0.30 - L * 0.05, wd = 0.25 + a * 0.045;
-		float kel = exp( - arm * arm / ( wd * wd ) ) * fade * ( 0.62 + 0.5 * ( nz.a - 0.5 ) );
-		float ch = smoothstep( L * 0.24 + a * 0.05, 0.0, b ) * smoothstep( L * 1.6, L * 2.1, a ) * fade * 1.7 + smoothstep( 0.1 + a * 0.42, a * 0.2, b ) * smoothstep( L * 0.5, 0.0, a ) * smoothstep( 0.0, 0.4, a ) * 0.6;
-		foam = max( foam, smoothstep( 0.35, 0.95, max( kel, ch ) * ( 0.5 + 0.9 * fm ) ) * 0.9 );
+		vec4 k = wWake[ i ]; vec2 q = xz - k.xy; float L = k.w; if ( dot( q, q ) > L * L * 90.0 ) continue;
+		float r = length( q ) + ( fb - 0.5 ) * 1.6; foam = max( foam, smoothstep( L + 1.4, L * 0.7, r ) * smoothstep( 0.35, 0.75, fm + 0.15 ) * 0.8 );
 	}
 #endif
 	foam = max( foam, lake * ( 1.0 - smoothstep( 0.0, 0.3, depth + ( fa - 0.5 ) * 0.3 ) ) );
@@ -219,7 +212,7 @@ export function createWater(T, U, WU, opts = {}) {
   uniforms.wShoreTex = { value: shore }; uniforms.wWaveTex = { value: flat(128, 128, 128) }; uniforms.wFoamTex = { value: flat(110, 110, 110) };
   uniforms.wFarTex = { value: farTex }; uniforms.wFarP = { value: F ? new THREE.Vector4(F.x0, F.z0 ?? F.x0, 1 / F.size, 1) : new THREE.Vector4() };
   uniforms.wSwell = { value: new THREE.Vector4(S.dir[0], S.dir[1], 0, 0) };
-  const wakes = Array.from({ length: WAKES }, () => new THREE.Vector4()), wakeP = new THREE.Vector4(); uniforms.wWake = { value: wakes }; uniforms.wWakeP = { value: wakeP };
+  const wakes = Array.from({ length: RIGS }, () => new THREE.Vector4()), wakeP = new THREE.Vector4(); uniforms.wWake = { value: wakes }; uniforms.wWakeP = { value: wakeP };
   let dead = false; const an = opts.aniso || 1; picture(uniforms.wWaveTex, WAVES, an, () => dead); picture(uniforms.wFoamTex, FOAM, an, () => dead);
 
   const a = -REACH, b = MAP + REACH, geo = new THREE.BufferGeometry();
@@ -228,9 +221,9 @@ export function createWater(T, U, WU, opts = {}) {
   mat.toneMapped = false;
   const mesh = new THREE.Mesh(geo, mat); mesh.position.y = T.waterY; mesh.renderOrder = 1; mesh.receiveShadow = !opts.plain; mesh.frustumCulled = false; mesh.name = 'world-water'; mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
   return {
-    mesh, uniforms,
-    /** list: [x, z, heading, half length]; a negative length is a fixed platform. The nearest eight are enough. */
-    setWakes(list) { const n = Math.min(WAKES, list.length); for (let i = 0; i < n; i++) wakes[i].fromArray(list[i]); wakeP.x = n; },
+    mesh, uniforms, plain: !!opts.plain,
+    /** list: [x, z, 0, radius] of the platforms in the sea, the nearest first. */
+    setWakes(list) { const n = Math.min(RIGS, list.length); for (let i = 0; i < n; i++) wakes[i].fromArray(list[i]); wakeP.x = n; },
     dispose() { dead = true; geo.dispose(); mat.dispose(); shore.dispose(); for (const k of ['wFarTex', 'wWaveTex', 'wFoamTex']) uniforms[k].value.dispose(); },
   };
 }

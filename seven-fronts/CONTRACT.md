@@ -53,11 +53,11 @@ Beyond the map edge the terrain continues ~100 units and dissolves in haze (neve
 ## src/fx.js  (all combat effects)
 `export function createFx(scene, world, quality)` -> object; all positions are world coords; colours tuned for ACES + bloom:
  explosion(x,y,z,size, kind) kind 'ground'|'air'|'nuke-less big' : size 0.5 bullet hit .. 1 grenade .. 2 shell .. 4 vehicle .. 8 building .. 14 bunker-buster (flash, fireball, sparks, dirt, shockwave ring, lingering smoke, scorch decal when on ground)
- intercept(x,y,z) bright high-altitude interception burst with streaking fragments ; muzzle(x,y,z,yaw,scale) ; tracer(ax,ay,az,bx,by,bz,colorHex,heavy) ; impact(x,y,z,'dirt'|'metal'|'water')
+ intercept(x,y,z) bright high-altitude interception burst with streaking fragments ; muzzle(x,y,z,yaw,scale) ; tracer(ax,ay,az,bx,by,bz,colorHex,heavy) ; impact(x,y,z,'dirt'|'metal'|'water',k) k on water only: .6 bullet, 1.7 rocket, 2.6 shell, 4.5 missile, 6 boat of explosives
  laser(ax,ay,az,bx,by,bz) call every frame while on ; smokePuff(x,y,z,size,darkness,life,rise) ; fire(x,y,z,size) call repeatedly for burning things ; dust(x,y,z,size,colorHex?) ; 
  helicopters (src/fx-heli.js): wash(x,y,z,radius,strength,vx,vz) wind of a rotor, y = ground or water ; chain(x,y,z,yaw,i,X,Y,Z,vel) one 30 mm round and where it strikes ; hellfire(x,y,z,yaw,vx,vz) a missile leaves its rail ; blades(x,y,z,vx,vz) the rotor breaks on the ground
  trail(kind) -> { add(x,y,z), end() } kinds 'interceptor' (long luminous white-orange, lingering smoke), 'missile','rocket','ballistic','drone'(faint),'cruise','jet' (thin contrail/afterburner) ; smooth ribbon or dense sprites, no gaps at 100 units/s
- debris(x,y,z,n,colorHex,power) tumbling chunks ; ring(x,y,z,r,colorHex,life) ground pulse e.g. order marker / EW pulse ; wake(x,z,yaw,size) ; paraFlash etc. optional ; shake() -> current camera shake amount (decays)
+ debris(x,y,z,n,colorHex,power) tumbling chunks ; ring(x,y,z,r,colorHex,life) ground pulse e.g. order marker / EW pulse ; on water (fx-sea.js): foam, spray, steam, path (light of a fire at night); wakes are a mesh of the view (wakes.js) ; paraFlash etc. optional ; shake() -> current camera shake amount (decays)
  update(dt, camera) ; dispose().  Fixed pools, zero per-frame allocation, 8000+ particles on 'ultra', <3 ms CPU per frame in a heavy battle. Constant number of dynamic lights.
 
 ## Surface upgrade (models v2 + unitMat)

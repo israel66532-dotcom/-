@@ -1,0 +1,68 @@
+// How ships move, burn and go down on the screen. Only pictures: the rules (sim.js, sea.js, econ.js) know nothing of it, chance here is Math.random.
+// Signs with rotation order YXZ, +Z ahead, +X to port: rotation.x > 0 puts the bow down, rotation.z > 0 leans to starboard, the heading grows in a turn to port.
+import * as THREE from 'three';
+import { HULLS } from './data.js';
+export const hullOf = e => HULLS[e.k] || [(e.def.len || e.r * 2.4) / 2, -(e.def.len || e.r * 2.4) / 2, e.r * .5];
+const FAST = new Set(['patrol', 'boat', 'dboat']), V = new THREE.Vector3(), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = k => k * k * (3 - 2 * k);
+// lean per rad/s of turn (below 0: into the turn), its limit, trim at full speed, then the swell: roll, pitch, heave and their periods in seconds
+const RIDE = { fast: [-.32, .24, -.075, .045, .05, .12, 2.1, 1.6, 1.9], fishing: [0, 0, -.02, .07, .04, .1, 3.2, 2.7, 3], war: [.16, .12, -.012, .022, .012, .05, 6, 5, 5.5], trade: [.1, .04, 0, .01, .005, 0, 9, 9, 9] };
+const rideOf = e => FAST.has(e.k) ? RIDE.fast : e.k === 'tfishing' ? RIDE.fishing : e.def.trade ? RIDE.trade : RIDE.war;
+
+/** Places the hull of a ship: small boats lift their bows and bank into a turn, a corvette leans out of it, a tanker hardly moves. */
+export function ride(o, e, dt, t, fx, init) {
+  const g = o.g, R = rideOf(e), fast = R === RIDE.fast; let q = o.sail;
+  if (!q || init) q = o.sail = { h: e.h, w: 0, v: 0, push: 0, sp: e.sp, slap: 0, next: 1, low: 0, ph: e.id * 1.7, f: 0 };
+  if (dt > 0 && !init) {
+    const w = clamp(Math.atan2(Math.sin(e.h - q.h), Math.cos(e.h - q.h)) / dt, -2, 2), v = Math.min(1.1, e.sp / e.def.sp); q.h = e.h; q.w += (w - q.w) * Math.min(1, dt / (fast ? .5 : 1)); q.v += (v - q.v) * Math.min(1, dt / .6);
+    const up = clamp((e.sp - q.sp) / dt / e.def.sp, 0, 1); q.sp = e.sp; q.push += ((up > .35 ? 1 : 0) - q.push) * Math.min(1, dt / .4); q.slap *= Math.exp(-dt * 9);
+    if (fast && q.v > .8 && (q.next -= dt) < 0) { q.next = 1.4 + Math.random(); q.slap = 1; if (fx) for (const m of [-1, 1]) bow(e, fx, m, .8); }
+    q.low += ((e.def.trade && e.hp < e.mhp * .45 ? 1 : 0) - q.low) * Math.min(1, dt / 3);        // a ship on fire lies down by the stern; it comes up again when it is repaired
+    if (fx && e.sp > 1) spray(q, e, dt, fx, fast);
+  }
+  const c = e.def.trade && e.sp < .3 ? .33 : 1, s = (p, k) => Math.sin(t * 6.283 / p + q.ph * k), low = ease(clamp(q.low, 0, 1));
+  g.position.set(e.x, e.y + c * R[5] * s(R[8], 1.3) + (fast ? .18 * q.v : 0) - low * .25, e.z);
+  g.rotation.set(R[2] * q.v + (fast ? -.07 * q.push + .045 * q.slap : 0) + c * R[4] * s(R[7], 1) - low * .045, e.h, clamp(q.w * R[0], -R[1], R[1]) + c * R[3] * s(R[6], .7) + low * .06 * (e.id & 1 ? 1 : -1));
+}
+function bow(e, fx, m, s, at = .35, out = 2.5) { const H = hullOf(e), S = Math.sin(e.h), C = Math.cos(e.h), f = H[0] * at, w = H[2] * (at > .7 ? .35 : .95) * m; fx.spray(e.x + S * f + C * w, e.z + C * f - S * w, C * m * out + S * e.sp * .35, -S * m * out + C * e.sp * .35, s, .5, 1.8); }
+function spray(q, e, dt, fx, fast) {
+  if (e.def.trade || q.v < .55 || (q.f -= dt) > 0) return; q.f = fast ? .12 : .35; for (const m of [-1, 1]) bow(e, fx, m, fast ? .55 : .95, fast ? .35 : .93, fast ? 2.5 : 1.8);
+}
+
+/** Fires in a row along the deck of a merchant ship that was hit: one, three, five of them, each with its own thin column. */
+const DECK = [0, -.55, .5, -.3, .25];
+export function burning(o, e, dt, fx, sim, night, few) {
+  const f = e.hp / e.mhp; if (!(f < .62) || !dt) return; const n = f < .32 ? few ? 3 : 5 : f < .45 ? 3 : 1, H = hullOf(e), top = e.k === 'ttanker' ? 1.35 : e.def.len > 14 ? 2.6 : e.def.len > 6 ? 2 : 1.1, T = o.burn ||= DECK.map(() => [Math.random() * .3, Math.random() * .45]), hot = sim.t - e.hitT < 70 || f < .45;
+  for (let i = 0; i < n; i++) {
+    const k = T[i]; k[0] -= dt; k[1] -= dt; if (k[0] > 0 && k[1] > 0) continue; const small = e.def.len < 8 ? .6 : 1; V.set((i % 2 - .5) * H[2] * .5, top, H[0] * DECK[i]).applyEuler(o.g.rotation).add(o.g.position);
+    if (k[0] <= 0) { k[0] = .28 + Math.random() * .06; if (hot) { fx.fire(V.x, V.y, V.z, (.95 + .35 * (1 - f)) * small); if (night > .3 && !i) fx.path(e.x, e.z, 6, .22 * night); } }
+    if (k[1] <= 0) { k[1] = (few ? .4 : .27) + Math.random() * .06; const aft = i === 1; fx.smokePuff(V.x, V.y + .35, V.z, 1.05 * small, aft ? .4 : .88, 2.8, 2.3); }
+  }
+}
+/** The gas platform: a clean flame at the tip of the boom while gas flows, a roaring one when the system lets its gas out, none when it stands still. */
+export const BOOM = [-7.1, 10.6, 5.9];
+export function platform(o, e, dt, fx, sim, night) {
+  if ((o.flT = (o.flT || 0) - dt) > 0 || e.built < 1) return; o.flT = .26; const f = e.hp / e.mhp, off = e.off > sim.t || sim.econ?.rigOff, S = Math.sin(e.h || 0), C = Math.cos(e.h || 0), k = o.k || 1, x = e.x + (BOOM[0] * C + BOOM[2] * S) * k, z = e.z + (BOOM[2] * C - BOOM[0] * S) * k, y = e.y + BOOM[1] * k;
+  if (!off && f > .32) { const big = f < .6; fx.fire(x, y, z, big ? 1.55 : .8); if (night > .3) fx.path(x, z, big ? 9 : 4.5, (big ? .3 : .16) * night); }
+  else if (night > .3 && f < .45) fx.path(e.x, e.z, 8, .25 * night);
+  if (f < .62 && (o.smN = (o.smN | 0) + 1) % 2) { const q = (o.smN % 3 - 1) * 2; fx.smokePuff(e.x + q, e.y + 8, e.z + q * .6, 2.2 + (1 - f) * 2.4, .85, 4.4, 3.2); if (f < .45 && sim.t - e.hitT < 70) fx.fire(e.x + q, e.y + 7, e.z + q * .6, 1.3 + (1 - f)); }
+}
+
+/** A warship goes down: it lists, the stern settles, the bow rises and it slides under in twenty seconds. A small boat rolls over in five. */
+export function sinking(e) { return { sea: 1, small: hullOf(e)[0] < 5, s: Math.random() < .5 ? -1 : 1, pops: [.45, 1.25, 2.6], fo: 0, wet: [0, 0], r: null }; }
+export function sink(w, dt, fx, waterY, night) {
+  const E = w.end, g = w.g, p = g.position, t = w.t, H = hullOf(w.e), r = E.r ||= { x: g.rotation.x, z: g.rotation.z }, d = Math.exp(-.5 * t), S = Math.sin(g.rotation.y), C = Math.cos(g.rotation.y);
+  p.x += w.v[0] * d * dt; p.z += w.v[2] * d * dt; const at = (x, y, z) => V.set(x, y, z).applyEuler(g.rotation).add(p);
+  if (E.small) {
+    g.rotation.z = r.z + E.s * 1.75 * ease(clamp(t / 1.7, 0, 1)); g.rotation.x = r.x - .22 * ease(clamp(t / 3, 0, 1)); p.y = w.y0 + .25 * Math.sin(Math.min(1, t * 2) * 3.14) - .15 * t - .13 * t * t;
+    if (E.pops.length > 2) { E.pops.length = 0; fx.scrap(p.x, waterY + .8, p.z, 4, 8); }
+    if ((w.f -= dt) < 0 && t < 3.6) { w.f = .15; fx.smokePuff(p.x, waterY + .8, p.z, 1.15, .86, 2.4, 2.4); if (t < 1.6) fx.fire(p.x, waterY + .5, p.z, .9); }
+    if ((E.fo -= dt) < 0) { E.fo = .7; fx.foam(p.x, p.z, 1.2, 3, 3.4, .8); } if (t > 3.2 && !E.last) { E.last = 1; fx.steam(p.x, p.z, 1.2); } if (t > 5.2) w.done = true; return;
+  }
+  while (E.pops.length && t > E.pops[0]) { const i = E.pops.length; E.pops.shift(); at(0, 2, H[0] * [.45, -.5, .1][i - 1]); if (V.y > waterY) fx.explosion(V.x, V.y, V.z, 1.7, 'ground', 'metal'); }
+  const a = ease(clamp(t / 12, 0, 1)), b = clamp((t - 11) / 9, 0, 1), c = clamp((t - 11) / 11, 0, 1); g.rotation.z = r.z + E.s * (.3 * a + .15 * b); g.rotation.x = r.x - .14 * a - .62 * ease(b); p.y = w.y0 - 1.3 * a - 16.5 * c * c * (.35 + .65 * c);
+  // fire at two places of the deck, as long as they are above the water; steam where the sea reaches them
+  if ((w.f -= dt) < 0) { w.f = .15; E.n = (E.n | 0) + 1; for (let i = 0; i < 2; i++) { at(i ? .4 : -.5, 2, H[i ? 0 : 1] * (i ? .3 : .42)); const up = V.y > waterY + .15; if (up) { if (t < 19) { if (E.n % 2 === i) fx.fire(V.x, V.y, V.z, 1.35); if (!i) fx.smokePuff(V.x, V.y + .8, V.z, 1.9, .9, 3.2, 2.8); } } else if (!E.wet[i]) { E.wet[i] = 1; fx.steam(V.x, V.z, 2.4); } } if (night > .3 && t < 16 && E.n % 3 === 0) fx.path(p.x, p.z, 7, .26 * night); }
+  if ((E.fo -= dt) < 0 && t < 20.5) { E.fo = t > 11 ? .45 : 1.1; const k = Math.random() * 2 - 1, L = H[0] * (t > 11 ? .45 : .8) * k; fx.foam(p.x + S * L, p.z + C * L, 1.6, t > 11 ? 4.6 : 3, 3.2, .8); if (t > 11) for (const m of [-1, 1]) fx.spray(p.x + S * L, p.z + C * L, C * m * 2, -S * m * 2, 1.1, .8, 2.6); }
+  if (t > 20.6 && !E.last) { E.last = 1; for (let i = 0; i < 4; i++) { const u = (i - 1.5) * 2.6; fx.foam(p.x + S * u + C * (i % 2 - .5) * 1.5, p.z + C * u - S * (i % 2 - .5) * 1.5, 2, 4.6 + i % 2, 6, .75); fx.steam(p.x + S * u, p.z + C * u, .8); } }
+  if (t > 22) w.done = true;
+}

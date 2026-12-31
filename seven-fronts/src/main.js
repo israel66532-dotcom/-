@@ -215,7 +215,7 @@ class Game {
   /** Where the sight line through a point of the screen meets the ground; towards the horizon a point far out on that line. */
   sight(x, y) { const d = this.ray(x, y), o = this.cam.position, far = Math.max(150, o.y * 5), t = d.y < -.02 ? Math.min((o.y - this.hh) / -d.y, far / Math.hypot(d.x, d.z)) : far / Math.hypot(d.x, d.z); return [o.x + d.x * t, o.z + d.z * t]; }
   /** Ships under way and the gas rig: the sea draws their wakes. */
-  wakes() { const L = [], c = this.c; for (const e of this.sim.ents) if (!e.dead && (e.kind === 'ship' ? e.sp > .8 && this.view.visible(e) : e.def.sea && e.isB)) L.push([(e.x - c.x) ** 2 + (e.z - c.z) ** 2, e]); L.sort((a, b) => a[0] - b[0]); this.world.setWakes?.(L.slice(0, 8).map(([, e]) => [e.x, e.z, e.h, e.isB ? -e.r : (e.def.len || e.r * 2.4) / 2])); }
+  wakes() { const L = [], c = this.c; for (const e of this.sim.ents) if (!e.dead && e.def.sea && e.isB) L.push([(e.x - c.x) ** 2 + (e.z - c.z) ** 2, e]); L.sort((a, b) => a[0] - b[0]); this.world.setWakes?.(L.slice(0, 3).map(([, e]) => [e.x, e.z, 0, e.r])); }
   marks() {
     const v = this.view, s = this.sim, C = (this.col ||= { g: new THREE.Color(0x7dff8a), r: new THREE.Color(0xff5040), b: new THREE.Color(0x58c8ff), o: new THREE.Color(0xff8a30), y: new THREE.Color(0xffe08a), w: new THREE.Color(0xffffff) }); v.begin();
     // a strike on its way: its place on the ground pulses, faster and tighter, until it comes down (transport: calm and blue)
