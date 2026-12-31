@@ -153,6 +153,7 @@ export class Hud {
     if (now % 480 < 240) { c.fillStyle = '#fff'; for (const r of [2.5, 3.9]) dots({ P: U.filter(e => (r > 3) === !!e.isB) }, r * z); }
     // attackers with a charge that our side sees: a red mark that blinks until they are stopped
     if (now % 600 < 400) for (const e of s.ents) if (e.team === 1 && !e.dead && e.def.suicide && s.see(e.x, e.z)) { c.fillStyle = '#ff2f1f'; c.strokeStyle = '#fff'; c.lineWidth = z; c.beginPath(); c.moveTo(e.x, e.z - 5 * z); c.lineTo(e.x + 4.4 * z, e.z + 3 * z); c.lineTo(e.x - 4.4 * z, e.z + 3 * z); c.closePath(); c.fill(); c.stroke(); }
+    for (const q of s.chg?.list || []) if (q.known) { c.fillStyle = '#ff2f1f'; c.strokeStyle = '#fff'; c.lineWidth = .8 * z; c.beginPath(); c.moveTo(q.x, q.z - 3.6 * z); c.lineTo(q.x + 3.2 * z, q.z + 2.2 * z); c.lineTo(q.x - 3.2 * z, q.z + 2.2 * z); c.closePath(); c.fill(); c.stroke(); }
     for (const a of this.g.pings) { if (a.e && now - a.at > 3600 && !a.e.dead && s.t - a.e.hitT < 3) { a.at = now; a.x = a.e.x; a.z = a.e.z; } const k = (now - a.at) / 3600; if (k < 1) { const q = 1 - (1 - k) ** 1.6; c.globalAlpha = Math.min(1, (1 - k) * 1.8); c.strokeStyle = '#ff2f1f'; c.lineWidth = (2.6 - k) * z; c.beginPath(); c.arc(a.x, a.z, (2.5 + q * 13) * z, 0, 7); c.stroke(); c.globalAlpha = 1; } }
     if (corners) { c.strokeStyle = '#fff'; c.lineWidth = 1.5 * z; c.beginPath(); corners.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.stroke(); }
   }

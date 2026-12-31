@@ -25,7 +25,7 @@ export class Nav {
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
       const i = z * N + x; let c = 1;
       for (let k = 0; k < 8; k++) { const a = x + DX[k], b = z + DZ[k]; if (a >= 0 && b >= 0 && a < N && b < N && !this.land[b * N + a] && !this.sea[b * N + a]) { c = 1.7; break; } }
-      this.cost[i] = c;
+      this.cost[i] = this.risk?.[i] ? c + 24 : c;      // risk: beside a known road charge
     }
   }
   // (batch: skip the cost update while many buildings are placed at once; call recost afterwards)
@@ -77,10 +77,10 @@ export class Nav {
     return null;
   }
   clear(x0, z0, x1, z1, layer) {
-    const V = this.avoid, L = this[layer], d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .8), px = -(z1 - z0) / (d || 1) * .75, pz = (x1 - x0) / (d || 1) * .75;
+    const V = this.avoid, R = layer === 'land' ? this.risk : null, L = this[layer], d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .8), px = -(z1 - z0) / (d || 1) * .75, pz = (x1 - x0) / (d || 1) * .75;
     for (let i = 0; i <= n; i++) {
       const t = i / (n || 1), x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-      if (!L[this.cell(x + px, z + pz)] || !L[this.cell(x - px, z - pz)] || V && V[this.cell(x, z)]) return false;
+      if (!L[this.cell(x + px, z + pz)] || !L[this.cell(x - px, z - pz)] || V && V[this.cell(x, z)] || R && R[this.cell(x, z)]) return false;
     }
     return true;
   }

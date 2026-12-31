@@ -257,3 +257,6 @@ Numbers in `src/data.js`; models in `assets/models/<key>.bin`, squads baked by `
 
 ## 0.11.0, films inside the battle
 `src/cine.js` plays, `src/cine-shots.js` holds the shots, `src/cine-props.js` the scenery. A film never steps or changes the real simulation, never starts in an alarm, is skipped by any key and can be switched off in the settings. Test: `test/cine.cjs`.
+
+## Road charges
+`src/charges.js`, on the ways into Gaza and Lebanon (2, 4 or 6 by level; both fronts on the large map). Only vehicles of our army set one off, 324 to a tank, never civil traffic. Never within 17 of a gate, 14 of a residential zone, 16 of a home, plant or neutral village, and never on our side of the fence. `def.finds` sees them, `def.clears: [radius, seconds]` takes them away; a known one is marked (`nav.risk`) and drivers go round it. Enemy vehicles know where they lie. Test: `test/charges.mjs`.

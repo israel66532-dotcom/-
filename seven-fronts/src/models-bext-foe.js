@@ -70,6 +70,11 @@ BX.tunnel = p => { const g = new G();
   tarp(g, 2.2, 0.4, HP, 0.6); flags(g, p, -2.4, 2.4, 3.6, 0.7); lamp(g, 0, T + 2.05, 1.15);
   return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 1, 1], height: 3.6, bake: BAKE }; };
 
+// a road charge that has been found: two drums in a freshly dug heap, a tarpaulin half drawn away
+BX.charge = () => { const g = new G();
+  heap(g, 0, 0, 3.0, 2.6, .5, .4); g.part('barrels', [0.15, 0.16, 0.05], [0, 0.6, 0], 0.72, { tint: [1.0, 0.66, 0.5] }); g.part('x_tarp', [-0.75, 0.1, 0.5], [0, 0.9, 0], 0.42);
+  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 1, 0], height: 1.4 }; };
+
 // gun post (6 x 6): a pillbox with a storey of blocks on it, bags round the gun
 BX.etower = p => { const B = bpal(p), side = sideMat(p), g = new G(), t = new G();
   ground(g, 6, 6);

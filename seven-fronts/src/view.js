@@ -289,7 +289,7 @@ export class View {
       }
     }
     for (const [id, o] of this.obs) if (!s.byId.has(id)) this.obs.delete(id); this.sweepHolos();
-    this.projectiles(s.proj); this.projectiles(s.flys); this.flares(dt); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
+    this.projectiles(s.proj); this.projectiles(s.flys); this.charges(s.chg?.list); this.flares(dt); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
     this.bat.end(); this.bones.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
@@ -311,6 +311,11 @@ export class View {
       const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;
+  }
+  // road charges that have been found
+  charges(L) {
+    if (!L?.length) return; const G = this.chg ||= new Map(); for (const c of L) { if (!c.known) continue; let m = G.get(c.id); if (!m) { G.set(c.id, m = this.spawn(this.bmodel('charge', this.sim.m.pal))); m.g.position.set(c.x, this.world.heightAt(c.x, c.z), c.z); m.g.rotation.y = c.id * 2.1; m.g.scale.setScalar(1.6); m.g.updateMatrixWorld(true); this.world.clearDecor?.(c.x, c.z, 2.5); }
+      if (this.inView(m.g.position, 3)) { this.freshLods(m.rm); m.lod = 0; this.drawHolder(m, m.rm.tint); } }
   }
   // flares: an aircraft a missile is after throws out two rows of them. Only a picture, the missile decides for itself
   flares(dt) {
