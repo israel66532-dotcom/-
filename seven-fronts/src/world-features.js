@@ -259,7 +259,7 @@ export function placeFeatures(G, F) {
   const WARM = [1.0, 0.66, 0.34], COOL = [0.72, 0.84, 1.0];
   const roadWalk = (rd, step, cb) => { const p = rd.pts, n = p.length >> 1; for (let i = 2; i < n - 2; i += step) { const x = p[i * 2], z = p[i * 2 + 1]; if (!inMap(x, z, 3)) continue; const tx = p[i * 2 + 2] - p[i * 2 - 2], tz = p[i * 2 + 3] - p[i * 2 - 1], l = Math.hypot(tx, tz) || 1; cb(x, z, tx / l, tz / l, i); } };
   const civTowns = sites.filter((s) => s.kind === 'town' || s.kind === 'vill'), nearCiv = (x, z, m) => { for (const s of civTowns) if (Math.hypot(x - s.x, z - s.z) < s.r0 + m) return s; return null; };
-  const carTint = () => { const k = rng(); return k < 0.3 ? [0.92, 0.92, 0.9] : k < 0.45 ? [0.25, 0.27, 0.3] : k < 0.6 ? [0.62, 0.64, 0.67] : k < 0.72 ? [0.7, 0.16, 0.12] : k < 0.84 ? [0.16, 0.3, 0.55] : k < 0.92 ? [0.78, 0.7, 0.5] : [0.2, 0.42, 0.3]; };
+  const carTint = () => { const k = rng(); return k < 0.44 ? [0.9, 0.9, 0.87] : k < 0.64 ? [0.6, 0.62, 0.64] : k < 0.76 ? [0.3, 0.32, 0.34] : k < 0.84 ? [0.13, 0.14, 0.16] : k < 0.91 ? [0.38, 0.06, 0.05] : k < 0.97 ? [0.09, 0.15, 0.27] : [0.5, 0.42, 0.28]; };      // (as src/life-files.js CAR_PAINTS: white and grey; strong colours belong to the sides)
 
   // ---- roads: power line, lamps, signs, boards, parked cars, wrecks
   const asphaltBiome = !!G.B.asphalt;
@@ -548,8 +548,8 @@ function placeGeo(G, F, A) {
         const k = small ? (sea ? (n % 2 ? 'bg_kiosk' : 'bg_cafe') : small === 2 ? 'bg_shop_a' : KS[1]) : KS[n % 4], q = BG[k], sc = (small === 2 ? 0.4 : small ? 0.52 : 0.72) + 0.08 * rng(), rot = near.rot + (n % 3 === 1 ? Math.PI / 2 : 0), w = q[0] * sc, d = q[1] * sc, lo = spot(x, z, w, d, rot); if (lo === null) continue; const br = 0.9 + 0.16 * rng();
         emit(k, x, z, rot, { y: lo + 0.04, s: sc, tint: WALL.map((v) => v * br), rank: 0.02 + 0.4 * rng() }); ct.low.push({ x, z, w, d, rot }); reserve(x, z, w * 0.5); n++; } }
     for (const f of ct.fill) { const w = f.w / 2, d = f.d / 2;
-      if (f.t === 'cars') { for (let u = -w + 1.42; u < w - 0.7; u += 1.45) if (rng() < 0.62) { const p = local(f, u, -d + 1.55); car(p[0], p[1], f.rot + (rng() < 0.5 ? Math.PI : 0)); } hedge(f, -w, -d - 0.45, w, -d - 0.45); hedge(f, -w - 0.4, -d, -w - 0.4, d - 0.5); hedge(f, w + 0.4, -d, w + 0.4, d - 0.5); continue; }
-      if (f.t !== 'garden') { for (const sd of [-1, 1]) if (rng() < 0.85) prop('bench', f, sd * 1.35, d * 0.55, -sd * Math.PI / 2); prop('bin', f, 1.2, d - 0.6, 0); if (f.t === 'square') { prop('bench', f, -2.4, -2.4, Math.PI / 4); prop('stall', f, 0, 0.4, 0, { rank: 0.05 }); } }
+      if (f.t === 'cars') { for (let u = -w + 1.42; u < w - 0.7; u += 1.45) if (rng() < 0.8) { const p = local(f, u, -d + 1.55); car(p[0], p[1], f.rot + (rng() < 0.5 ? Math.PI : 0)); } hedge(f, -w, -d - 0.45, w, -d - 0.45); hedge(f, -w - 0.4, -d, -w - 0.4, d - 0.5); hedge(f, w + 0.4, -d, w + 0.4, d - 0.5); continue; }
+      if (f.t !== 'garden') { for (const sd of [-1, 1]) if (rng() < 0.85) prop('bench', f, sd * 1.35, d * 0.55, -sd * Math.PI / 2); if (f.t === 'square') { prop('bench', f, -2.4, -2.4, Math.PI / 4); prop('stall', f, 0, 0.4, 0, { rank: 0.05 }); } }
       const n = f.t === 'garden' ? 2 + (f.w * f.d / 22 | 0) : 4 + (f.w * f.d / 16 | 0);
       for (let k = 0; k < n; k++) for (let t = 0; t < 5; t++) { const u = (rng() * 2 - 1) * (w - 0.8), v = (rng() * 2 - 1) * (d - 0.8); if (Math.abs(u) < 1.1 || (f.t !== 'garden' && Math.abs(v) < 1.1)) continue; const p = local(f, u, v); if (land(p[0], p[1])) rng() < 0.7 ? tree(p[0], p[1], 0.6 + 0.35 * rng()) : bush(p[0], p[1], 0.6 + 0.3 * rng()); break; }
       hedge(f, -w + 0.3, -d + 0.2, w - 0.3, -d + 0.2); hedge(f, -w + 0.2, -d + 0.6, -w + 0.2, d - 0.4); hedge(f, w - 0.2, -d + 0.6, w - 0.2, d - 0.4);
@@ -560,13 +560,13 @@ function placeGeo(G, F, A) {
       const q = (BLDS[l.k] || { s: [6, 6] }).s, w = q[0] / 2, d = q[1] / 2, clear = (u, v) => { const p = local(l, u, v), wi = wIdx(p[0], p[1]); return rDist[wi] > (rHw[wi] > 2.3 ? rHw[wi] + 0.9 : rHw[wi] + 1) && !inLot(pl, p[0], p[1], 0.3) && land(p[0], p[1]); };
       { const D = 3.1, v0 = -d - 0.5 - D / 2, inFill = (p) => ct.fill.concat(ct.low, ct.yards).some((f) => { const c = Math.cos(f.rot), n = Math.sin(f.rot), dx = p[0] - f.x, dz = p[1] - f.z; return Math.abs(dx * c - dz * n) < f.w / 2 + 0.3 && Math.abs(dx * n + dz * c) < f.d / 2 + 0.3; }); let good = true; for (const u of [-w, -w / 2, 0, w / 2, w]) for (const v of [v0 - D / 2, v0, v0 + D / 2 - 0.4]) if (good && (!clear(u, v) || inFill(local(l, u, v)))) good = false;
         if (good) { const p = local(l, 0, v0), y = { x: p[0], z: p[1], w: w * 2, d: D, rot: l.rot, t: ny++ % 3 === 1 ? 'court' : 'cars' }; ct.yards.push(y);
-          if (y.t === 'cars') { for (let u = -w + 1.42; u < w - 0.7; u += 1.45) if (rng() < 0.6) { const c = local(y, u, 0); car(c[0], c[1], y.rot + (rng() < 0.5 ? Math.PI : 0)); } } else for (let u = -w + 1.4; u < w - 1; u += 1.9) { const c = local(y, u, 0); rng() < 0.6 ? tree(c[0], c[1], 0.5 + 0.2 * rng(), 0.3 * rng()) : bush(c[0], c[1], 0.6); } hedge(y, -w, -D / 2 - 0.3, w, -D / 2 - 0.3); continue; } }
+          if (y.t === 'cars') { for (let u = -w + 1.42; u < w - 0.7; u += 1.45) if (rng() < 0.75) { const c = local(y, u, 0); car(c[0], c[1], y.rot + (rng() < 0.5 ? Math.PI : 0)); } } else for (let u = -w + 1.4; u < w - 1; u += 1.9) { const c = local(y, u, 0); rng() < 0.6 ? tree(c[0], c[1], 0.5 + 0.2 * rng(), 0.3 * rng()) : bush(c[0], c[1], 0.6); } hedge(y, -w, -D / 2 - 0.3, w, -D / 2 - 0.3); continue; } }
       if (clear(-w, -d - 1.5) && clear(w, -d - 1.5) && clear(0, -d - 1.5)) (rng() < 0.5 ? hedge : wall)(l, -w - 1, -d - 1.4, w + 1, -d - 1.4);
-      if (rng() < 0.3 && clear(w + 0.9, 0)) prop('ubox', l, w + 0.45, 0, Math.PI / 2); else if (rng() < 0.25 && clear(-w - 1, 0)) prop('dumpster', l, -w - 0.9, 0, 0);
+      if (/^cshop|^cmall/.test(l.k) && clear(-w - 1, 0)) prop('dumpster', l, -w - 0.9, 0, 0);
       for (const [u, v] of [[-w - 1.1, -d + 1], [w + 1.1, -d + 1], [-w - 1.1, d - 0.6], [w + 1.1, d - 0.6]]) if (rng() < 0.6 && clear(u, v)) { const p = local(l, u, v); rng() < 0.55 ? tree(p[0], p[1], 0.55 + 0.3 * rng()) : bush(p[0], p[1], 0.6); }
     }
-    // along the pavements: lamps and trees in turn, parked cars at the kerb, a few bus stops on the wide streets, one place where the road is dug up
-    let stops = 0; { const rd = ct.streets[(rng() * ct.streets.length) | 0]; if (rd && rd.pts.length > 40) { const k = (rd.pts.length >> 2) * 2, tx = rd.pts[k + 2] - rd.pts[k], tz = rd.pts[k + 3] - rd.pts[k + 1], l = Math.hypot(tx, tz) || 1; emit('roadwork', rd.pts[k] - tz / l * 1.6, rd.pts[k + 1] + tx / l * 1.6, Math.atan2(tx, tz), { rank: 0.3 }); } }
+    // along the pavements: lamps and trees in turn, parked cars at the kerb, a few bus stops on the wide streets. Nothing smaller: bins, boxes and road works are only specks from here
+    let stops = 0;
     for (const rd of ct.streets) {
       const p = rd.pts, n = p.length >> 1, hw = halfRoad(rd.w), js = ct.meets.flatMap((J) => J.arms.filter((r) => r[0] === rd).map((r) => [r[1], halfStreet(J.arms.find((o) => o[0] !== rd)[0].w)])), nearJ = (i) => Math.min(99, ...js.map(([q, h]) => Math.abs(q - i) - h)); let skip = -1;
       for (let i = 1; i < n - 1; i++) {
@@ -574,9 +574,9 @@ function placeGeo(G, F, A) {
         for (const sd of [-1, 1]) {
           const nx = -tz * sd, nz = tx * sd, at = (d) => [p[i * 2] + nx * d, p[i * 2 + 1] + nz * d], ph = (i + (sd > 0 ? 6 : 0)) % 12;
           const face = Math.atan2(-nx, -nz);
-          if (wide(rd.w) && stops < 3 && e > 6 && i % 17 === (sd > 0 ? 9 : 3)) { const q = at(hw + 0.95); stops++; emit('busstop', q[0], q[1], face, { rank: 0.05 }); const b = at(hw + 1.1); emit('bin', b[0] + tx * 3, b[1] + tz * 3, face, { rank: 0.3 }); skip = i + 3; }
+          if (wide(rd.w) && stops < 3 && e > 6 && i % 17 === (sd > 0 ? 9 : 3)) { const q = at(hw + 0.95); stops++; emit('busstop', q[0], q[1], face, { rank: 0.05 }); skip = i + 3; }
           if (i < skip && sd !== 0 && wide(rd.w)) continue;
-          if (ph === 2) { const q = at(hw + 0.42); emit('lamp', q[0], q[1], Math.atan2(tx * sd, tz * sd), { rank: 0.1 }); lamp(q[0] - nx * 0.6, q[1] - nz * 0.6, 8.5, WARM, 0.95); }
+          if ((i + (sd > 0 ? 9 : 0)) % 18 === 2) { const q = at(hw + 0.42); emit('lamp', q[0], q[1], Math.atan2(tx * sd, tz * sd), { rank: 0.1 }); lamp(q[0] - nx * 0.6, q[1] - nz * 0.6, 10.5, WARM, 0.95); }
           else if (ph === 5 || ph === 11) { const q = at(hw + 0.62); if (rng() < 0.9) tree(q[0], q[1], 0.5 + 0.2 * rng(), 0.02 + 0.6 * rng()); }
           if (KERB_CARS && e > 4.6 && i % 3 === 1 && (wide(rd.w) || sd > 0) && rng() < (wide(rd.w) ? 0.75 : 0.55)) { const q = at(hw - 0.58); car(q[0], q[1], Math.atan2(tx, tz) + (sd > 0 ? Math.PI : 0)); }
         }
