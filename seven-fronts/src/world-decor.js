@@ -19,6 +19,12 @@ varying vec2 vQ;
 varying vec4 vImp;              // layer, baked yaw tile (+ 8 when shown mirrored), blend to the upper row, world radius
 varying vec4 vBas;              // sin / cos of the eye's yaw, vertical shift of the lower and upper row (sphere radii)
 varying float vImpS;            // 1 foliage (light passes through), 0 solid (boulders)
+#ifdef W_VEIL
+uniform vec4 wVeil[ W_VEIL ];   // units the player sees that stand behind a plant (view-crown.js): place, radius
+uniform float wVeilW[ W_VEIL ]; // how much each counts (eases in and out)
+uniform int wVeilN;
+varying float vVeil;            // how far this crown is thinned out, 0..1
+#endif
 `;
 const IMP_VERT_WORLD = /* glsl */`
 #ifdef USE_INSTANCING
@@ -57,6 +63,19 @@ const IMP_VERT_WORLD = /* glsl */`
 		float wQt = mod( wFr, 4.0 ), wTl = mod( wQt, wImpP.w );
 		vImpS = instanceMatrix[ 1 ].y;
 		vQ = wQ; vImp = vec4( wI0.y, wTl + 8.0 * step( wImpP.w - 0.5, wQt ), wDown ? 0.0 : clamp( ( wEl - wImpP.x ) * wImpP.z, 0.0, 1.0 ), wRw ); vBas = vec4( wEh, wShf );
+#ifdef W_VEIL
+		// does the crown stand between the eye and a unit? Along the view: from beside the unit to where the line of sight passes over the top
+		vVeil = 0.0;
+		if ( ! wDown && vImpS > 0.5 && wHw > 1.5 ) {
+			float cr = wHw * sqrt( max( wI0.w * wI0.w - 0.25, 0.02 ) ), ct = length( wEye.xz ) / max( wEye.y, 0.15 );
+			for ( int i = 0; i < wVeilN; i ++ ) {
+				vec4 u = wVeil[ i ]; vec2 d = wIP.xz - u.xz;
+				float al = dot( d, wEh ), sd = abs( dot( d, vec2( wEh.y, - wEh.x ) ) ), far = max( wIP.y + wHw - u.y, 0.0 ) * ct;
+				float k = smoothstep( - cr, - 0.3 * cr, al ) * ( 1.0 - smoothstep( far, far + 2.0, al ) ) * ( 1.0 - smoothstep( 0.8, 1.15, sd / ( cr + u.w ) ) );
+				vVeil = max( vVeil, k * wVeilW[ i ] );
+			}
+		}
+#endif
 	}
 #endif
 `;
@@ -69,6 +88,9 @@ varying vec2 vQ;
 varying vec4 vImp;
 varying vec4 vBas;
 varying float vImpS;
+#ifdef W_VEIL
+varying float vVeil;
+#endif
 vec3 wImpN; float wImpAO;
 float wImpFlip() { return 1.0 - 2.0 * step( 7.5, vImp.y ); }
 vec3 wImpUV( vec2 q, float row ) { return vec3( ( clamp( q.x * wImpFlip(), - 0.985, 0.985 ) * 0.5 + 0.5 + vImp.y - 8.0 * step( 7.5, vImp.y ) ) / wImpP.w, ( 0.5 - clamp( q.y, - 0.985, 0.985 ) * 0.5 + row ) * 0.5, floor( vImp.x + 0.5 ) ); }
@@ -80,10 +102,25 @@ const IMP_FRAG_COLOR = /* glsl */`
 	vec4 wa0 = texture( wPA, wu0 ), wa1 = texture( wPA, wu1 );
 	float wc0 = wa0.a * wImpIn( wq0 ) * ( 1.0 - vImp.z ), wc1 = wa1.a * wImpIn( wq1 ) * vImp.z;
 	float wAl = wc0 + wc1;
+	// a crown in front of a unit keeps about a quarter (one of four samples of a point: even, without a visible raster), the trunk stays whole. The pattern belongs to the screen, so crowns one behind
+	// the other leave the same holes and three of them hide no more than one
+	float wKeep = 1.0;
+#ifdef W_VEIL
+	if ( vVeil > 0.003 ) {
+		ivec2 bp = ivec2( gl_FragCoord.xy ) & 3, bq = bp >> 1; bp &= 1;
+		float bay = ( float( ( ( bp.x ^ bp.y ) * 2 + bp.y ) * 4 + ( bq.x ^ bq.y ) * 2 + bq.y ) + 0.5 ) / 16.0;
+		wKeep = 1.0 - 0.73 * vVeil * smoothstep( - 0.6, - 0.25, vQ.y );
+#ifdef ALPHA_TO_COVERAGE
+		wKeep = clamp( wKeep + ( bay - 0.5 ) * 0.25 * step( wKeep, 0.999 ) * smoothstep( 0.27, 0.36, wKeep ), 0.0, 1.0 );
+#else
+		if ( wKeep < bay ) discard;
+#endif
+	}
+#endif
 #ifdef ALPHA_TO_COVERAGE
 	float wA2 = clamp( ( wAl - 0.4 ) / max( fwidth( wAl ), 1e-4 ) + 0.5, 0.0, 1.0 );
 	if ( wA2 <= 0.0 ) discard;
-	diffuseColor.a = wA2;
+	diffuseColor.a = wA2 * wKeep;
 #else
 	if ( wAl < 0.4 ) discard;
 #endif
@@ -130,7 +167,8 @@ const IMP_DEPTH_ALPHA = /* glsl */`
 		if ( texture( wPA, wImpUV( wq, wRow ) ).a * wImpIn( wq ) < 0.4 ) discard;
 	}
 `;
-function impostorKit(PL, U, tier) {
+const VEIL = 32;
+function impostorKit(PL, U, tier, veil) {
   const el = (PL.meta.elev || [35, 65]).map((d) => d * Math.PI / 180);
   const IU = {
     wPA: { value: PL.texA }, wPN: { value: PL.texN },
@@ -138,8 +176,8 @@ function impostorKit(PL, U, tier) {
     wImpQ: { value: new THREE.Vector4(Math.cos(el[0]), Math.sin(el[0]), Math.cos(el[1]), Math.sin(el[1])) },
   };
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  mat.shadowSide = THREE.DoubleSide; mat.alphaToCoverage = (tier.msaa | 0) > 0;
-  patchMaterial(mat, U, { key: 'imp', uniforms: IU, vertPars: IMP_VERT_PARS, vertWorld: IMP_VERT_WORLD, fragPars: IMP_FRAG_PARS, fragColor: IMP_FRAG_COLOR, fragNormal: IMP_FRAG_NORMAL, fragSun: IMP_FRAG_SUN, fragAfterLights: IMP_FRAG_AFTER });
+  mat.shadowSide = THREE.DoubleSide; mat.alphaToCoverage = (tier.msaa | 0) > 0; mat.defines = { W_VEIL: VEIL };      // the shadow pass has no veil: the shadow stays whole
+  patchMaterial(mat, U, { key: 'imp', uniforms: { ...IU, ...veil }, vertPars: IMP_VERT_PARS, vertWorld: IMP_VERT_WORLD, fragPars: IMP_FRAG_PARS, fragColor: IMP_FRAG_COLOR, fragNormal: IMP_FRAG_NORMAL, fragSun: IMP_FRAG_SUN, fragAfterLights: IMP_FRAG_AFTER });
   const base = mat.onBeforeCompile;
   // the shadow lookup must use the billboard's real position, pushed towards the sun so that a plant does not shadow its own quad
   mat.onBeforeCompile = (sh, r) => { base(sh, r); sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', '#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined( USE_SHADOWMAP ) || defined( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\n\tvec4 worldPosition = vec4( wWorld.xyz + wSunDir * ( vImp.w * 0.9 ), 1.0 );\n#endif'); };
@@ -218,8 +256,16 @@ export function createDecor(T, tier, mats, look, LIB) {
   // scanned plants when the atlases are loaded, else the old low-poly scenery
   // (two atlases: trees at 512 px a view, bushes at 256; a kind found in both uses the tree one)
   const AS = getAssets(), SU = mats.decor && mats.decor.userData ? mats.decor.userData.wU : null;
-  const kits = [];
-  if (SU && AS) for (const k of ['trees', 'plants']) { const PL = AS[k]; if (PL && PL.texA && PL.meta && PL.meta.layers) { const kit = impostorKit(PL, SU, tier); kits.push(kit); geos.push(kit.quad); } }
+  const kits = [], veil = { wVeil: { value: new Float32Array(VEIL * 4) }, wVeilW: { value: new Float32Array(VEIL) }, wVeilN: { value: 0 } };
+  // how high plants stand on every square of 2 u (whole crowns): which units have one in front of them. Felled trees leave their mark, that costs only a place in the list
+  const TN = Math.ceil(MAP / 2), tall = new Float32Array(TN * TN), crowns = {
+    max: VEIL, count: veil.wVeilN, set(i, x, y, z, r, w) { veil.wVeil.value.set([x, y, z, r], i * 4); veil.wVeilW.value[i] = w; },
+    before(x, y, z, dx, dz, tan, r) {      // (dx, dz) towards the eye, tan: how steeply it looks down
+      for (let d = 0; d * tan < 12 && d < 24; d += 1.5) for (let q = -1; q < 2; q++) { const i = (x + dx * d + dz * q * r) / 2 | 0, j = (z + dz * d - dx * q * r) / 2 | 0; if (i >= 0 && j >= 0 && i < TN && j < TN && tall[j * TN + i] > y + Math.max(0, d - 2) * tan) return true; }
+      return false;
+    },
+  };
+  if (SU && AS) for (const k of ['trees', 'plants']) { const PL = AS[k]; if (PL && PL.texA && PL.meta && PL.meta.layers) { const kit = impostorKit(PL, SU, tier, veil); kits.push(kit); geos.push(kit.quad); } }
   const impOf = (t) => { for (const kit of kits) { const l = kit.byKind[DECOR_TYPES[t]]; if (l) return { kit, list: l }; } return null; };
   // scanned boulders take the biome's rock colour (their own picture is stored nearly grey)
   const rockCol = [0, 1, 2].map((i) => (look.rock[i] + look.rock2[i]) * 0.5), lumOf = (c) => Math.max(0.02, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
@@ -316,6 +362,7 @@ export function createDecor(T, tier, mats, look, LIB) {
       if (ly.solid) { const k2 = v / lumOf(ly.mean); col.setRGB(rockCol[0] * a[o + 5] * k2, rockCol[1] * a[o + 6] * k2, rockCol[2] * a[o + 7] * k2); }
       else col.setRGB(a[o + 5] * tn[0] * lt[0] * v, a[o + 6] * tn[1] * lt[1] * v, a[o + 7] * tn[2] * lt[2] * v);
       mesh.setColorAt(k, col);
+      if (!ly.solid && hw > 1.5) { const c = hw * Math.sqrt(Math.max(0.02, ly.roh * ly.roh - 0.25)); for (let j = Math.max(0, (z - c) / 2 | 0); j < TN && j * 2 <= z + c; j++) for (let q2 = Math.max(0, (x - c) / 2 | 0); q2 < TN && q2 * 2 <= x + c; q2++) if (y + hw > tall[j * TN + q2]) tall[j * TN + q2] = y + hw; }
       ix[k] = x; iz[k] = z; ifl[k] = a[o + 9]; rad = Math.max(rad, hw * ly.roh * 1.3);
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
     });
@@ -368,5 +415,5 @@ export function createDecor(T, tier, mats, look, LIB) {
       if (F.points.length) lamps.set(F.points, F.level);
     }
   }
-  return { group, meshes, total, tris, propCount: props.propCount, propTris: props.propTris, clear, fell, update: props.update, people: props.people, addModels: props.addModels, dispose() { props.dispose(); for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
+  return { group, meshes, total, tris, propCount: props.propCount, propTris: props.propTris, clear, fell, crowns, update: props.update, people: props.people, addModels: props.addModels, dispose() { props.dispose(); for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
 }

@@ -5,6 +5,7 @@
 // detail, see models-ext.js) when there is one for its key and from models.js otherwise. Buildings use the same path: models.js
 // gives one mesh per node, the coarser levels are derived from it (models-ext-lod.js), so a city of 250 houses costs as many draw
 // calls as it has kinds of houses. Only the placement ghost is a plain mesh.
+import { Crowns } from './view-crown.js';
 import { seenAt } from './flight.js';
 import { blow } from './feel.js';
 import * as THREE from 'three';
@@ -307,6 +308,7 @@ export class View {
       }
       if (e.kind === 'ship') { if (e.def.trade) burning(o, e, dt, fx, s, this.world.env.lights, this.world.quality === 'low' || e.hp < e.mhp * .32 && ++fires > 2); else smoking(o, e, dt, fx); } else if (e.k === 'crig') platform(o, e, dt, fx, s, this.world.env.lights);
     }
+    (this.crowns ||= new Crowns(this)).update(dt);      // trees in front of a unit thin out
     for (const [id, o] of this.obs) if (!s.byId.has(id)) { this.air.lost(o); this.obs.delete(id); } this.sweepHolos();
     this.projectiles(s.proj, dt); this.projectiles(s.flys, dt); this.air.end(); this.lift.update(this, dt, this.dark ? this.world.env.lights : 0); this.charges(s.chg?.list); this.air.flares(dt); if (dt > 0) this.rot.wind(dt, this.tgt, this.world.quality === 'low'); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
