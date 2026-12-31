@@ -76,7 +76,8 @@ export class Op {
   addTeam(x, z) { const u = this.s.addU('mossad', x, z, 0); u.hid = 1; u.sus = 0; u.hot = 0; u.o = 'idle'; const L = this.crew(); for (u.num = 1; L.some(o => o !== u && o.num === u.num);) u.num++; return u; }
   addCache(x, z) { const u = this.s.addU('cache', x, z, 0); u.hid = 1; u.sus = 0; u.h = x * 3 + z; u.hot = 0; u.ctl = 'still'; u.pal = 'civ'; return u; }
   crew() { return this.s.ents.filter(e => e.k === 'mossad' && !e.dead); }
-  caches() { return this.s.ents.filter(e => e.k === 'cache' && !e.dead && !e.used); }
+  // the ones worth walking to: with a battery in reach of the swarm
+  caches() { return this.s.ents.filter(e => e.k === 'cache' && !e.dead && !e.used && this.swarmTgt(e.x, e.z, 85)); }
   tanker() { return this.s.ents.find(e => e.k === 'tanker' && !e.dead) || null; }
   fuel() { const t = this.tanker(); return t && t.x > -40 && !t.job.away ? 1 : 0; }
   sams(x, z, r) { return this.s.ents.filter(e => e.k === 'esam' && !e.dead && !(e.off > this.s.t) && (x === undefined || hyp(e.x - x, e.z - z) < r)); }

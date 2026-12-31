@@ -580,7 +580,7 @@ export class Sim {
     if (d.suicide && !d.alt) this.lurk(u); else if (d.suicide && (u.o === 'idle' || u.o === 'amove') && (u.acq -= dt) <= 0) { u.acq = .5; if (u.o === 'amove') { const t = this.acquire(u, { range: 22, gnd: 1, vs: 'atgm' }); if (t) { u.o = 'attack'; u.tgt = t; } } }
     if (u.kind === 'uav' && !u.path) { const a = u.oa = (u.oa ?? u.h) + dt * .55; u.oc ||= [u.x - Math.sin(a) * 7, u.z - Math.cos(a) * 7]; const tx = u.oc[0] + Math.sin(a) * 7, tz = u.oc[1] + Math.cos(a) * 7; u.h = turn(u.h, a + Math.PI / 2, 2 * dt); u.x += (tx - u.x) * Math.min(1, dt * 2); u.z += (tz - u.z) * Math.min(1, dt * 2); } else u.oc = null;
     if (w && !u.tgt && u.th !== undefined) u.th = turn(u.th, u.h, 1.4 * dt);
-    if (u.cv > 0 && u.fT !== this.t && u.lay === 'land' && !d.alt) coast(this, u, dt);
+    if (u.cv > 0 && u.sp > 0 && u.fT !== this.t && u.lay === 'land' && !d.alt) coast(this, u, dt);
     this.separate(u, dt); if (u.kind === 'veh' && !this.op) this.crush(u); if (!d.alt) { u.x = clamp(u.x, 1, this.size - 1); u.z = clamp(u.z, 1, this.size - 1); }
     if (H) {
       if (u.fly !== this.t && u.sp > 0) this.glide(u, dt); if (!(u.lift > 0)) { const v = u.fv, g = Math.max(this.H(u.x, u.z), this.world.waterY, v ? this.H(u.x + v[0] * .6, u.z + v[1] * .6) : -99); u.y += clamp((g + d.alt - u.y) * 1.6, -4.5, 9) * dt; }
