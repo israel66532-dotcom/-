@@ -209,6 +209,25 @@ export function makeBlasts(c) {
     }
     if (what === 9) { const g = groundAt(x, z); he(x, y, z, F, q, false, 0, 0, 0, g < waterY, g, true); return; }
     const surf = groundAt(x, z), k = thin(), a = 0.62 + 0.38 * k; if (surf < waterY) return; colours(true);
+    if (what === 11) {      // F: size, q 1: something burns there. A flash at the foot of a wall and a tongue of fire, over in half a second: nothing that hides the house
+      const fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2)), sq = Math.sqrt(F); flashes(x, surf + F * 0.4, z, F * 0.8, sq, F, fk, 0.7); addShake(x, y, z, 0.1 * Math.pow(F, 1.15));
+      sheet(EX[(rnd() * 2) | 0], x, surf + F * 0.5, z, 0, F * 0.5, 0, 0, q ? 0.62 : 0.45, F * 0.95, F * 1.2, 1.6, 0.6, 0.12, 0.11, 0.1, 0.6, 1, 0.8, 1.3); sparks(x, surf + 0.4, z, cnt(8 + 3 * F), 11, 0.05, F, S_SPARK, 0.5);
+      for (let i = cnt(3); i > 0; i--) spike(x, surf, z, (rnd() - 0.5) * 0.9, 1, (rnd() - 0.5) * 0.9, 0, 0.5 + 0.2 * rnd(), 0.5, 1.6 + 1.2 * rnd(), pale, 0.95, 0.7); return;
+    }
+    if (what === 12) {      // F: which wave, 0 to 3; q: half the sides w, d, heading h, height H. Out of the foot of the four walls, low, away from the house; the last one is a thin veil
+      const S = Math.sin(q.h), K = Math.cos(q.h), big = Math.max(q.w, q.d), o = rnd(), last = F === 3, e = Math.min(4.2, Math.max(2.1, q.H * 0.52)) * (0.85 + 0.2 * F), n = Math.max(7, cnt((last ? 8 : 11 + 0.9 * big) * (0.5 + 0.5 * k))); hang[0] += big * big * 0.15;
+      for (let i = 0; i < n; i++) {
+        const v = ((i + 0.8 * rnd()) / n + o) % 1 * 2 * (q.w + q.d) * 2, W = 2 * q.w, D = 2 * q.d, [lx, lz, nx, nz] = v < W ? [v - q.w, q.d, 0, 1] : v < W + D ? [q.w, v - W - q.d, 1, 0] : v < 2 * W + D ? [v - W - D - q.w, -q.d, 0, -1] : [-q.w, v - 2 * W - D - q.d, -1, 0], t = (rnd() - 0.5) * 1.1, ox = nx + nz * t, oz = nz - nx * t;
+        const X = x + lx * K + lz * S, Z = z - lx * S + lz * K, sp = (2.4 + 0.75 * big) * (0.7 + 0.6 * rnd()) * (last ? 0.7 : 1), s = e * (0.75 + 0.5 * rnd()), T = i % 3 === 2 ? 0.84 : 1.05, g = groundAt(X, Z);
+        sheetD(i % 4 === 1 ? BOOK.ex1 : SM[i & 1], X, g + s * 0.3, Z, (ox * K + oz * S) * sp, 0.15, (oz * K - ox * S) * sp, 0.2 * rnd() - 0.08, (3 + 1.7 * rnd()) * LIFE, s * 0.45, s * 1.3, 1.35, 0.14, pale, T, (last ? 0.42 : 0.72) * a);
+      }
+      if (F === 0) { dustRing(x, surf, z, big, 2.2, 0.22, 0.9); addShake(x, y, z, 0.45); }
+      if (last) {
+        for (let i = 0; i < 3; i++) { const w = rnd() * TAU, s = big * (0.8 + 0.3 * rnd()); sheetD(SM[i & 1], x + Math.cos(w) * big * 0.5, surf + s * 0.35, z + Math.sin(w) * big * 0.5, Math.cos(w) * 0.5, 0.5, Math.sin(w) * 0.5, 0.3 * i, (3.2 + rnd()) * LIFE, s, s * 1.8, 0.7, 0.35, pale, 1.02, 0.17 * a); }
+        decals.spawn(D_DUST, 1, x, z, big * 2.3, big * 2.3, 0.6, 1e6, rnd() * TAU, dustCol.r * 0.95, dustCol.g * 0.95, dustCol.b * 0.95, 0.28, DRAPE, 0, 0);
+      }
+      return;
+    }
     // sunlit dust is warm, its hollows are bluish
     const warm = (i) => { const s = i % 3 === 2 ? 0.82 : 1.06; pale[0] = (0.5 * STONE[0] + 0.5 * dustCol.r * 1.45) * s * 1.05; pale[1] = (0.5 * STONE[1] + 0.5 * dustCol.g * 1.5) * s; pale[2] = (0.5 * STONE[2] + 0.5 * dustCol.b * 1.6) * s * (i % 3 === 2 ? 1.12 : 0.97); };
     if (what === 2 || what === 3) {

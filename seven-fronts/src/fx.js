@@ -1188,6 +1188,7 @@ export function createFx(scene, world, quality) {
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     blast, burn, tail,
     cookoff, shaft, torch, collapse,
+    fall: (what, x, y, z, F, q) => { if (disposed || !ok(x, y, z) || !seen(x, y, z, 30, WIDE)) return; if (lib) lib.stage(what, x, y, z, F, q); else if (what === 11) explode(x, y, z, F, 0, 0, 0); else for (let i = 0; i < 6; i++) { const w = (i + rnd()) * 1.05; dust(x + Math.cos(w) * (q.w + 0.6), y, z + Math.sin(w) * (q.d + 0.6), 2.2); } },      // a building that breaks (breakup.js): 11 the flash at its foot, 12 a wave of dust
     shake: () => st[SHAKE] * config.shake,                       // the films
     tremor: () => st[TREMOR] * st[TREMOR] * config.shake,        // the battle, 0 to 1
     update, dispose,

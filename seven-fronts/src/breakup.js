@@ -34,6 +34,14 @@ const DUST = /* glsl */`
 	diffuseColor.rgb *= 1.0 - bW * ( 0.6 * ( 1.0 - smoothstep( 0.0, 0.03, bC ) ) + 0.42 * smoothstep( 0.55, 0.8, wN3( op * 0.55 + 11.0 ) ) );      // cracks, and soot in patches
 	wLitC *= max( 0.0, 1.0 - vBrk.a * 6.0 ); wGlz *= 1.0 - bK; wMetalS *= 1.0 - bK; wRoughS = mix( wRoughS, 0.95, bK ); }
 `;
+// a flag waves in the wind first and goes with its pole then; on the ground it lies still, and little of it is left
+const CLOTH = /* glsl */`
+	{ vec3 bN = vONrm; if ( vFlag.x + vFlag.y > 0.0 || ( surf > 29.5 && surf < 31.5 && uv.x > 3.9 ) ) { transformed = mix( transformed, position, clamp( vBrk.a * 2.5, 0.0, 1.0 ) ); vFlag.z = max( vFlag.z, vBrk.a * 1.75 ); brkMove( transformed, bN );
+#if ! defined( FLAT_SHADED ) && defined( USE_INSTANCING )
+		vNormal = normalize( normalMatrix * ( mat3( instanceMatrix ) * bN ) );
+#endif
+	} else transformed = bP; }
+`;
 const M = new THREE.Matrix4(), A = new THREE.Matrix4(), I = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QI = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), AX = new THREE.Vector3(), C = new THREE.Color(), DUSTY = new THREE.Color(.96, .93, .88);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = u => u * u * (3 - 2 * u), WHITE = new THREE.Color(1, 1, 1);
 // turn q and size s about the point p, then moved by d
@@ -41,20 +49,27 @@ const pose = (m, p, d, q, sx = 1, sy = 1, sz = 1) => { m.compose(V.set(p[0] + d[
 
 export class Breakup {
   constructor(view) {
-    this.calm = .62;                                                                     // the blast of a building that falls is smaller now: one shall see the building fall, not the fire
-    this.v = view; this.sim = view.sim; this.cuts = new Map(); this.bm = new Map(); this.st = new Map(); this.fallen = []; this.late = []; this.soon = []; this.mats = new Map(); this.jobs = []; this.t = 0; this.n = 0; this.max = RUINS[view.world.quality] || 26; this.loose = LOOSE[view.world.quality] || 60;
+    this.v = view; this.sim = view.sim; this.cuts = new Map(); this.bm = new Map(); this.st = new Map(); this.fallen = []; this.late = []; this.soon = []; this.mats = new Map(); this.jobs = []; this.held = []; this.kills = []; this.t = 0; this.n = 0; this.max = RUINS[view.world.quality] || 26; this.loose = LOOSE[view.world.quality] || 60;
     this.a = new Float32Array(W * ROWS * 4); this.tex = new THREE.DataTexture(this.a, W, ROWS, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.free = []; for (let i = ROWS - 1; i >= 0; i--) this.free.push(i); this.dirty = new Set();
     this.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }); this.patch(this.depth, true);
     // every hit in the game passes through the effects: listen there, so that the rules need not know of us
-    const fx = view.fx, f = fx.explosion; if (typeof f === 'function') { const me = this; this.off = () => { if (fx.explosion === h) fx.explosion = f; }; const h = fx.explosion = function (x, y, z, s, kind, on, look, dx, dz) { f.call(this, x, y, z, look === 'house' ? s * me.calm : s, kind, on, look, dx, dz); if (look !== 'house' && s >= 2.05 && kind !== 'air') me.hit(x, y, z, s, on, dx || 0, dz || 0); }; }
+    // One shall see the building fall, not the fire: the blast that belongs to a lost building, its rubble and the shell that killed it (it burst in the same moment) wait until
+    // the end of the step; when the building comes down in pieces they are left out, and start() lights a small fire at the foot of the wall instead
+    const fx = view.fx, f = fx.explosion, d = fx.debris, me = this; if (typeof f === 'function' && typeof d === 'function') {
+      const h = fx.explosion = function (...a) {
+        const [x, y, z, s, kind, on, look, dx, dz] = a, mine = view.sim === me.sim, e = mine && on === 'concrete' ? me.sim.ents.find(e => e.isB && e.dead && e.x === x && e.z === z && view.obs.has(e.id)) : null; if (e) { me.kills.push({ e, a, d: null, s: 0 }); return; }
+        if (mine && kind !== 'air' && s >= 1.7) me.held.push(a); else f.apply(this, a); if (s >= 2.05 && kind !== 'air') me.hit(x, y, z, s, on, dx || 0, dz || 0);
+      }, g = fx.debris = function (...a) { const k = me.kills[me.kills.length - 1]; if (k && !k.d && k.e.x === a[0] && k.e.z === a[2]) k.d = a; else d.apply(this, a); };
+      this.play = { f: a => f.apply(fx, a), d: a => d.apply(fx, a) }; this.off = () => { if (fx.explosion === h) fx.explosion = f; if (fx.debris === g) fx.debris = d; };
+    }
   }
   // ---- material and batches
   patch(mat, depth) {
     const f = mat.onBeforeCompile, key = mat.customProgramCacheKey, own = Object.prototype.hasOwnProperty.call(mat, 'customProgramCacheKey'), u = { value: this.tex };
     mat.onBeforeCompile = function (sh, r) {
-      if (f) f.call(this, sh, r); sh.uniforms.uBrk = u; let v = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PARS);
-      if (depth) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 bN = vec3( 0.0, 1.0, 0.0 ); brkMove( transformed, bN );');
-      else { v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 bP = position; brkMove( bP, objectNormal );').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = bP;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBrk;\nvarying float vBrkUp;').replace('wBumpHt = bumpH * amt;', 'wBumpHt = bumpH * amt;' + DUST); }
+      if (f) f.call(this, sh, r); sh.uniforms.uBrk = u; let v = sh.vertexShader.replace('#include <common>', '#include <common>\n' + (depth ? 'attribute float surf;\n' : '') + PARS);
+      if (depth) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 bN = vec3( 0.0, 1.0, 0.0 ); brkMove( transformed, bN ); if ( surf > 29.5 && surf < 31.5 && uv.x > 3.9 && vBrk.a > 0.35 ) transformed = vec3( 0.0, -3.0, 0.0 );');      // burnt cloth throws no shadow
+      else { v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 bP = position; brkMove( bP, objectNormal );').replace('#include <morphtarget_vertex>', CLOTH + '#include <morphtarget_vertex>'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBrk;\nvarying float vBrkUp;').replace('wBumpHt = bumpH * amt;', 'wBumpHt = bumpH * amt;' + DUST); }
       sh.vertexShader = v;
     };
     mat.customProgramCacheKey = function () { return (own ? key.call(this) : '') + '|brk'; }; if (!depth) { mat.userData.men = true; mat.userData.depth = this.depth; } return mat;
@@ -138,7 +153,7 @@ export class Breakup {
     if (f.sink) { f.sink = Math.min(2, f.sink + dt); y -= Math.max(0, f.sink - .01) * .9; }
     Q.setFromAxisAngle(AX.set(...f.ax), f.turn * r); Q2.setFromAxisAngle(AX.set(0, 1, 0), f.yaw * Math.min(1, t / E)); Q.premultiply(Q2); const z = f.sink >= 1.9 ? 1e-4 : 1; { const c = f.p.piv; pose(m, c, [p[0] - c[0] + f.ux * d, y - c[1], p[2] - c[2] + f.uz * d], Q, z, z, z); } s.dust[f.p.i] = .04 + .5 * Math.min(1, t / E); return t < E || f.sink > 0 && f.sink < 2;
   }
-  puff(s, x, z, size, dark = .06) { const [X, Z] = this.world(s, x, z); this.v.fx.dust?.(X, this.v.world.heightAt(X, Z) + .1, Z, size * s.k); }
+  puff(s, x, z, size, dark = .06) { const [X, Z] = this.world(s, x, z); this.v.fx.dust?.(X, this.v.world.heightAt(X, Z) + .1, Z, (s.t < 0 ? size : Math.min(size, s.t < s.tD ? 1 : 2.2)) * s.k); }
   // ---- a building that still stands. Returns true when it has been drawn here
   stand(e, o, c) {
     const s = this.st.get(e.id); if (!s) return false; if (e.built < 1) { this.release(s); return false; } if (s.sx !== e.x || s.sz !== e.z) { s.sx = e.x; s.sz = e.z; s.y0 = e.y; s.h = e.h || 0; }
@@ -157,7 +172,7 @@ export class Breakup {
     if (move) this.write(s); if (!o.still) o.g.updateMatrixWorld(true); this.show(s, o.g.matrixWorld, c, o.body.off ? this.v.world.unitMat : o.rm.mat); return true;
   }
   show(s, mw, c, like) {
-    const v = this.v; V.setFromMatrixPosition(mw); if (!v.inView(V, s.rm.radius + 7)) return; s.lod = v.lodOf(s.rm, V, s.lod); const L = s.c.lods, geo = s.lod > 1 || s.lod === 1 && s.t > 12 ? L[1] || L[0] : L[0]; if (!geo) return;      // an old ruin is light: many of them stay lying
+    const v = this.v; V.setFromMatrixPosition(mw); if (!v.inView(V, s.rm.radius + 7)) return; s.lod = v.lodOf(s.rm, V, s.lod); const L = s.c.lods, geo = s.lod > 1 || s.lod === 1 && s.t > s.end + 2 ? L[1] || L[0] : L[0]; if (!geo) return;      // an old ruin is light: many of them stay lying
     v.bat.push(this.batch(geo, this.matOf(like)), mw, c.r, c.g, c.b, null, s.row); if (v.casts(mw.elements, s.rm.radius)) v.bat.push(this.batch(L[1] || L[0], this.matOf(like), true), mw, 1, 1, 1, null, s.row);
     if (s.lod < 2) this.holes(s, mw);
   }
@@ -170,18 +185,19 @@ export class Breakup {
     if (this.v.sim !== this.sim) return false; if (e.sold || !o.g.visible || !this.fits(e)) { const s = this.st.get(e.id); if (s) this.release(s); return false; }
     const c = this.model(o.rm); if (c.step === 9 && !c.pl) return false; if (!this.free.length) this.retire(true); if (!this.free.length) return false;
     // not cut yet: it goes on standing in the fire of the blast while it is cut, a few thousandths of a second per picture, and falls as soon as that is done
-    if (!c.lods[0]) { this.late.push({ e, o, face, c, t: 0 }); return true; } return this.start(e, o, face);
+    if (!c.lods[0]) { this.late.push({ e, o, face, c, t: 0, k: this.claim(e) }); return true; } return this.start(e, o, face);
   }
-  start(e, o, face) {
-    const s = this.take(e, o, false); if (!s) return false;
-    s.y0 = e.y; s.h = e.h || 0; o.g.updateMatrixWorld(true); s.mw = o.g.matrixWorld.clone(); s.t = 0; s.go = []; s.puffs = []; s.x = e.x; s.z = e.z; s.r = Math.max(e.fw || e.def.s[0], e.fd || e.def.s[1]) / 2; s.mul = this.v.wash(e).clone(); const f = clamp(e.hp / e.mhp, 0, 1); s.c0 = this.v.worn(Object.create(e, { hp: { value: Math.max(e.hp, e.mhp * .25) } }), false).clone(); if (face) { s.mul.multiply(face); s.c0.multiply(face); } s.civ = !!(e.def.civ || e.def.econ || e.def.neutral); s.f = f; this.fallen.push(s); this.st.delete(e.id); this.script(s);
+  claim(e, by) { const k = this.kills.find(k => k.e === e); if (k) k.falls = by || {}; return k?.falls; }
+  start(e, o, face, was) {
+    const s = this.take(e, o, false); if (!s) return false; s.blow = was?.blow; this.claim(e, s);
+    s.y0 = e.y; s.h = e.h || 0; o.g.updateMatrixWorld(true); s.mw = o.g.matrixWorld.clone(); s.t = 0; s.go = []; s.puffs = []; s.x = e.x; s.z = e.z; s.r = Math.max(e.fw || e.def.s[0], e.fd || e.def.s[1]) / 2; s.mul = this.v.wash(e).clone(); const f = clamp(e.hp / e.mhp, 0, 1); s.c0 = this.v.worn(Object.create(e, { hp: { value: Math.max(e.hp, e.mhp * .25) } }), false).clone(); if (face) { s.mul.multiply(face); s.c0.multiply(face); } s.civ = !!(e.def.civ || e.def.econ || e.def.neutral); s.f = f; this.fallen.push(s); this.st.delete(e.id); s.side ??= this.near(s); this.script(s);
     if (this.fallen.length > this.max) this.retire(); return true;
   }
   blocked(s, x, z) { const [X, Z] = this.world(s, x, z); for (const q of s.near || []) { const c = Math.cos(q.h || 0), n = Math.sin(q.h || 0), a = (X - q.x) * c - (Z - q.z) * n, b = (X - q.x) * n + (Z - q.z) * c; if (Math.abs(a) < q.def.s[0] / 2 + .3 && Math.abs(b) < q.def.s[1] / 2 + .3) return true; } return false; }
   // who moves when and where to. Fixed curves: nothing is simulated
   script(s) {
     const R = s.R, P = s.pl.parts, B = s.pl.blocks, go = s.go; s.near = this.v.sim.ents.filter(q => q.isB && !q.dead && q !== s.e && Math.hypot(q.x - s.e.x, q.z - s.e.z) < s.r * 2 + 14);
-    const start = B.map((b, i) => .42 + (b.on ? -.18 : i * .26)); B.forEach((b, i) => { if (b.on) start[i] = Math.max(.35, start[b.on.i] - .15); });
+    const start = B.map((b, i) => .18 + (b.on ? -.08 : i * .26)); B.forEach((b, i) => { if (b.on) start[i] = Math.max(.12, start[b.on.i] - .15); });
     const pile = b => .35 + .13 * Math.min(b.rise, 6), under = b => (b.on ? pile(b.on) : 0), last = B.map(() => 0);
     B.forEach((b, bi) => {
       const t0 = start[bi], low = b.on ? b.y0 - pile(b.on) : 0, first = s.side ?? (R() * 4 | 0);
@@ -193,32 +209,35 @@ export class Breakup {
         T.roof = b.roof.map(i => { const p = P[i], dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz) || 1, o = .2 + .9 * R(); return { i, own: p.own, d: [dx / l * o, -.1 - .1 * o, dz / l * o], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / l, 0, -dx / l), .05 + .13 * R()).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .6)) }; });
       } else {
         const top = pile(b), order = [0, 1, 2, 3].map(i => (first + [0, 1, 3, 2][i]) % 4); go.push({ i: b.core, kind: 'gone', t: t0 + .06 });
-        b.roof.forEach((i, j) => { const p = P[i], dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz) || 1, r = clamp(l / Math.max(b.w, b.d) * 2, 0, 1), y = under(b) + top * (1 - .5 * r) + .32, a = (R() < .72 ? 1 : -1) * (.12 + .26 * R()), out = .25 + .7 * R(); go.push({ i, kind: 'drop', t: t0 + j * .075 + R() * .05, T: Math.sqrt(2 * Math.max(.6, p.piv[1] - y) / 15) + .1, d: [dx / l * out, y - p.piv[1], dz / l * out], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / l, 0, -dx / l), a).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .3)), dust: 1.6 }); });
+        b.roof.forEach((i, j) => { const p = P[i], dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz) || 1, r = clamp(l / Math.max(b.w, b.d) * 2, 0, 1), y = under(b) + top * (1 - .5 * r) + .32, a = (R() < .72 ? 1 : -1) * (.12 + .26 * R()), out = .25 + .7 * R(); go.push({ i, kind: 'drop', t: t0 + j * .16 + R() * .08, T: Math.sqrt(2 * Math.max(.6, p.piv[1] - y) / 11) + .12, d: [dx / l * out, y - p.piv[1], dz / l * out], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / l, 0, -dx / l), a).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .3)), dust: 1.6 }); });
         let k = 0, stood = false; for (const side of order) for (const g of b.walls[side].segs) {
-          const p = P[g.part], [nx, nz] = SIDES4[side], L = p.high, len = b.walls[side].len, foot = p.piv[1] - b.y0, t = t0 + .22 + k * (.85 / Math.max(4, b.walls.reduce((q, v) => q + v.segs.length, 0))) + R() * .06; k++;
+          const p = P[g.part], [nx, nz] = SIDES4[side], L = p.high, len = b.walls[side].len, foot = p.piv[1] - b.y0, t = t0 + .3 + k * (1.1 / Math.max(4, b.walls.reduce((q, v) => q + v.segs.length, 0))) + R() * .06; k++;
           const far = b.on ? 1 : L * .85, open = !this.blocked(s, p.piv[0] + nx * far, p.piv[2] + nz * far) && !this.blocked(s, p.piv[0] + nx * far * .5, p.piv[2] + nz * far * .5), gy = this.floor(s, p.piv[0] + nx * L * .9, p.piv[2] + nz * L * .9), ax = new THREE.Vector3(nz, 0, -nx), yaw = Q2.setFromAxisAngle(V.set(0, 1, 0), (R() - .5) * .42).clone(); let how = open && R() < .6 ? 'out' : 'in'; if (!stood && !b.on && k > 2 && R() < .3 && L > 1.6 && L < 3.6) { how = 'lean'; stood = true; }
           let ang, d; if (how === 'out') { const sink = -foot * .35 - low, y = p.piv[1] + sink - (b.on ? pile(b.on) : gy) - .16; ang = Math.PI / 2 + Math.asin(clamp(y / L, -.35, .6)); d = [nx * (.2 + .4 * R()), sink, nz * (.2 + .4 * R())]; }
           else if (how === 'in') { ang = -(Math.PI / 2 - Math.asin(clamp((under(b) + top + .15 - (p.piv[1] - foot * .3 - low)) / L, -.2, .75))) * (.82 + .14 * R()); d = [-nx * .25, -foot * .3 - low, -nz * .25]; }
           else { ang = (R() < .5 ? -1 : 1) * (.16 + .16 * R()); d = [0, -L * .42, 0]; }
-          go.push({ i: g.part, kind: 'fold', t, T: .42 + .19 * Math.sqrt(L) + (how === 'lean' ? .15 : 0), d, q: new THREE.Quaternion().setFromAxisAngle(ax, ang).premultiply(yaw), ax, ang, yaw, dust: 1.2 + len * .1, land: how === 'out' ? [p.piv[0] + nx * L * .7, p.piv[2] + nz * L * .7] : null }); last[bi] = Math.max(last[bi], t + .9);
+          go.push({ i: g.part, kind: 'fold', t, T: .5 + .21 * Math.sqrt(L) + (how === 'lean' ? .15 : 0), d, q: new THREE.Quaternion().setFromAxisAngle(ax, ang).premultiply(yaw), ax, ang, yaw, dust: 1.2 + len * .1, land: how === 'out' ? [p.piv[0] + nx * L * .7, p.piv[2] + nz * L * .7] : null }); last[bi] = Math.max(last[bi], t + .9);
         }
       }
     });
     // pieces of the edge that nobody hit yet tear off on the way down
     s.loose = []; for (const p of P) if (p.kind === 'chunk' && !s.out.has(p.i) && R() < (B[p.b].tall ? (p.low ? .6 : 1) : go.find(g => g.i === p.own)?.land ? .4 : 1)) s.loose.push([start[p.b] + (B[p.b].tall ? B[p.b].tower.T * (.25 + .6 * R()) : .2 + .5 * R()), p]);
     // what stands on the roof or in the yard tips over first
-    for (const p of P) { if (p.kind !== 'tip' && p.kind !== 'pole' && p.kind !== 'node') continue; if (s.out.has(p.i)) continue; const b = B[p.b], w = b && p.own;
-      if (!w) { const a = Math.atan2(p.piv[0], p.piv[2]) + (R() - .5) * 1.2, l = p.high * .5; let A2 = a; for (let i = 0; i < 6 && this.blocked(s, p.piv[0] + Math.sin(A2) * l * 1.6, p.piv[2] + Math.cos(A2) * l * 1.6); i++) A2 += 1.05; go.push({ i: p.i, kind: 'fold', t: .1 + R() * .3, T: .75 + .12 * p.high, d: [0, 0, 0], ax: new THREE.Vector3(Math.cos(A2), 0, -Math.sin(A2)), ang: 1.45 - .1 * R(), yaw: new THREE.Quaternion(), dust: 1 }); continue; }
-      const dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz), a = l > .4 ? Math.atan2(dx, dz) : R() * 6.28, ux = Math.sin(a), uz = Math.cos(a); let e = Math.min(ux ? (ux > 0 ? b.x1 - p.piv[0] : p.piv[0] - b.x0) / Math.abs(ux) : 99, uz ? (uz > 0 ? b.z1 - p.piv[2] : p.piv[2] - b.z0) / Math.abs(uz) : 99) + .8 + 1.8 * R(); const big = p.high > 3 && p.w > 2.5 || p.w > 4; if (big || this.blocked(s, p.piv[0] + ux * e, p.piv[2] + uz * e)) e *= .3;
-      const X = p.piv[0] + ux * e, Z = p.piv[2] + uz * e, inside = X > b.x0 && X < b.x1 && Z > b.z0 && Z < b.z1, y = (inside ? pile(b.on || b) + (b.tall ? b.rise * .2 : 0) : this.floor(s, X, Z)) + Math.min(p.w, p.high) * .38, h = p.piv[1] - y; go.push({ i: p.i, kind: 'drop', t: R() * .18, T: Math.max(.75, .32 + Math.sqrt(2 * Math.max(.5, h) / 15)), d: [ux * e, y - p.piv[1], uz * e], hop: .25, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(uz, 0, -ux), 1.5 + .5 * R()).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), (R() - .5))), dust: 1.3 }); }
+    for (const p of P) { if (p.kind !== 'tip' && p.kind !== 'pole' && p.kind !== 'node' && p.kind !== 'flag') continue; if (s.out.has(p.i)) continue; const b = B[p.b], w = b && p.own;
+      // a flag falls across its cloth, so that the cloth lies flat
+      const cl = p.cloth, way = cl && (-cl[1] * (p.piv[0] - (b?.cx || 0)) + cl[0] * (p.piv[2] - (b?.cz || 0)) < 0 ? [cl[1], -cl[0]] : [-cl[1], cl[0]]);
+      if (!w) { const a = cl ? Math.atan2(...way) : Math.atan2(p.piv[0], p.piv[2]) + (R() - .5) * 1.2, l = p.high * .5; let A2 = a; if (cl) { if (this.blocked(s, p.piv[0] + way[0] * l * 1.6, p.piv[2] + way[1] * l * 1.6)) A2 += Math.PI; } else for (let i = 0; i < 6 && this.blocked(s, p.piv[0] + Math.sin(A2) * l * 1.6, p.piv[2] + Math.cos(A2) * l * 1.6); i++) A2 += 1.05; go.push({ i: p.i, kind: 'fold', t: .1 + R() * .3, T: .75 + .12 * p.high, d: [0, 0, 0], ax: new THREE.Vector3(Math.cos(A2), 0, -Math.sin(A2)), ang: cl ? 1.54 : 1.45 - .1 * R(), yaw: new THREE.Quaternion(), dust: 1 }); continue; }
+      const dx = p.piv[0] - b.cx, dz = p.piv[2] - b.cz, l = Math.hypot(dx, dz), a = cl ? Math.atan2(...way) : l > .4 ? Math.atan2(dx, dz) : R() * 6.28, ux = Math.sin(a), uz = Math.cos(a); let e = Math.min(ux ? (ux > 0 ? b.x1 - p.piv[0] : p.piv[0] - b.x0) / Math.abs(ux) : 99, uz ? (uz > 0 ? b.z1 - p.piv[2] : p.piv[2] - b.z0) / Math.abs(uz) : 99) + .8 + 1.8 * R(); const big = p.high > 3 && p.w > 2.5 || p.w > 4; if (big || this.blocked(s, p.piv[0] + ux * e, p.piv[2] + uz * e)) e *= .3;
+      const X = p.piv[0] + ux * e, Z = p.piv[2] + uz * e, inside = X > b.x0 && X < b.x1 && Z > b.z0 && Z < b.z1, y = (inside ? pile(b.on || b) + (b.tall ? b.rise * .2 : 0) : this.floor(s, X, Z)) + Math.min(p.w, p.high) * .38, h = p.piv[1] - y; go.push({ i: p.i, kind: 'drop', t: R() * .18, T: Math.max(.75, .32 + Math.sqrt(2 * Math.max(.5, h) / 15)), d: [ux * e, y - p.piv[1], uz * e], hop: .25, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(uz, 0, -ux), cl ? 1.55 : 1.5 + .5 * R()).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), cl ? 0 : R() - .5)), dust: 1.3 }); }
     // nothing may hang in the air at the end: every piece goes down until its lowest corner lies on the ground, or on the heap inside the walls
     for (const g of go) { if (g.kind === 'gone' || !s.c.pts[g.i]?.length) continue; const p = P[g.i].piv, q = g.kind === 'fold' ? Q.setFromAxisAngle(g.ax, g.ang).premultiply(g.yaw) : g.q; pose(M, p, g.d, q); const L = s.c.pts[g.i], c = [0, 0, 0]; for (const k of L) { V.set(...k).applyMatrix4(M); c[0] += V.x / L.length; c[2] += V.z / L.length; } const in_ = B.find(b => !b.on && c[0] > b.x0 && c[0] < b.x1 && c[2] > b.z0 && c[2] < b.z1), sup = in_ ? pile(in_) * (in_.tall ? 1 : .55) : this.floor(s, c[0], c[2]), y = this.low(s, g.i, M); if (y > sup) g.d[1] -= y - sup + .06; else if (!in_ && y < sup - .35) g.d[1] += sup - .35 - y; }
-    s.end = Math.max(...go.map(g => g.t + (g.T || 0)), ...last) + .7; s.dark = P.map(() => .58 + .5 * R()); s.dm = P.map(() => .34 + .56 * R()); s.tone = .85 + .4 * R(); s.heapT = Math.min(...start) + .35;
+    s.end = Math.max(...go.map(g => g.t + (g.T || 0)), ...last) + .7; s.dark = P.map(() => .58 + .5 * R()); s.dm = P.map(p => (p.kind === 'flag' ? .9 : .34 + .56 * R())); s.tone = .85 + .4 * R(); s.heapT = Math.min(...start) + .8;
+    s.tD = clamp(Math.min(...go.filter(g => P[g.i].kind === 'roof').map(g => g.t + g.T), 9) + .15, 1.25, 1.55); s.waves = [s.tD, s.tD + .35, s.tD + .8, Math.max(s.tD + 1.2, s.end - .8)];
     s.smoke = B.slice(0, 2).map(b => [b.cx + (R() - .5) * b.w * .5, pile(b) + .3, b.cz + (R() - .5) * b.d * .5]); if (s.smoke.length < 2) { const b = B[0]; s.smoke.push([b.cx - (s.smoke[0][0] - b.cx) * 1.2 + .8, pile(b) + .2, b.cz - (s.smoke[0][2] - b.cz) - .8]); } s.burn = 22 + 8 * R(); s.sm = 0;
   }
   step(s, dt) {
-    const t = s.t += dt, P = s.pl.parts, moving = t < s.end + .1; if (moving) {
-      const sh = t < .5 ? Math.sin(t * 61) * .03 * (1 - t) : 0;                          // it shudders before it gives way
+    const t = s.t += dt, P = s.pl.parts, moving = t < s.end + .1; if (!s.lit) { s.lit = 1; this.kick(s); } while (s.waves.length && t >= s.waves[0]) { s.waves.shift(); this.cloud(s, 3 - s.waves.length); } if (moving) {
+      const sh = t < .35 ? Math.sin(t * 61) * .03 : 0;                          // it shudders before it gives way
       for (const g of s.go) {
         const m = s.m[g.i], p = P[g.i].piv; if (g.kind === 'gone') { s.dust[g.i] = .05; if (t >= g.t) m.makeScale(0, 0, 0); continue; } const u = clamp((t - g.t) / g.T, 0, 1), a = t - g.t - g.T;
         if (g.kind === 'fold') { const over = a > 0 ? Math.sin(Math.min(a, .5) * 15) * Math.exp(-a * 8) * .05 : 0, r = u * u * (1 - .12 * u + .12 * u * u); Q.setFromAxisAngle(g.ax, g.ang * r - over * Math.sign(g.ang)); Q2.copy(QI).slerp(g.yaw, u); Q.premultiply(Q2); pose(m, p, [g.d[0] * u + sh, g.d[1] * u * u, g.d[2] * u], Q); }
@@ -235,14 +254,31 @@ export class Breakup {
       // pieces that nobody knocked off go with the wall they belong to
       for (const p of P) if (p.kind === 'chunk' && !s.out.has(p.i)) { s.m[p.i].copy(s.m[p.own]); s.dust[p.i] = s.dust[p.own]; s.sh[p.i] = s.sh[p.own]; } for (const [, f] of s.out) if (!f.rest) { if (!this.way(s, f, dt)) f.rest = true; } s.dust[0] = .3 * clamp((t - .5) / 1.6, 0, 1); this.write(s); if (t > 1.1 && s.scars.length) s.scars = [];
     } else if (s.out.size) { let mv = false; for (const [, f] of s.out) if (!f.rest) { mv = true; if (!this.way(s, f, dt)) f.rest = true; } if (mv) this.write(s); }
-    // two thin smokes, half a minute
-    if (t > 2.4 && t < s.burn && (s.sm -= dt) < 0) { s.sm = .2 + Math.random() * .1; const k = 1 - t / s.burn; s.smoke.forEach((q, i) => { const [x, z] = this.world(s, q[0], q[2]), y = s.y0 + q[1] * s.k; this.v.fx.smokePuff(x, y + .3, z, (.75 + .5 * k) * (i ? .8 : 1), .62, 3.4, 2.3); if (!s.civ && t < 11 && !i) this.v.fx.fire(x, y, z, .8); }); }
+    // two thin smokes, half a minute, when one has seen how it lies
+    if (t > 3.6 && t < s.burn && (s.sm -= dt) < 0) { s.sm = .2 + Math.random() * .1; const k = 1 - t / s.burn; s.smoke.forEach((q, i) => { const [x, z] = this.world(s, q[0], q[2]), y = s.y0 + q[1] * s.k; this.v.fx.smokePuff(x, y + .3, z, (.75 + .5 * k) * (i ? .8 : 1) * clamp((t - 2.6) / 3, .3, 1), .62, 3.4, 2.3); if (!s.civ && t < 11 && !i) this.v.fx.fire(x, y, z, .8); }); }
   }
   // the oldest ruins become an ordinary library ruin, best while nobody looks
   retire(must) { const L = this.fallen, v = this.v; let i = L.findIndex(s => s.t > s.end + 3 && !v.inView(V.set(s.x, s.y0, s.z), s.rm.radius)); if (i < 0 && (must || L.length > this.max + 14)) i = L.findIndex(s => s.t > s.end); if (i < 0) return; const s = L.splice(i, 1)[0]; this.free.push(s.row); v.ruin?.(s.e, s.o.h); }
   /** something new is built here */
   clear(e, r) { const L = this.fallen; for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; if (Math.max(Math.abs(s.x - e.x), Math.abs(s.z - e.z)) <= s.r + r) { this.free.push(s.row); L.splice(i, 1); } } }
-  begin(dt) { this.dt = dt; this.t += dt; }
+  begin(dt) { this.dt = dt; this.t += dt; if (this.held.length || this.kills.length) this.blasts(); }
+  blasts() {
+    const K = this.kills, H = this.held; this.kills = []; this.held = [];
+    for (const a of H) { const k = K.find(k => k.falls && Math.abs(k.e.x - a[0]) < k.e.r + 3 && Math.abs(k.e.z - a[2]) < k.e.r + 3); if (k) k.falls.blow = Math.max(k.falls.blow || 0, a[3]); else this.play.f(a); }
+    for (const k of K) if (!k.falls) { if (k.a[6] === 'house') k.a[3] *= .62; this.play.f(k.a); if (k.d) this.play.d(k.d); }
+  }
+  // nobody knows from where it was struck: one of the two walls that face the viewer
+  near(s) { const c = this.v.cp, r = s.R(), F = SIDES4.map(([x, z], i) => { const [X, Z] = this.world(s, x, z); return [c ? (X - s.x) * (c.x - s.x) + (Z - s.z) * (c.z - s.z) : s.R(), i]; }).sort((a, b) => b[0] - a[0]); return F[r < .65 ? 0 : 1][1]; }
+  // how it begins: a short flash low down, outside at the foot of the wall that was struck, and a few stones
+  kick(s) {
+    const b = s.pl.blocks[0], [nx, nz] = SIDES4[s.side], a = (s.R() - .5) * .6, [x, z] = this.world(s, nx ? (nx > 0 ? b.x1 : b.x0) + nx * .6 : b.cx + a * b.w, nz ? (nz > 0 ? b.z1 : b.z0) + nz * .6 : b.cz + a * b.d), y = this.v.world.heightAt(x, z) + .3;
+    this.v.fx.fall?.(11, x, y, z, clamp((s.blow || 2.4) * .55, 1.5, 2.6), s.civ ? 0 : 1); this.play?.d([x, y + .4, z, 9, 0x8a8478, 8]);
+  }
+  // the dust: it comes when the first pieces lie, out of the foot of the building, and rolls away low; the middle stays open to the eye
+  cloud(s, i) {
+    const b = s.pl.blocks.reduce((q, b) => ({ x0: Math.min(q.x0, b.x0), x1: Math.max(q.x1, b.x1), z0: Math.min(q.z0, b.z0), z1: Math.max(q.z1, b.z1) }), { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }), k = s.k, [x, z] = this.world(s, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+    this.v.fx.fall?.(12, x, s.y0, z, i, { w: (b.x1 - b.x0) / 2 * k, d: (b.z1 - b.z0) / 2 * k, h: s.h, H: s.pl.top * k });
+  }
   /** the shaders are made in the first moments of a battle, not at the first fall: one triangle of no size in every material */
   warm() {
     if (this.fr > 4) return; this.fr = (this.fr || 0) + 1; const v = this.v; if (!this.dot) { const g = this.dot = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['color', 3], ['glow', 1], ['surf', 1], ['uv', 2], ['aPart', 1]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * k), k)); }
@@ -253,11 +289,11 @@ export class Breakup {
     for (const [id, s] of this.st) if (!v.obs.has(id)) this.release(s);
     // too many pieces about: the oldest sink into the ground, their holes stay
     let n = 0, old = null; for (const s of this.st.values()) for (const f of s.out.values()) if (!f.sink) { n++; if (f.rest && (!old || f.born < old.born)) old = f; } if (n > this.loose && old) { old.sink = .01; old.rest = false; }
-    this.late = this.late.filter(q => { const { e, o, c } = q; q.t += dt; if (!c.lods[0] && c.pl !== null) this.work(c, 8); if (c.lods[0] || c.pl === null) { if (!this.start(e, o, q.face)) v.ruin?.(e, o.h); return false; } o.still = false; v.draw(o, v.worn(e, false)); return true; });
+    this.late = this.late.filter(q => { const { e, o, c } = q; q.t += dt; if (!c.lods[0] && c.pl !== null) this.work(c, 8); if (c.lods[0] || c.pl === null) { if (!this.start(e, o, q.face, q.k)) v.ruin?.(e, o.h); return false; } o.still = false; v.draw(o, v.worn(e, false)); return true; });
     const hp = this.heap ||= (() => { try { const h = v.bmodel('ruin_brk', 'civ'); v.freshLods(h); return h; } catch { return null; } })();
     for (const s of this.fallen) {
       this.step(s, dt); const k = clamp(s.t / 2.2, 0, 1); C.copy(s.c0).lerp(S1.copy(s.mul).multiply(DUSTY), k); this.show(s, s.mw, C, v.world.unitMat);
-      if (hp && s.t > s.heapT) for (const b of s.pl.blocks) { if (b.on) continue; const sk = b.tall ? 4 : 1.7, T = b.tower, u = soft(clamp(T ? (s.t - T.t0 - T.T * .4) / T.T : (s.t - s.heapT) / 1.5, 0, 1)), top = (b.tall ? 1 + Math.min(b.rise, 20) * .09 : .6 + .17 * Math.min(b.rise, 6)) * (.35 + .65 * u); for (const w of [0, 1]) { pose(M, [0, 0, 0], [b.cx, .12 - (1 - u) * .8, b.cz], Q.set(0, w, 0, 1 - w), (b.w + sk) / 6, top * (w ? .8 : 1), (b.d + sk) / 6); A.multiplyMatrices(s.mw, M); V.setFromMatrixPosition(A); if (!v.inView(V, 8)) continue; v.freshLods(hp); const q = s.lod > 1 ? 2 : 1, geo = hp.nodes[0].lods[q] || hp.nodes[0].lods[0]; v.bat.push(v.batch(geo, hp.mat), A, .62 * s.tone, .6 * s.tone, .56 * s.tone, null); } }
+      if (hp && s.t > s.heapT) for (const b of s.pl.blocks) { if (b.on) continue; const sk = b.tall ? 4 : 1.7, T = b.tower, u = soft(clamp(T ? (s.t - T.t0 - T.T * .4) / T.T : (s.t - s.heapT) / 1.5, 0, 1)), top = (b.tall ? 1 + Math.min(b.rise, 20) * .09 : .6 + .17 * Math.min(b.rise, 6)) * (.35 + .65 * u); for (const w of [0, 1]) { pose(M, [0, 0, 0], [b.cx, .12 - (1 - u) * .8, b.cz], Q.set(0, w, 0, 1 - w), (b.w + sk) / 6, top * (w ? .8 : 1), (b.d + sk) / 6); A.multiplyMatrices(s.mw, M); V.setFromMatrixPosition(A); if (!v.inView(V, 8)) continue; v.freshLods(hp); const q = s.lod > 1 || s.lod === 1 && s.t > s.end + 2 ? 2 : 1, geo = hp.nodes[0].lods[q] || hp.nodes[0].lods[0]; v.bat.push(v.batch(geo, hp.mat), A, .62 * s.tone, .6 * s.tone, .56 * s.tone, null); } }
     }
     if (this.soon.length) { this.work(this.soon[0][0], 5); this.soon = this.soon.filter(q => { q[1] -= dt; if (!q[0].lods[0]) return q[1] > 0; this.hit(...q[2]); return false; }); }     // the piece flies a moment later, still in the flash
     this.warm(); if (this.dirty.size) { for (const r of this.dirty) this.tex.addUpdateRange(r * W * 4, W * 4); this.dirty.clear(); this.tex.needsUpdate = true; }
