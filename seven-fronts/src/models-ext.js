@@ -4,6 +4,7 @@
 //   extModel(key)                 -> { key, header, nodes:[{ name, pos, parent, lods:[BufferGeometry x5] }], poses, radius, height } | null
 //   loadExtModels(renderer, q)    -> picture store for one quality tier (registered as asset loader 'models', see assets-state.js)
 //   store.textures(key)           -> { map, normalMap, ormMap, bind(material), unbind(material) }   pictures decode on first use
+import { findWheels } from './hubs.js';
 import * as THREE from 'three';
 import * as AS from './assets-state.js';
 import { EXT_FILES } from './models-ext-files.js';
@@ -22,11 +23,12 @@ export function addExtFiles(map) { for (const k of Object.keys(map)) if (!EXT_FI
 export function extKeys() { return Object.keys(EXT_FILES).filter(k => fileOf(k)); }
 export function extHas(key) { return !!fileOf(key); }
 
-function geometry(file, m) {
-  const d = decodeMesh(file, m), g = new THREE.BufferGeometry();
+function geometry(file, m, key) {
+  const d = key ? findWheels(key, decodeMesh(file, m)) : decodeMesh(file, m), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(d.normal, 3, true));
   g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2));
+  if (d.hub) g.setAttribute('aHub', new THREE.BufferAttribute(d.hub, 1));
   g.setIndex(new THREE.BufferAttribute(d.index, 1)); if (d.bones) { g.setAttribute('aJ', new THREE.BufferAttribute(d.bones, 4)); g.setAttribute('aW', new THREE.BufferAttribute(d.weights, 4, true)); }
   g.boundingBox = new THREE.Box3(new THREE.Vector3(m.bmin[0], m.bmin[1], m.bmin[2]), new THREE.Vector3(m.bmin[0] + m.bsize[0], m.bmin[1] + m.bsize[1], m.bmin[2] + m.bsize[2]));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
@@ -41,7 +43,7 @@ export function extModel(key) {
       const h = f.header, names = h.nodes.map(n => n.name);
       const nodes = h.nodes.map(n => {
         const lods = [null, null, null, null, null]; let last = null;
-        for (let i = 0; i < 3; i++) { const r = n.lods && n.lods[i]; if (r) last = lods[i] = geometry(f, r); }
+        for (let i = 0; i < 3; i++) { const r = n.lods && n.lods[i]; if (r) last = lods[i] = geometry(f, r, n.name === 'hull' && key); }
         { const r = n.lods && n.lods[3], q = n.lods && n.lods[2]; lods[3] = r ? (q && r.i === q.i ? lods[2] : geometry(f, r)) : lods[2]; const z = n.lods && n.lods[4]; lods[4] = z ? (r && z.i === r.i ? lods[3] : geometry(f, z)) : lods[3]; }   // the lightest two, for units that are small on screen
         // a level that was dropped offline (too small to matter) stays empty; a missing fine level falls back to the next coarser one
         for (let i = 1; i >= 0; i--) if (!lods[i] && n.lods && n.lods[i] === undefined) lods[i] = lods[i + 1];

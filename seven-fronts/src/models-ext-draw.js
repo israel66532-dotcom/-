@@ -95,7 +95,7 @@ export class Batches {
   /** a batch for this geometry + material (the caller keeps the returned object) */
   make(geo, mat, cap = 8, sun = false) { const b = { sun, geo, src: geo, mat, n: 0, cap: 0, mesh: null, idle: 0, S: null, T: null, N: null }; this.alloc(b, cap); this.list.push(b); return b; }
   alloc(b, cap) {
-    const old = b.mesh, og = b.geo; const men = !!b.mat.userData.men; if (b.mat.userData.side && !b.sun || men) b.geo = shallow(b.src);
+    const old = b.mesh, og = b.geo; const men = !!b.mat.userData.men; if (b.mat.userData.side && !b.sun || men || b.mat.userData.hubs && !b.sun) b.geo = shallow(b.src);
     const m = new THREE.InstancedMesh(b.geo, b.mat, cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false; m.castShadow = b.sun || !this.split; m.receiveShadow = !b.sun; if (b.sun) { m.frustumCulled = true; m.intersectsFrustum = forSun; } m.count = 0; m.visible = false; m.matrixAutoUpdate = false;
@@ -105,6 +105,7 @@ export class Batches {
       if (b.S) { S.array.set(b.S.subarray(0, b.n * 4)); T.array.set(b.T.subarray(0, b.n * 3)); } b.geo.setAttribute('aSide', S); b.geo.setAttribute('aTrim', T); b.S = S.array; b.T = T.array;
     }
     if (men) { const N = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); N.setUsage(THREE.DynamicDrawUsage); if (b.N) N.array.set(b.N.subarray(0, b.n)); b.geo.setAttribute('aMan', N); b.N = N.array; m.customDepthMaterial = b.mat.userData.depth; }   // which bones (men.js)
+    if (b.mat.userData.hubs && !b.sun && b.src.attributes.aHub) { const H = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); H.setUsage(THREE.DynamicDrawUsage); if (b.H) H.array.set(b.H.subarray(0, b.n * 4)); b.geo.setAttribute('aRun', H); b.H = H.array; }      // the wheels (hubs.js)
     b.mesh = m; b.cap = cap; b.M = m.instanceMatrix.array; b.C = m.instanceColor.array; this.root.add(m);
   }
   drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); this.release(b); }
@@ -117,7 +118,7 @@ export class Batches {
     M[o] = e[0]; M[o + 1] = e[1]; M[o + 2] = e[2]; M[o + 3] = e[3]; M[o + 4] = e[4]; M[o + 5] = e[5]; M[o + 6] = e[6]; M[o + 7] = e[7];
     M[o + 8] = e[8]; M[o + 9] = e[9]; M[o + 10] = e[10]; M[o + 11] = e[11]; M[o + 12] = e[12]; M[o + 13] = e[13]; M[o + 14] = e[14]; M[o + 15] = e[15];
     if (b.S) { const q = b.n * 4; if (side) { b.S[q] = side.c.r; b.S[q + 1] = side.c.g; b.S[q + 2] = side.c.b; b.S[q + 3] = side.k; b.T[c] = side.t.r; b.T[c + 1] = side.t.g; b.T[c + 2] = side.t.b; } else b.S[q + 3] = 0; }
-    if (b.N) b.N[b.n] = man; b.C[c] = r; b.C[c + 1] = g; b.C[c + 2] = bl; b.n++;
+    if (b.H) { const q = b.n * 4; for (let i = 0; i < 4; i++) b.H[q + i] = man ? man[i] : 0; } if (b.N) b.N[b.n] = man; b.C[c] = r; b.C[c + 1] = g; b.C[c + 2] = bl; b.n++;
   }
   end() {
     let calls = 0, tris = 0;
@@ -125,6 +126,7 @@ export class Batches {
       const m = b.mesh; m.count = b.n; m.visible = b.n > 0; if (!b.n) continue;
       const a = m.instanceMatrix, c = m.instanceColor; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 16); a.needsUpdate = true; c.clearUpdateRanges(); c.addUpdateRange(0, b.n * 3); c.needsUpdate = true;
       if (b.S) for (const n of ['aSide', 'aTrim']) { const q = b.geo.attributes[n]; q.clearUpdateRanges(); q.addUpdateRange(0, b.n * q.itemSize); q.needsUpdate = true; }
+      if (b.H) { const q = b.geo.attributes.aRun; q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; }
       if (b.N) { const q = b.geo.attributes.aMan; q.clearUpdateRanges(); q.addUpdateRange(0, b.n); q.needsUpdate = true; }
       calls++; tris += b.n * (b.geo.index ? b.geo.index.count : b.geo.attributes.position.count) / 3;
     }
@@ -135,4 +137,4 @@ export class Batches {
 // the same vertex data under a geometry of its own, so that the per-instance colours of one renderer do not land on the shared one
 function shallow(g) { const s = new THREE.BufferGeometry(); for (const n in g.attributes) s.setAttribute(n, g.attributes[n]); s.setIndex(g.index); s.boundingBox = g.boundingBox; s.boundingSphere = g.boundingSphere; return s; }
 // frees such a geometry with its own per-instance buffers only: the shared vertex data is taken out first and stays on the GPU for others
-function free(g) { for (const n of Object.keys(g.attributes)) if (n !== 'aSide' && n !== 'aTrim' && n !== 'aMan') g.deleteAttribute(n); g.setIndex(null); g.dispose(); }
+function free(g) { for (const n of Object.keys(g.attributes)) if (n !== 'aSide' && n !== 'aTrim' && n !== 'aMan' && n !== 'aRun') g.deleteAttribute(n); g.setIndex(null); g.dispose(); }

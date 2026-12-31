@@ -163,10 +163,11 @@ void main() {
     vec2 w = vec2(l.x * vQ.y, l.y) * vQ.x;                       // world units across and along
     float hw = vQ.y * vQ.x, x = abs(w.x) / hw;
     vec4 n = texture(uNoise, vec3(w * 0.09 + seed * vec2(3.7, 1.3), seed * 5.0));
-    float strip = smoothstep(0.36, 0.46, x + (n.a - 0.5) * 0.08) * (1.0 - smoothstep(0.86, 0.98, x + (n.a - 0.5) * 0.1));
-    float link = 0.72 + 0.28 * sin(w.y * 14.0) * (1.0 - smoothstep(0.02, 0.05, fwidth(w.y)));
+    float in0 = vQ.z < 0.5 ? 0.36 : vQ.z < 1.5 ? 0.68 : vQ.z < 2.5 ? 0.56 : -1.0;      // tracks, a car's tyres, a lorry's, a single wheel
+    float strip = smoothstep(in0, in0 + 0.1, x + (n.a - 0.5) * 0.08) * (1.0 - smoothstep(0.86, 0.98, x + (n.a - 0.5) * 0.1));
+    float link = vQ.z > 0.5 ? 0.85 : 0.72 + 0.28 * sin(w.y * 14.0) * (1.0 - smoothstep(0.02, 0.05, fwidth(w.y)));
     float ends = 1.0 - smoothstep(0.86, 1.0, abs(l.y));
-    alpha = strip * link * (0.45 + 0.75 * n.r) * ends * vCol.a * smoothstep(0.0, 0.5, age) * env;
+    alpha = strip * link * (0.45 + 0.75 * n.r) * ends * vCol.a * smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(0.6, 1.0, t)) * env;
     rgb = mix(vCol.rgb * vLight, uFogCol, vFog) * alpha;
   } else {
     // ---- dust stain / ejecta apron ----

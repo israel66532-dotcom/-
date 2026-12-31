@@ -359,10 +359,36 @@ export function makeLibraryFx(c) {
       sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x + Math.cos(w) * size * 0.25, y + size * 0.35, z + Math.sin(w) * size * 0.25, Math.cos(w) * sp, 0.4, Math.sin(w) * sp, 0, (1.3 + 0.8 * rnd()) * (0.85 + 0.12 * size), size * 0.5, size * (1.1 + 0.5 * rnd()), 1.7, 0.2, r * t, g * t, b * t, burst ? 0.4 : 0.26, -1, 0, 0);
     }
   }
+  // the trail of a vehicle: dense and low where the wheel throws it up, then wide, thin and slow
+  function plume(x, y, z, vx, vz, size, k, wet) {
+    const t = 0.92 + 0.18 * rnd(), j = 0.7 * size;
+    if (wet) { sheet(BOOK.sm1, x, y + 0.3, z, vx * 1.6 + (rnd() - 0.5) * j, 0.9, vz * 1.6 + (rnd() - 0.5) * j, 0, 0.45 + 0.3 * rnd(), size * 0.25, size * 0.6, 2, -0.5, 0.62, 0.66, 0.7, 0.24 * k, 0, 0, 0); return; }
+    sheet(rnd() < 0.5 ? BOOK.sm1 : BOOK.sm0, x, y + size * 0.3, z, vx + (rnd() - 0.5) * j, 0.35 + 0.3 * rnd(), vz + (rnd() - 0.5) * j, 0, (1.3 + 0.9 * k + 0.6 * rnd()) * (0.4 + 0.6 * LIFE), size * 0.42, size * (1.15 + 0.35 * rnd()), 1.6, 0.3, dustCol.r * 1.3 * t, dustCol.g * 1.28 * t, dustCol.b * 1.22 * t, Math.min(0.62, 0.1 + 0.4 * k), -1, 0, 0);
+  }
+  // A rocket out of a pack of tubes, after films of real launchers: a long tongue out of the rear end slants down and bursts on the ground behind the lorry, a small
+  // flash at the mouth, and with every rocket the bank of grey smoke and brown dust behind it grows. It rolls away backwards: the lorry stays in sight
+  function ripple(x, y, z, dx, dy, dz, len, s) {
+    const X = x - dx * len, Y = y - dy * len, Z = z - dz * len, L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, g = groundAt(X, Z), k = thin(), d = Math.min(6, Math.max(1.5, (Y - g) / Math.max(0.12, dy))), hx = X - dx * d, hz = Z - dz * d;
+    hang[0] += 5 * s;
+    jet(BOOK.mz0, X, Y, Z, -dx, -dy, -dz, 0, 0.2, 0.75 * s, 0.95 * s, 3.4, 1.1, 1, 1.7);
+    jet(FL[(rnd() * 2) | 0], X, Y, Z, -dx, -dy, -dz, 0, 0.26, 0.6 * s, 0.85 * s, 3.6, 1.0, 0.6, 1.4);
+    glow(X - dx * 1.2, Y - dy * 1.2, Z - dz * 1.2, 1.5 * s, 1, 0.76, 0.42, 5, 0.16, 2, 0, 20);
+    glow(x, y, z, 0.7 * s, 1, 0.84, 0.6, 9, 0.07, 2, 0, 20);
+    decals.spawn(D_GLOW, false, hx, hz, 3.4 * s, 3.4 * s, 0, 0.3, 0, 1, 0.62, 0.26, 0.9, DRAPE, 2, 0);
+    sheet(EX[(rnd() * 3) | 0], hx, g + 0.6 * s, hz, bx * 5, 0.8, bz * 5, 0.03, 0.42, 0.8 * s, 1.5 * s, 2.5, 0.3, 0.2, 0.17, 0.14, 0.7, 0.95, 0.9, 1);
+    flash(X, Y + 0.3, Z, 1, 0.72, 0.4, 2.2, 12, 0.01, 0.16, 26 * s * s, 0);
+    const n = Math.max(1, cnt(2 * k + 0.6)), sx = dz / L, sz = -dx / L;
+    for (let i = 0; i < n; i++) {
+      const v = (6 + 5 * rnd()) * s, w = (rnd() - 0.5) * 3.4 * s, t = 0.6 + 0.12 * rnd();
+      sheet(SM[(rnd() * 2) | 0], hx + bx * 0.6 + sx * w * 0.4, g + 0.8 * s, hz + bz * 0.6 + sz * w * 0.4, bx * v + sx * w, 0.8 + 0.5 * rnd(), bz * v + sz * w, 0.03 + 0.04 * i, (4 + 1.8 * rnd()) * LIFE, 0.65 * s, (1.9 + 0.8 * rnd()) * s, 1.7, 0.4, t, t * 1.01, t * 1.05, 0.62 * (0.4 + 0.6 * k), 0, 0, 0);
+    }
+    const w = (rnd() - 0.5) * 5 * s, v = (4 + 5 * rnd()) * s, t = 1.1 + 0.2 * rnd();
+    sheet(SM[(rnd() * 2) | 0], hx + sx * w * 0.3, g + 0.5 * s, hz + sz * w * 0.3, bx * v + sx * w, 0.3, bz * v + sz * w, 0.02, (3 + 1.2 * rnd()) * LIFE, 0.6 * s, (1.6 + 0.6 * rnd()) * s, 1.9, 0.2, dustCol.r * t, dustCol.g * t, dustCol.b * t, 0.6 * (0.4 + 0.6 * k), -1, 0, 0);
+  }
   // spray hanging over a hit on water
   function splashSmoke(x, y, z, s) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  return { explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, impact, smokePuff, fire, dust, plume, ripple, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }

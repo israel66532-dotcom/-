@@ -385,26 +385,15 @@ export function createFx(scene, world, quality) {
     const o = (mkn[0]++ % MK) * 3; mk[o] = x; mk[o + 1] = z; mk[o + 2] = sr;
     decals.spawn(D_SCORCH, 1, x, z, sr * 1.5, sr * 1.5, 0.04, 1e6, rnd() * TAU, dustCol.r, dustCol.g, dustCol.b, 0.9, DRAPE, 2 + size * 0.7, crater ? 0.75 + 0.25 * rnd() : 0);
   }
-  // Track scars: vehicles report themselves only through the dust they raise, a call every fifth of a second from behind the
-  // hull. Calls that follow one another in place and time are one vehicle; every few units a strip is laid along its way.
-  const TK = 48, tk = new Float32Array(TK * 7);         // x, z of the strip's start, x, z last seen, time last seen, heading, set
-  function track(x, z, size) {
-    const now = st[TIME]; let best = -1, bd = 9, free = 0, ft = 1e9;
-    for (let i = 0; i < TK; i++) {
-      const o = i * 7; if (tk[o + 4] < ft) { ft = tk[o + 4]; free = o; }
-      if (!tk[o + 6] || now - tk[o + 4] > 1.2) continue;
-      const dx = x - tk[o + 2], dz = z - tk[o + 3], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = o; }
-    }
-    if (best < 0) { tk[free] = tk[free + 2] = x; tk[free + 1] = tk[free + 3] = z; tk[free + 4] = now; tk[free + 6] = 1; return; }
-    const o = best, dx = x - tk[o], dz = z - tk[o + 1], L = Math.sqrt(dx * dx + dz * dz), sx = x - tk[o + 2], sz = z - tk[o + 3], sl = Math.sqrt(sx * sx + sz * sz);
-    // the strip ends where the way bends or after seven units
-    const bend = L > 1.2 && sl > 0.15 && (dx * sx + dz * sz) < 0.94 * L * sl;
-    if (L > 7 || bend) {
-      const ex = bend ? tk[o + 2] : x, ez = bend ? tk[o + 3] : z, lx = ex - tk[o], lz = ez - tk[o + 1], l = Math.sqrt(lx * lx + lz * lz);
-      if (l > 1 && groundAt(ex, ez) > waterY + 0.05) decals.spawn(D_TRACK, 2, tk[o] + lx * 0.5, tk[o + 1] + lz * 0.5, l * 0.5 + 0.5, l * 0.5 + 0.5, 0.1, 1e6, Math.atan2(-lx, lz), dirtCol.r * 0.75, dirtCol.g * 0.75, dirtCol.b * 0.75, 0.8, DRAPE, 1.45 / (l * 0.5 + 0.5), 0);
-      tk[o] = ex; tk[o + 1] = ez;
-    }
-    tk[o + 2] = x; tk[o + 3] = z; tk[o + 4] = now;
+  /** A strip of marks in the ground from (ax, az) to (bx, bz); hw: half its width, tread: 0 tracks, 1 car, 2 lorry, 3 one wheel, a: how clear, secs: how long it stays, dark: rubber on asphalt */
+  function scar(ax, az, bx, bz, hw, tread, a, secs, dark) {
+    if (disposed || !ok(ax, 0, az) || !ok(bx, 0, bz) || groundAt(bx, bz) <= waterY + 0.05) return; const lx = bx - ax, lz = bz - az, l = Math.sqrt(lx * lx + lz * lz), h = l * 0.5 + (dark ? 0 : 0.5), k = dark ? 0.04 : 0.75;
+    decals.spawn(D_TRACK, 2, ax + lx * 0.5, az + lz * 0.5, h, h, 0.1, secs, Math.atan2(-lx, lz), dark ? k : dirtCol.r * k, dark ? k : dirtCol.g * k, dark ? k : dirtCol.b * k, a, DRAPE, hw / h, tread);
+  }
+  /** One cloud of the trail behind a vehicle, at its rear wheels; vx, vz: where it is thrown, k: how thick (1: open ground, full speed), wet: spray instead of dust */
+  function plume(x, y, z, vx, vz, size, k, wet) {
+    if (disposed || !ok(x, y, z) || st[LOAD] < 1 && rnd() > st[LOAD] || !seen(x, y, z, 6 + size * 2, FINE)) return; const g = groundAt(x, z); if (g < waterY - 0.05) return;
+    if (lib) lib.plume(x, Math.max(y, g), z, vx, vz, size, k, wet); else dust(x, y, z, size * 1.1);
   }
 
   // Things that go on after the call: the stages of a building's fall and wrecks that keep smoking
@@ -877,7 +866,6 @@ export function createFx(scene, world, quality) {
   function dust(x, y, z, size, colorHex) {
     if (disposed || !ok(x, y, z)) return;
     size = pos(size, 20, 1);
-    if (size > 1.2 && size < 2.4 && size !== 1.6 && size !== 1.4) track(x, z, size);      // (1.6 is the builder's dust, 1.4 a soldier who falls)
     if (st[LOAD] < 1 && rnd() > st[LOAD]) return;
     if (!seen(x, y, z, 6 + size * 2, size > 2.4 ? WIDE : FINE)) return;
     let r = dustCol.r, g = dustCol.g, b = dustCol.b;
@@ -993,6 +981,11 @@ export function createFx(scene, world, quality) {
     if (tr) tr.fire(x, y, z, lib.reach(look) * scale, look);
     if (!seen(x, y, z, 16, WIDE)) return; const cp = Math.cos(pitch); lib.launch(x, y, z, Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp, scale, look);
   }
+  /** A rocket leaves a pack of tubes: (x, y, z) their mouth, len their length; the flame comes out of the rear end and strikes the ground behind the lorry */
+  function ripple(x, y, z, yaw, pitch, len, scale = 1) {
+    if (disposed || !ok(x, y, z)) return; if (!lib) { muzzle(x, y, z, yaw, 1.2 * scale, pitch); return; }
+    if (!seen(x, y, z, 16, WIDE)) return; const cp = Math.cos(pitch); lib.ripple(x, y, z, Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp, len, scale);
+  }
   // a missile's trail exists only while the missile is in (or near) the picture: it is cut on the way out and begun anew on the way in
   class Trail {
     constructor(kind, side) { this.k = kind; this.s = side; this.h = null; this.boost = 0; }
@@ -1106,7 +1099,7 @@ export function createFx(scene, world, quality) {
   }
 
   const api = {
-    explosion, intercept, burnt, launch, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
+    explosion, intercept, burnt, launch, ripple, muzzle, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, wake, weld,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,

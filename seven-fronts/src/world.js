@@ -2,7 +2,7 @@
 // createWorld(renderer, mission, quality) -> the object described in CONTRACT.md. Everything is procedural and seeded.
 import * as THREE from 'three';
 import * as MODELS from './models.js';
-import { generateTerrain, rebakePart, CELL, EXT } from './world-terrain.js';
+import { generateTerrain, rebakePart, CELL, EXT, FMARG } from './world-terrain.js';
 import { envFor } from './world-env.js';
 import { createDay, HOUR0 } from './world-day.js';
 import { tintBytes } from './world-geo.js';
@@ -11,7 +11,7 @@ import { makeNoiseTexture, patchMaterial, lampField } from './world-glsl.js';
 import { buildTerrainMeshes, createTerrainMaterial, createWater, plainGround } from './world-ground.js';
 import { createUnitMaterials } from './world-unit.js';
 import { createDecor } from './world-decor.js';
-import { paintYards, yardPlan, yardTiles } from './world-streets.js';
+import { paintYards, yardHard, yardPlan, yardTiles } from './world-streets.js';
 import { calmGround, streetGround } from './world-land.js';
 import { tintMinimap } from './world-border.js';
 import { BLDS } from './data.js';
@@ -510,6 +510,14 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   }
   function resize() { post.resize(); }
   const ease = (k, l) => post.ease(k, l);
+  // what a wheel runs on: 1 open ground, 2 a dirt road, 3 asphalt or concrete (roads, streets, the hard places of a base). Worked out once per square unit
+  const surf = new Uint8Array(MAP * MAP); let yardHere = null;
+  function surfaceAt(x, z) {
+    x |= 0; z |= 0; if (x < 0 || z < 0 || x >= MAP || z >= MAP) return 1; const c = z * MAP + x; if (surf[c]) return surf[c];
+    const i = Math.round((z + .5 + FMARG) / HS) * WN + Math.round((x + .5 + FMARG) / HS); let k = T.rDist[i] < T.rHw[i] + .2 ? T.rType[i] === 2 ? 3 : 2 : 1;
+    if (k < 3) { yardHere ||= yardTiles(T).map(y => ({ a: y.area, p: yardPlan(T, y.area) })); for (const y of yardHere) if (Math.abs(x - y.a[1]) < y.a[3] / 2 && Math.abs(z - y.a[2]) < y.a[3] / 2 && yardHard(y.p, x + .5, z + .5, -.5)) k = 3; }
+    return surf[c] = k;
+  }
 
   let dead = false;
   function dispose() {
@@ -522,7 +530,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
   }
 
   const api = {
-    scene, sun, heightAt, normalAt, waterY: T.waterY, land: T.land, sea: T.sea_,
+    scene, sun, heightAt, normalAt, surfaceAt, waterY: T.waterY, land: T.land, sea: T.sea_,
     unitMat, makeUnitMat, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
     env, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
