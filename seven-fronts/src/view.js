@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
-import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js'; import { coatOf } from './unit-coat.js';
+import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js'; import { coatOf } from './unit-coat.js'; import { Feet } from './unit-foot.js';
 import { SeaLights } from './sealights.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js';
@@ -71,7 +71,7 @@ export class View {
     // instanced units
     this.lean = world.quality === 'low' || world.quality === 'med';   // weak graphics chips: shadows from the coarsest level, only around the point the camera looks at
     this.tgt = new THREE.Vector3(); this.tgtR = 0; this.cb = new Map(); this.minPx = world.quality === 'low' ? 2 : 1;
-    this.bat = new Batches(this.scene, this.lean); this.bones = new Bones(); this.ground = (x, z) => this.world.heightAt(x, z); this.gb = new Map(); this.nb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
+    this.bat = new Batches(this.scene, this.lean); this.bones = new Bones(); this.feet = new Feet(this.scene); this.footK = (sim.m.weather === 'rain' ? .85 : 1); this.ground = (x, z) => this.world.heightAt(x, z); this.gb = new Map(); this.nb = new Map(); this.rms = new Map(); this.xms = new Map(); this.store = extStore(); this.xmats = [];
     this.cam = null; this.fr = new THREE.Frustum(); this.cp = new THREE.Vector3(); this.K = 0; this.lodPx = LOD_PX[world.quality] || LOD_PX.high; this.lodBld = LOD_BLD[world.quality] || LOD_BLD.high; this.uMax = UNIT_TRIS[world.quality] || UNIT_TRIS.high; this.uTri = 0; this.uK = 1; this.tone = new THREE.Color(); this.regs = new Map(); this.frame = 0;
     // the game hands the view no camera: a probe that is drawn first each frame remembers the one the scene is rendered with
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
@@ -238,9 +238,18 @@ export class View {
   // write one instanced entity (or its wreck) into the batches
   draw(o, c, side = o.rm.paint) {
     const g = o.g, rm = o.rm; if (!this.inView(g.position, rm.bld ? rm.radius + 6 : rm.radius)) return; if (this.K && rm.radius * this.K < this.minPx * this.cp.distanceTo(g.position)) return; if (rm.bld) this.freshLods(rm); if (!o.still) g.updateMatrixWorld(true); const sun = this.casts(g.matrixWorld.elements, rm.radius), L = o.lod = this.lodOf(rm, g.position, o.lod);
+    if (!rm.bld) this.foot(o);
     if (o.men) { for (let i = 0; i < o.men.length; i++) { const m = o.men[i], q = rm.pose.mix ? MIX[i] : MIX[0]; if (!m.visible) continue; const P = rm.pose, G = P.rig ? P.nodes[m.set].lods : m.g ? P.walk[m.ph * P.walk.length | 0] : P.stand, geo = G[L] || G[2] || G[1] || G[0], k = P.rig ? pose(this.bones, P, m, this.time) : 0; if (geo) { this.bat.push(this.batch(geo, rm.mat), m.matrixWorld, c.r * q[0], c.g * q[1], c.b * q[2], side, k); if (rm.ext) this.uTri += geo.index.count / 3; } if (sun) this.cast(G, rm, m.matrixWorld, 4, k); } if (o.ch) { const r = extModel('chute') ? this.rmodel('chute', 'il') : null; if (r) { const b = this.batch(r.nodes[0].lods[L] || r.nodes[0].lods[0], r.mat); for (const k of o.ch.children) this.bat.push(b, k.matrixWorld, 1, 1, 1); } } }
     else if (o.quads) { for (const q of o.quads) if (q.g.visible) { q.lod = L; this.drawHolder(q, c, side, sun); } }
     else { o.body.lod = L; this.drawHolder(o.body, c, side, sun); }
+  }
+  // the dark edge on the ground around a vehicle and under every man (unit-foot.js); at night weaker, the ground is dark by itself
+  foot(o) {
+    const rm = o.rm, e = o.e, F = this.feet, a = this.footK * (1 - .4 * this.world.env.lights); if (!e) return;
+    if (o.men) { if (o.ch) return; for (const m of o.men) if (m.visible) { const E = m.matrixWorld.elements, k = Math.hypot(E[0], E[1], E[2]) || 1, w = .3 * k; F.add(E[12], this.world.heightAt(E[12], E[14]) + .05, E[14], w, 0, 0, 0, 0, w, .55, .62 * a); } return; }
+    if (e.kind !== 'veh') return; let b = rm.foot; if (!b) { const n = rm.nodes.find(q => q.name === 'hull') || rm.nodes[0], g = n.lods[2] || n.lods[1] || n.lods[0]; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); const q = g.boundingBox; b = rm.foot = [(q.max.x - q.min.x) / 2, (q.max.z - q.min.z) / 2, (q.max.x + q.min.x) / 2 + n.pos[0], (q.max.z + q.min.z) / 2 + n.pos[2]]; }
+    const E = o.g.matrixWorld.elements, w = b[0] * .96, l = b[1] * .97; if (E[5] < .5) return;      // thrown over: it lies on its side
+    F.add(E[12] + E[0] * b[2] + E[8] * b[3], E[13] + E[1] * b[2] + E[9] * b[3] + .05, E[14] + E[2] * b[2] + E[10] * b[3], E[0] * w, E[1] * w, E[2] * w, E[8] * l, E[9] * l, E[10] * l, 1, .72 * a);
   }
   // a vehicle is bright and clean while it is whole; hurt it is stained, near its end it is black with soot and only then dull
   scorched(e, t) { const f = e.hp / e.mhp; if (f >= .6) return t; const k = f < .3 ? .26 : .3 + .7 * (f - .3) / .3; return this.tone2.copy(t).multiplyScalar(k); }
@@ -257,7 +266,7 @@ export class View {
   update(dt, cam) {
     const s = this.sim, fx = this.fx, t = this.time += dt; if (cam) this.cam = cam;
     const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; this.aim(C); }
-    this.bat.begin(); this.bones.begin(); this.frame++; if (this.frame % 20 === 1) this.soon();
+    this.bat.begin(); this.bones.begin(); this.feet.begin(); this.frame++; if (this.frame % 20 === 1) this.soon();
     { const f = this.uTri / this.uMax; this.uTri = 0; if (f > 1) this.uK = Math.min(6, this.uK * Math.min(1.25, 1 + (f - 1) * .5 + .01)); else if (f < .7 && this.uK > 1) this.uK = Math.max(1, this.uK * .985); }
     for (const e of s.ents) {
       let o = this.obs.get(e.id); if (!o) o = this.add(e); const vis = this.visible(e) && !(this.empty && e.kind === 'inf' && Math.hypot(e.x - this.empty.x, e.z - this.empty.z) < this.empty.r); o.g.visible = vis; if (!vis || o.still && !this.regionIn(e)) continue;
@@ -296,7 +305,7 @@ export class View {
     this.projectiles(s.proj); this.projectiles(s.flys); this.charges(s.chg?.list); this.flares(dt); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
-    this.bat.end(); this.bones.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
+    this.bat.end(); this.bones.end(); this.feet.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
   }
   // lamps of the standing buildings the player knows (sent only when that set changes) and headlights of moving vehicles
   lights() {
@@ -426,7 +435,7 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.gone = true; this.seaL?.dispose(); this.hl.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
+  dispose() { this.gone = true; this.feet.dispose(); this.seaL?.dispose(); this.hl.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
 // a plain mesh has no per-instance colours: the attributes become constants
 function iconPaint(m, s) { const f = m.onBeforeCompile, v = q => q.toArray().map(x => x.toFixed(4)).join(', '); m.onBeforeCompile = function (sh, r) { f.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSide;', '').replace('attribute vec3 aTrim;', '').replace('vSide = aSide; vTrim = aTrim;', `vSide = vec4( ${v(s.c)}, ${s.k.toFixed(1)} ); vTrim = vec3( ${v(s.t)} );`); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return k.call(this) + s.css; }; return m; }
