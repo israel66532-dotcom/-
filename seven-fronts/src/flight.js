@@ -1,0 +1,38 @@
+// How a missile is seen at the two ends of its flight. The rules (src/sim.js) let it start in the middle of its launcher and burn all
+// the way; the picture lets it leave the mouth of one tube, in the direction the tube points, and swing onto the path of the rules within
+// a second. When the motor has burnt out the smoke ends and only a glowing point with a short tail goes on. Nothing here changes a hit.
+
+// the mouths of the tubes in the axes of the building model (times def.sc): [middle of the turntable | null], mouths, pitch of the tubes,
+// size of the blast, name of its look in src/fx-library.js. They follow models-bext-il2.js and models-bext-foe.js.
+const row = (x, y, z, w) => [[x - w / 2, y, z], [x + w / 2, y, z]];
+const TUBES = {
+  irondome: { turn: [-.9, 1.63, .9], at: [...row(0, 3.01, 2.24, 1.39), ...row(0, 3.59, 1.16, 1.39)], pitch: 1.08, s: 1, look: 'dome' },
+  sling: { at: [...row(-1.4, 7.3, 1.46, 1.52), ...row(-1.4, 7.03, -.4, 1.52)], pitch: 1.4, s: 1.4, look: 'sling' },
+  arrow: { at: [...row(-2.4, 8.93, -.05, 1.74), ...row(-2.4, 8.8, -1.91, 1.74)], pitch: 1.5, s: 1.85, look: 'arrow' },
+  esam: { turn: [-.8, 1.65, .8], at: [[0, 2.6, 2.5]], pitch: .8, s: 1.1, look: 'sam' },
+  beam: { turn: [0, 2.55, -.1], at: [[0, 1.19, 2]], pitch: 0, s: 1 },
+};
+/** Mouth of the next tube of battery e that turns to the angle a: place, direction, blast. Null: this one has no tubes of its own. */
+export function mouth(e, a, n = e.ammo | 0) {
+  const T = e.isB && TUBES[e.k]; if (!T) return null;
+  const sc = e.def.sc || 1, h = e.h || 0, q = T.at[(n % T.at.length + T.at.length) % T.at.length], yaw = T.turn ? a : h, S = Math.sin(yaw), K = Math.cos(yaw);
+  let x = q[0] * K + q[2] * S, y = q[1], z = q[2] * K - q[0] * S; if (T.turn) { const t = T.turn, s = Math.sin(h), k = Math.cos(h); x += t[0] * k + t[2] * s; y += t[1]; z += t[2] * k - t[0] * s; }
+  const c = Math.cos(T.pitch); return { x: e.x + x * sc, y: e.y + y * sc, z: e.z + z * sc, yaw, pitch: T.pitch, dx: S * c, dy: Math.sin(T.pitch), dz: K * c, s: T.s, look: T.look };
+}
+
+const F = new WeakMap();   // missile -> where it is seen; not part of a saved battle: a loaded missile is simply on the path of the rules
+/** Missile p leaves the mouth m; it has eta seconds to its target. */
+export function leave(p, m, eta) { F.set(p, { m, T: Math.min(1, Math.max(.35, eta * .7)), v: p.sp || 46, x: m.x, y: m.y, z: m.z, vx: m.dx, vy: m.dy, vz: m.dz }); }
+/** Where p is seen (x, y, z, vx, vy, vz). */
+export const seenAt = p => F.get(p) || p;
+
+// part of the flight during which the motor burns
+const BURN = { rocket: .34, ballistic: .3 };
+/** Called after every step of a flying missile: moves its picture and draws its trail. */
+export function trace(p, dt) {
+  const f = F.get(p); let q = p;
+  if (f) { const u = p.t / f.T; if (u >= 1) F.delete(p); else {
+    const k = u * u * (3 - 2 * u), d = f.v * p.t * (.7 + .3 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
+    f.vx = (X - f.x) / dt; f.vy = (Y - f.y) / dt; f.vz = (Z - f.z) / dt; f.x = X; f.y = Y; f.z = Z; q = f; } }
+  if (!p.tr) return; const b = p.type === 'arc' && BURN[p.cls]; if (b && p.t > b * p.T) p.tr.coast?.(); p.tr.add(q.x, q.y, q.z);
+}

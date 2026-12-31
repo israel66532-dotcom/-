@@ -1,4 +1,5 @@
 // Game rules. No three.js in here: visuals go through this.fx / this.snd / events, so it also runs headless in node.
+import { mouth, leave, trace } from './flight.js';
 import { CREW, UNITS, BLDS, VS, UPGRADES, POWERS, RANKS, DIFF } from './data.js';
 import { Nav, CELL } from './nav.js';
 import { cityPlans, cityZones, houseTargets, inZone, zoneGap } from './cities.js';
@@ -353,11 +354,11 @@ export class Sim {
         const col = e.team === 1 ? 0x9dffa0 : 0xffc070, men = e.kind === 'inf' ? 2 : 1; for (let i = 0; i < men; i++) { e.gun = ((e.gun || 0) + 1) % 3; const q = men > 1 ? (e.gun - 1) * 1.25 : 0, X = fx + Math.cos(a) * q, Z = fz - Math.sin(a) * q, k = i ? 1.6 : 0; this.fx.tracer(X, fy, Z, bx + Math.cos(a) * (q * .5 + k), ty, bz - Math.sin(a) * (q * .5 + k), col, !!w.heavy); this.fx.muzzle(X, fy, Z, a, w.heavy ? 1.1 : .55); } if (this.rnd() < .5) !hit && t.kind === 'ship' ? this.fx.impact(bx, this.world.waterY, bz, 'water') : this.fx.impact(bx, ty, bz, t.ar === 'inf' || !hit ? 'dirt' : 'metal'); }
       if (hit) { if (w.slow && t.kind === 'inf') { t.slT = this.t + 1.5; t.slK = 1 - w.slow; } this.dmg(t, w.dmg * m, w.vs, e); } return;
     }
-    if (vis) this.fx.muzzle(fx, fy, fz, a, w.type === 'shell' ? w.arty ? 3.4 : 2.6 : 1.2);
+    if (vis && w.type !== 'sam') this.fx.muzzle(fx, fy, fz, a, w.type === 'shell' ? w.arty ? 3.4 : 2.6 : 1.2);
     const p = { team: e.team, pal: e.pal, src: e, x: mx, y: my, z: mz, dmg: w.dmg * m, vs: w.vs, splash: w.splash || 0, model: w.model || null, t: 0 };
     if (w.type === 'drone') {      // no goal for the air defence and no alarm: it is shot at by whoever is near, or jammed
       Object.assign(p, { type: 'homing', tgt: t, sp: w.speed, vx: Math.sin(a) * 5, vz: Math.cos(a) * 5, vy: 9, cls: 'drone', isP: true, r: 1, ar: 'air', def: {}, locks: 0, slip: true, hp: w.hp, danger: false, long: 1, tr: this.fx.trail('drone', e.team) }); this.proj.push(p); return; }
-    if (w.type === 'missile' || w.type === 'sam') { p.type = 'homing'; p.tgt = t; p.sp = w.speed; const up = w.type === 'sam' ? .9 : .25; p.vx = Math.sin(a) * p.sp * .6; p.vz = Math.cos(a) * p.sp * .6; p.vy = p.sp * up; p.tr = this.fx.trail(w.type === 'sam' ? 'interceptor' : 'missile', e.team); p.sam = w.type === 'sam';
+    if (w.type === 'missile' || w.type === 'sam') { p.type = 'homing'; p.tgt = t; p.sp = w.speed; const up = w.type === 'sam' ? .9 : .25; p.vx = Math.sin(a) * p.sp * .6; p.vz = Math.cos(a) * p.sp * .6; p.vy = p.sp * up; p.tr = this.fx.trail(w.type === 'sam' ? 'interceptor' : 'missile', e.team); p.sam = w.type === 'sam'; const m = p.sam && mouth(e, a, 0); if (m) { leave(p, m, hyp(t.x - e.x, t.z - e.z) / p.sp); this.fx.launch(m.x, m.y, m.z, a, m.pitch, m.s, p.tr, m); }
       e.fan = e.fan > 0 ? -1 : 1; const f = e.fan * p.sp * (e.kind === 'inf' ? .12 : .34); p.vx += Math.cos(a) * f; p.vz -= Math.sin(a) * f; }      // one to the left, one to the right: a salvo fans out and closes on the target
     else { const s = (w.scatter || 0), q = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * s; this.arc(p, t.x + Math.cos(q) * r + (w.arty ? 0 : 0), ty - .6, t.z + Math.sin(q) * r, w.speed, w.arc || .012); if (!s) p.hitE = t; if (w.type === 'rocket') p.tr = this.fx.trail('rocket', e.team); else if (w.type === 'shell' && !w.arty && vis) p.tr = this.fx.trail('shell', e.team); if (w.threat) this.threat(p, w.threat); }
     if (e.team === 1 && w.type === 'missile') { e.shots = (e.shots || 0) + 1; e.shotT = this.t; e.shotAt = [t.x, t.z]; }
@@ -387,9 +388,9 @@ export class Sim {
     });
     this.on('launch', cls, n);
   }
-  popThreat(p, inter = true) {
+  popThreat(p, inter = true, beam) {
     if (p.dead) return; p.dead = true; p.tr?.end(); if (inter) this.stats.inter++;
-    if (p.y > 6 || inter) this.fx.intercept(p.x, p.y, p.z); else this.fx.explosion(p.x, p.y, p.z, 2, 'air'); this.snd('intercept', p.x, p.z); this.heat = Math.min(1, this.heat + .05);
+    if (beam) this.fx.burnt(p.x, p.y, p.z, p.vx || 0, p.vy || 0, p.vz || 0, p.cls); else if (p.y > 6 || inter) this.fx.intercept(p.x, p.y, p.z); else this.fx.explosion(p.x, p.y, p.z, 2, 'air'); this.snd('intercept', p.x, p.z); this.heat = Math.min(1, this.heat + .05);
   }
   boom(p, e) {
     p.dead = true; p.tr?.end?.(); const g = this.H(p.x, p.z), w = this.world.waterY, wet = g < w, vis = this.see(p.x, p.z) || p.cls, s = p.boom || (p.splash >= 8 ? 8 : p.splash >= 4 ? 3.6 : p.splash > 1.8 ? 2.4 : 1.8);
@@ -422,7 +423,7 @@ export class Sim {
       }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.type === 'homing' && p.y < this.H(p.x, p.z) + .4) p.y = this.H(p.x, p.z) + .4;
     }
-    if (!p.dead && p.tr) p.tr.add(p.x, p.y, p.z);
+    if (!p.dead) trace(p, dt);
   }
   /** Now and then a threat gets through whatever is fired at it. No second interceptor goes after it. */
   missed(p) { p.locks = 9; if (!(this.missT > this.t)) { this.missT = this.t + 60; this.on('msg', 'המיירט החטיא, הטיל ממשיך', 'bad', { x: p.tx ?? p.x, z: p.tz ?? p.z }); } }
@@ -435,14 +436,14 @@ export class Sim {
       const d = hyp(p.x - e.x, p.z - e.z); if (d > ad.range * (e.isB ? this.m.reach || 1 : 1)) continue; const left = p.type === 'arc' ? p.T - p.t : hyp(p.tx - p.x, p.tz - p.z) / p.sp; if (left < .7) continue; if (p.type === 'arc' && p.t < Math.min(1, p.T * .25)) continue; if (left < bt) { bt = left; best = p; }
     }
     if (!best) return; e.ammo--; if (!e.team) this.econ?.fired(e); e.gap = ad.gap; best.locks++; const a = Math.atan2(best.x - e.x, best.z - e.z); e.th = a; e.fireT = this.t;
-    const v = ad.minAlt ? 1 : .8, h = Math.sqrt(1 - v * v), tr = this.fx.trail('interceptor', e.team); this.proj.push({ type: 'int', team: e.team, pal: e.pal, tgt: best, x: e.x + Math.sin(a), y: e.y + 3.5, z: e.z + Math.cos(a), vx: Math.sin(a) * h * ad.speed * .7, vy: v * ad.speed * .7, vz: Math.cos(a) * h * ad.speed * .7, sp: ad.speed, pk: best.cls === 'ballistic' ? .8 : .93, model: 'interceptor', t: 0, tr });
-    this.fx.launch(e.x, e.y + (e.isB ? 4.2 : 3), e.z, a, Math.asin(v), ad.minAlt ? 1.3 : 1, tr); this.snd('interceptor', e.x, e.z); this.heat = Math.min(1, this.heat + .04);
+    const v = ad.minAlt ? 1 : .8, h = Math.sqrt(1 - v * v), tr = this.fx.trail('interceptor', e.team), m = mouth(e, a), p = { type: 'int', team: e.team, pal: e.pal, tgt: best, x: e.x + Math.sin(a), y: e.y + 3.5, z: e.z + Math.cos(a), vx: Math.sin(a) * h * ad.speed * .7, vy: v * ad.speed * .7, vz: Math.cos(a) * h * ad.speed * .7, sp: ad.speed, pk: best.cls === 'ballistic' ? .8 : .93, model: 'interceptor', t: 0, tr }; this.proj.push(p);
+    if (m) { leave(p, m, Math.hypot(best.x - e.x, best.y - e.y, best.z - e.z) / ad.speed); this.fx.launch(m.x, m.y, m.z, m.yaw, m.pitch, m.s, tr, m); } else this.fx.launch(e.x, e.y + 3, e.z, a, Math.asin(v), .8, tr); this.snd('interceptor', e.x, e.z); this.heat = Math.min(1, this.heat + .04);
   }
   laser(e, L, dt) {
     if (this.lowPower) { e.lt = null; return; } const wet = this.m.weather ? .65 : 1, R = L.range * wet * (this.m.reach || 1); let p = e.lt;   // rain, cloud and dust weaken the beam
     if (!p || p.dead || hyp(p.x - e.x, p.z - e.z) > R + 4) { p = e.lt = null; e.dw = 0; if ((e.gap = (e.gap || 0) - dt) > 0) return; let bd = R; for (const q of this.proj) if (q.cls && !q.dead && q.team === 1 && L.cls.includes(q.cls) && q.danger && !q.lz && !q.slip) { const d = hyp(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; p = q; } } if (!p) return; e.lt = p; p.lz = 1; this.snd('laser', e.x, e.z); }
-    const a = Math.atan2(p.x - e.x, p.z - e.z); e.th = a; e.dw += dt; this.fx.laser(e.x + Math.sin(a) * .9, e.y + 3.6, e.z + Math.cos(a) * .9, p.x, p.y, p.z);
-    if (e.dw * wet > L.dwell * (p.cls === 'cruise' ? 1.8 : 1)) { this.popThreat(p); e.lt = null; e.gap = .35; }
+    const a = Math.atan2(p.x - e.x, p.z - e.z); e.th = a; e.dw += dt; const m = mouth(e, a) || { x: e.x, y: e.y + 3.6, z: e.z }; this.fx.laser(m.x, m.y, m.z, p.x, p.y, p.z);
+    if (e.dw * wet > L.dwell * (p.cls === 'cruise' ? 1.8 : 1)) { this.popThreat(p, true, true); e.lt = null; e.gap = .35; }
   }
 
   // ---------- movement ----------

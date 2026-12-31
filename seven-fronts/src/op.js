@@ -1,6 +1,7 @@
 // The Iran mission: an operation run from a headquarters in Israel. No base, no armour. Covert teams mark targets, jets, missiles and a
 // refuelling aircraft come from the western edge, air defence covers the sites, and mobile launchers fire at the home front.
 // Everything here is active only for a mission with an `op` block (src/data.js); sim.js calls it through a few hooks. No three.js, no DOM.
+import { mouth, leave } from './flight.js';
 import { UNITS, BLDS } from './data.js';
 const TAU = Math.PI * 2, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const turn = (a, b, m) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return Math.abs(d) <= m ? b : a + Math.sign(d) * m; };
@@ -201,7 +202,7 @@ export class Op {
   // ---------- air defence against our missiles, evasion of jets ----------
   guard(dt) {
     const s = this.s; for (const b of s.ents) { if (b.k !== 'esam' || b.dead || b.off > s.t) continue; if ((b.adT = (b.adT || 0) - dt) > 0) continue; let q = null, qd = 38; for (const p of s.proj) if (p.team === 0 && p.cls === 'cruise' && !p.dead && !p.locks) { const d = hyp(p.x - b.x, p.z - b.z); if (d < qd) { qd = d; q = p; } } if (!q) continue;
-      b.adT = 2.1; q.locks++; const a = Math.atan2(q.x - b.x, q.z - b.z); b.th = a; b.fireT = s.t; const tr = s.fx.trail('interceptor', 1); s.proj.push({ type: 'int', team: 1, pal: b.pal, tgt: q, x: b.x, y: b.y + 3.5, z: b.z, vx: Math.sin(a) * 22, vy: 26, vz: Math.cos(a) * 22, sp: 62, pk: this.L.pk, model: 'interceptor', t: 0, tr }); s.fx.launch(b.x, b.y + 3.5, b.z, a, .87, 1.1, tr); s.snd('interceptor', b.x, b.z); }
+      b.adT = 2.1; q.locks++; const a = Math.atan2(q.x - b.x, q.z - b.z); b.th = a; b.fireT = s.t; const tr = s.fx.trail('interceptor', 1); s.proj.push({ type: 'int', team: 1, pal: b.pal, tgt: q, x: b.x, y: b.y + 3.5, z: b.z, vx: Math.sin(a) * 22, vy: 26, vz: Math.cos(a) * 22, sp: 62, pk: this.L.pk, model: 'interceptor', t: 0, tr }); const m = mouth(b, a, 0); leave(s.proj[s.proj.length - 1], m, qd / 62); s.fx.launch(m.x, m.y, m.z, a, m.pitch, m.s, tr, m); s.snd('interceptor', b.x, b.z); }
     for (const p of s.proj) { if (p.dead) continue;
       if (p.type === 'homing' && p.tgt?.ctl === 'air' && !p.dg && !p.tgt.dead && Math.hypot(p.x - p.tgt.x, p.y - p.tgt.y, p.z - p.tgt.z) < 9) { p.dg = 1; const T = p.tgt; for (let i = 0; i < 3; i++) s.fx.smokePuff(T.x - Math.sin(T.h) * (2 + i * 2), T.y - 1, T.z - Math.cos(T.h) * (2 + i * 2), .7, .1, .9, 0); if (s.rnd() < ({ of35: .5, ob2: .5, of15: .42, efight: .15 }[T.k] ?? .25)) { p.tgt = { dead: true }; s.fx.explosion(p.x, p.y, p.z, 1.4, 'air'); } }
       if (p.swarm) { if (!p.tgt || p.tgt.dead) p.tgt = this.swarmTgt(p.x, p.z, 40) || p.tgt; } else if (p.away && (p.y > 95 || p.x < -50)) { p.dead = true; p.tr?.end(); } }
@@ -246,7 +247,7 @@ export class Op {
     if (!(c.scan > s.t)) { c.scan = s.t + .4; s.scans.push({ x: u.x, z: u.z, r: 9, until: s.t + .9 }); }   // satellites follow it as long as it is out
     if (c.st === 'out') { go(3.6); u.left = L.up + (13 + c.o - d) / 3.6; if (d >= 13 + c.o) { c.st = 'up'; c.t = 0; } }
     else if (c.st === 'up') { u.sp = 0; u.lift = Math.min(1, c.t / (L.up * .75)); u.left = L.up - c.t; if (c.t >= L.up) { c.st = 'fire'; c.t = 0; c.shot = 0; } }
-    else if (c.st === 'fire') { u.left = 0; if (c.t >= c.shot * 1.1 && c.shot < c.n) { c.shot++; u.fireT = s.t; const p = { team: 1, pal: s.m.pal, x: u.x, y: u.y + 3, z: u.z, model: 'ballistic', splash: 0, dmg: 0, vs: 'he', away: 1 }; s.arc(p, -190, 0, u.z + (120 - u.z) * .4, 44, .62); p.t = 0; p.tr = s.fx.trail('ballistic', 1); s.proj.push(p); s.fx.explosion(u.x, u.y + .4, u.z, 2.6, 'ground'); s.fx.smokePuff(u.x, u.y + 1, u.z, 5, .2, 4, 1); s.snd('rocket', u.x, u.z); if (c.shot === 1) this.fire(c.n, u); } if (c.t > c.n * 1.1 + 1.2) c.st = 'back'; }
+    else if (c.st === 'fire') { u.left = 0; if (c.t >= c.shot * 1.1 && c.shot < c.n) { c.shot++; u.fireT = s.t; const p = { team: 1, pal: s.m.pal, x: u.x, y: u.y + 3, z: u.z, model: 'ballistic', splash: 0, dmg: 0, vs: 'he', away: 1 }; s.arc(p, -190, 0, u.z + (120 - u.z) * .4, 44, .62); p.t = 0; p.tr = s.fx.trail('ballistic', 1); s.proj.push(p); s.fx.launch(u.x, u.y + 3, u.z, Math.atan2(-190 - u.x, (120 - u.z) * .4), 1.2, 1.7, p.tr); s.snd('rocket', u.x, u.z); if (c.shot === 1) this.fire(c.n, u); } if (c.t > c.n * 1.1 + 1.2) c.st = 'back'; }
     else { u.lift = Math.max(0, u.lift - dt * .8); if (u.lift > 0) return; go(-3.2); if (d < 4.6 + c.o || c.b.dead) { s.remove(u); s.on('gone', u); c.tel = null; c.st = 'in'; c.next = L.every * (.9 + s.rnd() * .2); } }
   }
   // the missile on the launcher: lies along it and is raised until it stands

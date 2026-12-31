@@ -5,6 +5,7 @@
 // detail, see models-ext.js) when there is one for its key and from models.js otherwise. Buildings use the same path: models.js
 // gives one mesh per node, the coarser levels are derived from it (models-ext-lod.js), so a city of 250 houses costs as many draw
 // calls as it has kinds of houses. Only the placement ghost is a plain mesh.
+import { seenAt } from './flight.js';
 import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
@@ -66,7 +67,7 @@ function tintOf(home, pal) {
 
 export class View {
   constructor(sim, world, fx) {
-    this.sim = sim; this.world = world; this.fx = fx; this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
+    this.sim = sim; this.world = world; this.fx = fx; fx.hides = (x, z) => !sim.see(x, z) && !sim.ents.some(e => e.isB && e.spot && !e.dead && Math.abs(e.x - x) < e.r + 3 && Math.abs(e.z - z) < e.r + 3); this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
     this.dark = world.env.lights > 0 || !!world.cycle; this.hl = createHeadlamps(this.scene); this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.holos = []; this.tone2 = new THREE.Color(); this.holoMat = new THREE.MeshLambertMaterial({ color: 0xd3e6f5, emissive: 0x4a6880, transparent: true, opacity: .3, depthWrite: false }); this.holoCut = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
     this.after = new Aftermath(this); this.fallen = new Fallen(this, MIX); this.face = new THREE.Color(); this.obs = new Map(); this.wrecks = []; this.ruins = []; this.pool = new Map(); this.time = 0; this.ghost = null;
@@ -306,8 +307,8 @@ export class View {
     for (const p of list) {
       if (!p.model || p.dead) continue; const pal = p.pal || (p.team ? this.sim.m.pal : 'il'), k = p.model + '|' + pal; let l = this.pool.get(k); if (!l) this.pool.set(k, l = []);
       let m = p.mesh; if (!m) { m = l.find(q => !q.own); if (!m) { m = this.spawn(this.rmodel(p.model, pal)); l.push(m); } m.own = p; p.mesh = m; }
-      m.used = true; const g = m.g; g.position.set(p.x, p.y, p.z); if (p.type === 'homing' || p.type === 'int') this.fx.glint(p.x, p.y, p.z, p.type === 'int' ? 1.2 : .9);
-      if (p.L) g.rotation.set(0, p.h, 0); else { V.set(p.vx || 0, p.vy || 0, p.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); } } }
+      m.used = true; const g = m.g, q = seenAt(p); g.position.set(q.x, q.y, q.z); g.scale.setScalar(p.type !== 'int' || p.sp < 65 ? 1 : p.sp < 90 ? 1.3 : 1.7); if (p.type === 'homing' || p.type === 'int') this.fx.glint(q.x, q.y, q.z, p.type === 'int' ? 1.2 : .9);
+      if (p.L) g.rotation.set(0, p.h, 0); else { V.set(q.vx || 0, q.vy || 0, q.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); } } }
       const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;
