@@ -1,5 +1,6 @@
 // Lights of ships and gas platforms at night: red to port, green to starboard, white at the mast and stern, warm lamps on deck. One draw call.
 import * as THREE from 'three';
+import { hullOf } from './ships.js';
 const N = 320;
 export class SeaLights {
   constructor(scene) {
@@ -14,8 +15,10 @@ export class SeaLights {
     for (const e of sim.ents) {
       if (e.dead || e.team || !(e.kind === 'ship' || e.isB && e.def.sea) || !seen(e)) continue;
       if (e.isB) { const R = e.def.s[0] / 2 + .4; if (e.hp > e.mhp * .3) for (let i = 0; i < 8; i++) { const a = i * .785, k = R / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); put(e, Math.cos(a) * k, Math.sin(a) * k, i % 2 ? 9.6 : 7.4, 1.6, 1.1, .55); } if (time % 1.6 < .8) put(e, 0, 0, 17, 2.4, .2, .12); continue; }
-      const L = (e.def.len || e.r * 2) / 2, W = e.def.trade ? Math.min(2.4, L * .22) : e.r * .4, H = e.def.trade ? L * .34 : e.r * .7; put(e, L * .55, W, H * .8, 2.2, .1, .08); put(e, L * .55, -W, H * .8, .08, 1.9, .5); put(e, -L * .9, 0, H * .7, 1.5, 1.45, 1.3); put(e, L * .2, 0, H * 1.7, 1.8, 1.75, 1.6);
-      if (e.def.trade && L > 6) for (let i = 0; i < 4; i++) put(e, -L * .72 + (i >> 1) * 2, (i % 2 ? 1 : -1) * W * .7, H * 1.15, 1.5, 1.1, .6);
+      const [F, A, B] = hullOf(e), big = F - A > 15, H = e.def.trade ? (F - A) * .17 : big ? 3 : 1.7, war = !e.def.trade && big && sim.sea?.now ? .6 : 1; put(e, F * .35, B, H * .8, 2.2 * war, .1, .08); put(e, F * .35, -B, H * .8, .08, 1.9 * war, .5);
+      if (war < 1) continue;      // a warship in action shows only its side lamps
+      put(e, A * .94, 0, H * .7, 1.5, 1.45, 1.3); put(e, F * .2, 0, H * 1.6, 1.8, 1.75, 1.6); if (big) put(e, A * .35, 0, H * 1.95, 1.8, 1.75, 1.6);
+      if (e.def.trade && F > 6) { const n = e.k === 'tferry' || e.k === 'tcontainer' ? 4 : 2; for (let i = 0; i < n * 2; i++) put(e, A * .8 + (i >> 1) * (n > 2 ? (F - A) * .22 : 2), (i % 2 ? 1 : -1) * B * .85, H * 1.1, 1.5, 1.1, .6); }
     }
     this.g.setDrawRange(0, n); this.g.attributes.position.needsUpdate = this.g.attributes.color.needsUpdate = true;
   }

@@ -26,7 +26,11 @@ BX.cport = () => { const g = new G(), R = rng(901), H = 2.07 * 0.8;
   return out(g, 12); };
 
 // ── gas platform (8 x 8), stands in the sea: deck about five units above the water ──
-BX.crig = () => { const g = new G(); g.part('e_rig', [0, -1.6, 0]); g.part('rmast', [-1.4, 7.9, 0.2], null, [1.5, 0.62, 1.5]); return { ...out(g, 14), bake: { dust: { a: 0, h: 0.1 } } }; };
+BX.crig = () => { const g = new G(); g.part('e_rig', [0, -1.6, 0]); g.part('rmast', [-1.4, 7.9, 0.2], null, [1.5, 0.62, 1.5]);
+  // boom of the gas flare, out over the water; its flame is lit in ships.js (BOOM is the tip)
+  const a = [-3.3, 6.9, 3.1], t = [-7.0, 10.3, 5.8]; for (const [i, j] of [[-.3, 0], [.3, 0], [0, .5]]) g.tube([a[0] + i, a[1] + j, a[2] + i], [t[0] + i * .3, t[1] + j * .3, t[2] + i * .3], .07, B.steelD, { n: 4 });
+  for (let i = 1; i < 6; i++) { const k = i / 6, w = .3 * (1 - .7 * k), p = (x, y) => [a[0] + (t[0] - a[0]) * k + x, a[1] + (t[1] - a[1]) * k + y, a[2] + (t[2] - a[2]) * k + x]; g.tube(p(-w, 0), p(w, 0), .045, B.steelD, { n: 3 }); g.tube(p(-w, 0), p(0, w * 1.6), .045, B.steelD, { n: 3 }); }
+  g.tube(t, [-7.1, 10.6, 5.9], .13, B.steelD, { n: 6 }); return { ...out(g, 14), bake: { dust: { a: 0, h: 0.1 } } }; };
 
 // ── coastal power station (14 x 10): turbine hall with four stacks, fuel tanks, transformer yard and the line out ──
 BX.cpower = () => { const g = new G();
