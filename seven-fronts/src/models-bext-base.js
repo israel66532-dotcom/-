@@ -1,6 +1,6 @@
 // Seven Fronts — the buildings of the first minutes: logistics centre, power station, infantry quarters, vehicle factory. One familiar body each,
 // one landmark, one thing that moves, two or three items in the yard. Bodies are library parts (credits in public/CREDITS.txt).
-import { G, M, sh, rng } from './models-core.js';
+import { G, M, sh, rng, glow } from './models-core.js';
 import { T, bpal, slab, stripe, dashes, flag, rail, pipeRun, vent, bollards, jersey } from './models-bkit.js';
 import { sideMat } from './models-bext-paint.js';
 import { band, fin, wallLamp, roofRail, louvre, cowl, wheel } from './models-bext-hqkit.js';
@@ -96,7 +96,7 @@ BX.barracks = p => {
 // ── vehicle factory (20 x 16): saw-tooth assembly hall, a wide gate with a hull on the line, exhaust stacks and a spare-parts yard ──
 const STEEL = [M(0x7d8385, 0), M(0x757b7d, 0), M(0x858a89, 0)];
 BX.factory = p => {
-  const q = kit(p), { B, side, conc, concS, metal, metalD } = q, g = new G(), fan = new G();
+  const q = kit(p), { B, side, conc, concS, metal, metalD } = q, g = new G(), door = new G();
   base(g, q, 20, 16);
   const x = -0.6, z = -1.9, w = 16.6, d = 11.4, fz = z + d / 2;
   foot(g, q, x, z, w, d); g.part('q_saw', [x, T, z]);                       // the glazed faces are the steep ones, the slopes lie under steel sheets
@@ -108,15 +108,19 @@ BX.factory = p => {
   for (const s of [-1, 1]) g.box(px + s * (W / 2 + 0.4), T, fz + 0.5, 0.8, H + 0.1, 1.4, conc, { b: 0.06, t: [1, 0.9] });
   g.box(px, T + H, fz + 0.5, W + 1.7, 0.85, 1.4, conc, { b: 0.06 });
   g.keep(() => { for (const s of [-1, 1]) g.box(px + s * (W / 2 - 0.09), T, fz + 1.18, 0.18, H, 0.1, side, { b: 0.02 }); g.box(px, T + H - 0.14, fz + 1.18, W, 0.18, 0.1, side, { b: 0.02 }); });
-  g.quad([px - W / 2, T + 0.01, fz + 0.06], [px + W / 2, T + 0.01, fz + 0.06], [px + W / 2, T + H, fz + 0.06], [px - W / 2, T + H, fz + 0.06], B.dark0);
-  for (let i = 0; i < 4; i++) g.box(px, T + H - 0.35 - i * 0.26, fz + 0.12, W - 0.1, 0.23, 0.08, i % 2 ? metal : sh(metal, 0.88), { b: 0.02 });
+  // the hall behind the open gate, painted in depth: seen from above it is mostly its lit floor, with the two lines of the assembly track running into the dark
+  const F = [0x8d877a, 0x77726a, 0x5e5b55, 0x45443f, 0x31312f, 0x232425], E = [0, 0.62, 1.2, 1.72, 2.15, 2.5, H], at = (u, y) => [px + u * (W / 2) * (1 - y * 0.1), T + 0.01 + y, fz + 0.06];
+  g.quad([px - W / 2, T + 0.01, fz + 0.05], [px + W / 2, T + 0.01, fz + 0.05], [px + W / 2, T + H, fz + 0.05], [px - W / 2, T + H, fz + 0.05], M(0x1d1f20, 0));
+  F.forEach((c, i) => g.quad(at(-1, E[i]), at(1, E[i]), at(1, E[i + 1]), at(-1, E[i + 1]), glow(M(c, 6), 0.12 * (1 - i / 6))));
+  for (const s of [-1, 1]) g.quad(...[[s * 0.5 - 0.022, 0], [s * 0.5 + 0.022, 0], [s * 0.5 + 0.018, 2.1], [s * 0.5 - 0.018, 2.1]].map(([u, y]) => { const p = at(u, y); p[2] += 0.015; return p; }), B.lineY);
+  for (let i = 0; i < 13; i++) door.box(0, -0.3 - i * 0.3, 0, W - 0.1, 0.28, 0.08, i % 2 ? metal : sh(metal, 0.86), { b: 0.02 });   // the shutter, hung from its upper edge
   for (const s of [-1, 0, 1]) wallLamp(g, B, px + s * 2.4, T + H + 0.55, fz + 1.2, 0);
-  g.part('q_tank', [px, T + 0.05, fz + 2.6], null, 1, { paint: false });
+  const load = new G(); load.part('q_tank', [0, 0.05, 0], null, 1, { paint: false });                        // alive.js: shown while the works has an order
   dashes(g, px - 2.4, fz + 1.4, px - 2.4, 7.6, 0.12, B.lineY, 4, 0.7); dashes(g, px + 2.4, fz + 1.4, px + 2.4, 7.6, 0.12, B.lineY, 4, 0.7);
   for (const [u, s] of [[-7.2, 1], [-5.4, 0.9]]) { g.box(u, T, fz + 0.75, 1.5, 0.9, 1.4, metalD, { b: 0.04 }); pipeRun(g, [[u, T + 0.9, fz + 0.75], [u, T + 8.6 * s, fz + 0.75]], 0.42, B.alu, { n: 10 }); g.lathe([[0.62, 0.3], [0.62, 0.4], [0.1, 0.7]], metalD, { at: [u, T + 8.6 * s, fz + 0.75], n: 10 }); g.box(u, T + 4.6, fz + 0.35, 1.1, 0.12, 0.9, B.steelD, { b: 0 }); }
   for (const [u, v] of [[8.3, -5], [8.3, -2.6]]) { g.part('q_ac', [u + 0.55, T, v], [0, HP, 0], 1.05, { ao: 0.2 }); pipeRun(g, [[u, T + 1.2, v - 0.8], [u - 0.6, T + 1.2, v - 0.8], [u - 0.75, T + 2.6, v - 0.8]], 0.12, B.alu); }
   
   g.part('tyres', [-8.6, T, 6.4], null, 1.05); g.part('tyres', [-7.4, T, 6.8], [0, 1, 0], 0.95); g.part('crates', [7.6, T, 5.6], [0, HP, 0], 0.8); g.part('forklift', [-3.2, T, 6.2], [0, 1.2, 0]);
   flag(g, B, 9.3, T, 3.4, 5.4, side, { ry: 0.6, w: 2.1, h: 1.25, crest: true });
-  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 3, 0], height: 9.2, bake: BAKE, mass: [[x, z, w, d, 6.4]], vents: [[-7.2, T + 9.2, fz + 0.75, 1], [-5.4, T + 8.3, fz + 0.75, 0.9]] };
+  return { nodes: [['hull', [0, 0, 0], g], ['door', [px, T + H, fz + 0.16], door], ['load', [px, T, fz + 2.6], load]], muzzle: [0, 3, 0], height: 9.2, bake: BAKE, mass: [[x, z, w, d, 6.4]], vents: [[-7.2, T + 9.2, fz + 0.75, 1], [-5.4, T + 8.3, fz + 0.75, 0.9]] };
 };

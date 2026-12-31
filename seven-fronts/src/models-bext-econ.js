@@ -18,12 +18,15 @@ BX.cport = () => { const g = new G(), R = rng(901), H = 2.07 * 0.8;
   g.box(-7.75, T, 0, 0.5, 0.16, 12, B.concL, { b: 0.03, nb: true });                         // quay edge, crane rails
   for (const x of [-6.6, -4.0]) stripe(g, x, -5.8, x, 5.8, 0.1, B.steelD);
   bollards(g, B, [[-7.3, -4.6], [-7.3, -1.6], [-7.3, 1.6], [-7.3, 4.6]]);
-  g.part('e_crane', [-3.9, T, -3.1], [0, PI, 0]); g.part('e_crane', [-3.9, T, 3.3], [0, PI + 0.16, 0], 0.97);
+  const J = new G(), b = new G(), L = -2.8, up = q => ({ cut: [3.7, q] }), px = -3.9 - L;   // the crane in front turns on its legs (alive.js): it is cut at the slewing ring
+  g.part('e_crane', [-3.9, T, -3.1], [0, PI, 0], 1, up(-1)); J.part('e_crane', [L, 0, 0], [0, PI, 0], 1, up(1)); b.part('container', [L - 4.35, 0.15, 0], [0, 0, 0], 0.7, { lod: 1, tint: BOX[1] });
+  const R0 = new G(), hk = new G(); for (const s of [-1, 1]) R0.box(L - 4.35 + s * 0.16, -1, 0, 0.055, 1, 0.055, B.steelD, { b: 0, nb: true }); hk.box(L - 4.35, 1.6, 0, 3.1, 0.14, 1.5, M(0xd9a520, 0), { b: 0.02, nb: true });   // rope (one unit long, alive.js pays it out) and the yellow spreader that grips the box
+  g.part('e_crane', [px - 2.45, T, 3.3 + 1.37], [0, PI + 0.51, 0], 0.97);
   for (let c = 0; c < 2; c++) for (let r = 0; r < 5; r++) { const n = [3, 2, 3, 1, 2, 2, 3, 2, 3, 1][c * 5 + r]; for (let k = 0; k < n; k++) box(g, R, 0.55 + c * 4.35, T + k * H, -4.7 + r * 1.85, 0); }
   g.part('e_hall', [6.0, T, 4.35], [0, HP, 0], [0.8, 1.5, 0.56], { tint: [1.5, 1.7, 1.9] });
   dashes(g, -1.9, -5.6, -1.9, 5.6, 0.1, B.lineY, 9);
   lampPost(g, B, -2.3, T, -5.5, 5.4, HP); lampPost(g, B, -2.3, T, 5.5, 5.4, HP);
-  return out(g, 12); };
+  return { ...out(g, 12), nodes: [['hull', [0, 0, 0], g], ['jib', [px, T, -3.1], J], ['box', [px, T, -3.1], b], ['rope', [px, T + 9.6, -3.1], R0], ['hook', [px, T, -3.1], hk]] }; };
 
 // ── gas platform (8 x 8), stands in the sea: deck about five units above the water ──
 BX.crig = () => { const g = new G(); g.part('e_rig', [0, -1.6, 0]); g.part('rmast', [-1.4, 7.9, 0.2], null, [1.5, 0.62, 1.5]);

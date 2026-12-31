@@ -97,18 +97,19 @@ BX.erocket = p => { const B = bpal(p), g = new G(), t = new G();
 BX.edrone = p => { const g = new G();
   ground(g, 12, 12);
   g.part('x_gar', [-0.6, T, -3.4], null, [1.05, 1.1, 1.0]); g.keep(() => g.box(-0.6, T + 2.3, -1.18, 9.6, 0.18, 0.06, sideMat(p), { b: 0 }));
-  for (const x of [-3.4, 0, 3.4]) { g.part('m_rdeck', [x, T, 1.9], null, [0.78, 1.05, 1.1], rust); g.part('e_uav', [x, T + 1.08, 1.9], [-0.42, 0, 0], 1.75); }
+  const Q = [0, 1, 2].map(() => { const r = new G(); r.part('m_rdeck', [0, 0, 0], null, [0.78, 1.05, 1.1], rust); return r; }), D = [-3.4, 0, 3.4].map(() => { const d = new G(); d.part('e_uav', [0, 0, 0], [-0.42, 0, 0], 1.75); return d; });
   tarp(g, 5.0, -1.4, HP); g.part('genset_m', [-5.0, T, -0.4], null, 0.95, rust); bags(g, -2.6, 5.2); bags(g, 2.0, 5.2); bags(g, -5.4, 2.6, HP); bags(g, 5.5, 3.2, HP); g.part('barrels', [5.0, T, 0.7], null, 1, rust); heap(g, 5.1, -4.6, 1.6, 2.0, 0.8);
   flags(g, p, 4.9, 5.1, 5.0, 1.0); lamp(g, -0.6, T + 2.6, -1.1);
-  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 2.4, 3], height: 4.8, bake: BAKE }; };
+  return { nodes: [['hull', [0, 0, 0], g], ...D.map((d, i) => ['d' + i, [(i - 1) * 3.4, T + 1.08, 1.9], d]), ...Q.map((d, i) => ['r' + i, [(i - 1) * 3.4, T, 1.9], d])], muzzle: [0, 2.4, 3], height: 4.8, bake: BAKE }; };
 
 // ballistic site (12 x 12): the carrier with its missile raised between walls of bags, control truck under a net
 BX.eballistic = p => { const g = new G(), K = 1.3;
   ground(g, 12, 12);
-  const Y = 7.5 * K; g.part('e_scud', [-1.6, T, 0.8], null, K); g.part('e_boom', [-1.6, Y - 3.085 * K, 0.8 - 2.9 * K], [-HP, 0, 0], K); g.keep(() => { g.lathe([[0.47, 0], [0.47, 0.3]], sideMat(p), { at: [-1.6, Y * 0.68, 0.8 - 2.9 * K], n: 14 }); });
+  const Y = 7.5 * K; g.part('e_scud', [-1.6, T, 0.8], null, K); const b = new G(), y0 = Y - 6.17 * K;   // the missile turns about its tail: alive.js lays it down on the carrier between two salvos
+  b.part('e_boom', [0, 3.085 * K, 0], [-HP, 0, 0], K); b.keep(() => { b.lathe([[0.47, 0], [0.47, 0.3]], sideMat(p), { at: [0, Y * 0.68 - y0, 0], n: 14 }); });
   g.part('e_kung', [3.6, T, -2.6], null, 1.25); cover(g, 3.6, 3.4, -2.6, 4.2, 5.2); g.part('e_stack', [3.4, T, 3.2], [0, HP, 0], [0.8, 1.1, 0.8]); tarp(g, 1.2, 4.6, 0.2); g.part('genset_m', [-4.7, T, 4.7], [0, HP, 0], 0.9, rust);
   for (const z of [-3.2, -0.6, 2.0]) g.part('hesco', [-4.9, T, z], null, [1.2, 1.5, 1.8], { tint: [0.72, 0.66, 0.54] }); bags(g, -1.6, 5.4); bags(g, 4.6, 5.3); heap(g, 5.0, 0.8, 1.6, 2.0, 0.7); flags(g, p, 5.2, 4.0, 5.4, 1.0);
-  return { nodes: [['hull', [0, 0, 0], g]], muzzle: [-1.6, Y, 0.8 - 2.9 * K - 0.4], height: 10, bake: BAKE }; };
+  return { nodes: [['hull', [0, 0, 0], g], ['boom', [-1.6, y0, 0.8 - 2.9 * K], b]], muzzle: [-1.6, Y, 0.8 - 2.9 * K - 0.4], height: 10, bake: BAKE }; };
 
 // air-defence launcher (10 x 10) in a ring of earth-filled baskets, search radar on a block hut
 BX.esam = p => { const g = new G(), t = new G(), r = new G(), K = 1.5, Q = { tint: [0.72, 0.66, 0.54] };

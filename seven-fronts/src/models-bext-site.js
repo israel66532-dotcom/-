@@ -48,8 +48,9 @@ export function siteParts(pal, m, n, key) {
   // tower crane in the front left corner
   const hy = Math.max(...mass.map(q => q[4])) + 3.2, k = Math.min(1, Math.max(0.5, W / 16)), cx = -W / 2 + 1.5 * k + 0.2, cz = D / 2 - 1.5 * k - 0.2, sy = hy / 13.2;
   g.box(cx, T, cz, 2.0 * k, 0.3, 2.0 * k, CONC, { b: 0.03 }); g.part('q_tmast', [cx, T + 0.25, cz], null, [k, sy, k], { ao: 0, lod: 1 }); jib.part('q_tjib', [0, 0, 0], null, k, { ao: 0, lod: 1 });
+  jib.box(8 * k, -4.8, 0, 2.4, 0.3, 0.9, STEEL, { b: 0 }); for (const s of [-1, 1]) jib.tube([8 * k + s, -4.5, 0], [8 * k, 0, 0], 0.035, REBAR, { n: 3, caps: false });   // a bundle on the hook
   const a0 = 0.9;
-  return { nodes: [['hull', [0, 0, 0], g], ['jib', [cx, T + 0.25 + 13.2 * sy, cz], jib]], muzzle: [0, 1, 0], height: hy, bake: { ao: 0, refine: false }, weld, anim: (o, t) => { if (o.jib) o.jib.rotation.y = a0 + Math.sin(t * 0.22) * 0.75; } };
+  return { nodes: [['hull', [0, 0, 0], g], ['jib', [cx, T + 0.25 + 13.2 * sy, cz], jib]], muzzle: [0, 1, 0], height: hy, bake: { ao: 0, refine: false }, weld, anim: (o, t) => { if (o.jib) o.jib.rotation.y = a0 + Math.sin(t * 0.11) * 0.75; } };
 }
 
 // the finished body below the cut height of the mass it belongs to, with the slab; one non-indexed geometry in, one out

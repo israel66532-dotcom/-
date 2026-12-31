@@ -34,7 +34,7 @@ export function flatOf(id, y0 = 2) {
 }
 export const partInfo = id => (D && D.index && D.index.parts[id]) || null;
 // tools and tests: supply the data by hand ({ bin, index, ready, quality })
-export function setBuildingData(d) { D = d; decoded.clear(); cutDone.clear(); AOX.clear(); if (D) D.onChange = refreshLive; refreshLive(); }
+export function setBuildingData(d) { D = d; decoded.clear(); cutDone.clear(); pieces.clear(); AOX.clear(); if (D) D.onChange = refreshLive; refreshLive(); }
 if (D) D.onChange = refreshLive;
 
 const lodNow = () => (D && D.ready && (D.quality === 'high' || D.quality === 'ultra') ? 0 : 1);
@@ -64,6 +64,14 @@ function decode(id, lod) {
   decoded.set(key, p); return p;
 }
 
+// the triangles of a part above (1) or below (-1) a height, for things whose upper half turns: o.cut = [height, side]
+const pieces = new Map();
+function piece(P, o) {
+  if (!P || !o || !o.cut) return P; const [h, s] = o.cut, key = P.id + '|' + P.nt + '|' + h + '|' + s; let r = pieces.get(key); if (r) return r; const idx = [], groups = []; let t = 0;
+  for (const g of P.groups) { let c = 0; for (const e = t + g[0]; t < e; t++) { const [a, b, d] = [P.idx[t * 3], P.idx[t * 3 + 1], P.idx[t * 3 + 2]]; if (((P.pos[a * 3 + 1] + P.pos[b * 3 + 1] + P.pos[d * 3 + 1]) / 3 > h) === s > 0) { idx.push(a, b, d); c++; } } groups.push([c, ...g.slice(1)]); }
+  pieces.set(key, r = { ...P, idx: new Uint32Array(idx), nt: idx.length / 3, groups }); return r;
+}
+
 // AO casters for the procedural geometry: the part triangles as an untextured, never drawn builder
 function ghost(gh, P, x) {
   const m = x.m, { pos, idx } = P, n = [0, 1, 0], c = [0, 0, 0];
@@ -80,12 +88,12 @@ function assemble(key, pal, budget, own = null) {
   const textured = bextTextured(), light = D.quality === 'low' && /^ruin/.test(key), lod = light ? 2 : lodNow(), bkey = 'bx:' + key + ':' + lod;
   const parts = m.nodes.map(([, pos, g, o]) => ({ g, pos, ...(o || {}) }));
   // resolve the stamps
-  const stamps = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = decode(x.id, light ? 2 : x.o && x.o.lod != null ? x.o.lod : lod); return { x, P: P && side && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
+  const stamps = m.nodes.map(([, , g]) => (g.X || []).map(x => { const P = piece(decode(x.id, light ? 2 : x.o && x.o.lod != null ? x.o.lod : lod), x.o); return { x, P: P && side && !(x.o && x.o.paint === false) ? cutPart(P) : P }; }).filter(s => s.P));
   let extTris = 0, ghostTris = 0; const ghosts = [];
   m.nodes.forEach(([, pos], i) => {
     if (!stamps[i].length) return;
     const gh = new G();
-    for (const s of stamps[i]) { extTris += s.P.nt; if (!(s.x.o && s.x.o.cast === false)) { const lo = decode(s.x.id, 1); ghost(gh, lo, s.x); } }
+    for (const s of stamps[i]) { extTris += s.P.nt; if (!(s.x.o && s.x.o.cast === false)) { const lo = piece(decode(s.x.id, 1), s.x.o); ghost(gh, lo, s.x); } }
     ghostTris += gh.L.length / 3;
     if (gh.L.length) ghosts.push({ g: gh, pos, recv: false });
   });
