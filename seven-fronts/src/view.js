@@ -17,7 +17,7 @@ import { createHeadlamps } from './headlamps.js'; import { Rotors, discNodes, is
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js'; import { RopeLift } from './view-rope.js';
 import { barrel } from './men-fire.js'; import { SQUAD, squadPose, Bones, muster, drill, pose, statue } from './men.js';
-import { aimed, HEAVY, recoil, alive, heavyEnd, stepHeavy } from './guns.js'; import { Fallen } from './fallen.js'; import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js'; import { Drive } from './drive.js'; import { rollWheels } from './hubs.js'; import { FRAIL, burnout, burn, unseat } from './burnout.js'; import { Alive } from './alive.js';
+import { aimed, HEAVY, recoil, alive, heavyEnd, stepHeavy } from './guns.js'; import { Fallen } from './fallen.js'; import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js'; import { Drive } from './drive.js'; import { rollWheels } from './hubs.js'; import { FRAIL, burnout, burn, unseat } from './burnout.js'; import { Alive } from './alive.js'; import { Breakup } from './breakup.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
 // Civil buildings and ships never wear a side's colours: whatever palette the entity has, they are built with this neutral one.
@@ -80,7 +80,7 @@ export class View {
     // conforming ground markers (selection rings, ranges, rally lines) in one dynamic mesh
     this.gmax = 24000; this.gpos = new Float32Array(this.gmax * 3); this.gcol = new Float32Array(this.gmax * 4); const g = this.gg = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.gpos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.gcol, 4).setUsage(THREE.DynamicDrawUsage));
-    this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0; this.warm();
+    this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0; this.brk = new Breakup(this); this.warm();
     if (globalThis.__dev) globalThis.__look = { LIFT, PUNCH, NAT };      // the numbers of the look, for pictures and tuning
   }
   /** Pictures of what the battle shows first: what stands on the map, nearest to the headquarters first, then what both sides build and fire early, then ships. The rest is
@@ -215,7 +215,7 @@ export class View {
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
   add(e) {
     const o = { g: new THREE.Group(), e }; const d = e.def;
-    if (e.isB) { if (this.ruins.length && !e.dead) this.ruins = this.ruins.filter(r => Math.max(Math.abs(r.x - e.x), Math.abs(r.z - e.z)) > r.r + Math.max(e.fw || d.s[0], e.fd || d.s[1]) / 2 - .5); const rm = o.rm = this.bmodel(faceOf(d, e), isCivil(d) ? 'civ' : e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.k = d.sc || 1; o.h = rm.height * o.k; o.g.scale.setScalar(o.k); if (d.pile) o.piles = 1; }
+    if (e.isB) { if (!e.dead) this.brk.clear(e, Math.max(e.fw || d.s[0], e.fd || d.s[1]) / 2 - .5); if (this.ruins.length && !e.dead) this.ruins = this.ruins.filter(r => Math.max(Math.abs(r.x - e.x), Math.abs(r.z - e.z)) > r.r + Math.max(e.fw || d.s[0], e.fd || d.s[1]) / 2 - .5); const rm = o.rm = this.bmodel(faceOf(d, e), isCivil(d) ? 'civ' : e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.k = d.sc || 1; o.h = rm.height * o.k; o.g.scale.setScalar(o.k); if (d.pile) o.piles = 1; }
     else {
       const rm = o.rm = this.rmodel(d.swarm ? 'quad' : d.model, isCivil(d) ? 'civ' : e.pal); o.lod = 1;
       if (e.kind === 'inf' && rm.pose) { o.squad = muster(e, rm.pose); o.men = o.squad.men; o.h = rm.pose.own ? 2.95 : 1.7; }
@@ -268,7 +268,7 @@ export class View {
   update(dt, cam) {
     const s = this.sim, fx = this.fx, t = this.time += dt; if (cam) this.cam = cam;
     const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; this.aim(C); }
-    this.bat.begin(); this.bones.begin(); this.feet.begin(); this.frame++; if (this.frame % 20 === 1) this.soon(); this.alive.begin(dt);
+    this.bat.begin(); this.bones.begin(); this.feet.begin(); this.brk.begin(dt); this.frame++; if (this.frame % 20 === 1) this.soon(); this.alive.begin(dt);
     { const f = this.uTri / this.uMax; this.uTri = 0; if (f > 1) this.uK = Math.min(6, this.uK * Math.min(1.25, 1 + (f - 1) * .5 + .01)); else if (f < .7 && this.uK > 1) this.uK = Math.max(1, this.uK * .985); }
     let fires = 0; for (const e of s.ents) {
       let o = this.obs.get(e.id); if (!o) o = this.add(e); const vis = this.visible(e) && !(this.empty && e.kind === 'inf' && Math.hypot(e.x - this.empty.x, e.z - this.empty.z) < this.empty.r); o.g.visible = vis; if (!vis || o.still && !this.regionIn(e)) continue;
@@ -289,7 +289,7 @@ export class View {
       }
       if (e.isB && e.built >= 1 && (e.k === 'barracks' || e.k === 'ecamp')) this.ranks(e, o, dt);
       const site = e.isB && e.built < 1 && !isCivil(e.def) && this.siteOf(e, o, fx); if (!(e.isB && e.built < 1)) o.site = null;
-      if (!site) { const off = e.isB && o.pw !== undefined ? 1 - o.pw : 0; if (o.body) o.body.off = e.isB && !o.lamp && this.dark; let c = e.isB && e.mhp ? this.worn(e, off) : e.kind === 'inf' || !e.mhp ? o.rm.tint : this.scorched(e, o.rm.tint); if (e.city !== undefined) { const k = FACE[s.m.cities[e.city].mix]; if (k) c = this.face.copy(c).multiply(k); } this.draw(o, c); }
+      if (!site) { const off = e.isB && o.pw !== undefined ? 1 - o.pw : 0; if (o.body) o.body.off = e.isB && !o.lamp && this.dark; let c = e.isB && e.mhp ? this.worn(e, off) : e.kind === 'inf' || !e.mhp ? o.rm.tint : this.scorched(e, o.rm.tint); if (e.city !== undefined) { const k = FACE[s.m.cities[e.city].mix]; if (k) c = this.face.copy(c).multiply(k); } if (!(e.isB && this.brk.stand(e, o, c))) this.draw(o, c); }
       if (e.isB && !o.rm.moving && !o.still && e.built >= 1) { o.g.updateMatrixWorld(true); o.still = true; o.sx = e.x; o.sy = e.y; o.sz = e.z; o.sh = e.h; }
       // damage smoke, dust, wakes
       if (e.team !== 2 && (o.fxT = (o.fxT || 0) - dt) <= 0) {
@@ -306,7 +306,7 @@ export class View {
     for (const [id, o] of this.obs) if (!s.byId.has(id)) this.obs.delete(id); this.sweepHolos();
     this.projectiles(s.proj); this.projectiles(s.flys); this.lift.update(this, dt, this.dark ? this.world.env.lights : 0); this.charges(s.chg?.list); this.flares(dt); if (dt > 0) this.rot.wind(dt, this.tgt, this.world.quality === 'low'); this.after.draw(dt); if (!this.empty) this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
-    for (const w of this.wrecks) this.draw(w.o, w.end?.sea ? this.tone.copy(WHITE).lerp(BURNT, Math.min(1, .35 + w.t / 9)) : BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
+    for (const w of this.wrecks) this.draw(w.o, w.end?.sea ? this.tone.copy(WHITE).lerp(BURNT, Math.min(1, .35 + w.t / 9)) : BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT); this.brk.draw(dt);
     this.scars?.update(dt, id => { const e = s.byId.get(id), o = this.obs.get(id); if (o && e) return { g: o.g, hp: e.hp / e.mhp }; const w = this.wrecks.find(w => w.e.id === id); return w ? { g: w.g, hp: 0 } : null; });
     if (this.world.water) (this.flot ||= new Flotsam(this.scene, this.world)).update(dt, s.t, this.fx, this.world.env.lights);
     if (this.world.water) (this.wakes ||= new Wakes(this.scene, this.world.water, this.world.water.U)).update(s.ents, dt, e => this.visible(e), Math.min(1, this.world.env.lights));
@@ -347,7 +347,7 @@ export class View {
   scar(a) { const o = this.obs.get(a.e.id); if (!o || !o.g.visible) return; const p = (this.scars ||= new Scars(this.scene)).add(a.e, o, a.x, a.y, a.z, a.r); if (p) o.scar = p; }
   die(e) {
     this.after.fall(e);
-    const o = this.obs.get(e.id); if (!o) return; this.obs.delete(e.id); if (o.men && o.g.visible && !e.sold) this.fallen.all(o, e, e.hitBy); if (!o.g.visible || e.kind === 'inf' || o.quads || e.sold || e.k === 'dboat' && e.hp > 0) return; if (e.k === 'moto') return unseat(this, e);
+    const o = this.obs.get(e.id); if (!o) return; this.obs.delete(e.id); if (o.men && o.g.visible && !e.sold) this.fallen.all(o, e, e.hitBy); if (!o.g.visible || e.kind === 'inf' || o.quads || e.sold || e.k === 'dboat' && e.hp > 0) return; if (e.k === 'moto') return unseat(this, e); if (e.isB && this.brk.fall(e, o, e.city !== undefined && FACE[this.sim.m.cities[e.city].mix])) return;   // it comes down in pieces
     o.still = false; this.wrecks.push({ g: o.g, o, e, t: 0, h: o.h, air: !!e.def.alt && !(e.st === 'park'), v: [Math.sin(e.h) * e.sp * .7, 0, Math.cos(e.h) * e.sp * .7], sx: Math.random() * 3 - 1.5, y0: o.g.position.y, tilt: (Math.random() - .5) * .3, f: 0, ruin: e.isB && this.ruin(e, o.h), end: !e.isB && this.ending(e, o) });
   }
   // rubble of a destroyed building: a library ruin fitted to its footprint, shown while the dust of the collapse hides the change. It stays
@@ -446,7 +446,7 @@ export class View {
     const l = Math.min(X, Z) * .5; for (const i of [-1, 1]) for (const j of [-1, 1]) { L(i * X, j * Z, i * (X - l), j * Z, .16, NEUTRAL); L(i * X, j * Z, i * X, j * (Z - l), .16, NEUTRAL); }
   }
   end() { this.gg.setDrawRange(0, this.gn); const p = this.gg.attributes.position, c = this.gg.attributes.color; p.clearUpdateRanges(); c.clearUpdateRanges(); p.addUpdateRange(0, this.gn * 3); c.addUpdateRange(0, this.gn * 4); p.needsUpdate = c.needsUpdate = true; }
-  dispose() { this.gone = true; this.feet.dispose(); this.seaL?.dispose(); this.wakes?.dispose(); this.flot?.dispose(); this.scars?.dispose(); this.alive.dispose(); this.hl.dispose(); this.rot.dispose(); this.lift.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
+  dispose() { this.gone = true; this.feet.dispose(); this.brk.dispose(); this.seaL?.dispose(); this.wakes?.dispose(); this.flot?.dispose(); this.scars?.dispose(); this.alive.dispose(); this.hl.dispose(); this.rot.dispose(); this.lift.dispose(); this.scene.remove(this.root, this.gmesh, this.probe); this.gg.dispose(); this.gmesh.material.dispose(); this.probe.geometry.dispose(); this.probe.material.dispose(); this.bat.dispose(); this.bones.dispose(); for (const [tex, mat] of this.xmats) { tex.unbind(mat); mat.dispose(); } this.xmats.length = 0; for (const [, r] of this.rms) if (r.bld) for (const nd of r.nodes) for (let i = 1; i < 3; i++) { const g = nd.lods[i]; if (g && g !== nd.lods[0] && g !== nd.far) g.dispose(); } if (this.dark) { setBaseLights([]); setMovingLights([]); } }
 }
 // a plain mesh has no per-instance colours: the attributes become constants
 function iconPaint(m, s) { const f = m.onBeforeCompile, v = q => q.toArray().map(x => x.toFixed(4)).join(', '); m.onBeforeCompile = function (sh, r) { f.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSide;', '').replace('attribute vec3 aTrim;', '').replace('vSide = aSide; vTrim = aTrim;', `vSide = vec4( ${v(s.c)}, ${s.k.toFixed(1)} ); vTrim = vec3( ${v(s.t)} );`); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return k.call(this) + s.css; }; return m; }
