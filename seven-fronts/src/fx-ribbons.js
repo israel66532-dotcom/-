@@ -28,6 +28,12 @@ export const TRAIL_KINDS = {
   cruise:      { w0: 0.07, w1: 0.54, grow: 0.8,  life: 2.8, hot: 0.18, hotI: 1.0, hotC: [1.0, 0.7, 0.45],   op: 0.26, alb: [0.7, 0.7, 0.72],    turb: 0.4,  rise: 0.15, wind: 1.0, space: 2.0 },
   jet:         { w0: 0.09, w1: 0.75, grow: 0.5,  life: 4.6, hot: 0.14, hotI: 1.1, hotC: [1.0, 0.62, 0.36],  op: 0.24, alb: [0.86, 0.87, 0.9],   turb: 0.5,  rise: 0.0,  wind: 1.0, space: 3.0 },
   shell:       { w0: 0.05, w1: 0.17, grow: 0.5,  life: 0.85, hot: 0.13, hotI: 1.6, hotC: [1.0, 0.72, 0.36], op: 0.62, alb: [0.7, 0.67, 0.62],   turb: 0.12, rise: 0.05, wind: 0.6, space: 2.2 },      // the line a tank shell leaves: who shot whom
+  // the soft core inside the puffs of a burning booster (fx.js, Trail), the thin line of an S-75 after its booster, what is left of a rocket and
+  // of a ballistic missile when the motor is out: a glowing point with a short tail
+  boost:       { w0: 0.2, w1: 1.3, grow: 1.4, life: 3.0, hot: 0.1, hotI: 1.5, hotC: [1.0, 0.95, 0.86], op: 0.5, alb: [0.95, 0.94, 0.92], turb: 0.35, rise: 0.3, wind: 1.0, space: 1.2 },
+  sustain:     { w0: 0.08, w1: 0.5, grow: 0.7, life: 4.0, hot: 0.2, hotI: 1.4, hotC: [1.0, 0.8, 0.55], op: 0.42, alb: [0.9, 0.88, 0.84], turb: 0.8, rise: 0.2, wind: 1.0, space: 2.0 },
+  coast:       { w0: 0.07, w1: 0.13, grow: 1.0, life: 0.5, hot: 0.3, hotI: 1.5, hotC: [1.0, 0.62, 0.3], op: 0.25, alb: [0.8, 0.74, 0.66], turb: 0.05, rise: 0.0, wind: 0.5, space: 1.6 },
+  entry:       { w0: 0.16, w1: 0.3, grow: 1.0, life: 0.6, hot: 0.42, hotI: 2.2, hotC: [1.0, 0.66, 0.34], op: 0.25, alb: [0.9, 0.8, 0.7], turb: 0.05, rise: 0.0, wind: 0.5, space: 2.0 },
   // internal kinds
   debris:      { w0: 0.04, w1: 0.36, grow: 1.1,  life: 1.7, hot: 0.1,  hotI: 0.9, hotC: [1.0, 0.6, 0.3],    op: 0.42, alb: [0.10, 0.095, 0.09], turb: 0.3, rise: 0.4,  wind: 0.8, space: 0.6 },
   debris2:     { w0: 0.07, w1: 0.8,  grow: 0.8,  life: 2.8, hot: 0.14, hotI: 1.0, hotC: [1.0, 0.6, 0.3],    op: 0.46, alb: [0.11, 0.105, 0.10], turb: 0.6, rise: 0.5,  wind: 0.9, space: 1.1 },
@@ -37,7 +43,7 @@ export const TRAIL_KINDS = {
 // by type: an interceptor is a thin bright arc that glows for a while, a ballistic missile a thick column, a rocket a brown
 // rope, a guided missile a short white thread, a cruise missile a low pale line, a drone a wisp of exhaust
 const LIB_KINDS = {
-  interceptor: { w0: 0.1, w1: 0.62, grow: 0.7, life: 8.5, hot: 0.4, hotI: 2.1, hotC: [1.0, 0.93, 0.82], alb: [1.15, 1.15, 1.17], op: 0.86, turb: 1.1 },
+  interceptor: { w0: 0.1, w1: 0.72, grow: 0.55, life: 7.5, hot: 0.26, hotI: 2.0, hotC: [1.0, 0.9, 0.74], alb: [1.0, 1.0, 1.02], op: 0.74, turb: 1.35 },
   missile:     { w0: 0.085, w1: 0.34, grow: 0.9,  life: 2.1, hot: 0.4, hotI: 1.5, hotC: [1.0, 0.86, 0.6], alb: [1.22, 1.12, 0.94], op: 0.95, turb: 0.3 },
   rocket:      { w0: 0.08, w1: 0.82, grow: 0.8,  life: 5.2, hot: 0.2, hotI: 1.4, alb: [0.82, 0.78, 0.72], op: 0.88, turb: 0.7 },
   ballistic:   { w0: 0.15, w1: 1.4, grow: 0.55,  life: 7.5, hot: 0.3, hotI: 1.5, alb: [1.0, 0.98, 0.95], op: 0.9, turb: 1.2 },
@@ -284,7 +290,7 @@ export class Ribbons {
       k3.push(new THREE.Vector4(k.alb[0], k.alb[1], k.alb[2], k.wind));
       this.spacing[i] = k.space * tier.spacing; this.kindLife[i] = life;
     });
-    this.uRingC = { value: 0 }; this.uCrowd = { value: 0 }; this.recent = 0; this.heavy = TRAIL_KIND_LIST.map((k) => (k === 'interceptor' || k === 'ballistic' || k === 'rocket' ? 1 : k === 'missile' ? 0.4 : 0)); this.crowds = strip ? 1 : 0;
+    this.uRingC = { value: 0 }; this.uCrowd = { value: 0 }; this.recent = 0; this.heavy = TRAIL_KIND_LIST.map((k) => (k === 'interceptor' || k === 'ballistic' || k === 'rocket' ? 1 : k === 'missile' || k === 'boost' ? 0.4 : 0)); this.crowds = strip ? 1 : 0;
     this.mat = new THREE.ShaderMaterial({
       uniforms: { ...common, uK0: { value: k0 }, uK1: { value: k1 }, uK2: { value: k2 }, uK3: { value: k3 }, uRingS: { value: live }, uRingN: { value: S }, uRingC: this.uRingC, uCrowd: this.uCrowd },
       defines: { NFL: tier.nfl, NK, ...(tier.detail ? { FX_DETAIL: 1 } : {}), ...(strip ? { FX_STRIP: 1 } : {}) },
@@ -305,6 +311,9 @@ export class Ribbons {
     this.time = 0; this.activeCount = 0; this.seedState = 0.23;
     this.q = new Float64Array(20);    // staging area of the span writer, see _put
   }
+
+  // how long the fresh trail of a kind glows, how brightly, and how wide it starts
+  glowing(name, seconds, power, w0) { const i = this.kindIndex(name), u = this.mat.uniforms, k = u.uK1.value[i]; k.x = seconds; k.y = power; u.uK0.value[i].x = w0; }
 
   kindIndex(name) { const i = TRAIL_KIND_LIST.indexOf(name); return i < 0 ? 1 : i; }
 

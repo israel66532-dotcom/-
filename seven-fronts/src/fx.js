@@ -22,6 +22,7 @@ const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
 const HEAD_GLOW = {
   interceptor: [1.1, 1.0, 0.86, 0.66, 5.0, 2.6, 0.62], missile: [0.65, 1.0, 0.78, 0.5, 3.6], rocket: [0.8, 1.0, 0.72, 0.42, 4.0],
   ballistic: [1.7, 1.0, 0.8, 0.56, 6.0], cruise: [0.4, 1.0, 0.74, 0.5, 2.4], jet: [0.42, 1.0, 0.62, 0.36, 1.8],
+  boost: [1.4, 1.0, 0.86, 0.62, 6.0, 3.6, 2.3], sustain: [0.8, 1.0, 0.8, 0.52, 4.0], coast: [0.62, 1.0, 0.66, 0.34, 4.2, 1.7, 0.42], entry: [1.2, 1.0, 0.72, 0.42, 6.0, 3.6, 0.8],
   drone: null, debris: null, frag: [0.3, 1.0, 0.7, 0.4, 2.6],
 };
 
@@ -270,6 +271,7 @@ export function createFx(scene, world, quality) {
     } else common.uFogP.value.set(0, 0, 1, 0);
     dayK = dayK < 0 ? 0 : dayK > 1 ? 1 : dayK;
     st[ADAPT] = 1 - 0.7 * dayK * dayK * (3 - 2 * dayK);
+    const nk = Math.max(0, (st[ADAPT] - 0.3) / 0.7); if (lib) { ribbons.glowing('boost', 0.1 + 0.4 * nk, 1.5 + 2.6 * nk, 0.2 + 0.16 * nk); ribbons.glowing('interceptor', 0.26 + 0.24 * nk, 2 + 1.2 * nk, 0.1 + 0.12 * nk); }      // to a night eye the way of a booster stays a white shaft for a moment
     applyView(dayK);
   }
   // The grade the picture is shown through: stated by the caller, published by the world, or judged from the scene.
@@ -611,6 +613,11 @@ export function createFx(scene, world, quality) {
   // ----------------------------------------------------------------------------------------
   // air-defence interception: the signature moment
   // ----------------------------------------------------------------------------------------
+  /** The laser has burnt through: a drone or cruise missile breaks up and falls burning, a rocket bursts in a small ball of fire. (vx, vy, vz): its flight. */
+  function burnt(x, y, z, vx, vy, vz, cls) {
+    if (disposed || !ok(x, y, z) || !seen(x, y, z, 30, WIDE)) return;
+    if (lib) lib.burnt(x, y, z, vx, vy, vz, cls); else intercept(x, y, z);
+  }
   function intercept(x, y, z) {
     if (disposed || !ok(x, y, z)) return;
     if (!seen(x, y, z, 30, WIDE)) return;
@@ -814,8 +821,8 @@ export function createFx(scene, world, quality) {
       bm.fresh[i] = 0;
       const o = i * 6, p = bm.p, pw = bm.power[i], r = bm.col[i * 3], g = bm.col[i * 3 + 1], b = bm.col[i * 3 + 2];
       const ax = p[o], ay = p[o + 1], az = p[o + 2], bx = p[o + 3], by = p[o + 4], bz = p[o + 5];
-      beams.put(0, ax, ay, az, bx, by, bz, pw, bm.seed[i], r, g, b, lib ? 0.24 : 0.6, bm.ton[i]);
-      beams.put(1, bx, by, bz, bx, by, bz, pw, bm.seed[i], r, g, b, lib ? 1.0 : 1.9, bm.ton[i]);
+      beams.put(0, ax, ay, az, bx, by, bz, pw, bm.seed[i], r, g, b, lib ? 0.2 : 0.6, bm.ton[i]);
+      beams.put(1, bx, by, bz, bx, by, bz, pw, bm.seed[i], r, g, b, lib ? 0.55 + 0.75 * Math.min(1, bm.ton[i] / 0.5) : 1.9, bm.ton[i]);
       beams.put(1, ax, ay, az, ax, ay, az, pw * 0.45, bm.seed[i] + 0.37, r, g, b, lib ? 0.4 : 0.8, 0);
       if (dt > 0) {
         // the target cooks: molten spatter, a wisp of smoke, light on everything nearby
@@ -977,28 +984,49 @@ export function createFx(scene, world, quality) {
     return new Trail(kind, team === 0 ? 1 : team === 1 ? 2 : SIDE_OF[kind] || 0);
   }
   /** An interceptor leaves its launcher at (x, y, z), scale 1 for a small one; its trail starts as a thick white column. */
-  function launch(x, y, z, yaw, pitch, scale = 1, tr) {
-    if (disposed || !ok(x, y, z)) return;
+  // o.look: whose launch it is (LOOK in fx-library.js), else told by the trail. A site the player cannot see shows nothing but the rising trail.
+  const LOOK_OF = { rocket: 'rocket', ballistic: 'ballistic', cruise: 'sling' };
+  function launch(x, y, z, yaw, pitch, scale = 1, tr, o) {
+    if (disposed || !ok(x, y, z) || api.hides && api.hides(x, z)) return;
+    const look = o && o.look || (tr && tr.k ? LOOK_OF[tr.k] || (tr.s === 2 ? 'sam' : 'dome') : 'drone');
     if (!lib) { muzzle(x, y, z, yaw, 2.4 * scale, pitch); smokePuff(x, y - 1.5, z, 3, 0.25, 2.4, 1.4); return; }
-    if (tr) tr.boost = 26 * scale;
-    if (!seen(x, y, z, 16, WIDE)) return; const cp = Math.cos(pitch); lib.launch(x, y, z, Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp, scale);
+    if (tr) tr.fire(x, y, z, lib.reach(look) * scale, look);
+    if (!seen(x, y, z, 16, WIDE)) return; const cp = Math.cos(pitch); lib.launch(x, y, z, Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp, scale, look);
   }
   // a missile's trail exists only while the missile is in (or near) the picture: it is cut on the way out and begun anew on the way in
   class Trail {
-    constructor(kind, side) { this.k = kind; this.s = side; this.h = null; }
+    constructor(kind, side) { this.k = kind; this.s = side; this.h = null; this.boost = 0; }
+    // the booster burns for the next n units of the way
+    fire(x, y, z, n, look) { this.boost = this.b0 = n; this.look = look; this.x = x; this.y = y; this.z = z; this.add(x, y, z); }
+    // the motor is out: no more smoke, a glowing point goes on
+    coast() { if (this.out) return; const k = this.k0 || this.k; this.out = 1; this.boost = 0; this.k0 = null; this.turn(k === 'ballistic' ? 'entry' : 'coast'); }
+    // goes on as another kind of ribbon from the same point
+    turn(kind) { const q = this.last; this.end(); this.k = kind; if (q && ribbons.time - this.lt < 0.3) (this.h = ribbons.handle(kind, this.s)).add(q[0], q[1], q[2]); }
     add(x, y, z) {
       if (disposed || !ok(x, y, z)) return;
       if (!seen(x, y, z, 28, WIDE)) { this.end(); return; }
+      const on = this.boost > 0 && lib;
+      if (on && !this.k0 && this.k === 'interceptor') { this.k0 = this.k; this.turn('boost'); } else if (!on && this.k0) { const k = this.k0; this.k0 = null; if (this.k === 'boost') this.turn(this.look === 'sam' ? 'sustain' : k); }
       (this.h || (this.h = ribbons.handle(this.k, this.s))).add(x, y, z);
-      if (this.boost > 0) {      // evenly spaced along the way, however long a step is
-        if (this.x === undefined) { this.x = x; this.y = y; this.z = z; this.b0 = this.boost; }
-        const step = 1.25 / Math.max(0.35, st[LOAD]); let d; while (this.boost > 0 && (d = Math.hypot(x - this.x, y - this.y, z - this.z)) >= step) { const q = step / d; this.x += (x - this.x) * q; this.y += (y - this.y) * q; this.z += (z - this.z) * q; this.boost -= step; lib.column(this.x, this.y, this.z, Math.max(0, this.boost / this.b0)); }
+      const q = this.last || (this.last = [0, 0, 0]); q[0] = x; q[1] = y; q[2] = z; this.lt = ribbons.time;
+      if (on) {
+        // the burning motor lights its own smoke, and by night the ground below
+        const f = this.f, a = st[ADAPT];
+        if (f !== undefined && fl.used[f] && fl.tag[f] === 3 && fl.x[f] === this.fx) { fl.x[f] = this.fx = Math.fround(x); fl.y[f] = y; fl.z[f] = z; fl.age[f] = fl.att[f]; }
+        else { const j = this.f = flash(x, y, z, 1, 0.74, 0.42, 1.2 + 2.6 * a, 11, 0.001, 0.14, 44 * a, 0); fl.tag[j] = 3; this.fx = fl.x[j]; }
+        // evenly spaced along the way, however long a step is; the puffs of one step were born one after the other
+        const d0 = Math.hypot(x - this.x, y - this.y, z - this.z); let d;
+        while (this.boost > 0 && (d = Math.hypot(x - this.x, y - this.y, z - this.z)) > 1e-3) {
+          const step = lib.gap(this.boost / this.b0) / Math.max(0.35, st[LOAD]); if (d < step) break;
+          const q = step / d; this.x += (x - this.x) * q; this.y += (y - this.y) * q; this.z += (z - this.z) * q; this.boost -= step; lib.column(this.x, this.y, this.z, Math.max(0, this.boost / this.b0), (d - step) / Math.max(d0, 1e-3) * stepT, this.look);
+        }
       }
     }
     end() { if (this.h) { this.h.end(); this.h = null; } }
   }
+  let stepT = 0.016;      // length of the last frame
 
-  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, D, dirHemi, dirCone, dirSphere, mark, bits, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
+  const lib = books ? makeLibraryFx({ BOOK, tier, parts, streaks, decals, rnd, cnt, glow, flash, flashKeep, addShake, sparks, chunk, splash, groundAt, waterY, dustCol, dirtCol, trailKindIdx, ribbons, debris, D, wind: common.uWind.value, dirHemi, dirCone, dirSphere, mark, bits, load: () => st[LOAD], flashE: () => (st[FLASH_E] += 1), dayAdapt: () => st[ADAPT], camDist: (x, y, z) => Math.hypot(x - st[CAM_X], y - st[CAM_Y], z - st[CAM_Z]) }) : null;
 
   // ----------------------------------------------------------------------------------------
   // per frame
@@ -1006,7 +1034,7 @@ export function createFx(scene, world, quality) {
   const head = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
   function update(dt, camera) {
     if (disposed) return;
-    dt = dt > 0 ? (dt > 0.1 ? 0.1 : dt) : 0;
+    dt = dt > 0 ? (dt > 0.1 ? 0.1 : dt) : 0; if (dt > 0) stepT = dt;
     st[TIME] += dt;
     if (st[TIME] > 1500) rebase(1000);
     common.uTime.value = st[TIME]; common.uGain.value = config.emissive;
@@ -1075,8 +1103,8 @@ export function createFx(scene, world, quality) {
     common.uBookA.value = null; common.uBookB.value = null; common.uStrip.value = null;       // owned by the asset registry
   }
 
-  return {
-    explosion, intercept, launch, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
+  const api = {
+    explosion, intercept, burnt, launch, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
     debris: debrisBurst, scrap, glint, decoy, ring, wake, weld,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
@@ -1093,4 +1121,5 @@ export function createFx(scene, world, quality) {
     }),
     group: root,
   };
+  return api;
 }

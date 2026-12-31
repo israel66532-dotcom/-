@@ -228,36 +228,72 @@ export function makeLibraryFx(c) {
     addShake(x, y, z, 0.02 * scale);
   }
 
-  // The signature moment: a white blink, a ball of fire with two lobes, a ring of light running outwards, long bright streaks in all
-  // directions, burning pieces that fall with smoke behind them, and a grey cloud that stays in the sky for some seconds.
-  // An interceptor leaves its launcher, after photographs of real launches: two pale lobes of smoke burst sideways out of the mouth of the
-  // box and hide its upper edge, the back-blast rolls a long low bank of dust over the ground behind it, and the launcher stands in it for a while.
-  function launch(x, y, z, dx, dy, dz, s) {
-    const g = groundAt(x, z), low = g >= waterY, k = thin(), L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, sx = dz / L, sz = -dx / L;
-    hang[0] += 26 * s * s;
-    jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.16, 0.5 * s, 0.75 * s, 2.6, 1.1, 1, 1.7);
-    glow(x + dx * s, y + dy * s, z + dz * s, 2.1 * s, 1, 0.8, 0.52, 4.2, 0.22, 2, 0, 20);
-    flash(x, y + 0.6, z, 1, 0.76, 0.46, 2.6, 12 + 6 * s, 0.02, 0.3, 46 * s * s, 0.06);
-    const n = Math.max(2, cnt(5 * k + 1));
+  // A missile leaves its launcher, after photographs of real launches. Everything is there in the first instant: a white flame in the mouth of
+  // the tube, two pale billows that burst sideways out of it, and the blast on the ground that rolls out as a low bank to both sides and behind.
+  // The launcher itself stays free. Per type: flame, billows at the mouth and sheets on the ground (how many), share of the soil in the ground
+  // smoke, whiteness, fire at the foot, length and width of the thick column behind the booster.
+  const LOOK = {
+    dome:      { mouth: 7, bank: 11, soil: 0.35, pale: 1, foot: 1, reach: 40, wide: 1.2, bits: 5 },
+    sling:     { mouth: 7, bank: 14, soil: 0.35, pale: 1, foot: 1.3, reach: 34, wide: 1.25, bits: 5 },
+    arrow:     { mouth: 7, bank: 18, soil: 0.3, pale: 1, foot: 1.7, reach: 36, wide: 1.6, bits: 6 },
+    sam:       { mouth: 3, bank: 10, soil: 0.75, pale: 0.9, foot: 1, reach: 24, wide: 0.9, bits: 0 },
+    rocket:    { mouth: 2, bank: 7, soil: 0.95, pale: 0.72, foot: 0.8, reach: 12, wide: 0.7, bits: 0 },
+    ballistic: { mouth: 3, bank: 17, soil: 0.7, pale: 0.88, foot: 1.6, reach: 24, wide: 1.3, bits: 0 },
+    drone:     { mouth: 2, bank: 4, soil: 0.9, pale: 0.8, foot: 0.4, reach: 0, wide: 0.5, bits: 0 },
+  };
+  const reach = (look) => (LOOK[look] || LOOK.dome).reach;
+  const nightK = () => Math.min(1, Math.max(0, (c.dayAdapt() - 0.3) / 0.7));
+  function launch(x, y, z, dx, dy, dz, s, look) {
+    const Q = LOOK[look] || LOOK.dome, g = groundAt(x, z), low = g >= waterY && y - g < 14, k = thin(), L = Math.hypot(dx, dz) || 1, bx = -dx / L, bz = -dz / L, sx = dz / L, sz = -dx / L, nt = nightK(), a0 = 0.45 + 0.55 * k;
+    hang[0] += 30 * s * s;
+    jet(BOOK.mz0, x, y, z, dx, dy, dz, 0, 0.2, 0.6 * s, 0.95 * s, 2.5, 1.12, 0.6, 1.8);
+    glow(x + dx * s * 0.6, y + dy * s * 0.6, z + dz * s * 0.6, 2.5 * s, 1, 0.82, 0.55, 4.4, 0.3, 1.8, 0, 14);
+    flash(x, y + 0.8, z, 1, 0.76, 0.46, 3, 14 + 7 * s, 0.02, 0.5, 58 * s * s, 0.05);
+    // (born a moment ago: smoke fades in over its first frames, and here it has to stand at once)
+    const n = Math.max(2, cnt(Q.mouth * k + 0.5));
     for (let i = 0; i < n; i++) {
-      const q = i & 1 ? 1 : -1, v = (2.2 + 2.2 * rnd()) * s, t = 0.62 + 0.14 * rnd();
-      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.4 * s, y + (rnd() - 0.3) * 0.5 * s, z + sz * q * 0.4 * s, sx * q * v + bx * 1.2 * s, 0.7 * rnd(), sz * q * v + bz * 1.2 * s, 0.01 + 0.03 * i, (2.6 + 1.2 * rnd()) * LIFE, 0.5 * s, (1.25 + 0.5 * rnd()) * s, 2.6, 0.5, t, t * 0.97, t * 0.94, 0.8 * (0.4 + 0.6 * k), 0, 0, 0);
+      const q = i & 1 ? 1 : -1, v = (2.6 + 3.4 * rnd()) * s, t = (1.0 + 0.14 * rnd()) * Q.pale * (1 - 0.25 * nt);
+      sheet(i & 1 ? BOOK.sm1 : BOOK.sm0, x + sx * q * 0.35 * s, y + (rnd() - 0.55) * 0.6 * s, z + sz * q * 0.35 * s, sx * q * v + bx * 1.4 * s * rnd(), 0.9 * rnd() * s, sz * q * v + bz * 1.4 * s * rnd(), -0.13 + 0.02 * i, (3.6 + 1.6 * rnd()) * LIFE, 1.05 * s, (1.9 + 0.7 * rnd()) * s, 2.3, 0.4, t, t * (1.005 - 0.12 * nt), t * (1.03 - 0.37 * nt), 0.92 * a0, 0, 0, 0);
     }
+    if (Q.bits) for (let i = 0, m = cnt(Q.bits); i < m; i++) chunk(x, y, z, 5 * s, 12 * s, 0.1, 0.06 * s, 0.13 * s, 0.05, 0.05, 0.05, 1.6 + rnd(), 0, 0);      // the torn cover of the tube
     if (!low) return;
-    // the bank of dust: far behind, a little in front, none of it higher than the box
-    const m = Math.max(3, cnt(8 * k + 1));
+    // where the blast meets the ground: behind a leaning tube, right below a standing one
+    const h = y - g, back = Math.min(3.4 * s, h * Math.min(1, Math.hypot(dx, dz) / Math.max(0.2, dy)) * 0.7), X = x + bx * back, Z = z + bz * back, arc = dy > 0.94 ? 6.28 : 4.4;
+    glow(X, g + 0.7 * s, Z, 2.2 * s * Q.foot, 1, 0.62, 0.26, 2.2 + 1.8 * nt, 0.42, 1.6, 0, 8);
+    const lit = Math.max(3.4 * nt, 2.4 * (Q.foot - 1));      // by night, and under the large missiles by day too, the fire lights the bank from inside
+    if (lit > 0.3) flash(X, g + 1.2, Z, 1, 0.5, 0.16, lit, 10 + 5 * s, 0.03, 0.6, 12 * s * s * lit, 0.02);
+    decals.spawn(D_GLOW, false, X, Z, 7.5 * s * Q.foot, 7.5 * s * Q.foot, 0, 0.8, 0, 1, 0.58, 0.24, 0.12 + 0.6 * nt, DRAPE, 2.6, 0);
+    const m = Math.max(4, cnt(Q.bank * k + 1)), so = Q.soil, wh = (1 - so) * (1 - 0.25 * nt) * Q.pale, o = Math.atan2(bz, bx) - arc / 2, w0 = rnd();
     for (let i = 0; i < m; i++) {
-      const f = i / m, back = i % 4 !== 3, v = (back ? 4 + 9 * f : 3.5) * s, w = (rnd() - 0.5) * 2.4 * s, X = back ? bx : -bx, Z = back ? bz : -bz, t = 1.02 + 0.2 * rnd();
-      sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, x + X * s * 1.6 + sx * w, g + 0.7 * s, z + Z * s * 1.6 + sz * w, X * v + sx * w * 0.8, 0.5, Z * v + sz * w * 0.8, 0.03 + 0.05 * rnd(), (3.2 + 1.6 * rnd()) * LIFE, 0.6 * s, (1.35 + 0.65 * rnd()) * s, 1.9, 0.22,
-        dustCol.r * t * 1.15, dustCol.g * t * 1.15, dustCol.b * t * 1.15, 0.72 * (0.4 + 0.6 * k), -1, 0, 0);
+      // the slow ones stay at the foot and pile up, the quick ones run out: a bank, not a ring
+      const w = o + (i + w0) / m * arc, ux = Math.cos(w), uz = Math.sin(w), f = (i * 0.618 + w0) % 1, v = (3 + (arc > 6 ? 8 : 11) * f) * Math.sqrt(s), t = 0.92 + 0.16 * rnd(), r = (2.5 + 1.0 * rnd()) * (1.1 - 0.2 * f) * s;
+      sheet(i & 1 ? BOOK.sm0 : BOOK.sm1, X + ux * 0.6 * s, g + 0.55 * r, Z + uz * 0.6 * s, ux * v, (1.3 - f) * 0.9 * s, uz * v, -0.16 + 0.05 * f, (4.2 + 2.0 * rnd()) * LIFE, 1.5 * s, r, 1.8, 0.22,
+        (wh + so * 1.25 * dustCol.r) * t, (wh + so * 1.25 * dustCol.g) * t, (wh * (1.01 - 0.36 * nt) + so * 1.25 * dustCol.b) * t, 0.84 * a0, -1, 0, 0);
     }
   }
-  // the thick white column behind a missile while its booster burns: k 1 at the launcher, 0 where the thin trail takes over
-  function column(x, y, z, k) {
-    const t = 0.64 + 0.12 * rnd(), r = 0.42 + 0.5 * k, h = thin(); hang[0] += r * r;
-    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.3, y, z + (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.9, 0.2, (rnd() - 0.5) * 0.9, 0.05, (2.4 + 1.8 * k + 0.8 * rnd()) * LIFE, r * 0.5, r * (1.5 + 0.5 * rnd()), 1.6, 0.35, t, t * 0.98, t * 0.95, (0.42 + 0.4 * k) * (0.4 + 0.6 * h), 0, 0, 0);
+  // the thick column behind a missile while its booster burns: k 1 at the launcher, 0 where the thin trail takes over; age: born so long ago
+  const gap = (k) => (0.62 + 0.6 * (1 - k)) * Math.min(1.8, 1 + hang[0] / 500);
+  function column(x, y, z, k, age, look) {
+    const Q = LOOK[look] || LOOK.dome, n = nightK(), t = (0.98 + 0.14 * rnd()) * Q.pale * (1 - 0.3 * n), r = (0.72 + 1.2 * k) * Q.wide, h = thin(), W = c.wind; hang[0] += r * r * 0.5;
+    // (it has the wind from the first moment: starting at rest it would stay beside the ribbon)
+    sheet(rnd() < 0.5 ? BOOK.sm0 : BOOK.sm1, x + (rnd() - 0.5) * 0.4 * r, y + (rnd() - 0.5) * 0.3 * r, z + (rnd() - 0.5) * 0.4 * r, W.x + (rnd() - 0.5) * 1.3 * r, 0.2, W.z + (rnd() - 0.5) * 1.3 * r, -age - 0.07 * k, (4 + 2.4 * k + 0.9 * rnd()) * LIFE, r * 0.72, r * (1.45 + 0.5 * rnd()), 1.5, 0.3, t, t * (1.005 - 0.12 * n), t * (1.03 - 0.39 * n), (0.68 + 0.3 * k) * (0.25 + 0.75 * h), 0, 0, 0);
   }
 
+  // the laser's kill (see fx.js)
+  function burnt(x, y, z, vx, vy, vz, cls) {
+    const small = cls === 'rocket', S = small ? 0.8 : 1, k = thin(), H = (small ? 1.9 : 1.5) * Math.min(1.35, Math.max(0.8, c.camDist(x, y, z) / 58)), t = 0.24;
+    hang[0] += 12;
+    glow(x, y, z, 2.6 * S, 1, 0.86, 0.62, 9, 0.12, 2, 0, 30); glow(x, y, z, 3.4 * S, 1, 0.6, 0.26, 1.2, 0.4, 1.6, 0.03, 8);
+    flash(x, y, z, 1, 0.66, 0.36, 1.8, 20, 0.02, 0.4, 160 * c.dayAdapt(), 0);
+    sheet(EX[(rnd() * 3) | 0], x, y, z, vx * 0.25, vy * 0.25, vz * 0.25, 0, 0.9 + 0.2 * rnd(), H * 0.6, H * 1.15, 1.4, 0.2, t, t * 0.96, t * 0.92, 0.9 * (0.5 + 0.5 * k), 0.95, 0.6, 1);
+    for (let i = 0; i < 2; i++) { const g = 0.5 + 0.15 * rnd(); sheet(SM[i], x, y, z, vx * 0.2 + rnd() - 0.5, 0.6, vz * 0.2 + rnd() - 0.5, 0.15 + 0.1 * i, (2.6 + rnd()) * LIFE, 0.8 * S, 1.7 * S, 1.2, 0.4, g, g * 0.98, g * 0.95, 0.6 * k, 0, 0, 0); }
+    sparks(x, y, z, small ? 12 : 8, 11, -0.8);
+    // the wreck keeps some of its way and falls in burning pieces with smoke behind them
+    for (let i = 0, m = small ? 2 : 4; i < m; i++) { const q = 0.55 + 0.3 * rnd(), id = i < 3 ? c.ribbons.begin(trailKindIdx.debris2, 10) : -1; c.debris.spawn(x, y, z, vx * q + (rnd() - 0.5) * 4, vy * 0.5 + 1 + 2 * rnd(), vz * q + (rnd() - 0.5) * 4, 0.2 + 0.25 * rnd(), 0.08 + 0.08 * rnd(), 0.2 + 0.3 * rnd(), 0.07, 0.065, 0.06, 4.5 + rnd(), 1.5, id, 0.8 + rnd()); }
+  }
+
+  // The signature moment: a white blink, a ball of fire with two lobes, a ring of light running outwards, long bright streaks in all
+  // directions, burning pieces that fall with smoke behind them, and a grey cloud that stays in the sky for some seconds.
   function intercept(x, y, z) {
     const alt = y - Math.max(groundAt(x, z), waterY), ka = Math.min(1, Math.max(0, (alt - 2.5) / 6.5)), S = 0.5 + 0.5 * ka, k = thin();
     const F = S * Math.min(1.25, Math.max(0.6, c.camDist(x, y, z) / 58)), fk = 1 / (1 + 0.45 * Math.max(0, c.flashE() - 2));
@@ -268,7 +304,7 @@ export function makeLibraryFx(c) {
     flash(x, y, z, 0.9, 0.92, 1, 4 * fk, 50 * S, 0.015, 0.12, 1300 * S * S * (0.3 + 0.7 * ka) * c.dayAdapt() * fk, 0);
     flash(x, y, z, 1, 0.6, 0.3, 1.6 * fk, 32 * S, 0.05, 0.6, 300 * S * S * ka * c.dayAdapt() * fk, 0.04);
     addShake(x, y, z, 0.12 * S);
-    const first = (rnd() * 3) | 0, H = 4.4 * F, t = 0.24 + 0.08 * rnd();
+    const first = (rnd() * 3) | 0, nt = nightK(), H = (3 + 1.2 * nt) * F, t = 0.24 + 0.08 * rnd() + 0.4 * (1 - nt);      // by day the ball of fire is small and soon hidden by its smoke
     sheet(EX[first], x, y, z, 0, 0, 0, 0, 1.15 + 0.2 * rnd(), H * 0.8, H * 1.2, 1.1, 0.1, t, t * 0.96, t * 0.92, 0.92 * (0.55 + 0.45 * k), 0.95, 0.5, 1);
     const lobes = k > 0.6 ? 2 : 1;
     for (let i = 0; i < lobes; i++) {
@@ -277,14 +313,16 @@ export function makeLibraryFx(c) {
     }
     const n = Math.max(2, cnt(4 * k));
     for (let i = 0; i < n; i++) {
-      dirSphere(); const g = 0.42 + 0.14 * rnd();
-      sheet(SM[i & 1], x + D[0] * F * 1.4, y + D[1] * F, z + D[2] * F * 1.4, D[0] * 3, D[1] * 1.6, D[2] * 3, 0.3 + 0.25 * rnd(), (4.2 + 2 * rnd()) * LIFE, 1.8 * F, (3.6 + 1.2 * rnd()) * F, 1.4, 0.15, g, g * 0.99, g * 0.97, 0.5 * k, 0, 0, 0);
+      dirSphere(); const g = 0.84 + 0.16 * rnd();      // a compact white puff that hangs where it burst
+      sheet(SM[i & 1], x + D[0] * F * 0.9, y + D[1] * F * 0.7, z + D[2] * F * 0.9, D[0] * 3, D[1] * 2, D[2] * 3, 0.12 + 0.14 * rnd(), (5.5 + 2.5 * rnd()) * LIFE, 1.2 * F, (2.3 + 0.8 * rnd()) * F, 1.5, 0.12, g, g * 0.99, g * 0.97, 0.82 * k, 0, 0, 0);
     }
     const nf = cnt(34 * S * fk);
     for (let i = 0; i < nf; i++) {
       dirSphere(); const q = rnd(), sp = 14 + 34 * q;
       streaks.spawn(S_FRAG, x, y, z, D[0] * sp, D[1] * sp, D[2] * sp, 0, 0.5 + 0.9 * rnd(), 1.3 + rnd(), -8.5, 0.05 + 0.04 * rnd(), 0.05 + 0.04 * rnd(), 1, 0.86, 0.62, 1.5, 1.15 + 0.3 * rnd(), 0);
     }
+    // glowing bits that rain down slowly after the burst
+    for (let i = 0, m = cnt(9 * S * fk); i < m; i++) { dirSphere(); const sp = 2 + 7 * rnd(); streaks.spawn(S_SPARK, x, y, z, D[0] * sp, D[1] * sp + 1, D[2] * sp, 0.05, 1.8 + 1.8 * rnd(), 1.2, -5, 0.055, 0.05, 1, 0.55, 0.2, 1.4, 1.1, 0); }
     const nh = Math.min(5, cnt(4 * S));
     for (let i = 0; i < nh; i++) chunk(x, y, z, 6, 13, -0.3, 0.1, 0.2, 0.06, 0.055, 0.05, 4.5 + rnd() * 2, 1.4, trailKindIdx.debris + 1);
   }
@@ -326,5 +364,5 @@ export function makeLibraryFx(c) {
     for (let i = 0; i < 2; i++) sheet(i ? BOOK.sm0 : BOOK.ex1, x, y + s * 0.6, z, 0, 2.2 * Math.sqrt(s), 0, 0.02 + 0.1 * i, 1.0 + 0.5 * rnd(), s * 0.6, s * 1.25, 2, -0.6, 0.78, 0.83, 0.87, 0.5, 0, 0, 0);
   }
 
-  return { explode, stage, intercept, launch, column, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
+  return { explode, stage, intercept, burnt, launch, reach, gap, column, muzzle, impact, smokePuff, fire, dust, splashSmoke, tick: (dt) => { hang[0] = Math.min(hang[0], 700) * Math.exp(-dt * 0.45); } };
 }
