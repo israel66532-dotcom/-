@@ -3,15 +3,10 @@
 // Sky shots fly along +z; +x is to the left of an aircraft. On the ground a is the way from the target to the camera, s to the side of it.
 import * as THREE from 'three';
 import { UNITS } from './data.js';
+import { PLANE } from './planes.js';
 
 const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), step = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const NIGHT = { hor: [.052, .068, .105], lit: [.21, .25, .34], dark: [.045, .058, .092], moon: [.75, .82, 1] };
-/** What stands where on each aircraft: nozzles, wing tips, tail light, refuelling port. */
-const PLANE = {
-  f15: { jets: [[.52, .52, -4.75], [-.52, .52, -4.75]], tip: 2.85, tz: -2.4, ty: .62, tail: [0, 1.7, -4.4], port: [.3, .92, .35], nose: [0, .1, 3.2] },
-  f35: { jets: [[0, .62, -4.0]], tip: 2.85, tz: -1.6, ty: .75, tail: [0, 1.7, -3.7], port: [0, 1.2, .35], nose: [0, .2, 2.7] },
-  b2: { jets: [], tip: 8.4, tz: -1.7, ty: .35, tail: [0, .5, -2.2], port: [0, .82, .4], nose: [0, .1, 2.6] },
-};
 const V = 62;                                  // speed of the sky shots, in world units a second
 
 export function closingLine(f, s) {

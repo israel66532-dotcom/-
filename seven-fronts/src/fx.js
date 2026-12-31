@@ -25,7 +25,7 @@ const MAX_FLASH = 40, MAX_BEAMS = 8, IMM_DOTS = 192;
 // engine glow at the head of each trail kind: radius, r, g, b, intensity
 const HEAD_GLOW = {
   interceptor: [1.1, 1.0, 0.86, 0.66, 5.0, 2.6, 0.62], missile: [0.65, 1.0, 0.78, 0.5, 3.6], rocket: [0.8, 1.0, 0.72, 0.42, 4.0],
-  ballistic: [1.7, 1.0, 0.8, 0.56, 6.0], cruise: [0.4, 1.0, 0.74, 0.5, 2.4], jet: [0.42, 1.0, 0.62, 0.36, 1.8],
+  ballistic: [1.7, 1.0, 0.8, 0.56, 6.0], cruise: [0.4, 1.0, 0.74, 0.5, 2.4], jet: null,      // an aircraft's flame sits at its nozzles, see burner()
   boost: [1.4, 1.0, 0.86, 0.62, 6.0, 3.6, 2.3], sustain: [0.8, 1.0, 0.8, 0.52, 4.0], coast: [0.62, 1.0, 0.66, 0.34, 4.2, 1.7, 0.42], entry: [1.2, 1.0, 0.72, 0.42, 6.0, 3.6, 0.8],
   drone: null, debris: null, frag: [0.3, 1.0, 0.7, 0.4, 2.6],
 };
@@ -982,12 +982,24 @@ export function createFx(scene, world, quality) {
   // a burning flare: small, white-hot, with a short warm halo
   function decoy(x, y, z, k) {
     if (disposed || !ok(x, y, z) || !seen(x, y, z, 4, WIDE)) return;
-    glow(x, y, z, 0.95, 1, 0.92, 0.78, 26 * k, 0.09, 1, 0, 44); glow(x, y, z, 1.7, 1, 0.55, 0.2, 2.4 * k, 0.09, 2, 0, 10);
+    const d = 0.35 + 0.65 * (1 - st[ADAPT]); glow(x, y, z, 0.6, 1, 0.92, 0.78, 17 * k * d, 0.09, 1, 0, 44); glow(x, y, z, 1.05, 1, 0.55, 0.2, 1.6 * k * d, 0.09, 2, 0, 10);
   }
   // the bright point at the head of a guided missile, drawn anew every frame
   function glint(x, y, z, size) {
     if (disposed || !ok(x, y, z) || !seen(x, y, z, 4, WIDE)) return;
     glow(x, y, z, 0.7 * size, 1, 0.86, 0.62, 4.5, 0.07, 1.5, 0, 24);
+  }
+  /** The flame of a jet engine for this frame: from the nozzle at (x, y, z) backwards, away from the unit direction the aircraft flies in. k 1 is the full
+   *  burner, a pale tongue with a row of bright knots in it; near 0 only the dull glow inside the nozzle is left. */
+  function burner(x, y, z, dx, dy, dz, len, k) {
+    if (disposed || !(k > 0.02) || !ok(x, y, z) || !seen(x, y, z, 6, WIDE)) return;
+    const f = 0.86 + 0.28 * rnd(), dim = 0.62 + 0.6 * (1 - st[ADAPT]), q = k * f * dim;
+    streaks.dot(x - dx * 0.05, y - dy * 0.05, z - dz * 0.05, 0.46, 1, 0.5, 0.16, (1.2 + 2.6 * k) * dim * f);
+    if (k < 0.3) return;
+    const l = len * 1.2 * (0.55 + 0.45 * k) * (0.94 + 0.12 * rnd());
+    streaks.flame(x, y, z, dx, dy, dz, l, 2.4, 1, 0.55, 0.24, 2.3 * q);
+    streaks.flame(x, y, z, dx, dy, dz, l * 0.62, 1.25, 1, 0.84, 0.72, 2.6 * q);
+    for (let i = 0; i < 3; i++) { const s = l * (0.24 + 0.2 * i); streaks.dot(x - dx * s, y - dy * s, z - dz * s, 0.3 - 0.04 * i, 1, 0.8, 0.78, (3.4 - 0.7 * i) * q); }
   }
   // one piece: a slab of concrete or a bent plate of metal, in the colour set in _c
   function shard(x, y, z, power, stone, smoking) {
@@ -1169,7 +1181,7 @@ export function createFx(scene, world, quality) {
   const collapse = (x, y, z, half, phase = 1, step = 0) => { if (disposed || !ok(x, y, z) || !lib || !seen(x, y, z, 30, WIDE)) return; lib.stage(phase ? 3 : 2, x, y, z, Math.min(9, Math.max(2, half)), Math.min(2, step)); };
   const api = {
     explosion, intercept, burnt, launch, ripple, muzzle, backblast, ignite, mortar, under, tracer, impact, laser, smokePuff, fire, dust, plume, scar, trail,
-    debris: debrisBurst, scrap, glint, decoy, ring, weld, foam: wet(sea.foam, 9), splash: wet(sea.hit, 6), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
+    debris: debrisBurst, scrap, glint, decoy, burner, crowd: () => ribbons.activeCount, ring, weld, foam: wet(sea.foam, 9), splash: wet(sea.hit, 6), spray: wet(sea.spray, 3), steam: wet(sea.steam, 6), path: wet(sea.path, 26), aps, jolt, roofJet, exhaust, flak,
     wash: guard(heli.wash), chain: guard(heli.chain), hellfire: guard(heli.hellfire), blades: guard(heli.blades), // helicopters: fx-heli.js,
     blast, burn, tail,
     cookoff, shaft, torch, collapse,

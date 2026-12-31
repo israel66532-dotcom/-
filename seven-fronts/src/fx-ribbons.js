@@ -38,6 +38,10 @@ export const TRAIL_KINDS = {
   debris:      { w0: 0.04, w1: 0.36, grow: 1.1,  life: 1.7, hot: 0.1,  hotI: 0.9, hotC: [1.0, 0.6, 0.3],    op: 0.42, alb: [0.10, 0.095, 0.09], turb: 0.3, rise: 0.4,  wind: 0.8, space: 0.6 },
   debris2:     { w0: 0.07, w1: 0.8,  grow: 0.8,  life: 2.8, hot: 0.14, hotI: 1.0, hotC: [1.0, 0.6, 0.3],    op: 0.46, alb: [0.11, 0.105, 0.10], turb: 0.6, rise: 0.5,  wind: 0.9, space: 1.1 },
   frag:        { w0: 0.05, w1: 0.45, grow: 0.9,  life: 3.4, hot: 0.4,  hotI: 1.2, hotC: [1.0, 0.7, 0.4],    op: 0.3,  alb: [0.5, 0.48, 0.47],  turb: 0.6,  rise: 0.2,  wind: 1.0, space: 1.0 },
+  // aircraft: the thin white line off a wing tip in a hard turn, the dense twisted smoke of a falling flare, a hairline behind a bomb so that the eye can follow it
+  vapour:      { w0: 0.035, w1: 0.13, grow: 1.2, life: 0.75, hot: 0.0, hotI: 0.0, hotC: [1.0, 1.0, 1.0],    op: 0.55, alb: [1.1, 1.12, 1.15],   turb: 0.08, rise: 0.0, wind: 0.5, space: 1.6 },
+  flare:       { w0: 0.06, w1: 0.3, grow: 1.4,   life: 1.7, hot: 0.12, hotI: 1.6, hotC: [1.0, 0.86, 0.6],   op: 0.7,  alb: [1.15, 1.12, 1.06],  turb: 0.35, rise: 0.0, wind: 1.0, space: 0.9 },
+  bomb:        { w0: 0.03, w1: 0.09, grow: 1.0,  life: 0.5, hot: 0.0,  hotI: 0.0, hotC: [1.0, 1.0, 1.0],    op: 0.4,  alb: [0.8, 0.82, 0.85],   turb: 0.03, rise: 0.0, wind: 0.3, space: 1.6 },
 };
 // with the library smoke strip: thin, bright only right behind the motor, then grey smoke that spreads, drifts and tears
 // by type: an interceptor is a thin bright arc that glows for a while, a ballistic missile a thick column, a rocket a brown
@@ -50,6 +54,7 @@ const LIB_KINDS = {
   drone:       { w0: 0.05, w1: 0.32, life: 2.6, alb: [0.42, 0.42, 0.43], op: 0.5 }, cruise: { w0: 0.07, w1: 0.5, hot: 0.09, life: 3.8, alb: [1.0, 1.0, 1.02], op: 0.62 }, jet: { w1: 0.5, hot: 0.05, life: 3.2, op: 0.16 },
   debris:      { w0: 0.05, w1: 0.34, hot: 0.05, life: 1.3, op: 0.5 }, debris2: { w0: 0.08, w1: 0.65, hot: 0.06, life: 2.1, op: 0.5 },
   frag:        { w0: 0.03, w1: 0.26, hot: 0.1, life: 1.8, op: 0.26 },
+  vapour:      { op: 0.7 }, flare: { w1: 0.42, life: 2.0, op: 0.9 }, bomb: { op: 0.5 },
 };
 // whose it is: a slight tint of the smoke, cool white for ours, brown for theirs (0 not told, 1 ours, 2 theirs)
 const SIDE = 32;
