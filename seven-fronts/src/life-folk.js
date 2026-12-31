@@ -57,11 +57,11 @@ function hook(m, key, f) { const b = m.onBeforeCompile, k = m.customProgramCache
 const joints = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n	pJoint( objectNormal, 0.0 );').replace('#include <begin_vertex>', '#include <begin_vertex>\n	pJoint( transformed, 1.0 );').replace('#include <color_vertex>', '#include <color_vertex>\n' + TINT); };
 
 // ---------- what is written on signs and flags: one picture for all ----------
-const SZ = 1024;
+const SZ = 1024, SH = 1184;
 /** cells of the picture: x, y, width, height in pixels, and width of the sign in units */
-export const SIGN = { shelter: [0, 0, 512, 170], kaplan: [512, 0, 512, 128], flag: [0, 170, 384, 256], kiosk: [512, 128, 512, 128], s0: [384, 256, 320, 170], s1: [704, 256, 320, 170], s2: [0, 426, 320, 170], s3: [320, 426, 320, 170], s4: [640, 426, 320, 170], s5: [0, 596, 320, 170], big: [0, 768, 1024, 150], police: [320, 596, 320, 100], closed: [640, 596, 320, 100], airport: [0, 918, 420, 105] };
+export const SIGN = { shelter: [0, 0, 512, 170], kaplan: [512, 0, 512, 128], flag: [0, 170, 384, 256], kiosk: [512, 128, 512, 128], s0: [384, 256, 320, 170], s1: [704, 256, 320, 170], s2: [0, 426, 320, 170], s3: [320, 426, 320, 170], s4: [640, 426, 320, 170], s5: [0, 596, 320, 170], big: [0, 768, 1024, 150], police: [320, 596, 320, 100], closed: [640, 596, 320, 100], airport: [0, 918, 420, 105], jeru: [320, 696, 350, 72], haifa: [674, 696, 350, 72], intake: [420, 918, 302, 105], s6: [722, 918, 302, 105], big2: [0, 1024, 584, 86], collect: [584, 1024, 302, 105] };
 function paint(cv) {
-  const g = cv.getContext('2d'); g.clearRect(0, 0, SZ, SZ); g.fillStyle = '#fff'; g.fillRect(0, 0, SZ, SZ); g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  const g = cv.getContext('2d'); g.clearRect(0, 0, SZ, SH); g.fillStyle = '#fff'; g.fillRect(0, 0, SZ, SH); g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
   const txt = (s, x, y, px, c, w) => { g.fillStyle = c; g.font = `800 ${px}px Rubik, Heebo, Arial, sans-serif`; const m = g.measureText(s).width; if (m > w) g.font = `800 ${px * w / m | 0}px Rubik, Heebo, Arial, sans-serif`; g.fillText(s, x, y); };
   const cell = (k, bg, edge) => { const [x, y, w, h] = SIGN[k]; g.fillStyle = bg; g.fillRect(x, y, w, h); if (edge) { g.strokeStyle = edge; g.lineWidth = 9; g.strokeRect(x + 9, y + 9, w - 18, h - 18); } return [x, y, w, h]; };
   { const [x, y, w, h] = cell('shelter', '#0c7d6a', '#ffffff'); txt('מרחב מוגן', x + w * .4, y + h / 2 + 4, 84, '#fff', w * .62);      // our own sign: a running figure and a door
@@ -71,8 +71,12 @@ function paint(cv) {
   { const [x, y, w, h] = cell('kiosk', '#f26a1b', '#fff4d8'); txt('קיוסק החוף', x + w / 2, y + h / 2 + 4, 76, '#fff', w * .84); }
   { const [x, y, w, h] = cell('flag', '#fdfdfb'); g.fillStyle = '#1c62c4'; g.fillRect(x, y, w * .2, h); g.fillRect(x + w * .8, y, w * .2, h);       // blue and white with the game's own mark: seven rays over a dome
     g.save(); g.translate(x + w / 2, y + h / 2 + 50); g.strokeStyle = g.fillStyle = '#1c62c4'; g.lineCap = 'round'; g.lineWidth = 9; g.beginPath(); g.moveTo(-66, 0); g.lineTo(66, 0); g.stroke(); g.beginPath(); g.arc(0, 0, 30, Math.PI, 0); g.fill(); g.lineWidth = 11; for (let i = 0; i < 7; i++) { const a = Math.PI + (i + .5) / 7 * Math.PI, c = Math.cos(a), n = Math.sin(a), r = i === 3 ? 112 : 90; g.beginPath(); g.moveTo(c * 46, n * 46); g.lineTo(c * r, n * r); g.stroke(); g.beginPath(); g.arc(c * r, n * r, 10, 0, 7); g.fill(); } g.restore(); }
-  [['מרי אזרחי', '#fff', '#c4161c'], ['די!', '#ffd42e', '#151515'], ['רוצים שקט', '#fff', '#1550a8'], ['מספיק', '#c4161c', '#fff'], ['לצאת לרחוב', '#fff', '#151515'], ['עתיד לילדים', '#1c62c4', '#fff']].forEach(([s, bg, c], i) => { const [x, y, w, h] = cell('s' + i, bg, c); txt(s, x + w / 2, y + h / 2 + 5, s.length < 5 ? 122 : 74, c, w * .84); });
+  // several views side by side, as on any real square
+  [['מרי אזרחי', '#fff', '#c4161c'], ['שוויון בנטל', '#ffd42e', '#151515'], ['רוצים שקט', '#fff', '#1550a8'], ['עולם התורה', '#f4efe0', '#23365c'], ['ביטחון עכשיו', '#fff', '#151515'], ['עתיד לילדים', '#1c62c4', '#fff'], ['אחדות', '#e9f3ff', '#1550a8']].forEach(([s, bg, c], i) => { const [x, y, w, h] = cell('s' + i, bg, c); txt(s, x + w / 2, y + h / 2 + 5, s.length < 5 ? 122 : 74, c, w * .84); });
   { const [x, y, w, h] = cell('big', '#fdfdfb', '#1c62c4'); txt('מרי אזרחי · רוצים שקט', x + w / 2, y + h / 2 + 5, 104, '#1a2a4a', w * .9); }
+  for (const [k, t] of [['jeru', 'הכניסה לירושלים'], ['haifa', 'מרכז חיפה']]) { const [x, y, w, h] = cell(k, '#1550a8', '#fff'); txt(t, x + w / 2, y + h / 2 + 3, 44, '#fff', w * .86); }
+  for (const [k, t, c] of [['intake', 'בסיס קליטה', '#4a5530'], ['collect', 'נקודת איסוף', '#4a5530']]) { const [x, y, w, h] = cell(k, c, '#f1ead2'); txt(t, x + w / 2, y + h / 2 + 4, 58, '#f7f2df', w * .82); }
+  { const [x, y, w, h] = cell('big2', '#fdfdfb', '#1c62c4'); txt('הקול שלנו חשוב', x + w / 2, y + h / 2 + 3, 58, '#1a2a4a', w * .9); }
   { const [x, y, w, h] = cell('airport', '#0f8fa6', '#fff'); txt('נתב"ג', x + w / 2, y + h / 2 + 5, 84, '#fff', w * .8); }
   { const [x, y, w, h] = cell('police', '#14305f', '#fff'); txt('משטרה', x + w / 2, y + h / 2 + 4, 66, '#fff', w * .8); }
   { const [x, y, w, h] = cell('closed', '#ffd42e', '#151515'); txt('הכביש חסום', x + w / 2, y + h / 2 + 4, 56, '#151515', w * .84); }
@@ -84,11 +88,11 @@ export function createFolk(scene, world, max, fine) {
   const gp = body(fine ? 7 : 4), mp = hook(world.makeUnitMat({ side: THREE.DoubleSide }), '|folk', joints), md = hook(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide }), '|folk', sh => { joints(sh); });
   const F = mk(gp, mp, max, [['aL', 4], ['aM', 4], ['aS', 3], ['aP', 3]]); F.m.customDepthMaterial = md;
   // boards: a picture on both sides; a flag waves, its free end the most
-  const cv = document.createElement('canvas'); cv.width = cv.height = SZ; paint(cv); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
+  const cv = document.createElement('canvas'); cv.width = SZ; cv.height = SH; paint(cv); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
   document.fonts?.load?.('800 40px Rubik', 'אב').then(() => { paint(cv); map.needsUpdate = true; }).catch(() => {});
   const gb = (() => { const a = new THREE.PlaneGeometry(1, 1, 6, 1), b = a.clone().rotateY(Math.PI); const g = new THREE.BufferGeometry(), P = [], N = [], U = []; for (const [q, s] of [[a.toNonIndexed(), 1], [b.toNonIndexed(), -1]]) for (let i = 0; i < q.attributes.position.count; i++) { P.push(q.attributes.position.getX(i), q.attributes.position.getY(i), .02 * s); N.push(0, 0, s); U.push(q.attributes.uv.getX(i), q.attributes.uv.getY(i)); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('glow', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3).fill(.12), 1)); g.computeBoundingSphere(); return g; })();
   const wave = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aU; attribute vec2 aW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n	{ float wq = position.x + .5; transformed.z += aW.x * wq * sin( wq * 5.5 - aW.y ); transformed.y += aW.x * .35 * wq * sin( wq * 3. - aW.y * .7 ); }'); for (const v of ['vMapUv', 'vNormalMapUv', 'vAoMapUv', 'vRoughnessMapUv', 'vMetalnessMapUv']) if (v === 'vMapUv') sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n	vMapUv = aU.xy + uv * aU.zw;'); };
-  const mb = hook(world.makeUnitMat({ map }), '|board', wave), B = mk(gb, mb, 180, [['aU', 4], ['aW', 2]]), UV = {}; for (const k in SIGN) { const [x, y, w, h] = SIGN[k]; UV[k] = [(x + 2) / SZ, 1 - (y + h - 2) / SZ, (w - 4) / SZ, (h - 4) / SZ]; }
+  const mb = hook(world.makeUnitMat({ map }), '|board', wave), B = mk(gb, mb, 180, [['aU', 4], ['aW', 2]]), UV = {}; for (const k in SIGN) { const [x, y, w, h] = SIGN[k]; UV[k] = [(x + 2) / SZ, 1 - (y + h - 2) / SH, (w - 4) / SZ, (h - 4) / SH]; }
   const set = (a, i, v) => a.array.set(v, i * a.itemSize), flush = q => { q.m.count = q.n; q.m.visible = q.n > 0; if (!q.n) return; const up = a => { a.clearUpdateRanges(); a.addUpdateRange(0, q.n * a.itemSize); a.needsUpdate = true; }; up(q.m.instanceMatrix); for (const k in q.A) up(q.A[k]); };
   return {
     people: F, boards: B, begin() { F.n = B.n = 0; },
@@ -102,10 +106,14 @@ export function createFolk(scene, world, max, fine) {
 // ---------- clothes ----------
 // what people wear, seen from a helicopter: pale and dark, now and then a coloured shirt. Strong colours belong to the sides and to warnings; nobody
 // wears olive or khaki, green is the army. On the beach and for children a little more colour
+const OLIVE = lin(0x5f6a3c), OLIVE2 = lin(0x525c36), COAT = lin(0x17181c), WHITE = lin(0xf6f5f0);
 const SHIRT = [0xf1efe8, 0xf1efe8, 0xf1efe8, 0xd9d2c2, 0xd9d2c2, 0x8f9aa3, 0x8f9aa3, 0x4a5563, 0x3a4250, 0x6f9ac4, 0xb0564a, 0xd6b356].map(lin), GAY = [0xf6f5f0, 0xf6f5f0, 0xd9574c, 0x4a86cf, 0xe8c04a, 0xe59a5a, 0xd98aa6, 0x9cc9e8].map(lin), PANTS = [0x3a5f96, 0x3a5f96, 0xd2be96, 0x24262c, 0xeeeae0, 0x7b8794, 0x9c5a3c].map(lin), NAVY = lin(0x16294f), NAVY2 = lin(0x101a30);
-/** r: random generator. kind: 'town' | 'beach' | 'kid' | 'police' */
+/** r: random generator. kind: 'town' | 'beach' | 'kid' | 'police' | 'army' | 'vest' (stewards) | 'haredi' | 'kippa' */
 export function dress(r, kind) {
   if (kind === 'police') return { shirt: NAVY, pants: NAVY2, skin: (r() * 3 | 0) + 4 * (r() * 2 | 0), flags: 17, kind, s: 1.05 };
+  const man = (shirt, pants, flags) => ({ shirt, pants, skin: pickSkin(r()) + 4 * (r() < .6 ? 0 : 1), flags, kind, s: 1 + r() * .07 });
+  if (kind === 'army') { const w = r() < .35; return { ...man(OLIVE, OLIVE2, w ? 4 : 0), s: w ? .97 : 1.03 }; } if (kind === 'vest') return man(lin(0xff7a1a), PANTS[5], 0);
+  if (kind === 'haredi') return man(COAT, COAT, 17); if (kind === 'kippa') return { ...man(r() < .5 ? WHITE : SHIRT[3 + (r() * 3 | 0)], PANTS[r() * 4 | 0], 0), kippa: true };
   const w = r() < .5, beach = kind === 'beach', kid = kind === 'kid', gown = w && r() < (beach ? .6 : .35), short = !gown && r() < (beach || kid ? .85 : .25), hat = r() < (beach ? .55 : kid ? .2 : .07);
   const pick = L => L[r() * L.length | 0], old = !kid && r() < .16; return { shirt: pick(beach || kid ? GAY : SHIRT), pants: pick(PANTS), skin: pickSkin(r()) + 4 * (old ? 3 : r() < .55 ? 0 : r() < .7 ? 1 : 2), flags: (hat ? 1 : 0) + (gown ? 2 : 0) + (w ? 4 : 0) + (short || gown ? 8 : 0) + (hat && r() < .5 ? 16 : 0), kind, s: kid ? .58 + r() * .2 : w ? .95 + r() * .06 : 1 + r() * .07 };
 }

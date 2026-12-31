@@ -4,7 +4,7 @@
 // Only a picture: the rules know nothing of it (the demonstration is announced by sim.econ.demo, this file only shows it).
 import * as THREE from 'three';
 import { PSTRIDE as STRIDE } from './world-features.js';
-import { createFolk, merge, cyl, box, dress } from './life-folk.js';
+import { createFolk, merge, cyl, box, dress } from './life-folk.js'; import { createScenes } from './life-scenes.js';
 
 const hyp = Math.hypot, PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, R = Math.random, SIZE = 1.12, RUN = 5.6;
 const rng = s => () => { let t = s = s + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -26,6 +26,12 @@ const GEO = {
   bar: () => { const L = [[box(2.3, .08, .08, 0, 1.1, 0), 0xe8ecef, 0], [box(2.3, .06, .06, 0, .25, 0), 0xe8ecef, 0], [box(2.2, .3, .04, 0, .62, 0), 0x1d52a8, 0]]; for (let i = 0; i < 9; i++) L.push([box(.045, .85, .045, -1.12 + i * .28, .27, 0), 0xe8ecef, 0]); for (const x of [-.9, .9]) L.push([box(.08, .06, .9, x, 0, 0), 0x80868c, 1], [box(.08, .3, .08, x, 0, 0), 0x80868c, 1]); return merge(L); },
   kiosk: () => { const L = [[box(3.8, 1.05, 2.5, 0, 0, 0), 0xf7f1e2, 12], [box(4, .1, .7, 0, 1.05, 1.3), 0x9c6a3a, 8], [box(3.6, 1.3, .15, 0, 1.05, -1.1), 0xf7f1e2, 12], [box(.15, 1.4, 2.3, -1.78, 1.05, 0), 0xf7f1e2, 12], [box(.15, 1.4, 2.3, 1.78, 1.05, 0), 0xf7f1e2, 12], [box(4.1, .2, 2.8, 0, 2.45, 0), 0xf26a1b, 0], [box(.5, .5, .4, -1, 1.12, .3), 0xc42a24, 0], [box(.7, .8, .4, 1, 1.1, -.7), 0xe8f2f6, 0]]; for (let i = 0; i < 8; i++) L.push([box(.5, .05, 1.25, -1.75 + i * .5, 2.3, 1.75, 0, .38), i & 1 ? 0xfaf7ee : 0xf26a1b, 5]); return merge(L); },
   bench: () => merge([[box(1.9, .1, .5, 0, .48, 0), 0xa8703c, 8], [box(1.9, .5, .08, 0, .62, -.26, 0, -.15), 0xa8703c, 8], [box(.1, .5, .45, -.8, 0, 0), 0x3a3d40, 1], [box(.1, .5, .45, .8, 0, 0), 0x3a3d40, 1]]),
+  // for the scenes of src/life-scenes.js: bags, crates, a booth with a dark doorway, a small stage
+  bag: () => merge([[box(.36, .46, .2, 0, 1.0, -.24), 0x4a5a72, 5], [box(.3, .16, .06, 0, 1.04, -.36), 0x38465a, 5]]),
+  crate: () => merge([[box(.62, .4, .46, 0, 0, 0), 0xb98a4c, 8], [box(.5, .12, .36, 0, .36, 0), 0xe0522c, 0]]), crate2: () => merge([[box(.62, .4, .46, 0, 0, 0), 0x4f86b8, 0], [box(.5, .12, .36, 0, .36, 0), 0x6fae3c, 0]]),
+  kippa: () => merge([[cyl(.05, .1, .035, 0, 1.815, -.04, 8), 0x23365c, 5]]),
+  booth: () => merge([[box(4.6, 2.7, 3, 0, 0, 0), 0xb9ae8c, 2], [box(5, .16, 3.5, 0, 2.7, .1), 0x6e7550, 1], [box(1.25, 2.05, .08, 0, 0, 1.5), DARK, 2], [box(.9, .7, .06, -1.5, 1.2, 1.51), 0x24303a, 1], [box(.9, .7, .06, 1.5, 1.2, 1.51), 0x24303a, 1]]),
+  stage: () => { const L = [[box(5.2, .75, 2.4, 0, 0, 0), 0x3a3f46, 2], [box(5.3, .08, 2.5, 0, .75, 0), 0x9c6a3a, 8], [cyl(.03, .03, 1.2, 0, .8, -.75, 5), 0x24262c, 1], [box(.1, .1, .16, 0, 2.0, -.78), 0x24262c, 1]]; for (const x of [-2.3, 2.3]) L.push([box(.7, 1.3, .6, x, .8, .5), 0x1d2024, 0]); return merge(L); },
   lamp: () => merge([[box(.9, .16, .3, 0, 0, 0), 0x2f6dff, 3, 1.5]]),
 };
 const TOWEL = [[.9, .16, .12], [.1, .35, .85], [.95, .7, .1], [.1, .65, .55], [.9, .3, .55], [1, 1, .95]], ONE = [1, 1, 1];
@@ -137,7 +143,7 @@ export function createTown(x) {
     if (f.st === 'come') { if (go(f, f.hx, f.hz, 2.3 + f.ph % .6, dt) < .2) { f.st = 'ok'; } return; }
     if (f.st === 'leave') { const d = f.door ||= doorFor(f, 14) || { x: f.x + 30, z: f.z, ix: f.x + 30, iz: f.z }; if (f.leg !== 1) { if (go(f, d.x, d.z, 2.2, dt) < .4) f.leg = 1; } else if (go(f, d.ix, d.iz, 1.6, dt) < .15 || f.t > 30) f.off = true; return; }
     // busy at his place
-    if (f.pose === 'walk') return void stroll(f, dt); f.sp = 0; f.ph += dt;
+    if (f.pose === 'walk') return void stroll(f, dt); if (f.pose === 'stream') return void scenes.stream(f, dt, go); f.sp = 0; f.ph += dt;
     if (f.pose === 'round') { const c = f.d, w = 1.9 / c.rad, a = f.a = (f.a ?? c.ph) + w * dt * (c.ph % 2 < 1 ? 1 : -1); go(f, f.g.x + Math.cos(a) * c.rad, f.g.z + Math.sin(a) * c.rad, 2.6, dt); }
     else if (f.pose === 'wade') { const u = Math.sin(f.ph * .22 + f.d.ph * 3) * 2.2, X = f.hx + f.d.ax * u, Z = f.hz + f.d.az * u; if (Math.sin(f.ph * .9 + f.d.ph) > -.3) go(f, X, Z, .55, dt); else f.h = turnTo(f.h, f.hh, dt); }
     else if (f.pose === 'ball') f.h = turnTo(f.h, f.g.ball ? Math.atan2(f.g.bx - f.x, f.g.bz - f.z) : f.hh, 4 * dt);
@@ -155,7 +161,9 @@ export function createTown(x) {
   }
 
   // ---------- the demonstration in the avenue of Tel Aviv ----------
-  let demo = null; const SLOGAN = ['s0', 's1', 's2', 's3', 's4', 's5'];
+  let demo = null;
+  // several views on one square; the call that the crowd of Kaplan is heard to shout (src/street.js) is written only there
+  const SLOGAN = ['s1', 's2', 's3', 's4', 's5', 's6'], KAPLAN = ['s0', 's1', 's2', 's0', 's3', 's4', 's5', 's6'], PLATE = { 1: 'haifa', 3: 'jeru' };
   // how much of a place is hidden behind houses when one looks from the usual side of the map (0..1): the crowd should be seen
   const hidden = (X, Z) => { let n = 0; for (const [a, b] of [[0, 0], [7, -7], [-7, 7]]) for (let q = 3; q < 46; q += 2.5) { const e = hit(X + a + q * .707, Z + b + q * .707)?.e; if (e && (e.vh || (/tower|capt|coffice/.test(e.k) ? 16 : 5)) > q * .92) { n++; break; } } return n / 3; };
   function rally(d) {
@@ -165,15 +173,22 @@ export function createTown(x) {
     const half = Math.min(13, b.len / 2 - 6), W = b.w / 2 + .9, slots = [], r = rng(77), rows = Math.round(half * 2 / 1.18), D = { d, e: b, at, a: mid - half, b: mid + half, props: [], g: null }; b.block = [mid - half - 1.5, mid + half + 8.5];
     for (let i = 0; i < rows; i++) for (let o = -W; o <= W; o += .98) { const p = at(mid + half - i * 1.18 + (r() - .5) * .4, o + (r() - .5) * .35); if (!hit(p[0], p[1], .3)) slots.push([p, i, o]); }
     const g = D.g = group('demo', ...at(mid, 0), { live: true, keep: true }); while (slots.length > Q.demo) slots.splice(slots.length * (.2 + r() * .8) | 0, 1);
-    slots.forEach(([p, row], n) => { const v = r(), carry = !row ? 'front' : v < .2 ? 'flag' : v < .42 ? 'sign' : v < .47 && row < 6 ? 'drum' : ''; who(g, p[0] - g.x, p[1] - g.z, p[2] + (r() - .5) * .3, 'demo', r() < .1 ? 'kid' : 'town', { carry, slogan: SLOGAN[n * 7 % 6] }); });
+    slots.forEach(([p, row], n) => { const v = r(), carry = !row ? 'front' : v < .2 ? 'flag' : v < .42 ? 'sign' : v < .47 && row < 6 ? 'drum' : ''; who(g, p[0] - g.x, p[1] - g.z, p[2] + (r() - .5) * .3, 'demo', r() < .1 ? 'kid' : 'town', { carry, slogan: (d.city ?? 2) === 2 ? KAPLAN[n * 7 % 8] : SLOGAN[n * 7 % 6] }); });
     const front = b.len - 0; for (let i = -2; i <= 2; i++) { const p = at(D.b + 6.3, i * W / 2.2), q = at(D.b + 4.6, i * 2.35 * (W / 5.2)); who(g, p[0] - g.x, p[1] - g.z, p[2] + PI, 'guard', 'police'); D.props.push(['bar', q[0], q[1], q[2]]); }
-    const v = at(D.b + 10, .3), z = at(D.b + 1.5, W + .4), y = at(D.a - 3.2, 0); D.van = v; D.plate = hit(z[0], z[1], .2) ? at(D.b + 1.5, -W - .4) : z; D.tail = y; D.big = at(D.b + 1.1, 0); D.W = W; world.clearDecor?.(D.plate[0], D.plate[1], .8); return D;
+    const v = at(D.b + 10, .3), z = at(D.b + 1.5, W + .4), y = at(D.a - 3.2, 0); D.van = v; D.plate = hit(z[0], z[1], .2) ? at(D.b + 1.5, -W - .4) : z; D.tail = y; D.big = at(D.b + 1.1, 0); D.W = W; D.stage = at(D.b + 3.4, 0); D.edges = [at(D.a - 4.6, W * .7), at(D.a - 4.6, -W * .7), at(D.b + 8, W + .9), at(D.b + 8, -W - .9)]; world.clearDecor?.(D.plate[0], D.plate[1], .8); return D;
   }
   function demos() {
     const d = sim.econ?.demo || sim.demo || null;
-    if (d && !demo) { demo = rally(d); if (!demo) demo = { d }; if (demo.g) { for (const p of parked) if (demo.g && p.w === demo.e) p.hide = hyp(p.x - demo.g.x, p.z - demo.g.z) < 24; wake(demo.g); const far = !seen(demo.g.x, demo.g.z, 26) || (sim.t - (d.t0 ?? sim.t)) > 12; if (!far) for (const f of demo.g.list) if (f.pose === 'demo') { const p = demo.at(demo.a - 6 - R() * 22, (R() - .5) * demo.W * 1.8); f.x = p[0]; f.z = p[1]; f.st = 'come'; f.t = 0; f.wait = 0; } } }
+    if (d && !demo) { demo = rally(d); if (!demo) demo = { d }; if (demo.g) { demo.d = d; for (const p of parked) if (demo.g && p.w === demo.e) p.hide = hyp(p.x - demo.g.x, p.z - demo.g.z) < 24; wake(demo.g); const far = !seen(demo.g.x, demo.g.z, 26) || (sim.t - (d.t0 ?? sim.t)) > 12; if (!far) for (const f of demo.g.list) if (f.pose === 'demo') { const p = demo.at(demo.a - 6 - R() * 22, (R() - .5) * demo.W * 1.8); f.x = p[0]; f.z = p[1]; f.st = 'come'; f.t = 0; f.wait = 0; } } }
+    else if (d && demo?.g) { // the answers to the card: stewards who show the traffic a way round, or a small stage where people are heard
+      const D = demo, add = L => { for (const f of L.map(q => { who(D.g, q[0] - D.g.x, q[1] - D.g.z, q[2], q[3], q[4], q[5]); return born(D.g.defs.at(-1), D.g); })) { D.g.list?.push(f); } };
+      if (d.guide && !D.guide) { D.guide = 1; add(D.edges.map((p, i) => [p[0], p[1], p[2] + (i < 2 ? PI : 0), 'steer', 'vest'])); }
+      if (d.stage && !D.up) { D.up = 1; const p = D.stage, s = Math.sin(p[2]), c = Math.cos(p[2]); D.props = D.props.filter(q => q[0] !== 'bar'); D.props.push(['stage', p[0], p[1], p[2]]); add([-1.3, 0, 1.2].map((o, i) => [p[0] + c * o + s * .1, p[1] - s * o + c * .1, p[2] + PI, 'talk', 'town', { up: .82 }])); }
+    }
     else if (!d && demo) { if (demo.g) { demo.e.block = null; for (const p of parked) p.hide = false; for (const f of demo.g.list || []) { if (f.st === 'in') f.gone = true; else if (f.st !== 'run' && f.st !== 'lie') { f.st = 'leave'; f.door = null; f.leg = 0; f.t = 0; } else f.gone = true; } demo.g.defs = []; groups.splice(groups.indexOf(demo.g), 1); } demo = null; }
   }
+
+  const scenes = createScenes({ sim, live, group, groups, who, free, hit, H, shelters, shelterAt, folk, things: (...a) => things(...a), at: (...a) => at(...a), bus: p => x.car2(p), clearDecor: world.clearDecor });
 
   // ---------- who is there: groups near the camera are alive, the others are remembered as definitions ----------
   function wake(g) { g.list = g.defs.map(d => born(d, g)); if (alert(g.x, g.z)) for (const f of g.list) { f.st = 'in'; f.bx = f.hx; f.bz = f.hz; f.door = doorFor(f, 14); } }
@@ -182,17 +197,17 @@ export function createTown(x) {
   const FK = { on: false };
   function update(dt, kerb, warm, share) {
     if ((tick -= dt) <= 0 || warm < 3) {
-      tick = .4; houses(); demos(); kerbs = kerb; const order = groups.map(g => { g.q = hyp(g.x - C.x, g.z - C.z); return g; }).sort((a, b) => (b.k === 'demo') - (a.k === 'demo') || a.q - b.q), reach = C.h > 190 ? 0 : clamp(C.r, 60, 115); let n = 0;
-      const night = share < .5, room = Q.folk - (kerbs.length ? Math.min(Q.folk * .42, kerbs.length * 11) : 0); for (const g of order) { const m = g.defs.length, want = g.q < reach && n + m <= room && !(night && g.k !== 'demo' && !(g.x * 7 % 1 < (g.k === 'beach' ? share * .7 : share + .15))); if (want) n += m; if (want && !g.list) { if (warm < 3 || !seen(g.x, g.z, 4)) wake(g); else { wake(g); for (const f of g.list) { const d = doorFor(f, 8); if (d) { f.door = d; f.st = 'in'; f.bx = f.hx; f.bz = f.hz; f.x = d.ix; f.z = d.iz; f.wait = 0; } } } } else if (!want && g.list && (g.q > reach * 1.15 || !seen(g.x, g.z, 6)) && g.k !== 'demo') sleep(g); }
+      tick = .4; houses(); demos(); scenes.look(); kerbs = kerb; const order = groups.map(g => { g.q = hyp(g.x - C.x, g.z - C.z); return g; }).sort((a, b) => !!b.keep - !!a.keep || a.q - b.q), reach = C.h > 190 ? 0 : clamp(C.r, 60, 115); let n = 0;
+      const night = share < .5, room = Q.folk - (kerbs.length ? Math.min(Q.folk * .42, kerbs.length * 11) : 0); for (const g of order) { const m = g.defs.length, want = g.q < reach && n + m <= room && !g.shut && !(!g.keep && scenes.away(g.x, g.z)) && !(night && !g.keep && !(g.x * 7 % 1 < (g.k === 'beach' ? share * .7 : share + .15))); if (want) n += m; if (want && !g.list) { if (warm < 3 || g.keep || !seen(g.x, g.z, 4)) wake(g); else { wake(g); for (const f of g.list) { const d = doorFor(f, 8); if (d) { f.door = d; f.st = 'in'; f.bx = f.hx; f.bz = f.hz; f.x = d.ix; f.z = d.iz; f.wait = 0; } } } } else if (!want && g.list && (g.q > reach * 1.15 || !seen(g.x, g.z, 6)) && g.k !== 'demo') sleep(g); }
       walkers = Math.min(Q.folk - n, Math.round(kerbs.reduce((a, e) => a + (e.one ? 2 : e.loop ? 6 : Math.min(14, 1 + e.len / 4.6)), 0) * (.25 + .75 * share)));
       const L = out.spots; L.length = 0; for (const g of groups) if (g.list && !alert(g.x, g.z)) L.push({ k: g.k === 'beach' ? 'beach' : g.k === 'demo' ? 'demo' : 'street', x: g.x, z: g.z }); for (const d of doors) if ((d.busy -= .4) > 0) L.push({ k: 'shelter', x: d.x, z: d.z });
     }
     let n = 0; for (const f of all) if (f.pose === 'walk' && !f.off) { n++; if (n > walkers + 6 && !seen(f.x, f.z, 2) || hyp(f.x - C.x, f.z - C.z) > C.fr * 1.5 && !seen(f.x, f.z, 2)) f.off = true; }
-    for (let q = 0; n < walkers && q < (warm < 3 ? 260 : 5) && kerbs.length; q++) { const e = kerbs[R() * kerbs.length | 0]; if (e.hot || e.calm) continue; const f = { pose: 'walk', e, f: R() < .5, s: R() * e.len, side: e.loop ? .3 + R() * .8 : R(), look: dress(R, 'town'), ph: R() * 9, h: 0, st: 'ok', wait: 0, v: 1.35 + R() * .5, d: {}, hx: 0, hz: 0 }; f.v0 = RUN * (.92 + R() * .2); walkAt(f); place(f); if (!dry(f.tx, f.tz) || inBase(f.tx, f.tz, 1) || hyp(f.tx - C.x, f.tz - C.z) > C.fr * 1.3 || hit(f.tx, f.tz, .1)) continue; f.x = f.tx; f.z = f.tz; if (warm >= 3 && seen(f.x, f.z, 2)) { const d = doorFor(f, 3); if (!d) continue; f.door = d; f.bx = f.x; f.bz = f.z; f.x = d.ix; f.z = d.iz; f.st = 'back'; f.leg = 0; } all.push(f); n++; }
+    for (let q = 0; n < walkers && q < (warm < 3 ? 260 : 5) && kerbs.length; q++) { const e = kerbs[R() * kerbs.length | 0]; if (e.hot || e.calm || scenes.away(e.x, e.z)) continue; const f = { pose: 'walk', e, f: R() < .5, s: R() * e.len, side: e.loop ? .3 + R() * .8 : R(), look: dress(R, 'town'), ph: R() * 9, h: 0, st: 'ok', wait: 0, v: 1.35 + R() * .5, d: {}, hx: 0, hz: 0 }; f.v0 = RUN * (.92 + R() * .2); walkAt(f); place(f); if (!dry(f.tx, f.tz) || inBase(f.tx, f.tz, 1) || hyp(f.tx - C.x, f.tz - C.z) > C.fr * 1.3 || hit(f.tx, f.tz, .1)) continue; f.x = f.tx; f.z = f.tz; if (warm >= 3 && seen(f.x, f.z, 2)) { const d = doorFor(f, 3); if (!d) continue; f.door = d; f.bx = f.x; f.bz = f.z; f.x = d.ix; f.z = d.iz; f.st = 'back'; f.leg = 0; } all.push(f); n++; }
     // drivers leave the cars that stand at the kerb
     for (const c of cars) if (c.on && c.stop > .9 && c.v < .2 && c.e.calm && !c.man && !c.big && seen(c.x, c.z, 4) && all.length < Q.folk + 20) { const X = c.x + Math.cos(c.h) * -1.4, Z = c.z + Math.sin(c.h) * 1.4, f = { pose: 'drive', x: X, z: Z, hx: X, hz: Z, hh: c.h, h: c.h, st: 'ok', wait: 9, look: dress(R, 'town'), ph: R() * 9, d: {}, v0: RUN, car: c }; c.man = f; all.push(f); }
     const M = x.mob(); busy = 0;
-    for (const f of all) { if (f.off) continue; step(f, dt); if (f.car && (f.st === 'ok' && !danger(f) || !f.car.on)) { f.off = true; f.car.man = null; continue; } if (f.st === 'run') busy++; if (f.st !== 'in') for (const u of M) { const dx = f.x - u.x, dz = f.z - u.z, m = (u.def.r || 1.4) + .8, q = dx * dx + dz * dz; if (q < m * m) { const d = Math.sqrt(q) || 1; f.x += dx / d * (m - d); f.z += dz / d * (m - d); } } }
+    for (const f of all) { if (f.off) continue; if (f.hid && f.st !== 'ok') f.hid = false; step(f, dt); if (f.car && (f.st === 'ok' && !danger(f) || !f.car.on)) { f.off = true; f.car.man = null; continue; } if (f.st === 'run') busy++; if (f.st !== 'in') for (const u of M) { const dx = f.x - u.x, dz = f.z - u.z, m = (u.def.r || 1.4) + .8, q = dx * dx + dz * dz; if (q < m * m) { const d = Math.sqrt(q) || 1; f.x += dx / d * (m - d); f.z += dz / d * (m - d); } } }
     for (let i = all.length - 1; i >= 0; i--) if (all[i].off) { if (all[i].car) all[i].car.man = null; all[i] = all[all.length - 1]; all.pop(); }
     for (const g of groups) if (g.ball && g.list) { const b = g.ball, L = g.list; b.on = L.every(f => f.st === 'ok'); if (!b.on) continue; if ((b.t += dt * .75) >= 1) { b.t = 0; b.i = b.j; b.j = (b.j + 1 + (R() * (L.length - 1) | 0)) % L.length; if (b.j === b.i) b.j = (b.i + 1) % L.length; } const p = L[b.i], q = L[b.j]; g.bx = p.x + (q.x - p.x) * b.t; g.bz = p.z + (q.z - p.z) * b.t; g.by = .9 + Math.sin(b.t * PI) * 1.7; }
     C.run = busy; C.folk = all.length;
@@ -214,13 +229,14 @@ export function createTown(x) {
     if (demo?.g && seen(demo.g.x, demo.g.z, 30)) {
       const D = demo, on = D.g.list.some(f => f.carry !== 0 && f.d.carry === 'front' && f.st === 'ok'); for (const [k, X, Z, h] of D.props) things(k, at(X, H(X, Z), Z, h));
       { const [X, Z, h] = D.van; x.put('van', x.stand(X, Z, h + PI / 2, .85, 1.6), [.32, .5, 1.1]); const on = t * 2.4 % 1 < .5; things('lamp', at(X, H(X, Z) + 2.0, Z, h + PI / 2, 1, on ? 1 : .5, 1)); folk.board(at(X - Math.sin(h) * .98, H(X, Z) + 1.05, Z - Math.cos(h) * .98, h, 1.5, .47, 1), 'police'); }
-      { const [X, Z, h] = D.plate, y = H(X, Z); things('pole', at(X, y, Z, h, 2, 3.4, 2)); folk.board(at(X, y + 3.3, Z, h + PI / 2, 2.9, .73, 1), 'kaplan'); folk.board(at(X, y + 3.3, Z, h, 2.9, .73, 1), 'kaplan'); }
+      { const [X, Z, h] = D.plate, y = H(X, Z); things('pole', at(X, y, Z, h, 2, 3.4, 2)); const n = PLATE[D.d.city] || 'kaplan', w = n === 'kaplan' ? 2.9 : 3.4, v = n === 'kaplan' ? .73 : .7; folk.board(at(X, y + 3.3, Z, h + PI / 2, w, v, 1), n); folk.board(at(X, y + 3.3, Z, h, w, v, 1), n); }
       { const [X, Z, h] = D.tail, y = H(X, Z); for (const o of [-1.25, 1.25]) things('bar', at(X + Math.cos(h) * o, y, Z - Math.sin(h) * o, h)); folk.board(at(X - Math.sin(h) * .1, y + 1.65, Z - Math.cos(h) * .1, h + PI, 2.4, .75, 1), 'closed'); }
-      if (on) { const [X, Z, h] = D.big, y = H(X, Z); folk.board(at(X, y + 1.35, Z, h, D.W * 2 - .4, 1.15, 1), 'big', .05, t * 2); }
+      if (on) { const [X, Z, h] = D.big, y = H(X, Z); folk.board(at(X, y + 1.35, Z, h, D.W * 2 - .4, 1.15, 1), (D.d.city ?? 2) === 2 ? 'big' : 'big2', .05, t * 2); }
     }
+    scenes.draw(t, seen);
     for (const f of all) {
-      if (f.st === 'in' || !seen(f.x, f.z, 2) || !known(f.x, f.z)) { if (f.d.carry === 'sign' && f.st === 'in' && f.g?.live) lay(f); continue; }
-      const k = f.look.s * SIZE, g = H(f.x, f.z), y = Math.max(g, wy - .75), p = f.ph; let lean = 0, sink = 0, rx = 0, up = 0; const moving = f.st === 'run' || f.st === 'back' || f.st === 'come' || f.st === 'leave' || f.pose === 'walk' && f.sp > .1 || f.pose === 'round', arm = f.d.carry && f.st !== 'run' && f.st !== 'lie' ? f.d.carry : '';
+      if (f.hid) continue; if (f.st === 'in' || !seen(f.x, f.z, 2) || !known(f.x, f.z)) { if (f.d.carry === 'sign' && f.st === 'in' && f.g?.live) lay(f); continue; }
+      const k = f.look.s * SIZE, g = H(f.x, f.z), y = Math.max(g, wy - .75) + (f.st === 'ok' && f.d.up || 0), p = f.ph; let lean = 0, sink = 0, rx = 0, up = 0; const moving = f.st === 'run' || f.st === 'back' || f.st === 'come' || f.st === 'leave' || (f.pose === 'walk' || f.pose === 'stream') && f.sp > .1 || f.pose === 'round', arm = f.d.carry && f.st !== 'run' && f.st !== 'lie' ? f.d.carry : '';
       if (f.st === 'lie') { set(.05, -.05, -2.75, -2.75); rx = PI / 2; up = .17; }
       else if (f.st === 'run') { const s = Math.sin(p * 1.05); set(s * .95, -s * .95, -s * 1.15 - .45, s * 1.15 - .45); lean = .24; up = Math.abs(Math.cos(p * 1.05)) * .1; }
       else if (moving) { const s = Math.sin(p * 1.5); set(s * .52, -s * .52, -s * .45, s * .45); }
@@ -228,13 +244,15 @@ export function createTown(x) {
       else if (f.pose === 'wade') { const s = Math.sin(p * 1.6); set(s * .3, -s * .3, -.5 - Math.max(0, Math.sin(p * 1.1)) * 1.6, -.4 + s * .4); }
       else if (f.pose === 'ball') { const b = f.g.ball, L = f.g.list, me = L[b.j] === f && b.t > .5 || L[b.i] === f && b.t < .3; set(.08, -.12, me ? -2.4 : -.5, me ? -2.4 : -.5); up = me ? .14 : Math.abs(Math.sin(p * 3)) * .04; }
       else if (f.pose === 'demo') { const q = Math.sin(t * 5.6 + (p | 0) * .7); up = Math.max(0, q) * .1; set(.05, -.05, f.d.carry ? -.8 : -2.2 + q * .5, f.d.carry ? -.8 : (f.d.ph * 7 % 1 < .5 ? -2.2 - q * .5 : -.2)); if (f.d.carry === 'front') set(.05, -.05, -1.25, -1.25); if (f.d.carry === 'drum') set(0, 0, -.9 + Math.sin(t * 13 + p) * .4, -.9 - Math.sin(t * 13 + p) * .4); }
+      else if (f.pose === 'work') { const q = Math.sin(t * 2.2 + p); set(.25, -.2, -.9 + q * .5, -.9 - q * .4); lean = .5 + q * .12; } else if (f.pose === 'steer') set(.05, -.05, -1.5 + Math.sin(t * 3 + f.d.ph) * .7, -.15);
       else if (f.pose === 'guard') set(.1, -.1, .25, .25); else set(.04, -.04, -.35 - Math.max(0, Math.sin(p * 1.7 + f.ph)) * .8, -.15);
-      const M = rx > 0 ? at(f.x, y + up, f.z, f.h, k, k, k, rx) : at(f.x, y + up + .02, f.z, f.h, k, k, k, rx); folk.person(M, f.look, J, lean, sink);
+      const M = rx > 0 ? at(f.x, y + up, f.z, f.h, k, k, k, rx) : at(f.x, y + up + .02, f.z, f.h, k, k, k, rx); const load = f.st === 'lie' || f.st === 'run' ? '' : f.d.load, held = load && load !== 'bag' && f.full !== false; if (held) { J[2] = J[3] = -1.15; } folk.person(M, f.look, J, lean, sink);
+      if (load === 'bag') things('bag', at(f.x, y + up, f.z, f.h, k)); else if (held) things(load, at(f.x + Math.sin(f.h) * .5, y + up + .95 * k, f.z + Math.cos(f.h) * .5, f.h, k)); if (f.look.kippa && f.st !== 'lie') things('kippa', at(f.x, y + up, f.z, f.h, k));
       if (arm === 'flag') flag(f, 'flag', 1.75, 2.5, 1.5, y + up, t, true); else if (arm === 'sign') flag(f, f.d.slogan, 1.7, 1.75, 1.5, y + up, t, false); else if (arm === 'drum' && !moving) things('drum', at(f.x, y + up, f.z, f.h, k)); if (f.d.carry === 'sign' && f.st === 'run' && f.g?.live) lay(f);
     }
     x.air?.draw(t); const e = folk.end(); C.fcalls = e.calls; C.ftris = e.tris; C.people = e.n;
   }
   const lay = f => { if (seen(f.hx, f.hz, 2)) folk.board(at(f.hx, H(f.hx, f.hz) + .1 + f.d.ph * .006, f.hz, f.d.ph, 1.7, .9, 1, -PI / 2), f.d.slogan); };   // signs stay on the road while their owners are in the shelter
-  const out = { all, hit, groups, board: folk.board, doors: () => doors, shelters, parked, beaches, spots: [], update, draw, demo: () => demo, dispose() { folk.dispose(); for (const k in geo) geo[k].dispose(); } };
+  const out = { all, hit, groups, scenes, board: folk.board, doors: () => doors, shelters, parked, beaches, spots: [], update, draw, demo: () => demo, dispose() { folk.dispose(); for (const k in geo) geo[k].dispose(); } };
   return out;
 }

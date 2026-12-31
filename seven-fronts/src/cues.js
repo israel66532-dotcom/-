@@ -26,7 +26,7 @@ export function createCues(game, spk) {
     if (speech.length && room && !L.length) { const i = speech.findIndex(q => s.t > q[1]); if (i >= 0) { if (say(speech[i][0])) speech.splice(i, 1); else speech[i][1] = s.t + 15; } }
     // a large force of ours close to enemy buildings: the prime minister speaks to the other side
     if (!city.has('push') && !s.op && s.t > 120 && (push = (push + 1) % 8) === 0) { const F = s.ents.filter(e => e.isB && e.team === 1 && !e.dead); let k = 0; for (const u of s.ents) if (!u.isB && !u.dead && u.team === 0 && u.def.w && u.kind !== 'heli' && u.kind !== 'uav' && F.some(b => Math.abs(b.x - u.x) + Math.abs(b.z - u.z) < 62)) k++; if (k >= 9 && say('big_attack')) city.add('push'); }
-    const D = !!s.econ?.demo; if (D && !crowd) say('demo'); crowd = D;
+    const D = (s.econ?.demo?.city ?? -1) === 2; if (D && !crowd) say('demo'); crowd = D;
     if (s.townMax && s.town < .62 && !city.has('low')) { city.add('low'); say('city_low'); }
     const E = s.econ; if (E && s.t > 200 && E.hour > 8 && E.hour < 17) { peak = Math.max(peak, E.perMin); if (!poor && E.perMin < peak * .5) { poor = true; later('news_econ', 120, null, 'economy_hurt'); } else if (poor && E.perMin > peak * .85) { poor = false; say('economy_ok'); } }
     if (s.truce && s.truce.t - s.t < 150 && !city.has('truce')) { city.add('truce'); say('ceasefire'); }

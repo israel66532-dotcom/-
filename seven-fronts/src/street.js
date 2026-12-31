@@ -28,8 +28,8 @@ export function createStreet(game, spk) {
   function think() {
     const live = spk.enabled && !spk.muted, talks = !!spk.playing; audio.talkVolume(live ? spk.volume * (talks ? .3 : 1) : 0); if (live) audio.talkLoad(BANK.at, DATA);
     const D = s.econ?.demo, A = s.alerts || [];
-    // the demonstration: people leave when an alert comes to their city
-    const calm = D && !A.some(a => hyp(a.x - D.x, a.z - D.z) < 60) && hyp(c.x - D.x, c.z - D.z) < 170 && live;
+    // the demonstration: people leave when an alert comes to their city. The recorded chant belongs to Kaplan alone
+    const calm = D && (D.city ?? 2) === 2 && !A.some(a => hyp(a.x - D.x, a.z - D.z) < 60) && hyp(c.x - D.x, c.z - D.z) < 170 && live;
     if (calm && !crowd) crowd = audio.talk('demo', D.x, D.z, { loop: true, reach: 2.6, gain: .9, fade: .8 }); else if (!calm && crowd) { crowd.stop(D ? .8 : 2.5); crowd = null; chant = -1; }
     if (crowd) { crowd.move(); const p = crowd.pos, i = BANK.chant.findIndex(([a, b]) => p >= a && p < b); if (i !== chant && i >= 0 && c.d < 95 && audio.talkAt(D.x, D.z, 2.6).g > .2) caption('מרי אזרחי!', D.x, D.z, BANK.chant[i][1] - p, 5); chant = i; }
     if (!mine) return;
