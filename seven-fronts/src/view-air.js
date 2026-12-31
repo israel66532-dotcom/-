@@ -100,15 +100,17 @@ export class AirView {
     return fold < 1;
   }
   // ---------- flares ----------
+  /** So near the camera a flare would be a white wall across the picture: none there. */
+  face(x, y, z, r) { const c = this.v.cam?.position; return !!c && Math.hypot(x - c.x, y - c.y, z - c.z) < r; }
   /** One pair, to both sides and down: burning points on ropes of white smoke. */
-  drop(x, y, z, h, sp) { const s = Math.sin(h), c = Math.cos(h), v = sp * .8; for (const q of [-1, 1]) { const u = 6 * (.8 + .4 * R()); this.fl.push({ x: x + c * q * .8 - s * 2, y: y - .3, z: z - s * q * .8 - c * 2, vx: c * q * u + s * v, vy: -2 - R(), vz: -s * q * u + c * v, t: 0, r: R() * TAU, T: 1.7 + R() * .5, tr: this.fx.trail('flare', 0) }); } }
+  drop(x, y, z, h, sp) { if (this.face(x, y, z, 20)) return; const s = Math.sin(h), c = Math.cos(h), v = sp * .8; for (const q of [-1, 1]) { const u = 6 * (.8 + .4 * R()); this.fl.push({ x: x + c * q * .8 - s * 2, y: y - .3, z: z - s * q * .8 - c * 2, vx: c * q * u + s * v, vy: -2 - R(), vz: -s * q * u + c * v, t: 0, r: R() * TAU, T: 1.7 + R() * .5, tr: this.fx.trail('flare', 0) }); } }
   flares(dt) {
     const v = this.v, L = this.fl;
     for (const p of v.sim.proj) if (p.sam && !p.dead && p.type === 'homing' && p.tgt?.def?.alt && !p.tgt.dead && !p.tgt.def.suicide && Math.hypot(p.x - p.tgt.x, p.z - p.tgt.z) < 34) { const e = p.tgt; if (!(e.flrT > v.time) && v.visible(e)) { e.flrT = v.time + 5; e.flrN = 10; v.evade(e, p); } }      // an aircraft a missile is after throws them out; the missile decides for itself
     for (const e of v.sim.ents) if (e.flrN > 0 && !e.dead && (e.flrW = (e.flrW || 0) - dt) <= 0) { e.flrW = .2; e.flrN -= 2; this.drop(e.x, e.y, e.z, e.h, e.sp || 0); }
     if (!L.length) return; const k = Math.exp(-1.3 * dt); let j = 0;
     // it tumbles as it burns: the smoke is a loose corkscrew, never a ruled line
-    for (const f of L) { f.t += dt; f.vx *= k; f.vz *= k; f.vy = f.vy * k - 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const g = v.world.heightAt(f.x, f.z); if (f.t > f.T || f.y < g + 1) { f.tr.end(); continue; } const w = f.r + f.t * (13 + 5 * Math.sin(f.r * 7)), q = .26 * Math.min(1, f.t * 3) * (1 + .5 * Math.sin(f.t * 11 + f.r)); f.tr.add(f.x + Math.cos(w) * q, f.y, f.z + Math.sin(w) * q); this.fx.decoy?.(f.x, f.y, f.z, Math.min(1, (f.T - f.t) * 2)); L[j++] = f; } L.length = j;
+    for (const f of L) { f.t += dt; f.vx *= k; f.vz *= k; f.vy = f.vy * k - 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const g = v.world.heightAt(f.x, f.z); if (f.t > f.T || f.y < g + 1 || this.face(f.x, f.y, f.z, 14)) { f.tr.end(); continue; } const w = f.r + f.t * (13 + 5 * Math.sin(f.r * 7)), q = .26 * Math.min(1, f.t * 3) * (1 + .5 * Math.sin(f.t * 11 + f.r)); f.tr.add(f.x + Math.cos(w) * q, f.y, f.z + Math.sin(w) * q); this.fx.decoy?.(f.x, f.y, f.z, Math.min(1, (f.T - f.t) * 2)); L[j++] = f; } L.length = j;
   }
   begin() { this.nd = 0; }
   end() { const D = this.discs; D.count = this.nd; if (this.nd) D.instanceMatrix.needsUpdate = true; }
