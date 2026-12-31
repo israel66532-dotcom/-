@@ -7,11 +7,13 @@
 // Only a picture: the sim knows nothing of it, and nothing here draws from its random numbers.
 import * as THREE from 'three';
 import { readRig, mixPose, clipPose, solve, skin } from './men-rig.js';
+import { GEAR } from './men-fire.js';
 
 export const SQUAD = [[0, .75], [-.85, -.45], [.85, -.45]], WIDE = [[.1, 1.25], [-1.55, .1], [1.5, -.75]];   // WIDE: the large, finely made soldiers stand further apart, every man with a pose of his own
 const TURN = [0, -.12, .3], CHUTE = 2.2, TAU = Math.PI * 2, ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, near = a => a - TAU * Math.round(a / TAU), go = (v, to, d) => (v < to ? Math.min(to, v + d) : Math.max(to, v - d));
 const WALK = 2.9, RUN = 4.1;                                                       // units a second: up to here he walks, from here on he runs
+const PACE = 180 / 120, SPREAD = 1.1;      // PACE: double steps a second; whoever is faster takes longer steps, not more of them. SPREAD: on the move they keep further apart
 
 /** what a squad model can do: { rig, own, rest, act } (rest and act: a pose for each of the three places) or, for the built-in models, whole shapes { stand, walk } */
 export function squadPose(nodes, rig) {
@@ -60,12 +62,24 @@ export class Bones {
 }
 
 // ---- where the men are
-export function muster(e, P) {
-  const S = P.S || (P.own ? WIDE : SQUAD), men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
-  return { men, S, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
+/** Whoever runs faster does not take more steps but longer ones: he is in the air for longer. The feet on the ground keep the pace of the ground,
+ *  only the time between two steps is stretched. Returns how much more way than usual belongs to this moment of the step; pace: double steps a second without it */
+function float(R, m, pace) {
+  if (m.run < .8 || pace <= PACE) return 1; const A = R.air ||= airOf(R), f = m.ph * A.n, i = f | 0, a = A.v[i % A.n] + (A.v[(i + 1) % A.n] - A.v[i % A.n]) * (f - i);
+  return 1 + a * Math.min(A.most, (pace / PACE - 1) / A.mean) * (m.run * 5 - 4);
 }
-/** one frame of a squad: q from muster(), P its poses, wide: 1, more under parachutes; ground(x, z) -> height, frame: number of the frame (a squad that was out of sight takes its places at once) */
-export function drill(q, e, P, dt, ground, frame) {
+// how far both feet are off the ground, over one double step of the run: 0 he stands on one, 1 he flies
+function airOf(R) {
+  const n = 48, v = new Float32Array(n), M = new Float32Array(R.nb * 8), y = []; for (let i = 0; i < n; i++) { clipPose(R, QA, TA, R.run, i / n); solve(R, QA, TA, 1, 1, 0, M, 0); y.push(Math.min(...R.toes.map(b => { const o = b * 8, x = M[o], Y = M[o + 1], z = M[o + 2], w = M[o + 3], X = R.r[b * 3], q = R.r[b * 3 + 1], Z = R.r[b * 3 + 2], a = 2 * (Y * Z - z * q), c = 2 * (z * X - x * Z), d = 2 * (x * q - Y * X); return w * c + z * a - x * d + M[o + 5]; }))); }
+  let sum = 0; for (let i = 0; i < n; i++) sum += v[i] = step(.018, .035, y[i]); return { n, v, mean: Math.max(.02, sum / n), most: 2.2 };
+}
+export function muster(e, P) {
+  const S = P.S || (P.own ? WIDE : SQUAD), men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), kick: 0, duck: 0, bend: 0, ox: 0, oz: 0, kn: 0, name: '', rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
+  return { men, S, gear: GEAR[e.def.model || e.k] || null, wide: 1, hs: null, next: 0, turnNo: 0, lh: 0, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
+}
+/** one frame of a squad: q from muster(), P its poses, wide: 1, more under parachutes; ground(x, z) -> height, frame: number of the frame (a squad that was out of sight takes its places at once).
+ *  w: what is going on around them, { t: time of the sim, free(x, z): may a man stand there, help(e): who heals them, or null }; left out, they only march */
+export function drill(q, e, P, dt, ground, frame, w) {
   const drop = e.drop > 0, far = (e.x - q.ax) ** 2 + (e.z - q.az) ** 2 > 36, snap = q.f < 0 || frame - q.f > 20 || far; q.f = frame; const men = q.men, S = q.S, alive = Math.max(1, Math.ceil(e.hp / e.mhp * S.length)), aim = e.tgt ? e.th ?? e.h : null;
   if (snap || drop) {
     const k = drop ? CHUTE : 1, s = Math.sin(e.h), c = Math.cos(e.h), v = drop ? 0 : e.sp || 0; q.ax = e.x; q.az = e.z; q.h = e.h; q.vx = s * v; q.vz = c * v;
@@ -77,32 +91,52 @@ export function drill(q, e, P, dt, ground, frame) {
     if (Math.abs(d) > 1.75 && v > .7 && S.length === 3) {                                              // back the way they came: nobody walks round the others, the places are given out anew
       q.h = to; const s = Math.sin(to), c = Math.cos(to); let best = null, bd = 1e9; for (const o of ORDERS) { let l = 0; for (let i = 0; i < 3; i++) { const p = S[o[i]]; l += (q.ax + c * p[0] + s * p[1] - men[i].x) ** 2 + (q.az + c * p[1] - s * p[0] - men[i].z) ** 2; } if (l < bd - .01) { bd = l; best = o; } } men.forEach((m, i) => { m.slot = best[i]; });
     } else q.h = near(q.h + d * (1 - Math.exp(-dt * (v > .7 ? 3 : 1.6))));
-    const s = Math.sin(q.h), c = Math.cos(q.h), n = Math.ceil(dt / .02), t = dt / n, top = Math.max(3.2, (e.def.sp || 5) * 1.35);
+    if (P.own) q.wide = go(q.wide, v > .7 ? SPREAD : 1, dt * .33); if (w) alarm(q, e, w, v, aim);
+    const s = Math.sin(q.h), c = Math.cos(q.h), n = Math.ceil(dt / .02), t = dt / n, top = Math.max(3.2, (e.def.sp || 5) * 1.25);
     for (const m of men) {
-      const [ox, oz] = S[m.slot], A = q.way * .19 + m.seed * 40, wx = ox + Math.sin(A) * .24, wz = oz + Math.sin(A * .77 + 2) * .34, px = q.ax + c * wx + s * wz, pz = q.az + c * wz - s * wx, still = v < .2 && (px - m.x) ** 2 + (pz - m.z) ** 2 < .16, vx0 = m.vx, vz0 = m.vz;
+      const hot = under(q, m, w); m.kick *= Math.exp(-dt * 14); m.duck *= Math.exp(-dt * 6);
+      const [ox, oz] = S[m.slot], A = q.way * .19 + m.seed * 40, wx = ox * q.wide + Math.sin(A) * .24, wz = oz * q.wide + Math.sin(A * .77 + 2) * .34, px = q.ax + c * wx + s * wz + m.ox, pz = q.az + c * wz - s * wx + m.oz, still = v < .2 && (px - m.x) ** 2 + (pz - m.z) ** 2 < .16, vx0 = m.vx, vz0 = m.vz;
       for (let i = 0; i < n; i++) {
-        const w = m.w; let fx = still ? -m.vx * 9 : w * w * (px - m.x) + 2 * w * (q.vx - m.vx), fz = still ? -m.vz * 9 : w * w * (pz - m.z) + 2 * w * (q.vz - m.vz); const f = Math.hypot(fx, fz); if (f > 16) { fx *= 16 / f; fz *= 16 / f; }
+        const W = m.w; let fx = still ? -m.vx * 9 : W * W * (px - m.x) + 2 * W * (q.vx - m.vx), fz = still ? -m.vz * 9 : W * W * (pz - m.z) + 2 * W * (q.vz - m.vz); const f = Math.hypot(fx, fz) || 1; let F = f > 16 ? 16 / f : 1;
+        if (v > .7) { const cs = (fx * Math.sin(m.h) + fz * Math.cos(m.h)) / f; if (cs < .3 && fx * m.vx + fz * m.vz > -.2) F *= Math.max(.08, cs + .7); } fx *= F; fz *= F;      // first he turns, then he runs: nobody glides away backwards or sideways
         m.vx += fx * t; m.vz += fz * t; const u = Math.hypot(m.vx, m.vz); if (u > top) { m.vx *= top / u; m.vz *= top / u; } m.x += m.vx * t; m.z += m.vz * t;
       }
       // he faces the way he goes; what is only a step or two he takes without turning round
-      const sp = Math.hypot(m.vx, m.vz), going = m.going = sp > (m.going ? .7 : 1.1), want = going ? Math.atan2(m.vx, m.vz) : aim ?? q.h + (P.own ? TURN[m.slot] : 0), dh = near(want - m.h), yr = clamp(dh * (going ? 9 : 5), -6.5, 6.5); m.yr += (yr - m.yr) * (1 - Math.exp(-dt * 14)); if (Math.abs(m.yr * dt) > Math.abs(dh)) m.yr = dh / dt; m.h = near(m.h + m.yr * dt);
-      const sh = Math.sin(m.h), ch = Math.cos(m.h), along = m.vx * sh + m.vz * ch, acc = ((m.vx - vx0) * sh + (m.vz - vz0) * ch) / dt; m.lean += (clamp(acc * .012, -.1, .13) - m.lean) * (1 - Math.exp(-dt * 7)); m.roll += (clamp(-m.yr * sp * .009, -.13, .13) - m.roll) * (1 - Math.exp(-dt * 7));
+      const sp = Math.hypot(m.vx, m.vz), going = m.going = sp > (m.going ? .7 : 1.1), want = v > .7 && sp < 2.4 ? to : going ? Math.atan2(m.vx, m.vz) : aim ?? q.h + (P.own ? TURN[m.slot] : 0), dh = near(want - m.h), yr = clamp(dh * (going || v > .7 ? 9 : 5), v > .7 ? -9 : -6.5, v > .7 ? 9 : 6.5); m.yr += (yr - m.yr) * (1 - Math.exp(-dt * 14)); if (Math.abs(m.yr * dt) > Math.abs(dh)) m.yr = dh / dt; m.h = near(m.h + m.yr * dt);
+      const sh = Math.sin(m.h), ch = Math.cos(m.h), along = m.vx * sh + m.vz * ch, acc = ((m.vx - vx0) * sh + (m.vz - vz0) * ch) / dt; m.lean += (clamp(acc * .012, -.08, .07) - m.lean) * (1 - Math.exp(-dt * 7)); m.bend += (clamp(acc * .006, 0, .05) + (hot && going ? .1 : 0) - m.bend) * (1 - Math.exp(-dt * 7)); m.roll += (clamp(-m.yr * sp * .009, -.13, .13) - m.roll) * (1 - Math.exp(-dt * 7));
       // walk or run, and how much of it; the step follows the ground covered
       if (P.rig) {
-        const turn = going ? 0 : step(.8, 2.6, Math.abs(m.yr)) * .4, R = P.rig; m.g = go(m.g, Math.max(step(.12, 1.5, sp), turn), dt * 5); m.run = go(m.run, step(WALK, RUN, sp), dt * 3.5);
-        const L = (R.walk.stride + (R.run.stride - R.walk.stride) * m.run) * m.s, on = Math.max(.3, m.g); m.ph = (m.ph + clamp(Math.abs(along) < sp * .5 && !going ? sp : along, -9, 9) * dt / (L * on) + (turn && sp < .5 ? dt * 1.25 : 0) + 4) % 1;
+        const turn = going ? 0 : step(.8, 2.6, Math.abs(m.yr)) * .4, R = P.rig; m.g = go(m.g, Math.max(step(.12, 1.5, sp), turn), dt * 5); m.run = go(m.run, step(WALK, RUN, sp), dt * 6);
+        const L = (R.walk.stride + (R.run.stride - R.walk.stride) * m.run) * m.s, on = Math.max(.3, m.g); const by = clamp(Math.abs(along) < sp * .5 && !going ? sp : along, -9, 9) * dt / (L * on) / 3; for (let i = 0; i < 3; i++) m.ph = (m.ph + by / float(R, m, sp / (L * on)) + 4) % 1; if (turn && sp < .5) m.ph = (m.ph + dt * 1.25) % 1;
       } else { m.g = sp > .5 ? 1 : 0; m.ph = (m.ph + sp * dt / 2.2) % 1; }
     }
   }
+  // the weapon the squad is there for is not lost with the man who had it: the one who is left takes it up
+  const G = q.gear; if (G && G.slots.length < men.length && !men.some(m => m.i < alive && G.slots.includes(m.slot))) { const l = men.find(m => m.slot === G.slots[0]), z = men[0].slot; if (l) { men[0].slot = l.slot; l.slot = z; } }
   for (const m of men) {
+    // whoever comes back to the squad runs in from the medic, or from behind; he is not suddenly there
+    if (m.i < alive && !m.visible && !snap && !drop && w) { const h = w.help?.(e), x = h ? h.x : m.x - Math.sin(q.h) * 3.5, z = h ? h.z : m.z - Math.cos(q.h) * 3.5; if (!w.free || w.free(x, z)) { m.x = x; m.z = z; m.vx = m.vz = 0; m.h = Math.atan2(q.ax - x, q.az - z); m.g = 0; } }
     m.visible = m.i < alive; m.y = drop ? e.y : ground(m.x, m.z); if (!m.visible) continue;
     if (P.rig) {
-      const R = P.rig, name = (aim !== null ? P.act : P.rest)[m.slot], to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
+      const R = P.rig, own = (aim !== null ? P.act : P.rest)[m.slot], name = m.name = (under(q, m, w) || w && m.kn > w.t) && R.pose.kneel !== undefined && R.set.kneel === R.set[own] ? 'kneel' : own, to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
       // another weapon: the old one is put away, then the new one is there
       m.gait = m.gait ? m.g > .3 : m.g > .55; const set = m.gait ? P.carry?.[m.slot] ?? R.walk.set : R.set[name]; if (m.set < 0 || snap) { m.set = set; m.size = 1; } if (m.set !== set) { if ((m.size -= dt * 8) <= 0) { m.set = set; m.size = 0; } } else if (m.size < 1) m.size = Math.min(1, m.size + dt * 8);
     }
     place(m);
   }
+}
+// ---- what a fight does to them
+// is he one of those who have got down by now? They do not all do it at once
+const under = (q, m, w) => !!w && q.hs !== null && w.t - q.hs > m.seed * .35;
+function alarm(q, e, w, v, aim) {
+  const t = w.t, S = q.S, hit = e.hitT ?? -9; if (t - hit < 4) q.hs ??= t; else q.hs = null;
+  if (hit !== q.lh) { if (hit - q.lh > .45 && t - hit < .3) { const m = q.men[++q.turnNo % q.men.length]; m.duck = .12; m.roll += m.seed > .5 ? .08 : -.08; } q.lh = hit; }
+  // a squad in a fight is not three statues: from time to time one man changes his place, two or three steps, while the others go on firing
+  if (aim === null || v > .7) { for (const m of q.men) m.ox = m.oz = 0; q.next = t + 1.5 + q.men[0].seed * 2; return; }
+  if (v > .2 || !q.gear || q.gear.hold || q.men.length < 3 || !e.tgt || e.tgt.dead || t < q.next) return; const n = ++q.turnNo, r = Math.abs(Math.sin(n * 12.9898 + e.id * 4.1) * 43758.5453) % 1, r2 = r * 17.3 % 1; q.next = t + 2.2 + r * 1.6;
+  const m = q.men[n % 3], s = Math.sin(q.h), c = Math.cos(q.h), at = o => [q.ax + c * S[o.slot][0] + s * S[o.slot][1] + o.ox, q.az + c * S[o.slot][1] - s * S[o.slot][0] + o.oz]; if (!m.visible || q.gear.slots.length < 3 && m.slot === 1) return;
+  const f = -.5 + r * 1.9, d = (r2 < .5 ? -1 : 1) * (.7 + r2), ox = m.ox, oz = m.oz; m.ox = Math.sin(aim) * f + Math.cos(aim) * d; m.oz = Math.cos(aim) * f - Math.sin(aim) * d; const l = Math.hypot(m.ox, m.oz), k = l > 2 ? 2 / l : 1; m.ox *= k; m.oz *= k;
+  const [x, z] = at(m); if (w.free && !w.free(x, z) || q.men.some(o => { if (o === m) return false; const p = at(o); return Math.hypot(p[0] - x, p[1] - z) < 1.5; })) { m.ox = ox; m.oz = oz; return; } m.kn = t + 2;
 }
 // turn about the heading, then lean and roll, size: straight into the matrix
 function place(m) {
@@ -120,7 +154,7 @@ export function pose(B, P, m, time) {
   const R = P.rig, n = B.take(), o = B.at(n), g = m.g * m.g * (3 - 2 * m.g); let Q = QA, T = TA;
   if (g > 0) { if (m.run <= 0) clipPose(R, QA, TA, R.walk, m.ph); else if (m.run >= 1) clipPose(R, QA, TA, R.run, m.ph); else { clipPose(R, QA, TA, R.walk, m.ph); clipPose(R, QB, TB, R.run, m.ph); mixPose(QA, TA, QA, TA, 0, QB, TB, 0, m.run, R.nq); } }
   if (g < 1) { const mid = still(R, m, QC, TC), q = mid ? QC : R.q, t = mid ? TC : R.t, f = mid ? 0 : m.to; mixPose(QA, TA, q, t, f, g > 0 ? QA : q, g > 0 ? TA : t, g > 0 ? 0 : f, g, R.nq); }
-  solve(R, Q, T, m.size, m.size, (1 - g) * Math.sin(time * (1.3 + m.seed * .4) + m.seed * 40) * .009, B.a, o); return n;
+  solve(R, Q, T, m.size, m.size, (1 - g) * Math.sin(time * (1.3 + m.seed * .4) + m.seed * 40) * .009 - m.kick + m.duck + m.bend, B.a, o); return n;
 }
 /** the limp body of a man who falls: from the pose he was hit in (keepsake) into loose limbs, k 0..1. Writes his bones, returns his number in the texture */
 export function keepsake(P, m) { const R = P.rig, s = { q: new Float32Array(R.nq), t: new Float32Array(9) }, g = m.g * m.g * (3 - 2 * m.g); if (g > .5) clipPose(R, s.q, s.t, m.run > .5 ? R.run : R.walk, m.ph); else if (m.to >= 0) mixPose(s.q, s.t, R.q, R.t, m.to, R.q, R.t, m.to, 0, R.nq); s.set = m.set; return s; }

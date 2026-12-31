@@ -7,7 +7,7 @@ export function readRig(h) {
   const n = s.length / 2 / step, q = new Float32Array(n * nb * 4), t = new Float32Array(n * 9), r = new Float32Array(nb * 3);
   for (let f = 0, i = 0; f < n; f++) { for (let k = 0; k < nb * 4; k++, i += 2) q[f * nb * 4 + k] = D.getInt16(i, true) / 32767; for (let k = 0; k < 9; k++, i += 2) t[f * 9 + k] = D.getInt16(i, true) / 32767 * h.ts; }
   h.r.forEach((v, i) => r.set(v, i * 3)); const pose = {}, set = {}; h.poses.forEach((p, i) => { pose[p] = i; set[p] = h.poseSet[i]; });
-  return { nb, nq: nb * 4, parent: Int8Array.from(h.p), r, q, t, pose, set, walk: h.clips.walk, run: h.clips.run, chest: h.b.indexOf('chest'), head: h.b.indexOf('head'), gun: h.b.indexOf('gun'), heavy: h.b.indexOf('heavy') };
+  return { nb, nq: nb * 4, parent: Int8Array.from(h.p), r, q, t, pose, set, walk: h.clips.walk, run: h.clips.run, chest: h.b.indexOf('chest'), head: h.b.indexOf('head'), toes: ['lToeBase', 'rToeBase'].map(b => h.b.indexOf(b)), gun: h.b.indexOf('gun'), heavy: h.b.indexOf('heavy') };
 }
 /** Q, T <- between a (arrays, first frame) and b */
 export function mixPose(Q, T, qa, ta, a, qb, tb, b, k, nq) {
