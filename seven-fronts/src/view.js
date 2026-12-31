@@ -15,7 +15,7 @@ import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
-import { SQUAD, WIDE, squadPose, Bones, muster, drill, pose, statue } from './men.js';
+import { SQUAD, squadPose, Bones, muster, drill, pose, statue } from './men.js';
 import { Fallen } from './fallen.js'; import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
@@ -220,7 +220,7 @@ export class View {
   }
   // fog cell of a point: the grid belongs to the map (sim.nav.N cells a side)
   cell(x, z) { const s = this.sim, n = s.nav && s.nav.N || Math.round(Math.sqrt(s.seen.length)), c = v => Math.max(0, Math.min(n - 1, v / CELL | 0)); return c(z) * n + c(x); }
-  visible(e) { return e.team === 0 || (e.isB ? e.spot || e.def.neutral && this.sim.seen[this.cell(e.x, e.z)] : this.sim.see(e.x, e.z)); }
+  visible(e) { return e.team === 0 || (e.isB ? e.spot || e.def.neutral && this.sim.seen[this.cell(e.x, e.z)] : this.sim.sees(e)); }
   place(o, e, dt, init) {
     const g = o.g, w = this.world;
     if (e.isB) { const b = e.built; g.position.set(e.x, e.y - (b < 1 && (isCivil(e.def) || !(typeof MODELS.bextReady === 'function' && MODELS.bextReady())) ? (1 - b) * (o.h + .5) : 0), e.z); if (init) g.rotation.y = e.h; }
@@ -335,7 +335,7 @@ export class View {
   ending(e, o) {
     const n = o.n || {}, R = Math.random, s = R() < .5 ? -1 : 1;
     if (e.kind === 'heli' && !e.def.swarm) return { heli: 1, yaw: 1.75 * s, side: s };
-    if (e.kind !== 'veh') return null; const T = n.turret, big = !!T && e.r > 1.5;
+    if (e.kind !== 'veh' || e.def.suicide) return null;   /* a car bomb stopped in time burns out without a blast */ const T = n.turret, big = !!T && e.r > 1.5;
     return { T: big ? T : null, y0: T ? T.position.y : 0, at: big && R() < .5 ? 1.7 + R() * .6 : .06, v: null, s, pops: big ? [.17 + R() * .25, .45 + R() * .25] : [], hop: 0, vh: big ? 1.6 : 4.2, big };
   }
   stepEnd(w, dt) {
@@ -436,7 +436,7 @@ export function renderIcons(keys, set) {
     for (const [k, pal, t] of got) {
       const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal)); if (xm.side) iconPaint(sidePaint(m, xm.side), sideOf(pal));
       const g = new THREE.Group(), P = squadPose(xm.nodes, xm.header.rig), made = [];
-      if (P) WIDE.forEach(([x, z], i) => { const w = statue(P, P.rest[i]), q = new THREE.Mesh(w, m); made.push(w); q.position.set(x * .8, 0, z * .8); g.add(q); });
+      if (P) P.S.forEach(([x, z], i) => { const w = statue(P, P.rest[i]), q = new THREE.Mesh(w, m); made.push(w); q.position.set(x * .8, 0, z * .8); g.add(q); });
       else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo || n.mark && xm.side) continue; const q = new THREE.Mesh(geo, m); q.position.set(...n.pos); g.add(q); }
       try { shoot(st2, k, g); } catch (e) { /* keep the procedural icon */ }
       for (const w of made) w.dispose(); m.dispose(); t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose();

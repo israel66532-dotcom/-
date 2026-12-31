@@ -243,3 +243,14 @@ Reference: pictures and timings of the user's other session; only principles and
 - `src/tactics.js`: one profile per front (`FRONTS`), told to the player in the mission text. Gaza: shafts beside army buildings, never near homes, open about 30 s, not counted in the goals. Lebanon: missile teams fall back after two shots. Syria: shells first, tanks lead, soldiers follow. Iraq: two directions at once. Yemen: drones before the ground force.
 - `src/save.js`: the whole simulation as plain data, kept in IndexedDB on the player's computer. Written every 90 s and on pause, only at a quiet moment (no jobs, no planes in the air). A save of another version is not offered. New state in the simulation must be plain data; a class of its own must hang on `sim` once.
 - Tests: `test/tactics.mjs`, `test/save.mjs`, `test/save.cjs <dist>`.
+
+## Round 0.11: new units (31 December; binding)
+Numbers in `src/data.js`; models in `assets/models/<key>.bin`, squads baked by `tools/vehicles/squad.mjs`; tests in `test/newunits.mjs`.
+- `rpg` (enemy) and `matador` (Israel): men with launchers, strong against vehicles and buildings up close, weak against infantry.
+- `engineer` (Israel): enters enemy positions twice as fast, fills tunnel shafts in 10 s, blows other enemy buildings with charges, mends damaged army buildings nearby for money. No road charges yet.
+- Suicide attackers (`suicide` in a unit without `alt`; `charge`, `prey`, `gapTo`, `detonate`, `mayCharge` in `src/sim.js`): against the army only. Never a civilian, economic, trade or neutral target, and the blast does not touch them. They do not enter residential zones. A dry message and a blinking triangle on the minimap when first seen. Killed or crushed before contact: no explosion. Few at a time (`max`, `gap`, `from`). No blood, slogans, flags or symbols.
+- A squad may have fewer than six men and its own poses (`rig.men`, `rig.rest`, `rig.act`, `rig.carry` in the model header).
+- Vehicles baked by `tools/vehicles/newveh.mjs`: `jeep` (Israel, `spy`: uncovers hidden enemies within 14), `t62` and `shilka` (Syria, Iraq), `carbomb` (Iraq only, one at a time, from minute 8). A car bomb stopped in time burns out without a blast.
+- `pkm`, `mortar`, `moto` (`raider`: one shot, away, comes back, supply trucks first), `fpvteam` (weapon type `drone`: 22 health, shot down by anyone near, jammed by `ew`; no alarm and no interceptor for it), `esniper` (`stealth`: drawn and shot at only when `sim.sees` says so: from 9 near anyone, 14 near a jeep, or after a shot). Use `sees(e)` for units, `see(x, z)` for places.
+- `negev` (`w.setup`, `w.slow`), `medic` (`medic`: health a second; carriers and medics do not add up; no weapon, stays behind those who fight).
+- `puma` (Israel; `tools/vehicles/puma.mjs`, the carrier with a plough; `fix`): mends vehicles within 10 by 2.5% a second while it stands. Road charges come later.

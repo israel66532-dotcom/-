@@ -16,7 +16,7 @@ export class Fallen {
     if (this.list.length > this.max) { const w = this.list.find(q => q.t < BODY); if (w) w.t = BODY; } if (this.list.length > this.max * 1.3) this.list.shift();
   }
   /** once a frame, before the men are drawn: who is missing in a squad that lives on? */
-  watch(o, e) { const n = Math.max(1, Math.ceil(e.hp / e.mhp * 3)); if (o.alive !== undefined && n < o.alive && !(e.drop > 0)) for (const m of o.men) if (m.i >= n && m.i < o.alive) this.man(o, e, m, e.hitBy); o.alive = n; }
+  watch(o, e) { const n = Math.max(1, Math.ceil(e.hp / e.mhp * o.men.length)); if (o.alive !== undefined && n < o.alive && !(e.drop > 0)) for (const m of o.men) if (m.i >= n && m.i < o.alive) this.man(o, e, m, e.hitBy); o.alive = n; }
   all(o, e, src) { if (!(e.drop > 0)) for (const m of o.men) if (m.i < (o.alive ?? 3)) this.man(o, e, m, src); }
   draw(dt) {
     const v = this.v, w = v.world, L = this.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].t > END) L.splice(i, 1);

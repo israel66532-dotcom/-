@@ -35,13 +35,15 @@ export const DECOR = Object.assign({}, LEGACY_DECOR, V2_DECOR);
 export const V2_KEYS = Object.keys(V2);          // which keys already use the second-pass models (tools only)
 
 // triangle budgets per class (AO refinement stops there)
-const C_INF = new Set(['rifle', 'spike', 'commando', 'militant', 'kornet']);
+const C_INF = new Set(['rifle', 'spike', 'commando', 'militant', 'kornet', 'engineer', 'matador', 'rpg', 'bomber']);
 const C_AIR = new Set(['f35', 'f15', 'apache', 'hermes', 'harop', 'shahed', 'c130', 'b2']);
 const C_SMALL = new Set(['quad', 'fpv', 'tomahawk', 'missile', 'rocket', 'interceptor', 'ballistic', 'bomb']);
-const C_VEH = new Set(['truck', 'merkava', 'abrams', 't72', 'bmp', 'namer', 'd9', 'roem', 'lahak', 'ew', 'technical', 'grad', 'saar', 'boat', 'dboat']);
+const C_VEH = new Set(['truck', 'merkava', 'abrams', 't72', 'bmp', 'namer', 'd9', 'roem', 'lahak', 'ew', 'technical', 'moto', 'puma', 'jeep', 'carbomb', 'shilka', 't62', 'grad', 'saar', 'boat', 'dboat']);
 const BIG = { hq: 45000, supply: 24000, power: 24000, barracks: 20000, factory: 24000, airbase: 34000, dronebase: 24000, tech: 26000, irondome: 20000, sling: 20000, arrow: 22000, ehq: 30000, ecamp: 24000, eworkshop: 24000, edrone: 22000, eballistic: 20000, ebunker: 30000 };       // the largest sites, one or two on a map
 export const budgetOf = k => k.includes('@') ? budgetOf(k.split('@')[0]) : BIG[k] || (C_INF.has(k) ? 1500 : C_AIR.has(k) ? 6000 : C_SMALL.has(k) ? 500 : C_VEH.has(k) ? 7000 : 14000);
 
+// units that only exist as downloaded models: what is drawn when the file is missing
+const STANDIN = { engineer: 'rifle', matador: 'spike', rpg: 'militant', bomber: 'militant', pkm: 'militant', esniper: 'militant', mortar: 'kornet', fpvteam: 'militant', moto: 'technical', negev: 'rifle', medic: 'rifle', puma: 'namer', jeep: 'technical', carbomb: 'technical', shilka: 'bmp', t62: 't72' };
 const FALLBACK_PAL = { main: 0x8a8a68, dark: 0x4c4f3c, light: 0xb9b48f, accent: 0x3f78c9 };
 // Buildings and props composed from library parts (models-bext*.js) take over when their data is bundled; without it
 // (plain node, missing files) the procedural models below are used. Same return shape either way.
@@ -50,6 +52,7 @@ export function buildModel(key, pal) {
   const x = buildExt(key, pal || FALLBACK_PAL, budgetOf(key) - 40);
   if (x) return x;
   if (key.includes('@')) key = key.split('@')[0];
+  key = STANDIN[key] || key;
   const f = V2[key];
   if (!f) return legacyBuild(CITY_STANDIN[key] || key, pal);
   const m = f(pal || FALLBACK_PAL);
