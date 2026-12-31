@@ -273,8 +273,9 @@ export function* cutting(nodes, pl, far = false) {
       }
     }
   }
-  yield; const n = out.n, g = new THREE.BufferGeometry(), a = out.a, take = (o, k) => { const v = new Float32Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) v[i * k + j] = a[i * STRIDE + o + j]; return new THREE.BufferAttribute(v, k); };
-  g.setAttribute('position', take(0, 3)); g.setAttribute('normal', take(3, 3)); g.setAttribute('color', take(6, 3)); g.setAttribute('glow', take(9, 1)); g.setAttribute('surf', take(10, 1)); if (uvs) g.setAttribute('uv', take(11, 2)); g.setAttribute('aPart', new THREE.BufferAttribute(out.p.slice(0, n), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+  yield; const n = out.n, g = new THREE.BufferGeometry(), a = out.a;
+  for (const [name, o, k] of [['position', 0, 3], ['normal', 3, 3], ['color', 6, 3], ['glow', 9, 1], ['surf', 10, 1], ['uv', 11, 2]]) { if (name === 'uv' && !uvs) continue; const v = new Float32Array(n * k); for (let i = 0, q = o, t = 0; i < n; i++, q += STRIDE) for (let j = 0; j < k; j++) v[t++] = a[q + j]; g.setAttribute(name, new THREE.BufferAttribute(v, k)); yield; }
+  g.setAttribute('aPart', new THREE.BufferAttribute(out.p.slice(0, n), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 /** the outermost corners of every piece, enough to find out how deep it reaches when it lies on its side: a list of points per piece */
 export function corners(g, n) {
