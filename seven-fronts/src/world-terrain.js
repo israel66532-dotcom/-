@@ -8,6 +8,7 @@ import { BLDS } from './data.js';
 import { trimStreets, yardAreas } from './world-streets.js';
 import { hash2i, hash2f, gnoise, fbm, ridged, smoothstep, clamp, lerp, MinHeap } from './world-noise.js';
 import { featureSites, planFeatures, placeFeatures, finishFeatures, setFeatureSize } from './world-features.js';
+import { makeHills } from './world-hills.js';
 import { makeGeo, distPoly, houseTargets, tintAt } from './world-geo.js';
 
 export const CELL = 2, EXT = 104;
@@ -558,6 +559,15 @@ export function generateTerrain(mission, sunDir) {
   if (geo) for (let c = 0; c < NN; c++) { const x = (c % NAV) * 2 + 1, z = ((c / NAV) | 0) * 2 + 1; foreignN[c] = geo.foreign(x, z) ? 1 : 0; riverN[c] = geo.riverD(x, z); }
   mark('masks');
 
+  // the hill country (world-hills.js); hillK: where it has room, between the places and away from the fences
+  const HILL = makeHills(mission.id, seed), hillK = new Float32Array(HILL ? CN2 : 0);
+  if (HILL) {
+    hillK.fill(1); const give = (s, r0, r1, dist) => { const e = r1 + pext(s), i0 = Math.max(0, Math.floor((s.x - e - C0) / CS)), i1 = Math.min(CN - 1, Math.ceil((s.x + e - C0) / CS)), j0 = Math.max(0, Math.floor((s.z - e - C0) / CS)), j1 = Math.min(CN - 1, Math.ceil((s.z + e - C0) / CS)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const w = smoothstep(r0, r1, dist(s, C0 + i * CS, C0 + j * CS)), c = j * CN + i; if (w < hillK[c]) hillK[c] = w; } };
+    for (const s of sites) { if (s.plan && geo) give({ x: s.x, z: s.z, px: 0, pz: 0 }, s.r0 - 3, s.r0 + 9, (q, x, z) => Math.hypot(x - q.x, z - q.z)); if (geo) give(s, s.p0 + 1, s.p1 + (s.kind === 'house' || s.kind === 'gate' ? 4 : 9), pdist); else give(s, s.kind === 'player' ? 34 : s.p0 + 1, s.kind === 'player' ? 64 : s.p1 + 9, pdist); }
+    if (BR) for (let c = 0; c < CN2; c++) { const x = C0 + (c % CN) * CS, z = C0 + ((c / CN) | 0) * CS; if (x > -20 && z > -20 && x < MAP + 20 && z < MAP + 20) hillK[c] *= smoothstep(5, 15, wall(x, z)) * smoothstep(2, 12, lane(x, z, 6, 16)); }
+    for (let c = 0; c < CN2; c++) hillK[c] *= smoothstep(4, 16, dCoast[c]) * (geo ? smoothstep(5, 14, geo.riverD(C0 + (c % CN) * CS, C0 + ((c / CN) | 0) * CS)) : 1);
+  }
+
   // ---------------- roads: MST + loops, A* on the nav grid, each road cell owned by one polyline
   const cost = new Float32Array(NN);
   for (let cz = 0; cz < NAV; cz++) for (let cx = 0; cx < NAV; cx++) {
@@ -570,6 +580,7 @@ export function generateTerrain(mission, sunDir) {
     for (const co of cones) { const d = Math.hypot(x - co.x, z - co.z); if (d < co.r + 3) k += 12 * (1 - d / (co.r + 3)); }
     if (B.scarp) { const wx = 14 * gnoise(x / 41, z / 41, seed + 63), sn = fbm((x + wx) / 84, (z - wx) / 84, 2, seed + 61); k += 3 * (1 - smoothstep(0.0, 0.07, Math.abs(sn - 0.05))) + 3 * (1 - smoothstep(0.0, 0.07, Math.abs(sn + 0.33))); }
     if (geo) { const gx = geo.elev(x + 2, z, hills) - geo.elev(x - 2, z, hills), gz = geo.elev(x, z + 2, hills) - geo.elev(x, z - 2, hills); k += 2.5 * smoothstep(0.12, 0.45, Math.hypot(gx, gz) / 4); }
+    if (HILL) { const q = HILL(x, z); k += 5 * smoothstep(0.8, 4, q[1] * hillK[c0]); }       // roads follow the valleys
     if (dc < 5.5) k = Infinity; else if (dc < 12) k += 2.5 * (1 - (dc - 5.5) / 6.5);
     if (geo) { if (foreignN[cz * NAV + cx]) k = Infinity; else k += 7 * (1 - smoothstep(1.5, 5.5, riverN[cz * NAV + cx])); }
     if (fieldN[cz * NAV + cx]) k = Infinity;                                   // roads go round the airfields
@@ -855,6 +866,7 @@ export function generateTerrain(mission, sunDir) {
       }
       if (B.scarp) { const wx = 14 * gnoise(x / 41, z / 41, seed + 63), sn = fbm((x + wx) / 84, (z - wx) / 84, 2, seed + 61) + 0.03 * gnoise(x / 8, z / 8, seed + 62); const k = (1 - 0.9 * sup); h += B.scarp * k * (smoothstep(0.02, 0.075, sn) + 0.7 * smoothstep(-0.36, -0.3, sn)) + 0.5 * B.scarp * fbm(x / 23, z / 23, 3, seed + 64) * k; }
       if (geo) h = geo.shape(x, z, h, hills);
+      if (HILL) { const u = HILL(x, z)[0] * smoothstep(3, 22, d) * (geo ? smoothstep(8, 22, geo.riverD(x, z)) : 1); h += u; if (vC) vC[c] += u; }
       let sand = geo ? geo.sand(x, z) * (1 - smoothstep(0.05, 0.85, M)) : 0;      // (country map: sand stays sand under a site; the dunes themselves are levelled by the pad weight)
       if (B.duneField) sand = smoothstep(0.02, 0.3, fbm(x / 78 + 31, z / 78, 2, seed + 25)) * (1 - smoothstep(0.0, 0.25, M)) * (1 - sup);
       if (sea) {
@@ -886,6 +898,10 @@ export function generateTerrain(mission, sunDir) {
     each(R0, (c, x, z) => { xx += (x - mx) ** 2; zz += (z - mz) ** 2; xh += (x - mx) * (hC[c] - mh); zh += (z - mz) * (hC[c] - mh); });
     let gx = xh / (xx || 1), gz = zh / (zz || 1); const g = Math.hypot(gx, gz), k = g > 0.06 ? 0.06 / g : 1; gx *= k; gz *= k;
     each(R1, (c, x, z, d) => { const t = Math.max(1.05, mh + up + gx * (x - mx) + gz * (z - mz)), w = (1 - smoothstep(R0 - 4, R1, d)) * smoothstep(2, 12, dCoast[c]); hC[c] = lerp(hC[c], lerp(t, hC[c], 0.12), w); });
+  }
+  if (HILL) {      // the hills, and the water that runs between them (the wadis are drawn along `flow`)
+    for (let c = 0; c < CN2; c++) { if (hC[c] <= 0.2) continue; const q = HILL(C0 + (c % CN) * CS, C0 + ((c / CN) | 0) * CS), k = hillK[c] * (1 - 0.94 * rInf[c]); hC[c] += q[1] * k; if (vC) vC[c] += q[1]; Mc[c] = Math.max(Mc[c], q[2] * k); }
+    Object.assign(flow, erode(Float32Array.from(hC), CN, 1, 0, capC, true, seed + 81));
   }
   // ---------------- pad heights (unify overlapping pads), blend on coarse
   const padClip = geo ? (s, dc) => s.kind === 'player' || s.kind === 'base' || s.kind === 'foe' || s.kind === 'house' || s.kind === 'area' || s.kind === 'field' || s.kind === 'gate' ? smoothstep(0.2, 1.6, dc) : smoothstep(1.5, 6.5, dc) : null;
@@ -1057,7 +1073,7 @@ export function generateTerrain(mission, sunDir) {
     for (const s of sites) {
       let a, b, k = 1;
       if (s.kind === 'player') { a = 10; b = 18; } else if (s.kind === 'base') { a = 7; b = 15; k = 0.9; }
-      else if (s.kind === 'foe') { a = s.r0 - 1.5; b = s.r1 - 1.5; } else if (s.kind === 'pile') { a = 4.2; b = 7.5; k = 0.85; }
+      else if (s.kind === 'foe') { a = s.r0 - 4; b = s.r1 - 1.5; k = 0.62; } else if (s.kind === 'pile') { a = 4.2; b = 7.5; k = 0.85; }
       else if (s.kind === 'edge' || s.kind === 'feat') { a = s.r0; b = s.r1; }
       else if (s.key === 'air') continue; else if (s.kind === 'area') {      // the whole ground of a base is a gravel yard
         const e = 46, i0 = Math.max(0, Math.floor((s.x - e - WX0) / HS)), i1 = Math.min(WN - 1, Math.ceil((s.x + e - WX0) / HS)), j0 = Math.max(0, Math.floor((s.z - e - WX0) / HS)), j1 = Math.min(WN - 1, Math.ceil((s.z + e - WX0) / HS));
@@ -1155,6 +1171,7 @@ export function generateTerrain(mission, sunDir) {
       const fl = flow.area[c]; if (fl > B.wadi[0] * 0.5) v += 0.22;
       if (F.cd && x > -40 && x < MAP + 40 && z > -40 && z < MAP + 40) v += 0.8 * (1 - smoothstep(3, 13, F.cd[Math.round((z + FMARG) / HS) * WN + Math.round((x + FMARG) / HS)]));
       if (fakeC) v -= 0.2 * clamp(fakeC[c] / 1.1, -1, 1);
+      if (HILL) { const q = HILL(x, z); v += (0.16 - 0.34 * smoothstep(0.5, 6, q[1])) * hillK[c] * smoothstep(0.5, 2, q[1] + q[0]) * (geo ? 1 - geo.arid(x, z) : B.veg); }      // green valley floors, pale crests
       vegC[c] = clamp(v, 0, 1);
       const f = fbm(x / 27, z / 27, 3, seed + 42) + 0.25 * gnoise(x / 9, z / 9, seed + 43);
       forC[c] = geo ? f + geo.forest(x, z) : f;
@@ -1205,6 +1222,8 @@ export function generateTerrain(mission, sunDir) {
     const sorted = Float32Array.from(fs).sort();
     const thrF = sorted.length ? sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor(sorted.length * (1 - B.forest * 1.25))))] : 9;
     for (let i = 0; i < fs.length; i++) if (fs[i] > thrF) blockedByDecor[cand[i * 2 + 1]] = 1;
+    const seen = new Uint8Array(NN);      // a wood is a group: specks of one, two or three cells are left out
+    for (let i = 0; i < fs.length; i++) { const c0 = cand[i * 2 + 1]; if (blockedByDecor[c0] !== 1 || seen[c0]) continue; const g = [c0]; seen[c0] = 1; for (let q = 0; q < g.length; q++) for (let k = 0; k < 8; k++) { const n = g[q] + DZ8[k] * NAV + DX8[k]; if (blockedByDecor[n] === 1 && !seen[n]) { seen[n] = 1; g.push(n); } } if (g.length < 4) for (const c of g) blockedByDecor[c] = 0; }
   }
   // orchards: whole parcels of type 3
   if (B.farm > 0) for (let cz = 1; cz < NAV - 1; cz++) for (let cx = 1; cx < NAV - 1; cx++) {
@@ -1239,7 +1258,11 @@ export function generateTerrain(mission, sunDir) {
   reach.fill(0); flood(walk, pcell, reach);
   // instances
   const wrecks = [], wp = (FF.props && FF.props.wreck) || []; for (let i = 0; i < wp.length; i += 13) wrecks.push([wp[i], wp[i + 2]]);      // (no boulder on top of a wreck)
-  const treeTint = [0.82, 1.12];
+  const treeTint = [0.92, 1.06];      // one tone to a wood: a group reads as one mass
+  // Trees, bushes and stones stand in groups with open ground between them, so that armies show at once: groves on the side of a hill that lies in the shade,
+  // bushes at the edge of the woods. (single plants the size of a vehicle, spread evenly, were the restless thing on the map)
+  const grove = (x, z) => gnoise(x / 19, z / 19, seed + 72), shady = (c) => { const x = c % NAV, a = hN[c - (x > 0 ? 1 : 0)] - hN[c + (x < NAV - 1 ? 1 : 0)], b = hN[Math.max(0, c - NAV)] - hN[Math.min(NN - 1, c + NAV)]; return clamp(0.5 - (a * sunDir[0] + b * sunDir[2]) / Math.hypot(sunDir[0], sunDir[2]) * 0.55, 0, 1); };
+  const byWood = (cx, cz) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = cx + a, v = cz + b; if (u >= 0 && v >= 0 && u < NAV && v < NAV && blockedByDecor[v * NAV + u] === 1) return true; } return false; };
   // (country map) free-standing trees thin out towards the middle of bases and enemy positions; they are not obstacles
   const nearSites = siteGrid(sites, 14);
   const treeK = (x, z) => { let k = 1; for (const s of nearSites(x, z)) { if (s.kind === 'town' || s.kind === 'vill' || s.kind === 'feat') continue; const d = Math.hypot(x - s.x, z - s.z), q = s.kind === 'player' || s.kind === 'base' ? smoothstep(s.r0 * 0.55, s.r0 * 0.95, d) * 0.6 + 0.4 * smoothstep(s.r0, s.r0 + 6, d) : smoothstep(s.r0 * 0.8, s.r0 + 4, d); if (q < k) k = q; } return k; };
@@ -1249,7 +1272,7 @@ export function generateTerrain(mission, sunDir) {
     if (inYard(xm, zm, 3)) continue;
     if (geo && (zoneDepth(xm, zm) > CORE || onBeach(xm, zm) || (geo.beaches.length && hN[c] < 1.3 && dCoast[Math.round((zm - C0) / CS) * CN + Math.round((xm - C0) / CS)] < 4 && geo.beaches.some((b) => zm > b.z0 - 20 && zm < b.z1 + 20)))) continue;
     if (bd === 1) {
-      const n = 1 + (hash2f(cx, cz, seed + 56) < 0.6 ? 1 : 0);
+      const n = 1 + (hash2f(cx, cz, seed + 56) < 0.2 ? 1 : 0);
       for (let q = 0; q < n; q++) { const x = x0 + 0.35 + hash2f(kk + q, 3, seed + 57) * 1.3, z = z0 + 0.35 + hash2f(kk + q, 4, seed + 57) * 1.3; const t = pickTree(x, z, kk + q); put(t, x, z, (t === 2 ? 0.8 : 0.9) + hash2f(kk + q, 6, seed + 57) * 0.5, hash2f(kk + q, 7, seed + 57) * 6.283, tintOf(kk + q, treeTint[0], treeTint[1]), 0, 1); }
       if (hash2f(cx, cz, seed + 58) < 0.5) put(4, x0 + hash2f(kk, 8, seed) * 2, z0 + hash2f(kk, 9, seed) * 2, 0.6 + hash2f(kk, 10, seed) * 0.6, hash2f(kk, 11, seed) * 6.283, tintOf(kk + 3, 0.8, 1.1), hash2f(kk, 12, seed), 0);
     } else if (bd === 2) {
@@ -1274,20 +1297,20 @@ export function generateTerrain(mission, sunDir) {
       const wi = (cz * SC + SC / 2 + FMARG / HS) * WN + cx * SC + SC / 2 + FMARG / HS;
       const nearRoad = rDist[wi] < rHw[wi] + 2.6, inPad = padW[wi] > 0.9;
       if (!tl && !pr && slopeN[c] < 1.5) { // unwalkable slopes: trees and big rocks are free decoration here
-        if (hash2f(cx, cz, seed + 63) < B.slopeTrees * clamp(0.35 + veg + 0.6 * f, 0, 1.2) * (1 - smoothstep(0.75, 1.4, slopeN[c]))) {
+        if (grove(xm, zm) > 0.2 - 0.3 * shady(c) && hash2f(cx, cz, seed + 63) < 2.4 * B.slopeTrees * shady(c) * clamp(0.35 + veg + 0.6 * f, 0, 1.2) * (1 - smoothstep(0.75, 1.4, slopeN[c]))) {
           const x = x0 + 0.3 + hash2f(kk, 17, seed) * 1.4, z = z0 + 0.3 + hash2f(kk, 18, seed) * 1.4; const t = pickTree(x, z, kk);
           put(t, x, z, 0.8 + hash2f(kk, 19, seed) * 0.5, hash2f(kk, 20, seed) * 6.283, tintOf(kk, treeTint[0], treeTint[1]), hash2f(kk, 21, seed) * 0.6, 0);
         }
-        if (hash2f(cx, cz, seed + 64) < B.rocks * 2.2 * (0.4 + M)) put(5, x0 + hash2f(kk, 22, seed) * 2, z0 + hash2f(kk, 23, seed) * 2, geo ? 0.4 + Math.pow(hash2f(kk, 24, seed), 2.2) * 0.75 : 0.8 + hash2f(kk, 24, seed) * 1.3, hash2f(kk, 25, seed) * 6.283, tintOf(kk + 1, 0.85, 1.1), hash2f(kk, 26, seed) * 0.7, 0);
+        if (hash2f(cx, cz, seed + 64) < B.rocks * 1.1 * (0.15 + M)) put(5, x0 + hash2f(kk, 22, seed) * 2, z0 + hash2f(kk, 23, seed) * 2, geo ? 0.4 + Math.pow(hash2f(kk, 24, seed), 2.2) * 0.75 : 0.8 + hash2f(kk, 24, seed) * 1.3, hash2f(kk, 25, seed) * 6.283, tintOf(kk + 1, 0.85, 1.1), hash2f(kk, 26, seed) * 0.7, 0);
       }
       if ((inPad && !geo) || nearRoad || F.resv[c]) continue;
       const wd = wad[wi];
       const quiet = (geo ? 0.4 : 0.6) * (inPad ? 0 : 1) * treeK(xm, zm);      // open ground stays calm, the middle of a base or a position is bare
-      let bushP = quiet * (B.bush * (0.25 + 1.3 * veg) * (1 + 0.8 * Math.max(0, f)) + (wd > 0.05 ? 0.22 : 0));
-      if (farmAt(xm, zm) > 0.5) { parcelAt(xm, zm, parcel, pc); bushP = pc.edge < 1.3 ? 0.3 : 0; }
-      if (hash2f(cx, cz, seed + 65) < bushP) put(4, x0 + hash2f(kk, 27, seed) * 2, z0 + hash2f(kk, 28, seed) * 2, 0.45 + hash2f(kk, 29, seed) * 0.75, hash2f(kk, 30, seed) * 6.283, tintOf(kk + 2, 0.8, 1.12), hash2f(kk, 31, seed), 0);
-      if (geo && tl && hash2f(cx, cz, seed + 70) < 0.06 * smoothstep(0.08, 0.3, gnoise(xm / 21, zm / 21, seed + 71)) * clamp(veg * 1.7, 0.12, 1.2) * (farmAt(xm, zm) > 0.5 ? 0.3 : 1) * treeK(xm, zm)) { const x = x0 + 0.3 + hash2f(kk, 37, seed) * 1.4, z = z0 + 0.3 + hash2f(kk, 38, seed) * 1.4, t = pickTree(x, z, kk + 5); put(t, x, z, 0.72 + hash2f(kk, 39, seed) * 0.4, hash2f(kk, 40, seed) * 6.283, tintOf(kk + 5, treeTint[0], treeTint[1]), 0.3 + 0.65 * hash2f(kk, 41, seed), 0); }
-      if (hash2f(cx, cz, seed + 66) < quiet * 0.6 * B.rocks * (0.2 + 1.6 * M + (wd > 0.05 ? 0.8 : 0))) put(5, x0 + hash2f(kk, 32, seed) * 2, z0 + hash2f(kk, 33, seed) * 2, 0.28 + hash2f(kk, 34, seed) * 0.42, hash2f(kk, 35, seed) * 6.283, tintOf(kk + 4, 0.85, 1.1), hash2f(kk, 36, seed), 0);
+      let bushP = byWood(cx, cz) ? 0.3 : grove(xm, zm) > 0.3 ? quiet * B.bush * (0.25 + 1.3 * veg) * 0.8 + (wd > 0.05 ? 0.08 : 0) : 0;
+      if (farmAt(xm, zm) > 0.5) { parcelAt(xm, zm, parcel, pc); bushP = pc.edge < 1.3 ? 0.08 : 0; }
+      if (hash2f(cx, cz, seed + 65) < bushP) put(4, x0 + hash2f(kk, 27, seed) * 2, z0 + hash2f(kk, 28, seed) * 2, 0.45 + hash2f(kk, 29, seed) * 0.75, hash2f(kk, 30, seed) * 6.283, tintOf(kk + 2, 0.9, 1.05), hash2f(kk, 31, seed), 0);
+      if (geo && tl && grove(xm, zm) > 0.3 && hash2f(cx, cz, seed + 70) < 0.07 * smoothstep(0.08, 0.3, gnoise(xm / 21, zm / 21, seed + 71)) * clamp(veg * 1.7, 0.12, 1.2) * (farmAt(xm, zm) > 0.5 ? 0.3 : 1) * treeK(xm, zm)) { const x = x0 + 0.3 + hash2f(kk, 37, seed) * 1.4, z = z0 + 0.3 + hash2f(kk, 38, seed) * 1.4, t = pickTree(x, z, kk + 5); put(t, x, z, 0.72 + hash2f(kk, 39, seed) * 0.4, hash2f(kk, 40, seed) * 6.283, tintOf(kk + 5, treeTint[0], treeTint[1]), 0.3 + 0.65 * hash2f(kk, 41, seed), 0); }
+      if (hash2f(cx, cz, seed + 66) < quiet * 0.2 * B.rocks * (0.2 + 1.6 * M + (wd > 0.05 ? 0.8 : 0))) put(5, x0 + hash2f(kk, 32, seed) * 2, z0 + hash2f(kk, 33, seed) * 2, 0.28 + hash2f(kk, 34, seed) * 0.42, hash2f(kk, 35, seed) * 6.283, tintOf(kk + 4, 0.85, 1.1), hash2f(kk, 36, seed), 0);
     }
   }
   // green belts round the towns: rows of fruit trees and gardens, a line of cypresses (date palms in the desert) where the town land ends
@@ -1296,7 +1319,7 @@ export function generateTerrain(mission, sunDir) {
     const dry = geo.arid(q.x, q.z) > 0.55, sp = 3.3, R = Math.ceil(q.r / sp) + 1; let k = 0;
     if (!q.vill) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const u = i * sp, v = j * sp, x = q.x + u * parcel.cos - v * parcel.sin + (hash2f(i, j, seed + 7720) - 0.5) * 0.5, z = q.z + u * parcel.sin + v * parcel.cos + (hash2f(i, j, seed + 7721) - 0.5) * 0.5, d = zoneDepth(x, z);
-      if (d < 1.8 || dry && hash2f(i, j, seed + 7729) < 0.8 || d > CORE - 0.8 || farmAt(x, z) > 0.4 || hash2f(i, j, seed + 7722) < 0.5 || !free(x, z, 2.2)) continue; const park = gnoise(x / 19, z / 19, seed + 7711) > 0.12;
+      if (d < 1.8 || dry && hash2f(i, j, seed + 7729) < 0.8 || d > CORE - 0.8 || farmAt(x, z) > 0.4 || gnoise(x / 14, z / 14, seed + 7722) < 0.1 || hash2f(i, j, seed + 7722) < 0.3 || !free(x, z, 2.2)) continue; const park = gnoise(x / 19, z / 19, seed + 7711) > 0.12;
       if (park && !dry && hash2f(i, j, seed + 7723) < 0.45) { put(4, x, z, 0.5 + 0.4 * hash2f(i, j, seed + 7724), i, tintOf(k++, 0.85, 1.1), hash2f(i, j, seed + 7725), 0); continue; }
       put(dry ? 3 : park ? (hash2f(i, j, seed + 7726) < 0.6 ? 0 : hash2f(i, j, seed + 7726) < 0.78 ? 1 : 2) : 2, x, z, dry ? 0.62 : park ? 0.75 : 0.66, hash2f(i, j, seed + 7727) * 6.283, tintOf(k++, 0.9, 1.08), 0.7 * hash2f(i, j, seed + 7728), 0);
     }
@@ -1307,10 +1330,10 @@ export function generateTerrain(mission, sunDir) {
     const x = C0 + i * CS, z = C0 + j * CS; if (x >= 0 && x < MAP && z >= 0 && z < MAP) continue;
     const c = j * CN + i; if (hC[c] < 0.4) continue;
     const o = 1 - outF[c] * 1.1; if (o <= 0) continue;
-    const kk = c * 5 + 9, veg = vegC[c], f = forC[c], M = Mc[c];
-    if (hash2f(i, j, seed + 67) < o * (B.forest * 2.2 + B.slopeTrees * M) * clamp(0.3 + veg + f, 0, 1.3)) { const px = x + hash2f(kk, 1, seed) * 2, pz = z + hash2f(kk, 2, seed) * 2; const t = pickTree(px, pz, kk); put(t, px, pz, 0.85 + hash2f(kk, 3, seed) * 0.5, hash2f(kk, 4, seed) * 6.283, tintOf(kk, treeTint[0], treeTint[1]), 0.3 + hash2f(kk, 5, seed) * 0.7, 0); }
-    else if (hash2f(i, j, seed + 68) < o * B.bush * (0.3 + veg)) put(4, x + hash2f(kk, 6, seed) * 2, z + hash2f(kk, 7, seed) * 2, 0.5 + hash2f(kk, 8, seed) * 0.7, 0, tintOf(kk, 0.8, 1.1), 0.3 + hash2f(kk, 9, seed) * 0.7, 0);
-    else if (hash2f(i, j, seed + 69) < o * B.rocks * (0.6 + 2 * M)) put(5, x + hash2f(kk, 10, seed) * 2, z + hash2f(kk, 11, seed) * 2, geo ? 0.35 + Math.pow(hash2f(kk, 12, seed), 2.2) * 0.7 : 0.6 + hash2f(kk, 12, seed) * 1.2, hash2f(kk, 13, seed) * 6.283, tintOf(kk, 0.85, 1.1), 0.3 + hash2f(kk, 14, seed) * 0.7, 0);
+    const kk = c * 5 + 9, veg = vegC[c], f = forC[c], M = Mc[c], gr = gnoise(x / 19, z / 19, seed + 72) > 0.15;
+    if (gr && hash2f(i, j, seed + 67) < 1.6 * o * (B.forest * 2.2 + B.slopeTrees * M) * clamp(0.3 + veg + f, 0, 1.3)) { const px = x + hash2f(kk, 1, seed) * 2, pz = z + hash2f(kk, 2, seed) * 2; const t = pickTree(px, pz, kk); put(t, px, pz, 0.85 + hash2f(kk, 3, seed) * 0.5, hash2f(kk, 4, seed) * 6.283, tintOf(kk, treeTint[0], treeTint[1]), 0.3 + hash2f(kk, 5, seed) * 0.7, 0); }
+    else if (gr && hash2f(i, j, seed + 68) < 0.5 * o * B.bush * (0.3 + veg)) put(4, x + hash2f(kk, 6, seed) * 2, z + hash2f(kk, 7, seed) * 2, 0.5 + hash2f(kk, 8, seed) * 0.7, 0, tintOf(kk, 0.8, 1.1), 0.3 + hash2f(kk, 9, seed) * 0.7, 0);
+    else if (hash2f(i, j, seed + 69) < 0.4 * o * B.rocks * (0.6 + 2 * M)) put(5, x + hash2f(kk, 10, seed) * 2, z + hash2f(kk, 11, seed) * 2, geo ? 0.35 + Math.pow(hash2f(kk, 12, seed), 2.2) * 0.7 : 0.6 + hash2f(kk, 12, seed) * 1.2, hash2f(kk, 13, seed) * 6.283, tintOf(kk, 0.85, 1.1), 0.3 + hash2f(kk, 14, seed) * 0.7, 0);
   }
   mark('decor');
 

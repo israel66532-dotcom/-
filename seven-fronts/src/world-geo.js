@@ -15,6 +15,20 @@ export function metres(x, z) {
   const u = clamp((x / K - E0) * 2, 0, EN - 1.001), v = clamp((z / K - E0) * 2, 0, EN - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * EN + i;
   return (elevM[k] * (1 - a) + elevM[k + 1] * a) * (1 - b) + (elevM[k + EN] * (1 - a) + elevM[k + EN + 1] * a) * b;
 }
+// the same land without its fine grain: broad ridges, basins and valleys (three box blurs, about 11 u on the large map). Seen from above the raw
+// elevation is noise of the size of a tank; the hills themselves come from world-hills.js
+let elevS = null; const SM = 7, GRAIN = 0.2;      // GRAIN: how much of the fine relief stays
+function soft() {
+  metres(0, 0); let a = elevM; const n = EN, inv = 1 / (2 * SM + 1);
+  for (let p = 0; p < 6; p++) { const o = new Float32Array(n * n), st = p & 1 ? n : 1, ln = p & 1 ? 1 : n; for (let r = 0; r < n; r++) { const b = r * ln; let s = a[b] * (SM + 1); for (let k = 1; k <= SM; k++) s += a[b + k * st]; for (let i = 0; i < n; i++) { o[b + i * st] = s * inv; s += a[b + Math.min(n - 1, i + SM + 1) * st] - a[b + Math.max(0, i - SM) * st]; } } a = o; }
+  return a;
+}
+export function broad(x, z) {
+  if (!elevS) elevS = soft();
+  const u = clamp((x / K - E0) * 2, 0, EN - 1.001), v = clamp((z / K - E0) * 2, 0, EN - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * EN + i;
+  const s = (elevS[k] * (1 - a) + elevS[k + 1] * a) * (1 - b) + (elevS[k + EN] * (1 - a) + elevS[k + EN + 1] * a) * b;
+  return s + GRAIN * (metres(x, z) - s);
+}
 export const tintBytes = () => tintB || (tintB = bytes(TINT));      // 345 x 345 x 3, sRGB
 export function tintAt(x, z) { const t = tintBytes(), i = clamp(Math.round(x / K - E0), 0, TN0 - 1), j = clamp(Math.round(z / K - E0), 0, TN0 - 1), k = (j * TN0 + i) * 3; return [t[k], t[k + 1], t[k + 2]]; }
 const flat = (a) => { const o = []; for (const p of a) o.push(p[0], p[1]); return o; };
@@ -122,10 +136,10 @@ export function makeGeo(mission, seed, size = 240) {
   const eilat = g.cities[g.cities.length - 1];
   // height of the real land in map units, exaggerated so that it reads from above: 1000 m stand 8.5 units high at hills = 10, 15 on the large map
   const LIFT = K > 1 ? 15 : 8.5, lift = (m) => m <= 0 ? 0 : LIFT * Math.pow(m / 1000, 0.94);
-  const elev = (x, z, hills) => lift(metres(x, z)) * hills / 10;
+  const elev = (x, z, hills) => lift(broad(x, z)) * hills / 10;
   // rocky, broken ground (the generator's mountain mask) is where the real relief is steep
   const amp = (x, z) => {
-    let mn = 1e9, mx = -1e9; for (let k = 0; k < 9; k++) { const m = lift(metres(x + (k % 3 - 1) * 2.6, z + ((k / 3 | 0) - 1) * 2.6)); if (m < mn) mn = m; if (m > mx) mx = m; }
+    let mn = 1e9, mx = -1e9; for (let k = 0; k < 9; k++) { const m = lift(broad(x + (k % 3 - 1) * 2.6, z + ((k / 3 | 0) - 1) * 2.6)); if (m < mn) mn = m; if (m > mx) mx = m; }
     return clamp((mx - mn) / (LIFT * 0.61), 0, 1.1) + 0.06 * fbm(x / 21, z / 21, 2, seed + 602);
   };
   const plateau = (x, z) => smoothstep(golan[0] - 15, golan[0] - 5, x + 2.5 * gnoise(z / 14, 1.5, seed + 604)) * (1 - smoothstep(golan[1] + 16, golan[1] + 24, z + 0.25 * (x - golan[0])));

@@ -1,7 +1,7 @@
 // A battle in the middle: the whole state of the simulation as plain data, and back. Objects are written once and referred to by number, so rings and
 // shared references survive. What belongs to the program (tables, terrain, effects, functions) is never written, only pointed at.
 import * as D from './data.js';
-export const SAVE = 1;                                  // format; a save of another format or another version of the game is not offered
+export const SAVE = 2;                                  // format; a save of another format or another version of the game is not offered (2: new land: the ways and blocked cells of an old battle no longer fit)
 const SKIP = new Set(['mesh', 'tr']), SIM = new Set(['mesh', 'tr', 'snd', 'on', 'world', 'fx', 'jobs', 'flys']);      // the second set: fields of the simulation itself
 const roots = extra => { const S = new Map(), seen = new Set(); const walk = (o, p) => { if (!o || typeof o !== 'object' || seen.has(o) || ArrayBuffer.isView(o)) return; seen.add(o); S.set(o, p); for (const k of Object.keys(o)) walk(o[k], p + '\u0001' + k); }; for (const k of Object.keys(D)) walk(D[k], k); return S; };
 const at = p => p.split('\u0001').reduce((o, k) => o?.[k], D);
