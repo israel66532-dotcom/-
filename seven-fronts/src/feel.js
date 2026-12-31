@@ -40,12 +40,12 @@ export class Feel {
     this.areas.set(k, s.t + 20); if (was > s.t) return 0; this.arrow(e.x, e.z, e); if (s.t - this.tone < 6) return 1; this.tone = s.t; return 2;
   }
   arrow(x, z, e = null) { const q = this.arrows.find(a => hyp(a.x - x, a.z - z) < AREA); if (q) { q.at = Math.max(q.at, this.now - .15); return; } this.arrows.push({ x, z, e, at: this.now }); if (this.arrows.length > 3) this.arrows.shift(); }
-  place(x, z) { const i = this.places.findIndex(p => hyp(p[0] - x, p[1] - z) < 25); if (i >= 0) this.places.splice(i, 1); this.places.unshift([x, z]); this.places.length = Math.min(4, this.places.length); }
+  place(x, z) { this.places = [[x, z], ...this.places.filter(p => hyp(p[0] - x, p[1] - z) >= 25)].slice(0, 4); }
   /** Space: the last place where something happened; pressed again soon, the ones before it. */
   back() { const n = this.now; if (n - this.stepAt > 2.5 || !this.tour) { this.tour = [...this.places]; this.step = -1; } this.stepAt = n; if (!this.tour.length) return null; this.step = (this.step + 1) % this.tour.length; return this.tour[this.step]; }
   /** Arrows at the edge of the picture, above the console and beside the alert panel. */
   draw(c, W, H, Z) {
-    if (!this.arrows.length) return; const G = this.g, n = this.now, A = G.news?.box?.(), m = 30 * Z, L = m, T = 78 * Z, B = H - G.hud.deck * Z - m, S = Math.sin(G.c.yaw), C = Math.cos(G.c.yaw);
+    if (!this.arrows.length) return; const G = this.g, n = this.now, A = G.news?.box?.(), m = 30 * Z, L = m, T = 78 * Z, B = H - (G.hud.deck + 80) * Z, S = Math.sin(G.c.yaw), C = Math.cos(G.c.yaw);
     this.arrows = this.arrows.filter(a => n - a.at < 3.5); for (const a of this.arrows) {
       if (a.e && !a.e.dead) { a.x = a.e.x; a.z = a.e.z; } const u = n - a.at, dx = a.x - G.c.x, dz = a.z - G.c.z, p = G.proj(a.x, G.hh || 0, a.z); if (p && p[0] > L && p[0] < W - m && p[1] > T && p[1] < B) { if (u < 3) a.at = n - 3; }
       const R = W - m, x0 = (L + R) / 2, y0 = (T + B) / 2; let vx = dx * C - dz * S, vy = (dx * S + dz * C) * .6; const l = hyp(vx, vy) || 1; vx /= l; vy /= l;
