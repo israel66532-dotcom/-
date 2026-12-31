@@ -21,8 +21,13 @@ export function mouth(e, a, n = e.ammo | 0) {
 }
 
 const F = new WeakMap();   // missile -> where it is seen; not part of a saved battle: a loaded missile is simply on the path of the rules
-/** Missile p leaves the mouth m; it has eta seconds to its target. */
-export function leave(p, m, eta) { F.set(p, { m, T: Math.min(1, Math.max(.35, eta * .7)), v: p.sp || 46, x: m.x, y: m.y, z: m.z, vx: m.dx, vy: m.dy, vz: m.dz }); }
+let last = -9, nth = 0;   // when the latest missile was seen to leave, in seconds of the battle
+/** Missile p leaves the mouth m at the time now; it has eta seconds to its target. Batteries that fire at one instant are seen to fire one
+    after the other, .1 to .22 s apart: go() draws the launch when its turn has come, until then the missile waits in its tube. */
+export function leave(p, m, eta, now, go) {
+  if (now < last - 2) last = -9; const w = eta < .8 ? 0 : Math.min(.45, eta * .3, Math.max(0, last + .1 + .12 * (nth++ * .618 % 1) - now)); last = Math.max(last, now + w);
+  F.set(p, { m, w, go: w ? go : null, T: Math.min(1, Math.max(.35, eta * .7)), v: p.sp || 46, x: m.x - m.dx * 3 * !!w, y: m.y - m.dy * 3 * !!w, z: m.z - m.dz * 3 * !!w, vx: m.dx, vy: m.dy, vz: m.dz }); if (!w) go();
+}
 /** Where p is seen (x, y, z, vx, vy, vz). */
 export const seenAt = p => F.get(p) || p;
 
@@ -31,8 +36,8 @@ const BURN = { rocket: .34, ballistic: .3 };
 /** Called after every step of a flying missile: moves its picture and draws its trail. */
 export function trace(p, dt) {
   const f = F.get(p); let q = p;
-  if (f) { const u = p.t / f.T; if (u >= 1) F.delete(p); else {
-    const k = u * u * (3 - 2 * u), d = f.v * p.t * (.35 + .65 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
+  if (f) { const t = p.t - f.w, u = t / f.T; if (t < 0) return; if (f.go) { f.go(); f.go = null; f.x = f.m.x; f.y = f.m.y; f.z = f.m.z; } if (u >= 1) F.delete(p); else {
+    const k = u * u * (3 - 2 * u), d = f.v * t * (.35 + .65 * u), m = f.m, x = m.x + m.dx * d, y = m.y + m.dy * d, z = m.z + m.dz * d, X = x + (p.x - x) * k, Y = y + (p.y - y) * k, Z = z + (p.z - z) * k;
     f.vx = (X - f.x) / dt; f.vy = (Y - f.y) / dt; f.vz = (Z - f.z) / dt; f.x = X; f.y = Y; f.z = Z; q = f; } }
   if (!p.tr) return; const b = p.type === 'arc' && BURN[p.cls]; if (b && p.t > b * p.T) p.tr.coast?.(); p.tr.add(q.x, q.y, q.z);
 }
