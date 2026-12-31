@@ -16,21 +16,13 @@ const PAINT_F = 'varying vec4 vSide;\nvarying vec3 vTrim;\nuniform vec2 uSideL;\
 			vec3 sP = texture2D( map, vMapUv, -1.1 ).rgb, sQ = texture2D( map, vMapUv, 2.6 ).rgb; float sN = dot( sP, vec3( 0.2126, 0.7152, 0.0722 ) ), sO = dot( sQ, vec3( 0.2126, 0.7152, 0.0722 ) );
 			vec3 sX = sP * clamp( pow( ( sN + 0.012 ) / ( sO + 0.012 ), 0.45 ), 0.55, 1.7 ); diffuseColor.rgb *= mix( vec3( 1.0 ), ( sX + 0.004 ) / ( sampledDiffuseColor.rgb + 0.004 ), sFar );
 		}
-		
-		// dark paint of every side a little lighter; tyres, gun bores and what is light already stay
-		float sD = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-		float sG = uLift.x;
-	#ifdef W_KEY
-		sG /= wKeyP.x;
-	#endif
-		diffuseColor.rgb *= 1.0 + sG * smoothstep( 0.012, 0.045, sD ) * ( 1.0 - smoothstep( 0.16, 0.42, sD ) );
 	}
 	{
 		// strong shapes, like a painted miniature: around the mean light of its own paint every seam, hatch and wheel gets darker and every plate lighter;
 		// sun-bleached tops, deep sides, black recesses. Seen from above this is what makes a vehicle stand out of the ground
 		float pN = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), pB = dot( texture2D( map, vMapUv, 3.0 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
 		float pL = max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.001 ), pU = dot( normalize( vNormal ), normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
-		float pD = clamp( pow( ( pN + 0.006 ) / ( pB + 0.006 ), uPunch.x ), 0.2, 2.4 ), pM = pow( clamp( pB / uSideL.x, 0.12, 5.0 ), 0.8 );
+		float pD = clamp( pow( ( pN + 0.006 ) / ( pB + 0.006 ), uPunch.x ), 0.2, 1.75 ), pM = pow( clamp( pB / uSideL.x, 0.12, 5.0 ), 0.8 );
 		float pT = clamp( pL / max( pN, 0.002 ), 0.05, 1.7 ); sWorn = min( 1.0, pT * 1.05 );      // soot of a damaged vehicle, the coat of its side
 		float pA = 1.0;
 	#ifdef USE_AOMAP
@@ -67,6 +59,7 @@ const LIFT_FM = /* glsl */`
 	#endif
 	#ifdef W_KEY
 		sE /= wKeyP.x;      // the map lifts its units already
+		reflectedLight.indirectDiffuse += material.diffuseColor * ( uLift.x * sBand * clamp( wKeyP.x - 1.0, 0.0, 1.2 ) / wKeyP.x );      // moonlight is blue and leaves nothing of red or orange: at night the band also gets a little white light
 	#endif
 		vec3 sL = mix( vec3( 1.0 ), sK / sY, 0.12 ) * ( sE * ( 1.0 - 0.75 * sBand ) );
 		float sU = dot( normal, viewMatrix[ 1 ].xyz ), sR = 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ); sR *= sR * sqrt( sR ); float sF = smoothstep( 45.0, 105.0, length( vViewPosition ) );
@@ -77,10 +70,10 @@ const LIFT_FM = /* glsl */`
 `;
 // how much a point of a man in his rest pose belongs to the cap: on the head bone (men.js: aJ, aW) and above the brow
 const CAP_VM = 'vCap = 0.0; for ( int i = 0; i < 4; i ++ ) if ( abs( aJ[ i ] - uCap.x ) < 0.5 ) vCap += aW[ i ]; vCap *= smoothstep( uCap.y - 0.05, uCap.y + 0.05, position.y );\n';
-/** x: how much lighter dark paint gets, y: rim, z: sky fill, w: how much of the rim does not depend on the paint. One set for all units of all sides */
-export const LIFT = new THREE.Vector4(0, 1.3, .26, .03);
+/** x: white light on the bands at night, y: rim, z: sky fill, w: how much of the rim does not depend on the paint. One set for all units of all sides */
+export const LIFT = new THREE.Vector4(1.8, 1.3, .26, .03);
 /** x: contrast of the paint, y: its saturation, z: brightness of sides, w: of tops */
-export const PUNCH = new THREE.Vector4(2.1, 1.12, .85, 3.3);
+export const PUNCH = new THREE.Vector4(1.9, 1.05, .85, 2.45);
 /** A wing is all top: with the light of a tank's deck the dark bomber came out white. These aircraft keep nearer to their own grey */
 const TONE = { b2: new THREE.Vector4(1.5, 1.12, .4, .85), c130: new THREE.Vector4(1.8, 1.12, .6, 1.6) };
 /** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays;
