@@ -54,7 +54,8 @@ window.makeStage = function (g, fps) {
   /** Battery e sends an interceptor at the threat p (default: the nearest one that nobody is after; o.high: the highest); it hits when its time comes. */
   F.icpt = (e, p, o = {}) => { e.gap = 1e9; if (!p) for (const q of s.proj) if (q.cls && !q.dead && !q.mine && (!p || (o.high ? q.y > p.y : Math.hypot(q.x - e.x, q.z - e.z) < Math.hypot(p.x - e.x, p.z - e.z)))) p = q; if (!p) return; p.mine = 1; const a = Math.atan2(p.x - e.x, p.z - e.z), S = o.sp || 62, U = o.up || .84, h = Math.sqrt(1 - U * U), T = tip(e, a), y = T[1]; e.th = a; e.fireT = s.t; const tr = fx.trail('interceptor', 0); s.proj.push({ type: 'int', team: 0, pal: 'il', tgt: p, x: T[0], y, z: T[2], vx: Math.sin(a) * h * S * .7, vy: U * S * .7, vz: Math.cos(a) * h * S * .7, sp: S, pk: 1, model: 'interceptor', t: 0, tr }); fx.launch(T[0], y, T[2], a, Math.asin(U), 1, tr); F.sfx('interceptor', e.x, e.z); };
   s.defend = () => {};      // batteries fire when the film says so
-  s.snd = (n, x, z, gn) => { if (F.live) F.sfx(n, x ?? F.p[0], z ?? F.p[2], gn ?? 1); };
+  const OLD = { sniper: 'rifle', hmg: 'mg', salvo: 'rocket', navgun: 'cannon', mortar: 'artillery' };      // the cut (cut.py) mixes by these names
+  s.snd = (n, x, z, gn) => { if (F.live) F.sfx(OLD[n] || n, x ?? F.p[0], z ?? F.p[2], gn ?? 1); };
   s.on = (n, a) => { if (n === 'die') v.die(a); else if (n === 'fog') w.setFog(s.vis); };
   w.hourOf = () => F.hour;
   const n1 = (t, a) => Math.sin(t * 1.7 + a) * .5 + Math.sin(t * 2.9 + a * 2.3) * .3 + Math.sin(t * 5.3 + a * 1.1) * .2;
