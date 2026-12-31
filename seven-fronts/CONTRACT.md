@@ -230,3 +230,10 @@ Reference: pictures and timings of the user's other session; only principles and
 - Archive: 21 authentic clips, one speaker in the picture, unaltered, with date and place, only in the menu. Clips the player adds from the own computer (`src/myclips.js`) stay there, are marked as archive and appear in battle only in quiet moments. No footage of a broadcaster is shipped.
 - Enemies locked nose to nose in a gate squeeze past each other, and a unit on its way through a gate does not give its order up (`separate`, `follow` in `src/sim.js`).
 - Approved for later rounds: 17 new units in steps, suicide attackers of armed organisations against the army only, every front fights in its own way, few and detectable road charges, Syria keeps tanks, choice of US help, barrages on small maps stay at 5 minutes.
+
+## Round 0.11: new units (31 December; binding)
+Numbers in `src/data.js`; models in `assets/models/<key>.bin`, squads baked by `tools/vehicles/squad.mjs`; tests in `test/newunits.mjs`.
+- `rpg` (enemy) and `matador` (Israel): men with launchers, strong against vehicles and buildings up close, weak against infantry.
+- `engineer` (Israel): enters enemy positions twice as fast, fills tunnel shafts in 10 s, blows other enemy buildings with charges, mends damaged army buildings nearby for money. No road charges yet.
+- Suicide attackers (`suicide` in a unit without `alt`; `charge`, `prey`, `gapTo`, `detonate`, `mayCharge` in `src/sim.js`): against the army only. Never a civilian, economic, trade or neutral target, and the blast does not touch them. They do not enter residential zones. A dry message and a blinking triangle on the minimap when first seen. Killed or crushed before contact: no explosion. Few at a time (`max`, `gap`, `from`). No blood, slogans, flags or symbols.
+- A squad may have fewer than six men and its own poses (`rig.men`, `rig.rest`, `rig.act`, `rig.carry` in the model header).

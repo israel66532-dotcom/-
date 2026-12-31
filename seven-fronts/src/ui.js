@@ -133,7 +133,7 @@ export class Hud {
     const S = this.g.sel, e = S[0]; if (!e || this.builds() || e.def.pile || e.def.trade || e.isB && (!e.def.w || e.team !== 1)) return '';
     const n = {}; for (const u of S) n[u.k] = (n[u.k] || 0) + 1; const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0], d = (UNITS[k] || BLDS[k]), w = d.w, vet = Math.max(...S.filter(u => u.k === k).map(u => u.vet || 0));
     const row = (i, t, v) => `<p>${ico(i)}<span>${t}</span><b>${v}</b></p>`;
-    return `<div class="dat"><div><h4>${esc(SHORT[k] || d.n)}</h4>${w ? row('target', 'נשק', ARMS[w.vs]) + (w.range ? row('swords', 'טווח', w.min ? `${w.min}–${w.range}` : w.range) : '') : d.jam ? row('ban', 'טווח שיבוש', d.jam) : ''}${row('shield', 'מיגון', SKIN[d.ar] || SKIN.bld)}${d.sp ? row('fast', 'מהירות', Math.round(d.sp * 5) + ' קמ"ש') : ''}${e.team ? '' : row('star', 'ניסיון', vet ? '★'.repeat(vet) : 'טירון')}</div>${w ? `<div class="vs"><em>יעיל נגד</em>${FOES.map(([a, t]) => { const v = Math.min(5, Math.round(VS[w.vs][a] * 4)); return `<p><span>${t}</span><u class="v${v}"></u></p>`; }).join('')}</div>` : ''}</div>`;
+    return `<div class="dat"><div><h4>${esc(SHORT[k] || d.n)}</h4>${w ? row('target', 'נשק', w.arm || ARMS[w.vs]) + (w.range ? row('swords', 'טווח', w.min ? `${w.min}–${w.range}` : w.range) : '') : d.jam ? row('ban', 'טווח שיבוש', d.jam) : ''}${row('shield', 'מיגון', SKIN[d.ar] || SKIN.bld)}${d.sp ? row('fast', 'מהירות', Math.round(d.sp * 5) + ' קמ"ש') : ''}${e.team ? '' : row('star', 'ניסיון', vet ? '★'.repeat(vet) : 'טירון')}</div>${w ? `<div class="vs"><em>יעיל נגד</em>${FOES.map(([a, t]) => { const v = Math.min(5, Math.round(VS[w.vs][a] * 4)); return `<p><span>${t}</span><u class="v${v}"></u></p>`; }).join('')}</div>` : ''}</div>`;
   }
   siteLine(e) { const q = e.def.econ && this.g.sim.econ?.sites?.find(x => x.e === e); if (!q) return ''; const st = STATE[q.state] || STATE.open; return `<p class="st-${esc(q.state)}"><em class="site">${ico(st[1])}${esc(q.n)}: ${st[0]}</em></p>`; }
   minimap(corners) {
@@ -151,6 +151,8 @@ export class Hud {
     // who is under attack: his dot blinks white, and a red ring grows slowly round the place, again and again while the attack goes on
     const now = performance.now(), U = s.ents.filter(e => e.team === 0 && !e.dead && !e.def.civ && !e.def.pile && s.t - e.hitT < 4);
     if (now % 480 < 240) { c.fillStyle = '#fff'; for (const r of [2.5, 3.9]) dots({ P: U.filter(e => (r > 3) === !!e.isB) }, r * z); }
+    // attackers with a charge that our side sees: a red mark that blinks until they are stopped
+    if (now % 600 < 400) for (const e of s.ents) if (e.team === 1 && !e.dead && e.def.suicide && s.see(e.x, e.z)) { c.fillStyle = '#ff2f1f'; c.strokeStyle = '#fff'; c.lineWidth = z; c.beginPath(); c.moveTo(e.x, e.z - 5 * z); c.lineTo(e.x + 4.4 * z, e.z + 3 * z); c.lineTo(e.x - 4.4 * z, e.z + 3 * z); c.closePath(); c.fill(); c.stroke(); }
     for (const a of this.g.pings) { if (a.e && now - a.at > 3600 && !a.e.dead && s.t - a.e.hitT < 3) { a.at = now; a.x = a.e.x; a.z = a.e.z; } const k = (now - a.at) / 3600; if (k < 1) { const q = 1 - (1 - k) ** 1.6; c.globalAlpha = Math.min(1, (1 - k) * 1.8); c.strokeStyle = '#ff2f1f'; c.lineWidth = (2.6 - k) * z; c.beginPath(); c.arc(a.x, a.z, (2.5 + q * 13) * z, 0, 7); c.stroke(); c.globalAlpha = 1; } }
     if (corners) { c.strokeStyle = '#fff'; c.lineWidth = 1.5 * z; c.beginPath(); corners.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.stroke(); }
   }

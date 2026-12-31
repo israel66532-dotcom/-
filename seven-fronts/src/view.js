@@ -15,7 +15,7 @@ import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js';
 import { simplified } from './models-ext-lod.js';
 import { CELL } from './nav.js';
-import { SQUAD, WIDE, squadPose, Bones, muster, drill, pose, statue } from './men.js';
+import { SQUAD, squadPose, Bones, muster, drill, pose, statue } from './men.js';
 import { Fallen } from './fallen.js'; import { noPower } from './ui-marks.js'; import { Aftermath } from './aftermath.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), WHITE = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0x2a2622);
@@ -422,7 +422,7 @@ export function renderIcons(keys, set) {
     for (const [k, pal, t] of got) {
       const xm = extModel(nameOf(k)), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, aoMap: t.ormMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: t.ormMap ? 1 : 0, side: xm.ds ? THREE.DoubleSide : THREE.FrontSide }); m.color.copy(tintOf(xm.home, pal)); if (xm.side) iconPaint(sidePaint(m, xm.side), sideOf(pal));
       const g = new THREE.Group(), P = squadPose(xm.nodes, xm.header.rig), made = [];
-      if (P) WIDE.forEach(([x, z], i) => { const w = statue(P, P.rest[i]), q = new THREE.Mesh(w, m); made.push(w); q.position.set(x * .8, 0, z * .8); g.add(q); });
+      if (P) P.S.forEach(([x, z], i) => { const w = statue(P, P.rest[i]), q = new THREE.Mesh(w, m); made.push(w); q.position.set(x * .8, 0, z * .8); g.add(q); });
       else for (const n of xm.nodes) { const geo = n.lods[0] || n.lods[1]; if (!geo || n.mark && xm.side) continue; const q = new THREE.Mesh(geo, m); q.position.set(...n.pos); g.add(q); }
       try { shoot(st2, k, g); } catch (e) { /* keep the procedural icon */ }
       for (const w of made) w.dispose(); m.dispose(); t.map.dispose(); if (t.normalMap) t.normalMap.dispose(); if (t.ormMap) t.ormMap.dispose();

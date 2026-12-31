@@ -16,6 +16,8 @@ export const VS = {
 const W = {
   rifle:   { type: 'bullet', vs: 'mg', dmg: 12, cd: .55, burst: 3, range: 17, gnd: 1, air: 1, snd: 'rifle' },
   sniper:  { type: 'bullet', vs: 'mg', dmg: 95, cd: 2, range: 28, gnd: 1, snd: 'rifle' },
+  engr:    { type: 'bullet', vs: 'mg', dmg: 12, cd: .6, burst: 2, range: 15, gnd: 1, air: 1, snd: 'rifle' },
+  matador: { type: 'rocket', vs: 'he', dmg: 150, cd: 5.5, range: 17, gnd: 1, speed: 34, splash: 2, model: 'rocket', snd: 'rocket', arm: 'רקטת פריצה' },
   spike:   { type: 'missile', vs: 'atgm', dmg: 170, cd: 5.5, range: 30, gnd: 1, speed: 26, model: 'missile', snd: 'missile' },
   auto30:  { type: 'bullet', vs: 'auto', dmg: 17, cd: .5, burst: 2, range: 20, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
   c120:    { type: 'shell', vs: 'ap', dmg: 115, cd: 2.8, range: 25, gnd: 1, speed: 85, splash: 2, snd: 'cannon' },
@@ -31,6 +33,7 @@ const W = {
   nav25:   { type: 'bullet', vs: 'auto', dmg: 22, cd: .45, burst: 3, range: 30, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
   // enemy
   ak:      { type: 'bullet', vs: 'mg', dmg: 9, cd: .6, burst: 3, range: 15, gnd: 1, air: 1, snd: 'rifle' },
+  rpg:     { type: 'missile', vs: 'atgm', dmg: 120, cd: 5, range: 14, gnd: 1, speed: 40, model: 'rocket', snd: 'rocket', arm: 'רקטת נ"ט' },
   kornet:  { type: 'missile', vs: 'atgm', dmg: 150, cd: 6.5, range: 29, gnd: 1, speed: 24, model: 'missile', snd: 'missile' },
   hmg:     { type: 'bullet', vs: 'auto', dmg: 11, cd: .4, burst: 2, range: 18, gnd: 1, air: 1, snd: 'mg' },
   c73:     { type: 'shell', vs: 'ap', dmg: 48, cd: 2.4, range: 20, gnd: 1, speed: 70, splash: 1.5, snd: 'cannon' },
@@ -41,13 +44,16 @@ const W = {
 };
 
 // ---------- units ----------
-// kind: inf|veh|heli|uav|jet|ship ; armor class ; r radius
+// kind: inf|veh|heli|uav|jet|ship ; armor class ; r radius ; sapper: takes sites faster, fills tunnel shafts, blows up positions, mends army buildings
+// suicide without alt: walks or drives into army units and army buildings only (sim.charge). max at once, gap seconds between two, from: earliest second
 export const UNITS = {
   d9:      { n: 'דחפור D9', d: 'דחפור משוריין. מקים את כל המבנים ומתקן אותם.', kind: 'veh', role: 'builder', cost: 700, t: 12, hp: 620, ar: 'heavy', sp: 6.5, sight: 26, r: 2.3, from: 'hq' },
   truck:   { n: 'משאית אספקה', d: 'אוספת ציוד ממחסני השטח ומחזירה תקציב. עובדת לבד.', kind: 'veh', role: 'truck', cost: 450, t: 9, hp: 260, ar: 'light', sp: 10, sight: 18, r: 1.9, from: 'supply' },
   rifle:   { n: 'לוחמי חי"ר', d: 'חוליית חי"ר זולה ויעילה נגד חי"ר אויב. נחותה מול שריון.', kind: 'inf', cost: 220, t: 5, hp: 190, ar: 'inf', sp: 5.6, sight: 26, r: 1.7, w: W.rifle, from: 'barracks' },
   spike:   { n: 'צוות ספייק', d: 'טיל נ"ט מונחה מדגם ספייק. קוטל טנקים מרחוק.', kind: 'inf', cost: 380, t: 8, hp: 150, ar: 'inf', sp: 5.2, sight: 30, r: 1.7, w: W.spike, from: 'barracks' },
   commando:{ n: 'יחידה מיוחדת', d: 'צלפים לטווח ארוך. האויב מבחין בהם רק מקרוב.', kind: 'inf', cost: 650, t: 13, hp: 210, ar: 'inf', sp: 6.6, sight: 36, r: 1.7, w: W.sniper, stealth: .45, from: 'barracks', req: 'tech' },
+  engineer:{ n: 'הנדסה קרבית', d: 'סותמת פיר מנהרה ב-10 שניות, מפוצצת עמדות ובונקרים מקרוב, משתלטת על אתרים פי שניים מהר, ומתקנת מבני צבא שהיא עומדת לידם. חלשה מול מקלע, צלף ומרגמה.', kind: 'inf', sapper: 1, cost: 420, t: 9, hp: 180, ar: 'inf', sp: 5.4, sight: 26, r: 1.7, w: W.engr, from: 'barracks' },
+  matador: { n: 'צוות מטאדור', d: 'רקטת פריצה לטווח קצר. חזק נגד עמדות, מבנים וחי"ר. חלש מול שריון כבד ומול כל מי שיורה מרחוק.', kind: 'inf', cost: 300, t: 6, hp: 150, ar: 'inf', sp: 5.4, sight: 26, r: 1.7, w: W.matador, from: 'barracks' },
   namer:   { mz: [1.85, 3.74], n: 'נגמ"ש נמ"ר', d: 'נגמ"ש כבד על בסיס המרכבה, עם תותח 30 מ"מ. מטפל בחי"ר שלידו, ודורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 800, t: 11, hp: 850, ar: 'heavy', sp: 8.5, sight: 26, r: 2.4, w: W.auto30, medic: 1, from: 'factory' },
   merkava: { n: 'מרכבה סימן 4', d: 'טנק המערכה של צה"ל. "מעיל רוח" מיירט טילי נ"ט שנורים אליו. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 1000, ar: 'heavy', sp: 7.6, sight: 27, r: 2.65, w: W.c120, aps: 7, from: 'factory' },
   roem:    { mz: [6.78, 4.83], n: 'תומ"ת רועם', d: 'תותח 155 מ"מ מתנייע. טווח ארוך, פגיע מקרוב.', kind: 'veh', cost: 1100, t: 16, hp: 340, ar: 'light', sp: 7, sight: 22, r: 2.55, w: W.h155, from: 'factory' },
@@ -75,6 +81,8 @@ export const UNITS = {
   tfishing: { n: 'סירת דיג', kind: 'ship', trade: 1, cost: 0, hp: 300, ar: 'light', sp: 6, sight: 14, r: 1.6, len: 5, pay: 50 },
 
   militant:{ n: 'חוליית חמושים', kind: 'inf', cost: 160, hp: 140, ar: 'inf', sp: 5.4, sight: 24, r: 1.7, w: W.ak, e: 1, from: 'ecamp' },
+  rpg:     { n: 'חוליית RPG', kind: 'inf', cost: 200, hp: 130, ar: 'inf', sp: 5.4, sight: 24, r: 1.7, w: W.rpg, e: 1, from: 'ecamp' },
+  bomber:  { n: 'מתאבד', kind: 'inf', men: 1, cost: 120, hp: 90, ar: 'inf', sp: 7.2, sight: 24, r: 1.7, suicide: { dmg: 260, vs: 'bomb', splash: 3.5, max: 2, gap: 90, from: 300, boom: 3, say: 'מתאבד מתקרב' }, e: 1, from: 'ecamp' },
   kornet:  { n: 'חוליית קורנט', kind: 'inf', cost: 320, hp: 120, ar: 'inf', sp: 4.8, sight: 30, r: 1.7, w: W.kornet, e: 1, from: 'ecamp' },
   technical:{ mz: [1.35, 2.73], n: 'טנדר חמוש', kind: 'veh', cost: 300, hp: 230, ar: 'light', sp: 11, sight: 26, r: 1.9, w: W.hmg, e: 1, from: 'eworkshop' },
   bmp:     { mz: [3.72, 1.69], n: 'נגמ"ש BMP', kind: 'veh', cost: 550, hp: 430, ar: 'light', sp: 8, sight: 25, r: 2.3, w: W.c73, e: 1, from: 'eworkshop' },
@@ -213,7 +221,7 @@ const ISR = { id: 'isr', n: 8, lvl: 3, grand: true, cycle: true, geo: G, name: '
   start: [['power', 345, 451], ['irondome', 356, 408], ['irondome', 405, 239], ['irondome', 273, 471], ['irondome', 374, 421], ['rifle', 398, 244], ['spike', 402, 246], ['rifle', 280, 474], ['rifle', 368, 424], ['rifle', 344, 426], ['patrol', 322, 140], ['patrol', 130, 372]],
   mix: { militant: 6, kornet: 3, technical: 3, t72: 2, bmp: 2, grad: 1 }, ban: [],
   // every front fights with what it has: tanks only come from Syria
-  mixBy: { gaza: { militant: 6, kornet: 3, technical: 3 }, leb: { militant: 4, kornet: 5, technical: 2, grad: 2 }, syr: { t72: 2, bmp: 2, militant: 4, technical: 3, kornet: 2 } },
+  mixBy: { gaza: { militant: 5, rpg: 3, kornet: 2, technical: 2, bomber: 1 }, leb: { militant: 4, kornet: 4, rpg: 2, technical: 2, grad: 2 }, syr: { t72: 2, bmp: 2, militant: 4, technical: 3, kornet: 2 }, cells: { militant: 4, rpg: 2, bomber: 1 } },
   outposts: [{ t: 150, x: hub('בסיס הצפון', 1), z: hub('בסיס הצפון', 2), b: ['power', 'irondome', 'barracks', 'tower', 'tower', 'tower'], u: ['d9', 'merkava', 'merkava', 'merkava', 'merkava', 'merkava', 'rifle', 'rifle', 'spike', 'spike', 'spike', 'spike'], n: 'בסיס הצפון הצטרף ללחימה' }, { t: 330, x: hub('בסיס הדרום', 1), z: hub('בסיס הדרום', 2), b: ['power', 'irondome', 'barracks'], u: ['d9', 'merkava', 'spike', 'rifle'], n: 'בסיס הדרום הצטרף ללחימה' }],
   barrage: [[250, 'drone', 4, 'irq'], [260, 'ballistic', 1, 'yem'], [885, 'drone', 6, 'irq'], [890, 'drone', 6, 'irn'], [895, 'ballistic', 3, 'yem'], [900, 'ballistic', 4, 'irn'], [1525, 'drone', 6, 'irq'], [1530, 'drone', 8, 'irn'], [1540, 'ballistic', 6, 'irn']], repeat: 640,
   brief: 'כל הארץ היא שדה הקרב. לבנון וסוריה בצפון, עזה בדרום, תאים חמושים בהרי יהודה ושומרון, וטילים מעיראק, מתימן ומאיראן. הגן על הערים, פתח את בסיסי הצפון והדרום, והכרע חזית אחר חזית.',
@@ -224,7 +232,7 @@ export const MISSIONS = [
     lv: { normal: { dmg: 1.22, inc: 1.3, wave: .95, money: .92 }, hard: { dmg: 1.48, inc: 1.88, wave: 0.8, money: 0.85 } },
     player: [186, 128], towns: [[206, 62, 6], [208, 194, 6]], vill: [[92, 126, 5]], piles: [[164, 158], [160, 92], [214, 128]],
     foes: [E('ehq', 50, 122), E('erocket', 63, 57), E('erocket', 61, 190), E('ecamp', 88, 82), E('ecamp', 80, 160), E('tunnel', 124, 71), E('tunnel', 125, 179), E('tunnel', 121, 108), E('etower', 113, 90), E('etower', 109, 153), E('etower', 64, 95)],
-    mix: { militant: 5, kornet: 2, technical: 2 }, inc: 9, load: 160, xp: .3, wave: [190, 130, 7], ban: ['arrow', 'sling'],
+    mix: { militant: 4, rpg: 3, kornet: 1, technical: 2, bomber: 1 }, inc: 9, load: 160, xp: .3, wave: [190, 130, 7], ban: ['arrow', 'sling'],
     naval: { first: 260, every: 330, k: .7, home: [15, 226], pay: 110, from: [{ x: 10, z: 8 }], rigs: [[12, 208, 'אסדת הגז']] }, start: [['patrol', 16, 222], ['patrol', 8, 222]],
     brief: 'רקטות נורות על יישובי העוטף, ופירי מנהרות נפתחים מול הגדר. בנה בסיס, פרוס כיפת ברזל ליד היישובים, ואז השמד את מערכי הרקטות ואת הפירים.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'tunnel', n: 'השמד את פירי המנהרות' }, { t: 'town', n: 'שמור על היישובים' }],
@@ -233,7 +241,7 @@ export const MISSIONS = [
     lv: { normal: { dmg: 1, inc: 1, money: 1 }, hard: { dmg: 1.45, inc: 1.9, wave: 0.87, money: 0.94 } },
     player: [126, 196], towns: [[66, 212, 5], [196, 208, 6]], vill: [[92, 92, 4], [176, 110, 5]], piles: [[92, 184], [162, 178], [126, 140]],
     foes: [E('ehq', 129, 25), E('erocket', 63, 63), E('erocket', 195, 59), E('erocket', 153, 80), E('edrone', 91, 28), E('ecamp', 102, 57), E('ecamp', 210, 94), E('eworkshop', 166, 35), E('esam', 139, 62), E('etower', 121, 101), E('etower', 89, 124), E('etower', 170, 142), E('tunnel', 145, 113)],
-    mix: { militant: 4, kornet: 5, technical: 2, grad: 1 }, inc: 11, xp: .4, load: 160, salvo: 1.2, wave: [180, 130, 8], ban: ['arrow'],
+    mix: { militant: 3, kornet: 4, rpg: 2, technical: 2, grad: 1 }, inc: 11, xp: .4, load: 160, salvo: 1.2, wave: [180, 130, 8], ban: ['arrow'],
     naval: { first: 260, every: 330, k: .7, home: [12, 222], pay: 110, from: [{ x: 9, z: 8 }], rigs: [[11, 194, 'אסדת הגז']] }, start: [['patrol', 14, 208], ['patrol', 7, 208]],
     brief: 'כוחות מיומנים מתבצרים ברכסים, חמושים בטילי נ"ט, רקטות וכטב"מים. סוללת נ"מ מאיימת על המטוסים. נקה את המשגרים והפל את המפקדה.',
     goals: [{ t: 'kill', k: 'erocket', n: 'השמד את מערכי הרקטות' }, { t: 'kill', k: 'ehq', n: 'הפל את המפקדה' }, { t: 'town', n: 'שמור על יישובי הצפון' }] },
@@ -248,14 +256,14 @@ export const MISSIONS = [
     lv: { normal: { dmg: 1.08, inc: 1.18, wave: .93, money: 1 }, hard: { dmg: 1.66, inc: 2.15, wave: 0.74, money: 0.815 } },
     player: [48, 196], towns: [], vill: [[134, 142, 4]], piles: [[84, 208], [44, 154], [104, 160], [150, 200]],
     foes: [E('ehq', 219, 56), E('edrone', 111, 24), E('edrone', 209, 131), E('edrone', 163, 85), E('ecamp', 141, 51), E('ecamp', 202, 91), E('eworkshop', 159, 16), E('esam', 180, 49), E('esam', 103, 63), E('etower', 127, 79), E('etower', 173, 113), E('eballistic', 215, 16)],
-    mix: { technical: 5, militant: 4, kornet: 2, bmp: 2, grad: 1 }, inc: 16, salvo: 1.2, xp: .35, load: 230, guard: 9, wave: [190, 130, 9], ban: [],
+    mix: { technical: 5, militant: 3, rpg: 2, kornet: 1, bmp: 2, grad: 1 }, inc: 16, salvo: 1.2, xp: .35, load: 230, guard: 9, wave: [190, 130, 9], ban: [],
     brief: 'כוח משימה קדמי במדבר. אתרי כטב"מים משגרים מכל עבר, וסופות חול מקשות על הראייה. מצא את האתרים והשמד אותם.',
     goals: [{ t: 'kill', k: 'edrone', n: 'השמד את אתרי הכטב"מים' }, { t: 'kill', k: 'eballistic', n: 'השמד את המשגר הבליסטי' }, { t: 'base', n: 'שמור על המפקדה' }] },
   { id: 'yem', n: 5, name: 'ים סוף', place: 'חוף תימן', lat: 14.8, lon: 42.9, foe: 'החות\'ים', pal: 'yem', biome: 'redsand', seed: 52, hills: 13, sea: { side: 'w', w: 58 }, time: 'dusk', money: 8000,
     lv: { normal: { dmg: 0.99, inc: 1.04, money: 1 }, hard: { dmg: 1.93, inc: 2.75, wave: 0.66, money: 0.65 } },
     player: [92, 190], towns: [], vill: [[132, 120, 4]], piles: [[122, 206], [92, 150], [140, 172]], ships: [[34, 180], [30, 150]],
     foes: [E('ehq', 221, 45), E('eballistic', 224, 85), E('eballistic', 152, 21), E('eballistic', 223, 157), E('edrone', 119, 44), E('ecamp', 149, 71), E('ecamp', 206, 121), E('eworkshop', 184, 88), E('esam', 181, 48), E('esam', 183, 153), E('etower', 122, 81), E('etower', 165, 129), E('etower', 97, 85)],
-    mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 150, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
+    mix: { technical: 4, militant: 4, rpg: 2, kornet: 2, boat: 3 }, inc: 16, xp: .3, load: 150, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
     naval: { first: 170, every: 240, k: 1, home: [34, 180], toll: .35, from: [{ x: 44, z: 12 }], lanes: [[[13, -20], [15, 60], [11, 130], [13, 200], [11, 262]], [[25, 262], [24, 200], [27, 130], [27, 60], [25, -20]]] },
     brief: 'נתיב השיט מותקף. הקם ראש גשר על החוף, השתמש בספינות סער 6, ופגע במשגרים הבליסטיים שבהרים. הצי האמריקאי בסביבה.',
     goals: [{ t: 'kill', k: 'eballistic', n: 'השמד את המשגרים הבליסטיים' }, { t: 'kill', k: 'edrone', n: 'השמד את אתר הכטב"מים' }, { t: 'base', n: 'שמור על המפקדה' }] },

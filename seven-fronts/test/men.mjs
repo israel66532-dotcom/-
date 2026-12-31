@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { Vector3 } from 'three';
 import { parseModelFile, decodeMesh } from '../src/models-ext-parse.js';
 import { squadPose, muster, drill, pose } from '../src/men.js';
-const DT = 1 / 60, TOES = ['lToeBase', 'rToeBase'], SPEED = { rifle: 5.6, spike: 5.2, commando: 6.6, militant: 5.4, kornet: 4.8 }; let bad = 0;
+const DT = 1 / 60, TOES = ['lToeBase', 'rToeBase'], SPEED = { rifle: 5.6, spike: 5.2, commando: 6.6, militant: 5.4, kornet: 4.8, engineer: 5.4, matador: 5.4, rpg: 5.4, bomber: 7.2 }; let bad = 0;
 const files = {}; for (const k in SPEED) files[k] = parseModelFile(new Uint8Array(fs.readFileSync(new URL(`../assets/models/${k}.bin`, import.meta.url))));
 function march(k, sp) {
   const F = files[k], H = F.header, P = squadPose(H.nodes, H.rig), B = { a: new Float32Array(168), take: () => 0, at: () => 0 }, V = new Vector3(), toe = TOES.map(n => H.rig.b.indexOf(n));

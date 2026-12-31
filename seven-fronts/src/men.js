@@ -16,7 +16,8 @@ const WALK = 2.9, RUN = 4.1;                                                    
 /** what a squad model can do: { rig, own, rest, act } (rest and act: a pose for each of the three places) or, for the built-in models, whole shapes { stand, walk } */
 export function squadPose(nodes, rig) {
   if (!rig) return null;
-  return { rig: readRig(rig), names: rig.b, nodes, own: true, rest: ['stand', 'kneel', 'guard'], act: ['fire', 'kneel', 'guard'] };   // a man at rest and a man in a fight: the second one kneels, the third covers
+  // a man at rest and a man in a fight: the second one kneels, the third covers. A model may say otherwise: rest, act, men (1: somebody who is alone), carry (what each man carries while he walks)
+  return { rig: readRig(rig), names: rig.b, nodes, own: true, S: rig.men === 1 ? [[0, 0]] : WIDE, rest: rig.rest || ['stand', 'kneel', 'guard'], act: rig.act || ['fire', 'kneel', 'guard'], carry: rig.carry || null };
 }
 
 // ---- the bones of all men on screen, two texels each: turn, then what to add and the size
@@ -60,12 +61,12 @@ export class Bones {
 
 // ---- where the men are
 export function muster(e, P) {
-  const S = P.own ? WIDE : SQUAD, men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
+  const S = P.S || (P.own ? WIDE : SQUAD), men = S.map((_, i) => { const r = Math.abs(Math.sin(e.id * 12.9898 + i * 78.233) * 43758.5453) % 1; return { i, slot: i, seed: r, s: .965 + .07 * (r * 7.31 % 1), w: 4.6 - i * .55, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, yr: 0, lean: 0, roll: 0, ph: (r + i * .37) % 1, g: 0, run: 0, visible: true, matrixWorld: new THREE.Matrix4(), rest: true, from: -1, to: -1, k: 1, buf: null, set: -1, size: 1 }; });
   return { men, S, ax: e.x, az: e.z, vx: 0, vz: 0, h: e.h, way: 0, f: -1, wait: 0 };
 }
 /** one frame of a squad: q from muster(), P its poses, wide: 1, more under parachutes; ground(x, z) -> height, frame: number of the frame (a squad that was out of sight takes its places at once) */
 export function drill(q, e, P, dt, ground, frame) {
-  const drop = e.drop > 0, far = (e.x - q.ax) ** 2 + (e.z - q.az) ** 2 > 36, snap = q.f < 0 || frame - q.f > 20 || far; q.f = frame; const men = q.men, S = q.S, alive = Math.max(1, Math.ceil(e.hp / e.mhp * 3)), aim = e.tgt ? e.th ?? e.h : null;
+  const drop = e.drop > 0, far = (e.x - q.ax) ** 2 + (e.z - q.az) ** 2 > 36, snap = q.f < 0 || frame - q.f > 20 || far; q.f = frame; const men = q.men, S = q.S, alive = Math.max(1, Math.ceil(e.hp / e.mhp * S.length)), aim = e.tgt ? e.th ?? e.h : null;
   if (snap || drop) {
     const k = drop ? CHUTE : 1, s = Math.sin(e.h), c = Math.cos(e.h), v = drop ? 0 : e.sp || 0; q.ax = e.x; q.az = e.z; q.h = e.h; q.vx = s * v; q.vz = c * v;
     for (const m of men) { const [ox, oz] = S[m.slot], b = v > .6 ? 1 : 0; m.x = e.x + (c * ox + s * oz) * k; m.z = e.z + (c * oz - s * ox) * k; m.h = b ? e.h : (aim ?? e.h + (P.own ? TURN[m.slot] : 0)); m.vx = q.vx; m.vz = q.vz; m.g = b; m.run = v > (WALK + RUN) / 2 ? 1 : 0; m.yr = m.lean = m.roll = 0; }
@@ -73,7 +74,7 @@ export function drill(q, e, P, dt, ground, frame) {
     // the squad's own place runs a little behind the sim's and comes to rest softly
     const a = 1 - Math.exp(-dt * 5), bx = (e.x - q.ax) * a, bz = (e.z - q.az) * a; q.ax += bx; q.az += bz; q.vx = bx / dt; q.vz = bz / dt; const v = Math.hypot(q.vx, q.vz); q.way += v * dt;
     const to = v > .7 ? Math.atan2(q.vx, q.vz) : q.h, d = near(to - q.h);   // a squad that stands keeps its places: only the men turn to the target
-    if (Math.abs(d) > 1.75 && v > .7) {                                              // back the way they came: nobody walks round the others, the places are given out anew
+    if (Math.abs(d) > 1.75 && v > .7 && S.length === 3) {                                              // back the way they came: nobody walks round the others, the places are given out anew
       q.h = to; const s = Math.sin(to), c = Math.cos(to); let best = null, bd = 1e9; for (const o of ORDERS) { let l = 0; for (let i = 0; i < 3; i++) { const p = S[o[i]]; l += (q.ax + c * p[0] + s * p[1] - men[i].x) ** 2 + (q.az + c * p[1] - s * p[0] - men[i].z) ** 2; } if (l < bd - .01) { bd = l; best = o; } } men.forEach((m, i) => { m.slot = best[i]; });
     } else q.h = near(q.h + d * (1 - Math.exp(-dt * (v > .7 ? 3 : 1.6))));
     const s = Math.sin(q.h), c = Math.cos(q.h), n = Math.ceil(dt / .02), t = dt / n, top = Math.max(3.2, (e.def.sp || 5) * 1.35);
@@ -98,7 +99,7 @@ export function drill(q, e, P, dt, ground, frame) {
     if (P.rig) {
       const R = P.rig, name = (aim !== null ? P.act : P.rest)[m.slot], to = R.pose[name]; if (m.to !== to) { if (m.to < 0 || snap) { m.from = m.to = to; m.k = 1; } else { keep(R, m); m.to = to; m.k = 0; } } if (m.k < 1) m.k = Math.min(1, m.k + dt / .32);
       // another weapon: the old one is put away, then the new one is there
-      m.gait = m.gait ? m.g > .3 : m.g > .55; const set = m.gait ? R.walk.set : R.set[name]; if (m.set < 0 || snap) { m.set = set; m.size = 1; } if (m.set !== set) { if ((m.size -= dt * 8) <= 0) { m.set = set; m.size = 0; } } else if (m.size < 1) m.size = Math.min(1, m.size + dt * 8);
+      m.gait = m.gait ? m.g > .3 : m.g > .55; const set = m.gait ? P.carry?.[m.slot] ?? R.walk.set : R.set[name]; if (m.set < 0 || snap) { m.set = set; m.size = 1; } if (m.set !== set) { if ((m.size -= dt * 8) <= 0) { m.set = set; m.size = 0; } } else if (m.size < 1) m.size = Math.min(1, m.size + dt * 8);
     }
     place(m);
   }
