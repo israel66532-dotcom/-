@@ -68,7 +68,7 @@ function tintOf(home, pal) {
 export class View {
   constructor(sim, world, fx) {
     this.sim = sim; this.world = world; this.fx = fx; fx.hides = (x, z) => !sim.see(x, z) && !sim.ents.some(e => e.isB && e.spot && !e.dead && Math.abs(e.x - x) < e.r + 3 && Math.abs(e.z - z) < e.r + 3); fx.from = (e, n, a) => { const o = this.obs.get(e.id); return o && o.squad && this.frame - o.squad.f < 3 ? barrel(o, n, a) : null; };      // where the shots of a squad really leave (sim.shoot)
-    this.round = { t: 0, free: (x, z) => !sim.nav || sim.nav.free(x, z), help: e => { let b = null, bd = 100; for (const o of sim.ents) if (o.def.medic && o !== e && o.team === e.team && !o.dead) { const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d < bd) { bd = d; b = o; } } return b; } };
+    this.round = { t: 0, free: (x, z) => !sim.nav || sim.nav.free(x, z), help: e => { let b = this.fallen.rise(e), bd = 100; if (b) return b; for (const o of sim.ents) if (o.def.medic && o !== e && o.team === e.team && !o.dead) { const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d < bd) { bd = d; b = o; } } return b; } };
     this.scene = world.scene; this.root = new THREE.Group(); this.scene.add(this.root);
     this.dark = world.env.lights > 0 || !!world.cycle; this.hl = createHeadlamps(this.scene); this.litMat = {}; for (const k of ['base', 'home', 'foe']) this.litMat[k] = this.dark ? world.makeUnitMat({ lit: k }) : world.unitMat; this.lsig = -1; this.heads = [];   // night and dusk: windows (cool in bases, warm in homes, few at the enemy), lamp pools, headlights
     this.mat = world.unitMat; this.okMat = world.makeUnitMat({ transparent: true, opacity: .55, tint: 0x8dffa8 }); this.holos = []; this.tone2 = new THREE.Color(); this.holoMat = new THREE.MeshLambertMaterial({ color: 0xd3e6f5, emissive: 0x4a6880, transparent: true, opacity: .3, depthWrite: false }); this.holoCut = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }); this.badMat = world.makeUnitMat({ transparent: true, opacity: .5, tint: 0xff6a5a });
@@ -95,6 +95,11 @@ export class View {
     for (const e of s.ents.filter(e => !e.isB).sort((a, b) => far(a) - far(b))) { add(e.k); if (far(e) < 4900 && nameOf(e.k)) (this.firstSeen ||= new Set()).add(nameOf(e.k)); } for (const k of ['rifle', 'merkava', 'd9', 'truck', 'interceptor', 'rocket', 'missile']) add(k);
     if (s.econ || s.sea?.lanes.length) for (const k in UNITS) if (UNITS[k].trade) add(k); this.store.prewarm([...K]);
     if (typeof MODELS.bextReady === 'function' && MODELS.bextReady()) for (const k in BLDS) { const d = BLDS[k]; if (d.cost && !d.e && !isCivil(d) && k !== 'hq') for (const n of [0, 1]) this.stage(d.model + '@' + n, 'il'); }
+  }
+  /** what is being built, or has come onto the map out of sight, is painted before anybody sees it: no man stands there in the plain colour of the stand-in */
+  soon() {
+    if (!this.store) return; const K = [], W = this.warmed ||= new Set(), add = k => { if (!W.has(k)) { W.add(k); if (!BLDS[k]) K.push(nameOf(k)); } };
+    for (const e of this.sim.ents) { if (!e.isB) add(e.k); if (e.q) for (const q of e.q) add(q.k); } if (K.length) this.store.prewarm(K);
   }
   ready(ms = 2000) { return this.store ? this.store.ready(ms, this.firstSeen) : Promise.resolve(); }
   // a building under construction: fence, footings and crane, then the body in two cuts inside a scaffold, then the finished body with the scaffold
@@ -256,7 +261,7 @@ export class View {
   update(dt, cam) {
     const s = this.sim, fx = this.fx, t = this.time += dt; if (cam) this.cam = cam;
     const C = this.cam; this.K = 0; if (C) { PM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); this.fr.setFromProjectionMatrix(PM); this.cp.setFromMatrixPosition(C.matrixWorld); this.K = C.projectionMatrix.elements[5] * (typeof innerHeight === 'number' && innerHeight || 900) * .5; this.aim(C); }
-    this.bat.begin(); this.bones.begin(); this.frame++;
+    this.bat.begin(); this.bones.begin(); this.frame++; if (this.frame % 20 === 1) this.soon();
     { const f = this.uTri / this.uMax; this.uTri = 0; if (f > 1) this.uK = Math.min(6, this.uK * Math.min(1.25, 1 + (f - 1) * .5 + .01)); else if (f < .7 && this.uK > 1) this.uK = Math.max(1, this.uK * .985); }
     for (const e of s.ents) {
       let o = this.obs.get(e.id); if (!o) o = this.add(e); const vis = this.visible(e) && !(this.empty && e.kind === 'inf' && Math.hypot(e.x - this.empty.x, e.z - this.empty.z) < this.empty.r); o.g.visible = vis; if (!vis || o.still && !this.regionIn(e)) continue;
@@ -308,9 +313,10 @@ export class View {
     for (const p of list) {
       if (!p.model || p.dead) continue; const pal = p.pal || (p.team ? this.sim.m.pal : 'il'), k = p.model + '|' + pal; let l = this.pool.get(k); if (!l) this.pool.set(k, l = []);
       let m = p.mesh; if (!m) { m = l.find(q => !q.own); if (!m) { m = this.spawn(this.rmodel(p.model, pal)); l.push(m); } m.own = p; p.mesh = m; }
-      m.used = true; const g = m.g, q = seenAt(p); g.position.set(q.x, q.y, q.z); if (p.off && p.t < .6) { const k = 1 - p.t / .6; g.position.x += p.off[0] * k; g.position.y += p.off[1] * k; g.position.z += p.off[2] * k; } g.scale.setScalar(p.type !== 'int' ? 1 : p.sp < 65 ? 1.2 : p.sp < 90 ? 1.3 : 1.7); if (p.type === 'homing' || p.type === 'int') this.fx.glint(g.position.x, g.position.y, g.position.z, p.type === 'int' ? 1.2 : .9);
+      m.used = true; const g = m.g, q = seenAt(p); g.position.set(q.x, q.y, q.z); if (p.off && p.t < .6) { const k = 1 - p.t / .6; g.position.x += p.off[0] * k; g.position.y += p.off[1] * k; g.position.z += p.off[2] * k; } g.scale.setScalar(p.type !== 'int' ? 1 : p.sp < 65 ? 1.2 : p.sp < 90 ? 1.3 : 1.7); if (p.type === 'int') this.fx.glint(g.position.x, g.position.y, g.position.z, 1.2);
       if (p.L) g.rotation.set(0, p.h, 0); else { V.set(q.vx || 0, q.vy || 0, q.vz || 0); if (V.lengthSq() > .01) { V.normalize(); g.quaternion.setFromUnitVectors(V2.set(0, 0, 1), V); if (Math.abs(V.y) < .97) { Z.copy(V); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); }
         if (p.type === 'int') { const k = g.scale.x; g.scale.z = k * 1.3; g.position.addScaledVector(V, k * 1.25); } } }      // the flame burns at its tail, not over it: a slender body rides ahead of it
+      if (p.type === 'homing' && !p.lit) { const q = g.position, b = m.rm?.radius ?? .8; this.fx.glint(q.x - V.x * b, q.y - V.y * b, q.z - V.z * b, .9); }      // the motor burns at the tail
       const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;
