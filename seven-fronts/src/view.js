@@ -38,6 +38,8 @@ function cityModel(key) {
   try { const g = typeof MODELS.buildCity === 'function' ? MODELS.buildCity(key, false) : null; if (g) { if (!g.boundingBox) g.computeBoundingBox(); m = { nodes: [{ name: 'hull', pos: [0, 0, 0], geo: g, far: MODELS.buildCity(key, true) || null }], height: g.boundingBox.max.y }; } } catch (e) { console.warn('view: city building ' + key + ' not usable, ordinary model instead', e); }
   cities.set(key, m); return m;
 }
+// one kind of house for the rules, four faces for the eye (src/models-bext-civ.js): chosen by the place, so a saved battle shows the same street again
+const FACES = { house0: ['house0', 'house0b', 'house0c', 'house0d'] }, faceOf = (d, e) => { const L = FACES[d.model]; if (!L || !isCivil(d) || !MODELS.bextReady?.()) return d.model; return L[(Math.abs(Math.round(e.x * 0.7) * 5 + Math.round(e.z * 0.7) * 3)) % 4]; };
 const nameOf = k => (UNITS[k] || BLDS[k])?.model || k;                            // data key -> model key
 const FACE = { stone: new THREE.Color(1.04, .955, .82), desert: new THREE.Color(1.03, .93, .79), small: new THREE.Color(1, .985, .95) };   // Jerusalem in pale stone, Be'er Sheva in the colour of sand
 const SOOT = new THREE.Color(.74, .7, .66);                                  // ruins: scorched
@@ -219,7 +221,7 @@ export class View {
   make(key, pal, mat) { const md = model(key, pal), g = new THREE.Group(), n = {}; for (const p of md.nodes) { const m = this.mesh(p.geo, mat); m.position.set(...p.pos); g.add(m); n[p.name] = m; m.userData.p = p.pos; } g.userData = { n, md }; return g; }
   add(e) {
     const o = { g: new THREE.Group(), e }; const d = e.def;
-    if (e.isB) { if (this.ruins.length && !e.dead) this.ruins = this.ruins.filter(r => Math.max(Math.abs(r.x - e.x), Math.abs(r.z - e.z)) > r.r + Math.max(e.fw || d.s[0], e.fd || d.s[1]) / 2 - .5); const rm = o.rm = this.bmodel(d.model, isCivil(d) ? 'civ' : e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.k = d.sc || 1; o.h = rm.height * o.k; o.g.scale.setScalar(o.k); if (d.pile) o.piles = 1; }
+    if (e.isB) { if (this.ruins.length && !e.dead) this.ruins = this.ruins.filter(r => Math.max(Math.abs(r.x - e.x), Math.abs(r.z - e.z)) > r.r + Math.max(e.fw || d.s[0], e.fd || d.s[1]) / 2 - .5); const rm = o.rm = this.bmodel(faceOf(d, e), isCivil(d) ? 'civ' : e.pal), h = this.spawn(rm); o.lod = 1; o.g.add(h.g); o.body = h; o.n = h.n; o.k = d.sc || 1; o.h = rm.height * o.k; o.g.scale.setScalar(o.k); if (d.pile) o.piles = 1; }
     else {
       const rm = o.rm = this.rmodel(d.swarm ? 'quad' : d.model, isCivil(d) ? 'civ' : e.pal); o.lod = 1;
       if (e.kind === 'inf' && rm.pose) { o.squad = muster(e, rm.pose); o.men = o.squad.men; o.h = rm.pose.own ? 2.95 : 1.7; }

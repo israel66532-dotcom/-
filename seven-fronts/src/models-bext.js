@@ -25,6 +25,13 @@ export const PROPS = {};                        // name -> (g, o) => void : sing
 export const bextReady = () => !!(D && D.bin && D.index);
 export const bextTextured = () => !!(D && D.ready);
 export const hasPart = id => !!(D && D.index && D.index.parts[id]);
+/** middle and height of the largest level field of a part above y0 (a flat roof): something can stand there */
+export function flatOf(id, y0 = 2) {
+  const P = decode(id, 1), B = new Map(); if (!P) return null; const { pos, idx } = P;
+  for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], y = (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3; if (y < y0) continue; const u = [0, 1, 2].map(i => pos[b + i] - pos[a + i]), v = [0, 1, 2].map(i => pos[c + i] - pos[a + i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-6 || Math.abs(n[1]) / l < 0.985) continue;
+    const k = Math.round(y / 0.12), q = B.get(k) || [0, 0, 0, 0]; q[0] += l; q[1] += l * (pos[a] + pos[b] + pos[c]) / 3; q[2] += l * y; q[3] += l * (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3; B.set(k, q); }
+  let m = null; for (const q of B.values()) if (!m || q[0] > m[0]) m = q; return m && [m[1] / m[0], m[2] / m[0], m[3] / m[0]];
+}
 export const partInfo = id => (D && D.index && D.index.parts[id]) || null;
 // tools and tests: supply the data by hand ({ bin, index, ready, quality })
 export function setBuildingData(d) { D = d; decoded.clear(); cutDone.clear(); AOX.clear(); if (D) D.onChange = refreshLive; refreshLive(); }

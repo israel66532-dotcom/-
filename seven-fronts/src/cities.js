@@ -90,10 +90,10 @@ export function outerHouses(m, cx, cz, vill, inner) {
   const side = vill ? [[R, -o], [o, R], [-R, o], [-o, -R], [R, o], [-o, R], [-R, -o], [o, -R]] : [[R, -o], [R, o], [o, R], [-o, R], [-R, o], [-R, -o], [-o, -R], [o, -R]];
   for (const [a, b] of [...side, [C, C], [-C, -C], [C, -C], [-C, C]]) { const x = on(cx + a), z = on(cz + b); if (out.length < want && good(x, z)) out.push([x, z]); } return out;
 }
-// One face for every town of the small maps: three houses of four are built alike, as in a place that was planned at one time (tiled roofs in the
+// One face for every town of the small maps: two houses of three are built alike, as in a place that was planned at one time (tiled roofs in the
 // border villages, white walls and flat roofs near the coast, sandstone in the north). All kinds have the same size, strength and sight.
-const FACES = { t: 'house0', w: 'house1', s: 'house2', g: 'house3' }, STYLE = { gaza: ['tttw', 'ttwt'], leb: ['ttts', 'wwtw'], syr: ['ssts', 'ttst'], home: ['wwwg', 'ssws', 'tttw', 'wwsw'] };
-export const homeKind = (m, x, z, i) => { const L = STYLE[m.id] || STYLE.home, t = Math.max(0, (m.towns || []).findIndex(q => q[0] === x && q[1] === z)), p = L[t % L.length]; return FACES[p[i % 4]]; };
+const FACES = { t: 'house0', w: 'house1', s: 'house2', g: 'house3' }, STYLE = { gaza: ['ttwttg', 'twttst'], leb: ['ttsttw', 'wwtwwg'], syr: ['sstssw', 'ttsttw'], home: ['wwgwws', 'sswsst', 'ttwtts', 'wwswwt'] };
+export const homeKind = (m, x, z, i) => { const L = STYLE[m.id] || STYLE.home, t = Math.max(0, (m.towns || []).findIndex(q => q[0] === x && q[1] === z)), p = L[t % L.length]; return FACES[p[i % p.length]]; };
 // Where the game stands the houses of its towns and villages (src/sim.js setup): a ring round the centre, each house slid
 // round the ring off the reserved airfields, then moved to the nearest free footprint if the headquarters, a supply pile or an
 // earlier house is in the way (ground itself is taken as free: the generator levels it afterwards).

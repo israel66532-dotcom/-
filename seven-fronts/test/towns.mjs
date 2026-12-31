@@ -14,7 +14,7 @@ for (const m of MISSIONS) {
     const seen = new Set([0]); for (let r = 0; r < L.length; r++) L.forEach((s, i) => { if (!seen.has(i) && [...seen].some(j => s.pts.some(a => L[j].pts.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 2.6)))) seen.add(i); }); if (seen.size < L.length) cut++; }
   ok(gap > 0, m.id + ': no asphalt under a house', 'least gap ' + gap.toFixed(2)); ok(!far, m.id + ': every house has a street near', far || ''); ok(!wide && !cut, m.id + ': villages have lanes, all streets are joined', wide + ' ' + cut);
   const s = new Sim({ mission: m, world: flatWorld(m) }), H = s.ents.filter(e => /^house\d/.test(e.k));
-  for (const t of m.towns || []) { const n = {}; let all = 0; for (const e of H) if (Math.hypot(e.x - t[0], e.z - t[1]) < 36) { n[e.k] = (n[e.k] || 0) + 1; all++; } if (all) ok(Math.max(...Object.values(n)) / all > .6 && Object.keys(n).length <= 2, m.id + ': one face for the town at ' + t[0] + ',' + t[1], JSON.stringify(n)); }
+  for (const t of m.towns || []) { const n = {}; let all = 0; for (const e of H) if (Math.hypot(e.x - t[0], e.z - t[1]) < 36) { n[e.k] = (n[e.k] || 0) + 1; all++; } if (all) ok(Math.max(...Object.values(n)) / all > .55 && Object.keys(n).length <= 3, m.id + ': one face for the town at ' + t[0] + ',' + t[1], JSON.stringify(n)); }
   if (m.towns?.length) ok(/^house[0-3]$/.test(homeKind(m, m.towns[0][0], m.towns[0][1], 5)), m.id + ': the kinds of old saves remain');
 }
 ok(new Set(shapes).size === shapes.length, 'no two places have the same streets', shapes.length + ' places');

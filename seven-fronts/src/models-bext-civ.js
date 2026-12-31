@@ -3,7 +3,7 @@
 // solar water heaters, water tanks, dishes. Yards are our own layout. Everything stays inside the 6 x 6 footprint.
 import { G, M, glow } from './models-core.js';
 import { T, slab } from './models-bkit.js';
-import { BX } from './models-bext.js';
+import { flatOf, BX } from './models-bext.js';
 
 const BAKE = { dust: { a: 0.2, h: 0.6 } };
 const HP = Math.PI / 2;
@@ -24,14 +24,17 @@ const out = (g, h) => ({ nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 2, 0], hei
 
 // ───────────────────────────── town houses ─────────────────────────────
 // two-storey villa from a drone scan: tiled roof beside a flat one with the heater, cooling units on the rear wall
-BX.house0 = () => { const g = new G();
+// Four of them, as in a village where every family laid its roof in another year: other red, other hand (mirrored), a sun heater or none (src/view.js FACES picks one)
+const tiled = (key, c, flip, sun) => { BX[key] = () => { const g = new G();
   yard(g, PAVE);
-  g.part('h_cy', [0, T - 0.03, 0], null, 1, { tiles: { y: 2.3, c: [1.0, 0.56, 0.42] } });
-  return out(g, 4.2); };
+  g.part('h_cy', [0, T - 0.03, 0], null, flip ? [-1, 1, 1] : 1, { tint: [1.18, 1.16, 1.12], tiles: { y: 2.3, c } });      // (the walls of the scan are a little dull)
+  const f = sun && flatOf('h_cy'); if (f) sun1(g, (flip ? -1 : 1) * f[0], T - 0.03 + f[1], f[2], sun);
+  return out(g, 4.2); }; };
+tiled('house0', [1.0, 0.56, 0.42], false, 0.9); tiled('house0b', [0.74, 0.4, 0.31], true, 0); tiled('house0c', [1.06, 0.74, 0.56], false, 0); tiled('house0d', [0.86, 0.38, 0.28], true, 0.9);
 // white two-storey house with its own heater, roof tanks and walled front yard
 BX.house1 = () => { const g = new G();
   yard(g, PAVE);
-  g.part('h_lui', [0, T, 0], [0, HP, 0]);
+  g.part('h_lui', [0, T, 0], [0, HP, 0]); { const f = flatOf('h_lui'); if (f) sun1(g, f[2] - 0.6, T + f[1], -f[0] + 0.7, 0.85); }
   return out(g, 4.5); };
 // three storeys of sandstone flats on pillars, lawn round the house: heaters on the flat roof
 BX.house2 = () => { const g = new G();
@@ -177,7 +180,7 @@ BX.vill1 = () => { const g = new G(), y = T + 3.66;
 // two levels round an outside stair, roof terrace under an awning: tank and dish on the upper roof
 BX.vill2 = () => { const g = new G(), y = T + 3.3;
   yard(g, EARTH, { gap: 0, panel: 6, stain: 0.45, side: STONE });
-  g.part('h_des', [0, T, -0.75]); porch(g, 0.4, T + 1.9, 1.45);
+  g.part('h_des', [0, T, -0.75], null, 1, { tint: [1.75, 1.7, 1.6] });      // (its scan is so dark that a whole house looked burnt) porch(g, 0.4, T + 1.9, 1.45);
   g.part('wt_b', [-1.1, y, -2.0], [0, 0.5, 0], 0.85); g.part('dish_r', [0.2, y, -1.8], [0, 0.4, 0], 0.75);
   gwall(g, -2.75, 2.7, -0.4, 2.7); gwall(g, 1.1, 2.7, 2.72, 2.7);
   return out(g, 3.6); };
