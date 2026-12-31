@@ -55,45 +55,84 @@ const ease = (u, k, to, rate, dt) => { u[k] = (u[k] || 0) + (to - (u[k] || 0)) *
 const floor = (s, u) => Math.max(s.H(u.x, u.z), s.world.waterY);
 
 // ---------- jets ----------
-/** Trees and boxes on the way in front of the stands go when the base is built (and again when a saved battle is opened). */
-export function lane(world, e) { for (const [a, b] of e.def.pads || []) for (const d of [13, 20]) world.clearDecor?.(e.x + a, e.z + b + d, 4.6); }
-// Take-off: the engines run up on the stand, a straight roll, the nose comes up slowly, the wheels leave the ground, and only well clear of it the first turn.
-const RUNUP = .55, ROLL = 11, NOSE = 10, LIFT = 15, CLEAR = 6;
+// The runway of a base: a strip along the front edge of the apron (painted there by BX.airbase), 40 units from end to end. STRIP is its distance from the
+// middle of the base, HALF half its usable length. One aircraft at a time; two may roll one behind the other the same way.
+const STRIP = 11.6, HALF = 19, ARC = 5.5;
+/** Trees and boxes beyond both ends go when the base is built (and again when a saved battle is opened). */
+export function lane(world, e) { if (e.def.pads) for (const s of [-1, 1]) for (const d of [25, 34]) world.clearDecor?.(e.x + s * d, e.z + STRIP, 5.5); }
+/** Does something high stand behind the end of the strip on side d? */
+function shut(s, b, d) {
+  const z = b.z + STRIP, y = s.H(b.x, z); for (const r of [30, 42]) if (s.H(b.x + d * r, z) > y + 3) return true;
+  for (const e of s.ents) if (e.isB && !e.dead && e !== b && e.def.s) { const a = (e.x - b.x) * d; if (a > HALF && a - e.def.s[0] / 2 < HALF + 26 && Math.abs(e.z - z) < e.def.s[1] / 2 + 3.5) return true; } return false;
+}
+const live = b => b && !b.dead && b.def.pads ? b : null, mates = (u, b) => b.jets.filter(o => o && o !== u && !o.dead && o.base === b);
+/** The way to roll for a take-off from this stand: the long, open one, if the strip is free; 0: wait. */
+function outward(s, u, b) {
+  const L = [1, -1].map(d => { const k = shut(s, b, d); return { d, k, run: HALF - (u.x - b.x) * d - ARC, v: HALF - (u.x - b.x) * d - (k ? 15 : 0) }; }).filter(q => q.run > 5).sort((p, q) => q.v - p.v), M = mates(u, b);
+  // whoever stands nearer to the end goes first, the next one follows ten units behind: a flight of three is away as one stream
+  const bars = (o, d) => { const a = (o.x - u.x) * d; if (o.fin) return o.fin === 2 || o.fin === 3; if (o.st !== 'out' || o.up) return false; if (!o.ln) return a > 0 && HALF - (o.x - b.x) * d - ARC > 5; return o.ln !== d || a < 8 || !(o.sp > 3); };
+  for (const q of L) if (!M.some(o => bars(o, q.d))) { u.wall = q.k; return q.d; } return 0;
+}
+// Take-off: the engines run up on the stand, a turn on to the strip, a straight roll, the nose comes up slowly, the wheels leave the ground before the end,
+// and only well clear of it the first turn.
+const RUNUP = .4, TAXI = 6.5, NOSE = 10.5, LIFT = 15, CLEAR = 6;
 /** One step of the take-off. False once the aircraft flies. */
 export function climbOut(s, u, dt) {
-  if (u.up) return false; const g = floor(s, u);
-  if (u.y > g + CLEAR) { u.up = 1; u.upT = 0; return false; }
-  if (!(u.sp > 0) && Math.abs(angd(u.h, 0)) > .02) { u.h = swing(u.h, 0, dt); return true; }      // it is still turning round on its stand
-  u.run = (u.run || 0) + dt; if (u.run < RUNUP) return true;
-  u.h = turn(u.h, 0, .4 * dt); u.bank = 0; u.sp += ROLL * (u.sp > LIFT ? 1.5 : 1) * dt; u.z += u.sp * dt; ease(u, 'pitch', u.sp > NOSE ? -.21 : 0, u.sp > NOSE ? 2.6 : 5, dt);
-  if (u.sp < LIFT) { u.vy = 0; u.y += (s.H(u.x, u.z) + .3 - u.y) * Math.min(1, dt * 8); } else { u.vy = Math.min(11, (u.vy || 0) + 7 * dt); u.y = Math.max(floor(s, u) + .3, u.y + u.vy * dt); }
+  if (u.up) return false; const g = floor(s, u), b = live(u.base);
+  if (u.y > g + CLEAR) { u.up = 1; u.upT = 0; u.ln = undefined; return false; }
+  if (!(u.sp > 0)) {
+    if (Math.abs(angd(u.h, 0)) > .02) { u.h = swing(u.h, 0, dt); return true; }      // it is still turning round on its stand
+    if (b && !u.ln && !(u.ln = outward(s, u, b))) return true; u.run = (u.run || 0) + dt; if (u.run < RUNUP) return true;
+  }
+  const d = b && u.ln || 0, to = d * PI / 2, z = b ? b.z + STRIP : 0, on = !d || Math.abs(angd(u.h, to)) < .01; u.bank = 0;
+  if (!on) { u.sp = Math.min(TAXI, u.sp + 7 * dt); if (u.z > z - ARC) u.h = turn(u.h, to, u.sp / ARC * dt); }
+  else { const left = d ? HALF - (u.x - b.x) * d - 5 : 14; u.sp += (u.sp > LIFT ? 14 : clamp((LIFT * LIFT - u.sp * u.sp) / 2 / Math.max(1, left), 7, 12)) * dt; if (d) u.z += (z - u.z) * Math.min(1, 2 * dt); }
+  u.x += Math.sin(u.h) * u.sp * dt; u.z += Math.cos(u.h) * u.sp * dt; const nose = u.sp > NOSE; ease(u, 'pitch', nose ? u.wall && u.sp > LIFT ? -.4 : -.21 : 0, nose ? 2.8 : 5, dt);
+  if (u.sp < LIFT) { u.vy = 0; u.y += (s.H(u.x, u.z) + .3 - u.y) * Math.min(1, dt * 8); } else { u.vy = Math.min(u.wall ? 17 : 11, (u.vy || 0) + (u.wall ? 17 : 8) * dt); u.y = Math.max(floor(s, u) + .3, u.y + u.vy * dt); }
   return true;
 }
 /** Turning round on the spot: slow at both ends. */
 export function swing(h, to, dt) { return turn(h, to, (.16 + 1.15 * Math.sin(PI * clamp(Math.abs(angd(h, to)) / PI, 0, 1))) * dt); }
 
-// Landing: past the base on one side if it comes from behind, a turn on to the final, a glide that flattens out, wheels down in front of the apron, a long roll on to the stand.
-const GATE = 62, WIDE = 27, DOWN = 13, V1 = 18, V2 = 13.5, BRAKE = V2 * V2 / 2 / DOWN;
-const glide = q => q < DOWN ? 0 : .2 * (q - DOWN) ** 2 / (q - DOWN + 15);
-/** One step on the way home. Returns 1 while it has moved the aircraft itself, 2 when it stands, or the point to fly to as { x, z, alt, sp }. */
+// Landing: past the base on one side if it comes from behind, a turn on to the final, a glide that flattens out, wheels down at the head of the strip, the roll,
+// a turn off on to the stand. One at a time: who finds the final taken flies a circle beside it.
+const GATE = 49, WIDE = 27, HEAD = 17, V1 = 18, V2 = 13.5, HOLD = 15, SLOW = 6;
+const glide = q => q < 0 ? 0 : .2 * q * q / (q + 15);
+/** The way to land for this stand: over open ground, with room to brake before the stand; the other way it has to turn round on the strip. */
+function inward(s, u, b) { const r = b.def.pads[u.pad][0]; return [1, -1].map(d => ({ d, v: Math.min(20, r * d - ARC + HEAD) - (r * d - ARC + HEAD < 9 ? 25 : 0) - (shut(s, b, -d) ? 40 : 0) })).sort((p, q) => q.v - p.v)[0].d; }
+/** One step on the way home. Returns 1 while it has moved the aircraft itself, 2 when it stands, or the point to fly to as { x, z, alt, sp, rate }. */
 export function comeHome(s, u, pad, dt) {
-  const dx = u.x - pad[0], q = u.z - pad[1], D = hyp(dx, q); if (!(u.gT >= 0) && D < 60) u.gT = s.t;
+  const b = u.base; if (!(u.gT >= 0) && hyp(u.x - b.x, u.z - b.z) < 60) u.gT = s.t; if (!u.fin && !u.ln) u.ln = inward(s, u, b);
+  // seen along the strip: q how far before the point of touching, dx how far beside the line, h the heading (PI: straight in)
+  const d = u.ln, S = b.z + STRIP, X = b.x - d * HEAD, q = (X - u.x) * d, dx = (u.z - S) * d, h = u.h - d * PI / 2 + PI, at = (q, dx, o) => ({ x: X - d * q, z: S + d * dx, ...o });
   if (!u.fin) {
-    if (u.gs === undefined) u.gs = dx < 0 ? -1 : 1; const ex = pad[0] + u.gs * WIDE, ez = pad[1] + GATE, d = hyp(ex - u.x, ez - u.z);
-    if (d < 17 || q > GATE - 6 && Math.abs(dx) < Math.max(12, (q - 44) * .8) && Math.cos(u.h) < .3) u.fin = 1; else return { x: ex, z: ez, alt: glide(GATE) + 2 + Math.max(0, d - 12) * .22, sp: V1 + 3 + Math.max(0, d - 14) * .34, rate: d < 45 ? 2.1 : 1.5 };
+    if (u.gs === undefined) u.gs = dx < 0 ? -1 : 1; const ex = u.gs * WIDE, D = hyp(ex - dx, GATE - q);
+    const busy = mates(u, b).some(o => o.fin === 1 || o.fin === 2 && (o.ln !== d || (b.x - o.ln * HEAD - o.x) * o.ln > 12) || o.fin === 3 && (o.ln !== d || o.tb) || o.tb && o.fin === 2 || !o.fin && o.ln && !o.up && o.st === 'out' && o.ln !== d);
+    if (busy && D < HOLD + 8) { const a = Math.atan2(dx - ex, q - GATE) + .6; return at(GATE + Math.cos(a) * HOLD, ex + Math.sin(a) * HOLD, { alt: 13 + u.pad * 3, sp: 23, rate: 2.1 }); }      // from the final to the wheels it is longer than the one before needs to leave the strip
+    if (!busy && (D < 17 || q > GATE - 6 && Math.abs(dx) < Math.max(12, (q - 31) * .8) && Math.cos(h) < .3)) { u.fin = 1; u.tb = (pad[0] - X) * d - ARC < 9 ? 1 : 0; } else return at(GATE, ex, { alt: glide(GATE) + 2 + Math.max(0, D - 12) * .22, sp: V1 + 3 + Math.max(0, D - 14) * .34, rate: D < 45 ? 2.1 : 1.5 });
   }
   if (u.fin === 1) {
-    if (Math.abs(dx) < 6 && Math.abs(angd(u.h, PI)) < .12 + (Math.sin(u.h) * dx < 0 ? Math.abs(dx) * .09 : 0)) u.fin = 2; else if (q < 27) { u.fin = 0; u.gs = dx < 0 ? -1 : 1; return comeHome(s, u, pad, 0); }      // too close and beside the line: once more round
-    else return { x: pad[0], z: u.z - 11, alt: glide(q) + .3, sp: V1 + Math.max(0, q - GATE) * .3, rate: 1.7 };
+    if (Math.abs(dx) < 6 && Math.abs(angd(h, PI)) < .12 + (Math.sin(h) * dx < 0 ? Math.abs(dx) * .09 : 0)) u.fin = 2; else if (q < 14) { u.fin = 0; u.gs = dx < 0 ? -1 : 1; return comeHome(s, u, pad, 0); }      // too close and beside the line: once more round
+    else return at(q - 11, 0, { alt: glide(q) + .3, sp: V1 + Math.max(0, q - GATE) * .3, rate: 1.7 });
   }
-  // the final belongs to the stand: the rest of the error melts away long before the wheels touch
-  const was = u.x; if (q < DOWN) u.fin = 3; u.x += (pad[0] - u.x) * Math.min(1, 1.5 * dt); u.h = turn(u.h, Math.atan2((u.x - was) / (dt || 1), -u.sp), 1.8 * dt); ease(u, 'bank', clamp((u.x - was) / (dt || 1) * .12, -.35, .35), 3, dt);
-  const v = q > DOWN + 18 ? V1 : q > DOWN ? V2 + (V1 - V2) * (q - DOWN) / 18 : Math.max(.7, Math.sqrt(2 * BRAKE * Math.max(0, q))); u.sp += clamp(v - u.sp, -14 * dt, 10 * dt); if (q < DOWN) u.sp = Math.min(u.sp, v + .4);
-  u.z -= u.sp * dt; const y = s.H(u.x, u.z) + .3 + glide(u.z - pad[1]), old = u.y; u.y += (y - u.y) * Math.min(1, (q < DOWN ? 9 : 3.2) * dt); u.vy = (u.y - old) / (dt || 1);
-  ease(u, 'pitch', q > DOWN + 20 ? -.06 : q > DOWN ? -.2 : u.sp > 7 ? -.15 : 0, q > DOWN ? 1.8 : 2.4, dt); return q < .3 ? 2 : 1;
+  if (u.fin === 2) {      // the final belongs to the strip: the rest of the error melts away long before the wheels touch
+    const was = u.z; if (q < 0) { u.fin = 3; const r = (pad[0] - X) * d - ARC; if (u.tb) u.pv = Math.ceil((Math.max(-HEAD + 19, (pad[0] - b.x) * d + ARC)) / 10) * 10; u.br = Math.max(4, r); }
+    u.z += (S - u.z) * Math.min(1, 1.5 * dt); u.h = turn(u.h, Math.atan2(d * u.sp, (u.z - was) / (dt || 1)), 1.8 * dt); ease(u, 'bank', clamp(d * (u.z - was) / (dt || 1) * .12, -.35, .35), 3, dt);
+    u.sp += clamp((q > 18 ? V1 : V2 + (V1 - V2) * Math.max(0, q) / 18) - u.sp, -14 * dt, 10 * dt); u.x += d * u.sp * dt;
+    const y = s.H(u.x, u.z) + .3 + glide((X - u.x) * d), old = u.y; u.y += (y - u.y) * Math.min(1, 3.4 * dt); u.vy = (u.y - old) / (dt || 1); ease(u, 'pitch', q > 7 ? -.06 : -.2, 1.8, dt); return 1;
+  }
+  u.vy = 0; u.y += (s.H(u.x, u.z) + .3 - u.y) * Math.min(1, 9 * dt); ease(u, 'bank', 0, 4, dt); ease(u, 'pitch', u.sp > 8.5 ? -.15 : 0, 2.4, dt);
+  if (u.fin === 3) {
+    const to = d * PI / 2, a = (u.x - b.x) * d; let v;
+    if (u.tb === 1) { const left = u.pv - a; if (left < .4) { u.sp = 0; u.h = swing(u.h, -to, dt); if (Math.abs(angd(u.h, -to)) < .02) { u.h = -to; u.ln = -d; u.tb = 2; } return 1; } v = Math.min(V2, Math.max(1, Math.sqrt(2 * 5 * left))); }
+    else { const left = (pad[0] - b.x) * d - ARC - a; if (left <= 0) { u.fin = 4; return 1; } v = Math.sqrt(SLOW * SLOW + (V2 * V2 - SLOW * SLOW) * Math.min(1, left / (u.br || 9))); if (u.sp < v) v = Math.min(v, Math.max(SLOW, u.sp)); }
+    u.h = turn(u.h, to, 1.5 * dt); u.z += (S - u.z) * Math.min(1, 2 * dt); u.sp += clamp(v - u.sp, -14 * dt, 7 * dt); u.x += d * u.sp * dt; return 1;
+  }
+  const rest = u.z - pad[1]; u.h = turn(u.h, d * PI, u.sp / ARC * dt); u.sp += clamp((Math.abs(angd(u.h, PI)) > .05 ? SLOW - .5 : Math.max(.7, Math.sqrt(9 * Math.max(0, rest)))) - u.sp, -14 * dt, 7 * dt);      // off the strip, nose to the hangars
+  u.x += Math.sin(u.h) * u.sp * dt; u.z += Math.cos(u.h) * u.sp * dt; if (Math.abs(angd(u.h, PI)) < .05) u.x += (pad[0] - u.x) * Math.min(1, 4 * dt); return rest < .3 ? 2 : 1;
 }
 /** Everything that belongs to one flight only. */
-export function landed(u) { u.up = u.run = u.fin = u.gs = u.gT = u.vy = u.upT = undefined; u.pitch = 0; u.bank = 0; u.sp = 0; }
+export function landed(u) { u.ln = u.tb = u.pv = u.br = u.wall = u.up = u.run = u.fin = u.gs = u.gT = u.vy = u.upT = undefined; u.pitch = 0; u.bank = 0; u.sp = 0; }
 
 const ROUND = 38;
 /** Patrol: the next point on a circle round (x, z), always to the left. */

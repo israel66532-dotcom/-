@@ -21,7 +21,7 @@ export const MARK = { barracks: RIFLES, ecamp: RIFLES, factory: TANK, eworkshop:
   erocket: [-.62, 0, .62].flatMap(x => ROCKET(x, .82)), eballistic: ROCKET() };
 
 /** where the sign stands: [x, z] as shares of half the slab, and its size. The gate side is +z, the side the camera sees first */
-const AT = { barracks: [.0, .86], factory: [-.62, .9], supply: [-.62, .9], power: [.12, .9], dronebase: [.1, .86], airbase: [.6, .93], tech: [.5, .9], ecamp: [0, .88], eworkshop: [-.6, .9], edrone: [.5, .9], eballistic: [.55, .9] };
+const AT = { barracks: [.0, .86], factory: [-.62, .9], supply: [-.62, .9], power: [.12, .9], dronebase: [.1, .86], airbase: [-.81, -.2], tech: [.5, .9], ecamp: [0, .88], eworkshop: [-.6, .9], edrone: [.5, .9], eballistic: [.55, .9] };
 /** the mark in a plane: at(x, y) gives the place of a point of the square */
 export function drawMark(g, key, at, m) { const S = MARK[key]; if (!S) return false; for (const p of S) { const q = p.map(at); for (let i = 1; i + 1 < q.length; i++) g.quad(q[0], q[i], q[i + 1], q[i + 1], m); } return true; }
 

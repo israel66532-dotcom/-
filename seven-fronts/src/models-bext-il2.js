@@ -70,14 +70,16 @@ BX.tech = p => { const q = kit(p), { B, side, conc, concS, metal } = q, g = new 
 // air base (32 x 22): two arched hangars, the control tower, four stands in front of them and a strip of the runway along the edge
 BX.airbase = p => { const q = kit(p), { B, side, conc, concS } = q, g = new G(), r = new G(), Y = M(0xb8983c, 0), W = M(0xc4c1b4, 0);
   slab(g, 32, 22, { top: M(0x4b4a46, 6), panel: 4, gap: 0.035, stain: 0.34, var: 0.08, side: B.concD });
-  g.flat(0, T + 0.008, -6.2, 31.6, 9.2, B.slab, { sub: 2 }); g.flat(0, T + 0.008, 9.4, 31.8, 2.6, M(0x2f2f2e, 6), { sub: 2 });
-  for (const x of [-12, -4, 4, 12]) { stripe(g, x, -1.2, x, 7.4, 0.12, Y); stripe(g, x - 1, 7.4, x + 1, 7.4, 0.12, Y); for (const a of [-1, 1]) for (const b of [-1, 1]) { stripe(g, x + a * 3.4, 4 + b * 3.6, x + a * 2.3, 4 + b * 3.6, 0.11, W); stripe(g, x + a * 3.4, 4 + b * 3.6, x + a * 3.4, 4 + b * 2.6, 0.11, W); } }
-  dashes(g, -15.4, 9.4, 15.4, 9.4, 0.18, W, 11, 0.6); stripe(g, -15.8, 8.2, 15.8, 8.2, 0.1, W); stripe(g, -15.8, 10.6, 15.8, 10.6, 0.1, W); for (let i = 0; i < 4; i++) { stripe(g, -15.2, 8.55 + i * 0.55, -13.6, 8.55 + i * 0.55, 0.2, W); }
+  g.flat(0, T + 0.008, -6.2, 31.6, 9.2, B.slab, { sub: 2 }); g.flat(0, T + 0.008, 9.28, 31.9, 3.3, M(0x2a2a2a, 6), { sub: 2 });
+  for (const x of [-12, -4, 4, 12]) { stripe(g, x, -1.2, x, 5.2, 0.12, Y); { const e = x < 0 ? 1 : -1, n = 6; for (let i = 0; i < n; i++) { const a = i / n * HP, c = (i + 1) / n * HP; stripe(g, x + e * 4.1 * (1 - Math.cos(a)), 5.2 + 4.1 * Math.sin(a), x + e * 4.1 * (1 - Math.cos(c)), 5.2 + 4.1 * Math.sin(c), 0.12, Y); } } for (const a of [-1, 1]) for (const b of [-1, 1]) { stripe(g, x + a * 3.4, 3 + b * 3.7, x + a * 2.3, 3 + b * 3.7, 0.11, W); stripe(g, x + a * 3.4, 3 + b * 3.7, x + a * 3.4, 3 + b * 2.7, 0.11, W); } }
+  dashes(g, -12.4, 9.28, 12.4, 9.28, 0.2, W, 8, 0.6); stripe(g, -15.8, 7.78, 15.8, 7.78, 0.13, W); stripe(g, -15.8, 10.78, 15.8, 10.78, 0.13, W);      // the runway: a threshold at both ends, rubber where the wheels touch, lamps along the edges
+  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) stripe(g, s * 15.4, 8.1 + i * 0.47, s * 13.4, 8.1 + i * 0.47, 0.22, W); for (const o of [-0.5, 0.42]) stripe(g, s * 13.1, 9.28 + o, s * 6.4, 9.28 + o * 0.9, 0.24, M(0x161616, 6)); }
+  g.keep(() => { for (let i = 0; i < 9; i++) for (const z of [7.6, 10.93]) g.box(-15.6 + i * 3.9, T, z, 0.15, 0.13, 0.13, B.lit, { b: 0 }); });
   for (const x of [-5.2, 5.4]) { g.part('q_hang', [x, T, -6.4]); g.box(x, T, -6.4, 9.5, 0.4, 8.5, concS, { b: 0.04 }); g.quad([x - 3.7, T + 0.02, -2.13], [x + 3.7, T + 0.02, -2.13], [x + 3.7, T + 3.2, -2.13], [x - 3.7, T + 3.2, -2.13], B.dark0); g.keep(() => { g.box(x, T + 3.25, -2.08, 7.9, 0.24, 0.14, side, { b: 0 }); for (const s of [-1, 1]) g.box(x + s * 3.85, T, -2.08, 0.24, 3.4, 0.14, side, { b: 0 }); }); for (const s of [-1, 1]) wallLamp(g, B, x + s * 2.4, T + 3.75, -2.1, 0); }
   g.part('q_atc', [-13.0, T, -7.6]); r.part('m_rhead', [0, 0, 0], null, 1.3, OLV); g.box(-13.0, T, -7.6, 3.6, 0.5, 3.6, concS, { b: 0.05 });
   g.part('tank_r', [13.6, T, -9.0], null, 1.25, W2); g.part('tank_r', [11.0, T, -9.2], null, 1.25, W2); g.part('q_post', [13.0, T, -4.4], null, [0.5, 0.85, 0.7]); band(g, 13.0, -4.4, 4.47, 4.03, T + 2.55, side, 0.16, 0.05);
   g.part('genset_m', [-9.6, T, -2.2], null, 1.2, GT); g.part('barrels', [0.2, T, -3.0], null, 1.0); g.part('crates', [0.2, T, -5.4], [0, HP, 0], 0.7); flagAt(g, q, -14.8, 0.2, 6, 1.2);
-  for (const [x, z, a] of [[-15.2, -1.4, 0.8], [15.2, -1.0, -0.8], [0.1, -1.2, 0], [-15.2, 7.6, 2.4], [15.2, 7.6, -2.4]]) mast(g, x, z, a, 1.15);
+  for (const [x, z, a] of [[-15.2, -1.4, 0.8], [15.2, -1.0, -0.8], [0.1, -1.2, 0], [-15.3, 6.5, 2.4], [15.3, 6.5, -2.4]]) mast(g, x, z, a, 1.15);
   return { nodes: [['hull', [0, 0, 0], g], ['radar', [-13.0, T + 13.9, -7.6], r]], muzzle: [0, 3, 0], height: 15, bake: { dust: { a: 0.06, h: 0.7 } }, mass: [[-5.2, -6.4, 9.4, 8.4, 5.4], [5.4, -6.4, 9.4, 8.4, 5.4], [-13, -7.6, 3.4, 3.4, 14]] }; };
 
 // automatic gun post (6 x 6): the weapon station large on a concrete block house

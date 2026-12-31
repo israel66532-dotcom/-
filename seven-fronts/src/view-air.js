@@ -38,7 +38,7 @@ export class AirView {
     const y0 = this.v.world.heightAt(e.x, e.z), low = e.y - y0 < .9; const over = flying && !e.fin && this.clear(g.position); if (over) this.lost(o); M.compose(g.position, g.quaternion, ONE);
     if (e.am < st.am) st.hot = 1.5; st.am = e.am; if (st.hot > 0) st.hot -= dt;
     // full burner from the run-up until it has nearly climbed out, and after the last bomb; on the way home only the glow in the nozzle
-    const go = e.st === 'out' && e.def.model !== 'b2' && (e.ctl ? st.hot > 0 || e.job?.T?.k === 'efight' || e.k === 'efight' : !e.up || e.y - y0 < e.def.alt - 3 || st.hot > 0) || e.st === 'rtb' && !e.fin && st.hot > 0;
+    const go = e.st === 'out' && e.def.model !== 'b2' && (e.ctl ? st.hot > 0 || e.job?.T?.k === 'efight' || e.k === 'efight' : !e.up ? e.run > .1 && (!(e.sp > 1) || e.sp > 6.8) : e.y - y0 < e.def.alt - 3 || st.hot > 0) || e.st === 'rtb' && !e.fin && st.hot > 0;
     st.k += ((flying ? go ? 1 : e.fin ? .1 : .18 : 0) - st.k) * Math.min(1, dt * (go ? 3 : 2)); this.flame(P, st.k);
     this.tips(st, P, Math.abs(e.bank || 0) > .7 && e.sp > 28 && !low && !over, Math.abs(e.bank || 0) < .5 || low || !flying);
     if (!e.ctl) {      // a jet of the mission from afar draws its own line
