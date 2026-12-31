@@ -28,6 +28,7 @@ const W = {
   h155:    { cal: 1.15, type: 'shell', vs: 'he', dmg: 130, cd: 4.6, range: 62, min: 14, gnd: 1, speed: 34, arc: .28, splash: 5, scatter: 2, snd: 'artillery', arty: 1 },
   mlrs:    { type: 'rocket', vs: 'he', dmg: 130, cd: 13, burst: 6, bgap: .28, range: 78, min: 20, gnd: 1, speed: 38, arc: .3, splash: 4.5, scatter: 3.5, model: 'rocket', snd: 'salvo', arty: 1 },
   hellfire:{ type: 'missile', vs: 'atgm', dmg: 125, cd: 3.4, burst: 2, bgap: .35, range: 28, gnd: 1, speed: 34, model: 'missile', snd: 'missile' },
+  chain30: { type: 'bullet', vs: 'auto', dmg: 8.8, cd: 3.4, burst: 10, bgap: .096, range: 28, gnd: 1, snd: 'autocannon', heavy: 1, strafe: 5, mz: [3.3, .5] },   // against men only, as strong as the two missiles are against them; strafe: length of the line its rounds draw on the ground
   uavmsl:  { type: 'missile', vs: 'atgm', dmg: 120, cd: 5, range: 28, gnd: 1, speed: 32, model: 'missile', snd: 'missile' },
   swarm:   { type: 'bullet', vs: 'mg', dmg: 15, cd: .3, range: 16, gnd: 1, air: 1, snd: 'rifle' },
   gbu:     { type: 'bomb', vs: 'bomb', dmg: 330, splash: 5, n: 2 },
@@ -79,7 +80,7 @@ export const UNITS = {
   puma:    { mz: [1.85, 3.74], n: 'פומ"ה, הנדסה וחילוץ', d: 'רכב הנדסה כבד עם מחרשה. מפנה מטעני דרך בנסיעה. כשהוא עומד הוא מתקן רכבי צבא סביבו. חלש מול קורנט, רחפן נפץ וטנקים.', kind: 'veh', finds: 14, clears: [12, 1.2], cost: 850, t: 13, hp: 900, ar: 'heavy', sp: 7, sight: 24, r: 2.6, fix: .025, w: W.engr, from: 'factory' },
   jeep:    { bang: 1.1, mz: [1.77, 3.17], pv: .33, n: 'ג\'יפ סיור ממוגן', d: 'סיור מהיר שרואה רחוק ומגלה אויב מסתתר מקרוב. חזק נגד אופנועים וחי"ר. חלש מול RPG, נגמ"שים וטנקים.', kind: 'veh', cost: 350, t: 7, hp: 260, ar: 'light', sp: 12.5, sight: 36, r: 1.9, spy: 14, finds: 14, w: W.hmgil, from: 'factory' },
   ew:      { bang: 0.9, n: 'רכב לוחמה אלקטרונית', d: 'משבש ומפיל רחפנים וכטב"מים עוינים סביבו.', kind: 'veh', cost: 900, t: 14, hp: 320, ar: 'light', sp: 8, sight: 32, r: 2.15, jam: 24, from: 'factory' },
-  apache:  { mz: [2.06, 0.82, 1.1], n: 'מסוק אפאצ\'י', d: 'מסוק קרב עם טילי נ"ט. מהיר וקטלני נגד שריון.', kind: 'heli', cost: 1600, t: 18, hp: 460, ar: 'air', sp: 16, sight: 34, r: 2.4, alt: 9, w: W.hellfire, from: 'airbase' },
+  apache:  { mz: [2.06, 0.82, 1.1], n: 'מסוק אפאצ\'י', d: 'מסוק קרב. טילי נ"ט נגד שריון ומבנים, תותח 30 מ"מ נגד חי"ר. מהיר.', kind: 'heli', cost: 1600, t: 18, hp: 460, ar: 'air', sp: 16, sight: 34, r: 2.4, alt: 9, w: W.hellfire, w2: W.chain30, from: 'airbase' },
   f35:     { n: 'F-35I אדיר', d: 'מטוס חמקן. סוללות נ"מ מגלות אותו רק מקרוב. שתי פצצות מדויקות בגיחה.', kind: 'jet', cost: 2600, t: 26, hp: 380, ar: 'air', sp: 46, sight: 42, r: 2.6, alt: 24, w: W.gbu, stealth: .45, from: 'airbase', req: 'tech' },
   f15:     { n: 'F-15I רעם', d: 'מטוס תקיפה כבד. חמש פצצות בגיחה, חשוף לנ"מ.', kind: 'jet', cost: 2000, t: 22, hp: 480, ar: 'air', sp: 42, sight: 36, r: 2.8, alt: 21, w: W.gbuBig, from: 'airbase' },
   quad:    { mz: [0.9, 0.43], n: 'נחיל רחפנים', d: 'נחיל רחפני תקיפה אוטונומיים. מצוין לסיור ונגד חי"ר.', kind: 'heli', swarm: 7, cost: 350, t: 8, hp: 300, ar: 'air', sp: 13, sight: 34, r: 1.6, alt: 5.5, w: W.swarm, from: 'dronebase' },
