@@ -252,7 +252,7 @@ export const MISSIONS = [
     brief: 'כוח משימה קדמי במדבר. אתרי כטב"מים משגרים מכל עבר, וסופות חול מקשות על הראייה. מצא את האתרים והשמד אותם.',
     goals: [{ t: 'kill', k: 'edrone', n: 'השמד את אתרי הכטב"מים' }, { t: 'kill', k: 'eballistic', n: 'השמד את המשגר הבליסטי' }, { t: 'base', n: 'שמור על המפקדה' }] },
   { id: 'yem', n: 5, name: 'ים סוף', place: 'חוף תימן', lat: 14.8, lon: 42.9, foe: 'החות\'ים', pal: 'yem', biome: 'redsand', seed: 52, hills: 13, sea: { side: 'w', w: 58 }, time: 'dusk', money: 8000,
-    lv: { normal: { dmg: 0.99, inc: 1.04, money: 1 }, hard: { dmg: 1.93, inc: 2.75, wave: 0.66, money: 0.65 } },
+    lv: { normal: { dmg: 0.99, inc: .85, wave: 1.2, money: 1.2 }, hard: { dmg: 1.93, inc: 2.75, wave: 0.66, money: 0.65 } },
     player: [92, 190], towns: [], vill: [[132, 120, 4]], piles: [[122, 206], [92, 150], [140, 172]], ships: [[34, 180], [30, 150]],
     foes: [E('ehq', 221, 45), E('eballistic', 224, 85), E('eballistic', 152, 21), E('eballistic', 223, 157), E('edrone', 119, 44), E('ecamp', 149, 71), E('ecamp', 206, 121), E('eworkshop', 184, 88), E('esam', 181, 48), E('esam', 183, 153), E('etower', 122, 81), E('etower', 165, 129), E('etower', 97, 85)],
     mix: { technical: 4, militant: 5, kornet: 3, boat: 3 }, inc: 16, xp: .3, load: 165, guard: 9, wave: [190, 130, 9], ban: [], boats: [40, 20],
