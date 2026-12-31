@@ -252,7 +252,7 @@ export class Sim {
     else if (d.sea && this.econ) { const p = this.econ.berth(b); u = this.addU(q.k, p[0], p[1], 0); u.h = p[2]; const r = b.rally; if (r) this.go(u, r[0], r[1], 'amove'); }
     else if (d.sea) { const s = this.m.naval?.home || this.pick(this.m.ships); u = this.addU(q.k, s[0] + 4, s[1] + this.rnd() * 6, 0); }
     else { const e = this.exitOf(b); u = this.addU(q.k, ...e, 0); if (copter(u)) { u.lift = LIFT; u.y = Math.max(this.H(u.x, u.z), this.world.waterY) + .05; } const r = b.rally; if (r) { if (r.pile && d.role === 'truck') u.src = r.pile; else if (d.role !== 'truck') this.go(u, r[0], r[1], 'amove'); } else if (d.role !== 'truck') this.go(u, e[0] + (this.rnd() - .5) * 10, e[1] + 5 + this.rnd() * 4, 'move'); }
-    this.stats.built++; this.on('ready', u); this.snd('ready', b.x, b.z, .7);
+    b.outT = this.t; b.outU = u.id; this.stats.built++; this.on('ready', u); this.snd('ready', b.x, b.z, .7);
   }
 
   // ---------- combat ----------
@@ -407,12 +407,17 @@ export class Sim {
     this.threat(p, l.cls); this.proj.push(p); if (p.danger) this.danger = this.t + 3; return p;
   }
   homeTarget(x, z, from) { if (this.econ) return this.econ.target(x, z, from); const c = this.ents.filter(e => e.team === 0 && e.isB && e.def.civ), b = this.ents.filter(e => e.team === 0 && e.isB && !e.def.civ && !e.def.econ && (e.k !== 'hq' || this.rnd() < .35)); return this.pick(c.length && this.rnd() < .6 ? c : b.length ? b : this.ents.filter(e => e.team === 0)); }
-  barrage(cls, n, x, z, y, pal) {
+  // b: the site that fires, when there is one on the map. Its launcher turns to the target and the launch is seen there; only every third rocket of a volley raises the whole bank of dust
+  barrage(cls, n, x, z, y, pal, b) {
     const src = { rocket: BLDS.erocket, drone: BLDS.edrone, ballistic: BLDS.eballistic }[cls].launch; const from = this.econ && y === undefined ? this.ai.from : null; let t = this.homeTarget(x, z, from); if (!t) return;
     for (let i = 0; i < n; i++) this.later(i * (src.gap * (y === undefined ? .55 : 1)), () => {
       if (this.rnd() < .5) t = this.homeTarget(x, z, from) || t; let l = src; if (cls === 'drone' && this.lvl >= 4 && this.rnd() < .3) l = LAUNCH_CRUISE;
       let X = x, Z = z; if (X === undefined) { const a = this.rnd(); const S = this.size; X = a < .6 ? S - 2 : (this.rnd() * 170 + 60) / 240 * S; Z = a < .6 ? this.rnd() * (S - 4) + 2 : a < .8 ? 2 : S - 2; }
-      this.launch(l, X, y ?? this.H(X, Z) + 14, Z, t.x, t.z, pal || from); this.snd(cls === 'drone' ? 'drone' : 'salvo', X, Z, .8);
+      const p = this.launch(l, X, y ?? this.H(X, Z) + 14, Z, t.x, t.z, pal || from); this.snd(cls === 'drone' ? 'drone' : 'salvo', X, Z, .8); if (!b || b.dead) return;
+      // all that follows is only the picture: the battle goes on from the middle of the site, it is drawn from the rack it stood on
+      const k = b.def.sc || 1, S = Math.sin(b.h || 0) * k, K = Math.cos(b.h || 0) * k, [u, v] = cls === 'drone' ? [(i % 3 - 1) * 3.4, 1.9] : cls === 'ballistic' ? [-1.6, -2.97] : [.4, .6], a = Math.atan2(p.tx - X, p.tz - Z);
+      b.th = a; p.site = b.id; p.rx = u * K + v * S; p.rz = v * K - u * S; p.bx = -p.rx; p.bz = -p.rz; p.up = cls === 'ballistic' ? 1 : 0; p.rise = p.up ? Math.min(2.4, p.T * .6) : 2; X += p.rx; Z += p.rz;
+      if (cls === 'rocket' && i % 3) this.fx.muzzle(X, y, Z, a, 1.7, .68); else this.fx.blast?.(X, y - 1, Z, Math.sin(a), Math.cos(a), cls === 'rocket' ? 1 : cls === 'drone' ? .6 : 2.2);
     });
     this.on('launch', cls, n);
   }
@@ -453,7 +458,9 @@ export class Sim {
       }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.type === 'homing' && p.y < this.H(p.x, p.z) + .4) p.y = this.H(p.x, p.z) + .4;
     }
-    if (p.late && (this.t >= p.late[0] || p.dead)) { const [, a, k, up, cal, snd] = p.late, m = p.mz; p.late = null; if (p.src) p.src.fireT = this.t; this.snd(snd, m[0], m[2]); this.fx.muzzle(...m, a, k, up, cal); p.tr = this.fx.trail('shell', p.team); if (p.dead) { p.tr.add(...m); p.tr.add(p.x, p.y, p.z); p.tr.end(); p.tr = null; } }
+    // drawn beside its place (bx, by, bz; lx, lz its speed there) for the first seconds: it leaves its own rack, and a ballistic missile rises straight before it leans over
+    if (p.rise) { const f = Math.min(1, p.t / p.rise), w = 1 - f * f * (3 - 2 * f), a = p.bx, c = p.bz, U = p.up; p.bx = ((p.x - p.x0) * U || 0) * w - p.rx * w; p.bz = ((p.z - p.z0) * U || 0) * w - p.rz * w; p.by = 3.4 * U * w; p.lx = (p.x - p.bx - ox + a) / dt; p.lz = (p.z - p.bz - oz + c) / dt; if (f === 1) p.rise = p.bx = p.by = p.bz = 0; }
+    if (p.late && (this.t >= p.late[0] || p.dead)) { const [, a, k, up, cal, snd] = p.late, m = p.mz; p.late = null; if (p.src) p.src.fireT = this.t; this.snd(snd, m[0], m[2]); this.fx.muzzle(...m, a, k, up, cal); p.tr = this.fx.trail('shell', p.team); if (p.dead) { p.tr.add(...m); p.tr.add(p.x - (p.bx || 0), p.y + (p.by || 0), p.z - (p.bz || 0)); p.tr.end(); p.tr = null; } }
     if (p.lit && p.t >= p.lit) { p.lit = 0; const o = p.off, k = 1 - p.t / .6; const n = .8 / (Math.hypot(p.vx, p.vy, p.vz) || 1); this.fx.ignite(p.x + o[0] * k - p.vx * n, p.y + o[1] * k - p.vy * n, p.z + o[2] * k - p.vz * n); }
     if (!p.dead) trace(p, dt);
   }
@@ -694,7 +701,7 @@ export class Sim {
   nextFire(b, l) { const P = this.m.period || 300, off = P > 400 ? { gaza: .375, leb: .39, syr: .405 }[b.front] ?? .38 : l.cls === 'ballistic' ? .5 : .45; let n = P - (this.t / P - off - Math.floor(this.t / P - off)) * P; if (n < P * .3) n += P; return n + this.rnd() * 5; }
   enemy(dt) {
     let m = this.m; const A = this.ai; A.pts = Math.max(A.pts, Math.min(A.pts + m.inc * this.D.inc * (1 + this.t / 1100) * dt, 5000));   // no endless savings: a broken front must not refill at once
-    for (const b of this.ents) { const l = b.def.launch; if (!l || b.dead || b.team !== 1 || b.off > this.t) continue; if ((b.next -= dt) <= 0) { b.next = this.nextFire(b, l); b.fireT = this.t; this.barrage(l.cls, Math.round(l.n * (m.salvo || 1.5)) + (l.n > 1 ? this.D.salvo || 0 : 0), b.x, b.z, b.y + 3, b.pal); } }
+    for (const b of this.ents) { const l = b.def.launch; if (!l || b.dead || b.team !== 1 || b.off > this.t) continue; if ((b.next -= dt) <= 0) { b.next = this.nextFire(b, l); b.fireT = this.t; this.barrage(l.cls, Math.round(l.n * (m.salvo || 1.5)) + (l.n > 1 ? this.D.salvo || 0 : 0), b.x, b.z, b.y + 3, b.pal, b); } }
     // a salvo from far away is seen long before it arrives: first a warning, the sirens later
     if (this.econ && A.bar < m.barrage?.length && m.barrage[A.bar][3] && !(A.preT > this.t) && this.t >= m.barrage[A.bar][0] - 22) { A.preT = this.t + 90; this.pre = { from: m.barrage[A.bar][3], until: m.barrage[A.bar][0] + 24 }; this.on('prealert', this.pre.from); }
     if (m.barrage) while (A.bar < m.barrage.length && this.t >= m.barrage[A.bar][0]) { const [, c, n, f] = m.barrage[A.bar++], o = f && m.geo.offmap[f]; if (f) { this.on('from', f, c); this.ai.from = f; this.econ?.from(f); } this.barrage(c, Math.max(1, Math.round(n * (this.D.bar || 1))), o?.[0], o?.[1]); if (m.repeat && A.bar === m.barrage.length) { A.bar -= 3; const q = this.t + m.repeat - m.barrage[A.bar][0]; m = this.m = { ...m, barrage: m.barrage.map((e, i) => i < A.bar ? e : [e[0] + q, e[1], e[2] + 1, e[3]]) }; } }
