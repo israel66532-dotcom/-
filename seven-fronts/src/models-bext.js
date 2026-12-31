@@ -137,6 +137,9 @@ function paintOf({ P, x }, side) {
   return { on, k: [null, mul(sum[0], q.r ? faded(side) : side), mul(sum[1], side)] };
 }
 
+// a sloping face of a roof (o.tiles of a part: { y: from this height, c: multiplier }): the scan's tiles are bleached, the roofs of these places are red
+const tiled = (P, idx, t, m, y0) => { const w = [0, 1, 2].map(k => { const j = idx[t * 3 + k] * 3; return [0, 4, 8].map(r => m[r] * P[j] + m[r + 1] * P[j + 1] + m[r + 2] * P[j + 2] + m[r + 3]); }); if ((w[0][1] + w[1][1] + w[2][1]) / 3 < y0) return false;
+  const u = [0, 1, 2].map(i => w[1][i] - w[0][i]), v = [0, 1, 2].map(i => w[2][i] - w[0][i]), nx = u[1] * v[2] - u[2] * v[1], ny = Math.abs(u[2] * v[0] - u[0] * v[2]), nz = u[0] * v[1] - u[1] * v[0], q = ny / (Math.hypot(nx, ny, nz) || 1); return q > 0.6 && q < 0.985; };
 // procedural geometry + stamped parts -> one non-indexed geometry with uv
 function merge(geo, stamps, aox, textured, side = null) {
   const p0 = geo.getAttribute('position').array, n0 = geo.getAttribute('normal').array, c0 = geo.getAttribute('color').array, g0 = geo.getAttribute('glow').array, s0 = geo.getAttribute('surf').array;
@@ -151,7 +154,7 @@ function merge(geo, stamps, aox, textured, side = null) {
     for (const g of groups) {
       const tex = g[1] >= 32 && !flat, surf = tex ? g[1] : (g[1] >= 32 ? g[2] : g[1]), pre = !tex;
       for (let e = t + g[0]; t < e; t++) {
-        const pc = pt ? pt.k[pt.on[t]] : null, pl = pc && pc.plain, tr = pc ? pc.c[0] : t0, tg = pc ? pc.c[1] : t1, tb = pc ? pc.c[2] : t2;
+        const pc = pt ? pt.k[pt.on[t]] : null, pl = pc && pc.plain, rf = o.tiles && tiled(P, idx, t, M, o.tiles.y) ? o.tiles.c : null, tr = pc ? pc.c[0] : rf ? rf[0] : t0, tg = pc ? pc.c[1] : rf ? rf[1] : t1, tb = pc ? pc.c[2] : rf ? rf[2] : t2;
         for (let k = 0; k < 3; k++) {
           const v = idx[t * 3 + (fl ? (k === 1 ? 2 : k === 2 ? 1 : 0) : k)], j = v * 3, X = P[j], Y = P[j + 1], Z = P[j + 2], nx = N[j], ny = N[j + 1], nz = N[j + 2];
           pos[w * 3] = M[0] * X + M[1] * Y + M[2] * Z + M[3]; pos[w * 3 + 1] = M[4] * X + M[5] * Y + M[6] * Z + M[7]; pos[w * 3 + 2] = M[8] * X + M[9] * Y + M[10] * Z + M[11];

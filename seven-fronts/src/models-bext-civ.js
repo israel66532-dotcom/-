@@ -26,7 +26,7 @@ const out = (g, h) => ({ nodes: [['hull', [0, 0, 0], g]], muzzle: [0, 2, 0], hei
 // two-storey villa from a drone scan: tiled roof beside a flat one with the heater, cooling units on the rear wall
 BX.house0 = () => { const g = new G();
   yard(g, PAVE);
-  g.part('h_cy', [0, T - 0.03, 0]);
+  g.part('h_cy', [0, T - 0.03, 0], null, 1, { tiles: { y: 2.3, c: [1.0, 0.56, 0.42] } });
   return out(g, 4.2); };
 // white two-storey house with its own heater, roof tanks and walled front yard
 BX.house1 = () => { const g = new G();
