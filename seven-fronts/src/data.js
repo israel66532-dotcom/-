@@ -33,7 +33,7 @@ const W = {
   swarm:   { type: 'bullet', vs: 'mg', dmg: 15, cd: .3, range: 16, gnd: 1, air: 1, snd: 'rifle' },
   gbu:     { type: 'bomb', vs: 'bomb', dmg: 330, splash: 5, n: 2 },
   gbuBig:  { type: 'bomb', vs: 'bomb', dmg: 240, splash: 6.5, n: 5 },
-  navgun:  { type: 'shell', vs: 'he', dmg: 90, cd: 1.6, range: 44, gnd: 1, speed: 70, splash: 3, snd: 'navgun' },
+  navgun:  { type: 'shell', vs: 'he', dmg: 90, cd: 4.8, burst: 3, bgap: .5, range: 44, gnd: 1, speed: 70, splash: 3, snd: 'navgun' },
   nav25:   { type: 'bullet', vs: 'auto', dmg: 22, cd: .45, burst: 3, range: 30, gnd: 1, air: 1, snd: 'autocannon', heavy: 1 },
   // enemy
   ak:      { type: 'bullet', vs: 'mg', dmg: 9, cd: .6, burst: 3, range: 15, gnd: 1, air: 1, snd: 'rifle' },
@@ -63,6 +63,9 @@ const W = {
 // mz: height of the muzzle and its way in front of the pivot; pv: the pivot of the gun, before (+) or behind (-) the middle of the vehicle; tubes: [angle they stand at,
 // their length, thickness of the fire behind them]. Only for the picture: where the flash and the smoke are.
 // bang: size of the first crack when it is destroyed; how it goes on burning is told by its kind (burnout.js)
+// Where the hulls of the models end, measured from their middle: bow, stern, half the beam. Only for pictures (wakes, spray, lamps, fires); what ships
+// bump into is HULL in sea.js.
+export const HULLS = { saar: [10, -10.6, 1.8], mship: [10, -10.6, 1.8], patrol: [4, -3.6, 1.3], boat: [3.25, -3.6, 1.3], dboat: [2.55, -2.6, .95], tcontainer: [12, -12, 1.8], ttanker: [11, -11, 1.55], tcargo: [8.3, -8.5, 1.6], tferry: [8.2, -8.2, 1.8], tfishing: [2.7, -2.7, 1] };
 export const UNITS = {
   d9:      { n: 'דחפור D9', d: 'דחפור משוריין. מקים את כל המבנים ומתקן אותם.', kind: 'veh', role: 'builder', finds: 10, cost: 700, t: 12, hp: 620, ar: 'heavy', sp: 6.5, sight: 26, r: 2.3, from: 'hq' },
   truck:   { bang: 1.2, n: 'משאית אספקה', d: 'אוספת ציוד ממחסני השטח ומחזירה תקציב. עובדת לבד.', kind: 'veh', role: 'truck', cost: 450, t: 9, hp: 260, ar: 'light', sp: 10, sight: 18, r: 1.9, from: 'supply' },
@@ -86,13 +89,13 @@ export const UNITS = {
   quad:    { mz: [0.9, 0.43], n: 'נחיל רחפנים', d: 'נחיל רחפני תקיפה אוטונומיים. מצוין לסיור ונגד חי"ר.', kind: 'heli', swarm: 7, cost: 350, t: 8, hp: 300, ar: 'air', sp: 13, sight: 34, r: 1.6, alt: 5.5, w: W.swarm, from: 'dronebase' },
   hermes:  { n: 'כטב"ם "כוכב" (הרמס 900)', d: 'חג מעל אזור, מגלה למרחקים ויורה טילים.', kind: 'uav', finds: 26, cost: 1000, t: 15, hp: 230, ar: 'air', sp: 13, sight: 52, r: 2.4, alt: 17, w: W.uavmsl, stealth: .75, from: 'dronebase' },
   harop:   { n: 'חימוש משוטט הארופ', d: 'משייט מעל השטח עד שתבחר לו מטרה, ואז צולל עליה. חד-פעמי.', kind: 'uav', cost: 420, t: 7, hp: 80, ar: 'air', sp: 15, sight: 34, r: 1.3, alt: 13, suicide: { dmg: 420, vs: 'atgm', splash: 3 }, stealth: .6, from: 'dronebase' },
-  saar:    { mz: [8.24, 2.33], n: 'סער 6', d: 'ספינת מגן: תותח 76 מ"מ, ו"כיפת ברזל ימית" שמיירטת טילים, רקטות וכטב"מים. לחיצה ימנית על אוניית סוחר או על אסדת גז: ליווי ושמירה.', kind: 'ship', cost: 3000, t: 35, hp: 2000, ar: 'heavy', sp: 7, sight: 46, r: 4.9, w: W.navgun, ad: { cls: ['rocket', 'drone', 'cruise'], range: 66, cap: 10, reload: 2, gap: .3, speed: 60 }, from: 'hq', sea: 1 },
+  saar:    { mz: [8.24, 2.33], gun: 7.08, n: 'סער 6', d: 'ספינת מגן: תותח 76 מ"מ, ו"כיפת ברזל ימית" שמיירטת טילים, רקטות וכטב"מים. לחיצה ימנית על אוניית סוחר או על אסדת גז: ליווי ושמירה.', kind: 'ship', cost: 3000, t: 35, hp: 2000, ar: 'heavy', sp: 7, sight: 46, r: 4.9, w: W.navgun, ad: { cls: ['rocket', 'drone', 'cruise'], range: 66, cap: 10, reload: 2, gap: .3, speed: 60 }, from: 'hq', sea: 1 },
   abrams:  { n: 'טנק אברמס (ארה"ב)', d: 'טנק אמריקאי שמגיע כתגבורת. דורס חי"ר אויב בנסיעה.', kind: 'veh', cost: 1200, t: 16, hp: 980, ar: 'heavy', sp: 7.8, sight: 27, r: 2.65, w: W.c120us, pal: 'us' },
 
-  patrol:  { mz: [4.6, 1.15], n: 'סירת סיור', d: 'סירה מהירה וזולה עם תותח 25 מ"מ. מכריעה סירות תקיפה וסירות נפץ, ומפילה גם טילי חוף-ים וכטב"מים. לחיצה ימנית על אוניית סוחר או על אסדת גז: ליווי ושמירה.', kind: 'ship', cost: 900, t: 14, hp: 620, ar: 'light', sp: 11, sight: 36, r: 2.6, w: W.nav25, from: 'cport', sea: 1, model: 'patrol', icon: 'boat' },
+  patrol:  { mz: [4.6, 1.15], gun: 2.15, n: 'סירת סיור', d: 'סירה מהירה וזולה עם תותח 25 מ"מ. מכריעה סירות תקיפה וסירות נפץ, ומפילה גם טילי חוף-ים וכטב"מים. לחיצה ימנית על אוניית סוחר או על אסדת גז: ליווי ושמירה.', kind: 'ship', cost: 900, t: 14, hp: 620, ar: 'light', sp: 11, sight: 36, r: 2.6, w: W.nav25, from: 'cport', sea: 1, model: 'patrol', icon: 'boat' },
 
   dboat:   { n: 'סירת נפץ ללא צוות', kind: 'ship', cost: 250, hp: 150, ar: 'light', sp: 11, sight: 20, r: 2, e: 1, sea: 1 },
-  mship:   { mz: [8.24, 2.33], n: 'ספינת טילים', kind: 'ship', cost: 1400, hp: 1300, ar: 'light', sp: 7, sight: 60, r: 4.9, w: W.c73, e: 1, sea: 1, model: 'saar', icon: 'saar' },
+  mship:   { mz: [8.24, 2.33], gun: 7.08, n: 'ספינת טילים', kind: 'ship', cost: 1400, hp: 1300, ar: 'light', sp: 7, sight: 60, r: 4.9, w: W.c73, e: 1, sea: 1, model: 'saar', icon: 'saar' },
 
   // merchant shipping (src/econ.js): sails its lane by itself, cannot be given orders, is never lost with its crew
   tcontainer: { n: 'אוניית מכולות', kind: 'ship', trade: 1, cost: 0, hp: 1800, ar: 'light', sp: 5.6, sight: 30, r: 5, len: 24, pay: 800 },
@@ -117,7 +120,7 @@ export const UNITS = {
   shilka:  { twin: 1, mz: [3.23, 2], n: 'נ"מ נייד זחלי', kind: 'veh', cost: 700, hp: 380, ar: 'light', sp: 7.5, sight: 30, r: 2.4, w: W.zsu, e: 1, from: 'eworkshop' },
   carbomb: { n: 'מכונית נפץ', kind: 'veh', cost: 350, hp: 200, ar: 'light', sp: 10, sight: 22, r: 1.9, suicide: { dmg: 413, vs: 'bomb', splash: 6, max: 1, gap: 150, from: 480, boom: 5, say: 'רכב נפץ מתקרב' }, e: 1, from: 'eworkshop' },
   grad:    { bang: 1.4, mz: [-0.09, 3.21], pv: -2.07, tubes: [.45, 3.5, 1], n: 'משגר גראד', kind: 'veh', cost: 800, hp: 250, ar: 'light', sp: 7.5, sight: 22, r: 2.4, w: W.grad, e: 1, from: 'eworkshop' },
-  boat:    { mz: [0.6, 1.96], n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 2.3, w: W.boatrkt, e: 1, sea: 1 },
+  boat:    { mz: [0.6, 1.96], gun: -.45, n: 'סירת תקיפה מהירה', kind: 'ship', cost: 450, hp: 260, ar: 'light', sp: 12, sight: 30, r: 2.3, w: W.boatrkt, e: 1, sea: 1 },
 };
 for (const k in UNITS) { UNITS[k].k = k; UNITS[k].model ||= k; }
 
