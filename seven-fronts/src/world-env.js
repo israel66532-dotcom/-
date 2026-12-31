@@ -53,7 +53,7 @@ const TIMES = {
     grade: { lift: [0.0, 0.002, 0.008], gain: [0.97, 1.0, 1.05], sat: 1.12, contrast: 1.14, vig: 0.2 },
     water: { deep: [0.004, 0.012, 0.03], shallow: [0.012, 0.035, 0.05], foam: [0.42, 0.5, 0.62], bed: 0.25, amp: 0.22 }, fow: [0.6, 0.32, 0.6],
     envI: 0.8, land: 0.6,
-    unit: { gain: 1.8, rim: [0.40, 0.52, 0.80] }, lights: 1,
+    unit: { gain: 2.1, rim: [0.55, 0.68, 0.95] }, lights: 1,
   },
 };
 

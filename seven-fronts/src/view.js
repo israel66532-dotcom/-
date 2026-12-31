@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import * as MODELS from './models.js';
 import { PALS, SIDES, BLDS, UNITS } from './data.js';
 import { extModel, extStore, decodeTextures } from './models-ext.js';
-import { Batches, sidePaint } from './models-ext-draw.js';
+import { Batches, sidePaint, LIFT, PUNCH } from './models-ext-draw.js'; import { NAT } from './world-ground.js';
 import { SeaLights } from './sealights.js';
 import { setBaseLights, setMovingLights, modelLamps } from './world-glsl.js';
 import { createHeadlamps } from './headlamps.js';
@@ -88,6 +88,7 @@ export class View {
     this.gmax = 24000; this.gpos = new Float32Array(this.gmax * 3); this.gcol = new Float32Array(this.gmax * 4); const g = this.gg = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.gpos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.gcol, 4).setUsage(THREE.DynamicDrawUsage));
     this.gmesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: true, fog: false })); this.gmesh.frustumCulled = false; this.gmesh.renderOrder = 5; this.scene.add(this.gmesh); this.gn = 0; this.warm();
+    if (globalThis.__dev) globalThis.__look = { LIFT, PUNCH, NAT };      // the numbers of the look, for test/clear.cjs
   }
   /** Pictures of what the battle shows first: what stands on the map, nearest to the headquarters first, then what both sides build and fire early, then ships. The rest is
    *  decoded when it first appears. ready(ms) resolves when they are there, at the latest after ms; the loading screen can wait for it. */

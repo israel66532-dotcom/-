@@ -71,9 +71,9 @@ const LIFT_FM = /* glsl */`
 #endif
 `;
 /** x: how much lighter dark paint gets, y: rim, z: sky fill, w: how much of the rim does not depend on the paint. One set for all units of all sides */
-export const LIFT = new THREE.Vector4(0, .8, .16, .015);
+export const LIFT = new THREE.Vector4(0, 1.3, .26, .03);
 /** x: contrast of the paint, y: its saturation, z: brightness of sides, w: of tops */
-export const PUNCH = new THREE.Vector4(2.1, 1.12, .66, 2.5);
+export const PUNCH = new THREE.Vector4(2.1, 1.12, .85, 3.3);
 /** makes a textured unit material read the side's colours; avg: mean brightness (linear) of the paint under the fields (header.side); wear: how much of its light and dark stays */
 export function sidePaint(mat, avg, wear = .5) {
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey, L = { value: new THREE.Vector2(Math.max(.01, avg), wear) };

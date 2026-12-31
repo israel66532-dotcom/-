@@ -480,7 +480,10 @@ export function groundTextures() {
   return a && a.ground && a.ground.layers === NL ? a.ground : flatLayers();
 }
 
-export const NAT = { p: new THREE.Vector4(0.1, 0.55, 1.6, 0.85), a: new THREE.Color(0.40, 0.24, 0.085), b: new THREE.Color(0.115, 0.16, 0.045) };
+/** How light open ground is, everywhere: the one number that decides whether units stand out of it. They are painted lighter than this ground (PUNCH, LIFT
+ *  in models-ext-draw.js); raise it and test/clear.cjs fails. 1.6 was the same lightness as a tank */
+export const GROUND_LIGHT = 1.25;
+export const NAT = { p: new THREE.Vector4(0.1, 0.55, GROUND_LIGHT, 0.85), a: new THREE.Color(0.40, 0.24, 0.085), b: new THREE.Color(0.115, 0.16, 0.045) };
 function groundUniforms(env) {
   const look = (env && env.look) || {}, set = Object.assign({}, SCANS._, SCANS[env && env.biome] || {});
   const v4 = (s) => new THREE.Vector4(lay(s[0]), 1 / s[1], s[3], s[2]);

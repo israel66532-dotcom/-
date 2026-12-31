@@ -531,7 +531,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
 
   const api = {
     scene, sun, heightAt, normalAt, surfaceAt, waterY: T.waterY, land: T.land, sea: T.sea_,
-    unitMat, makeUnitMat, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
+    unitMat, makeUnitMat, graded: post.uniforms, setWakes: water ? water.setWakes : () => {}, setFog, minimap, update, render, resize, ease, clearDecor, dispose, size: MAP, roads: roadNet(T.roads, mission.areas),
     onLightning: null, get flash() { return flash; },
     env, set alarm(v) { alarm = v; }, cycle: !!cyc, set hourOf(f) { hourOf = f; }, env_at: cyc ? setHour : null, quality: TIERS[quality] ? quality : 'high',
     stats: { genMs: tGen, totalMs: 0, prof: T.prof, terrainTris: terrain.tris, decorInstances: decor.total, decorTris: decor.tris, propInstances: decor.propCount, propTris: decor.propTris, walkFrac: T.stats.walkFrac },
