@@ -9,7 +9,7 @@ import { getAssets } from './assets-state.js';
 // ---- plant impostors -----------------------------------------------------------------------------------------------------------
 // Trees and shrubs are camera-facing quads showing baked views of scanned plants (assets/p, 4 yaw x 2 elevation views per layer,
 // albedo + coverage and view-space normal + occlusion). The instance matrix is not a transform here:
-//   column 0 = (world height, atlas layer, own yaw, sphere radius / height)   column 1.x = wind flex   column 3 = base position
+//   column 0 = (world height, atlas layer, own yaw, sphere radius / height)   column 1.x = wind flex   column 2.x, .y = thrown by a blast: which way, when (0 = it stands)   column 3 = base position
 // The quad is centred on the plant's bounding sphere, turned to the eye (or to the sun in the shadow pass, so the shadow has the
 // plant's real outline), the nearest baked yaw is shown and the two elevations are cross-faded with the base kept on the ground.
 const IMP_VERT_PARS = /* glsl */`
@@ -44,10 +44,19 @@ const IMP_VERT_WORLD = /* glsl */`
 		float wLean = ( 0.35 + 1.3 * wGust ) * ( 0.6 + 0.4 * sin( wTimeV.x * 1.9 + wPh ) + 0.2 * sin( wTimeV.x * 3.7 + wPh * 1.7 ) );
 		wWorld.xz += wWindV.xy * ( wLean * wT * wT * wWindV.z * instanceMatrix[ 1 ].x );
 		wWorld.xz += rotorWash( wIP.xz, wT, wPh ) * min( 1.0, instanceMatrix[ 1 ].x );
+		// thrown by a blast: slowly at first, then faster, a small rebound, and it stays lying (its picture turns about the trunk instead of the upright)
+		bool wDown = instanceMatrix[ 2 ].y > 0.0;
+		if ( wDown ) {
+			float k = clamp( ( wTimeV.x - instanceMatrix[ 2 ].y ) / 1.05, 0.0, 1.3 ), a = 1.47 * min( k * k, 1.0 ) - 0.09 * sin( clamp( ( k - 1.0 ) / 0.3, 0.0, 1.0 ) * 3.1416 );
+			vec3 ax = vec3( sin( instanceMatrix[ 2 ].x ) * sin( a ), cos( a ), cos( instanceMatrix[ 2 ].x ) * sin( a ) ), sd = cross( ax, wEye );
+			sd /= max( length( sd ), 0.05 );
+			wQ = position.xy; wShf = vec2( 0.0 );
+			wWorld = vec4( wIP + vec3( 0.0, 0.12 * wRw * sin( a ), 0.0 ) + ax * ( 0.5 * wHw + wQ.y * wRw ) + sd * ( wQ.x * wRw ), 1.0 );
+		}
 		// atlases with fewer than four yaws show the missing quarter turns mirrored: a different tree, not a repeat
 		float wQt = mod( wFr, 4.0 ), wTl = mod( wQt, wImpP.w );
 		vImpS = instanceMatrix[ 1 ].y;
-		vQ = wQ; vImp = vec4( wI0.y, wTl + 8.0 * step( wImpP.w - 0.5, wQt ), clamp( ( wEl - wImpP.x ) * wImpP.z, 0.0, 1.0 ), wRw ); vBas = vec4( wEh, wShf );
+		vQ = wQ; vImp = vec4( wI0.y, wTl + 8.0 * step( wImpP.w - 0.5, wQt ), wDown ? 0.0 : clamp( ( wEl - wImpP.x ) * wImpP.z, 0.0, 1.0 ), wRw ); vBas = vec4( wEh, wShf );
 	}
 #endif
 `;
@@ -119,7 +128,6 @@ const IMP_DEPTH_ALPHA = /* glsl */`
 		float wRow = step( 0.5, vImp.z );
 		vec2 wq = vec2( vQ.x, vQ.y - mix( vBas.z, vBas.w, wRow ) );
 		if ( texture( wPA, wImpUV( wq, wRow ) ).a * wImpIn( wq ) < 0.4 ) discard;
-		ivec2 q = ivec2( gl_FragCoord.xy ) & 1; if ( q.x + q.y == 0 ) discard;      // a crown lets light through: one texel in four stays open, the soft filter makes a lighter shade of it
 	}
 `;
 function impostorKit(PL, U, tier) {
@@ -314,7 +322,7 @@ export function createDecor(T, tier, mats, look, LIB) {
     mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.castShadow = cast; mesh.receiveShadow = true; mesh.customDepthMaterial = imp.depth;
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + rad, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + rad * 2.2 + 1);
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(x0 - rad * 2, y0 - 1, z0 - rad * 2), new THREE.Vector3(x1 + rad * 2, y1 + rad * 3, z1 + rad * 2));
-    mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, big: true };
+    mesh.matrixAutoUpdate = false; mesh.userData.w = { ix, iz, ifl, big: true, kind: 1 };
     group.add(mesh); meshes.push(mesh); total += list.length; tris += list.length * 2;
   }
 
@@ -339,6 +347,14 @@ export function createDecor(T, tier, mats, look, LIB) {
     }
     return removed + props.clear(x, z, r, rBlock, onBlocker);
   }
+  // a large bomb throws the trees round it away from itself; picture only: they keep their place in the rules
+  function fell(x, z, r, t) {
+    for (const mesh of meshes) {
+      const w = mesh.userData.w, s = mesh.boundingSphere; if (!w.kind || Math.hypot(s.center.x - x, s.center.z - z) > s.radius + r) continue; let ch = false; const A = mesh.instanceMatrix.array;
+      for (let i = 0; i < mesh.count; i++) { const dx = w.ix[i] - x, dz = w.iz[i] - z, d = Math.hypot(dx, dz), o = i * 16; if (d > r || A[o + 9] > 0 || !A[o + 5] || A[o] < 1.2) continue; A[o + 8] = Math.atan2(dx, dz) + 0.5 * (hash(i, 31) - 0.5); A[o + 9] = Math.max(0.01, t + 0.04 + d * 0.02 + 0.12 * hash(i, 32)); ch = true; }
+      if (ch) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
   // the lamps of lit buildings (world-glsl.js setBaseLights): one instanced draw call of small glowing discs
   let lamps = null;
   {
@@ -352,5 +368,5 @@ export function createDecor(T, tier, mats, look, LIB) {
       if (F.points.length) lamps.set(F.points, F.level);
     }
   }
-  return { group, meshes, total, tris, propCount: props.propCount, propTris: props.propTris, clear, update: props.update, people: props.people, addModels: props.addModels, dispose() { props.dispose(); for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
+  return { group, meshes, total, tris, propCount: props.propCount, propTris: props.propTris, clear, fell, update: props.update, people: props.people, addModels: props.addModels, dispose() { props.dispose(); for (const g of geos) g.dispose(); for (const m of meshes) m.dispose(); for (const k of kits) { k.mat.dispose(); k.depth.dispose(); } if (lamps) lamps.dispose(); } };
 }

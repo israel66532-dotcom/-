@@ -487,6 +487,7 @@ export function createFx(scene, world, quality) {
     explode(x, y, z, size, code, dx, dz);
   }
   function explode(x, y, z, size, code, dx, dz) {
+    if (size >= 5 && (code & 3) !== 1) world.fell?.(x, z, 1.3 * Math.pow(size, 0.88));      // the trees round a large bomb fall away from it
     if (lib) { lib.explode(x, y, z, size, code & 3, (code >> 2) & 3, code >> 4, dx, dz); return; }
     code &= 3;
     const air = code === 1;
