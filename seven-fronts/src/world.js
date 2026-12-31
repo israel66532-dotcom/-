@@ -266,7 +266,7 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     wFarmA: { value: new THREE.Vector4(T.parcel.ox, T.parcel.oz, T.parcel.cos, T.parcel.sin) },
     wFarmB: { value: new THREE.Vector4(T.parcel.rowH, T.parcel.wMin, T.parcel.wMax, T.parcel.salt) },
     wTerrP: { value: new THREE.Vector4(1e4, look.strata, T.hills, T.sea ? 1 : 0) },
-    wTerrQ: { value: new THREE.Vector4(T.B.asphalt ? 1 : 0, tier.decorShadow ? 0.22 : 0.42, tier.bump, env.land || 0) },
+    wTerrQ: { value: new THREE.Vector4(T.B.asphalt ? 1 : 0, tier.decorShadow ? 0.12 : 0.42, tier.bump, env.land || 0) },
     wDetP: { value: new THREE.Vector4(1 / 8, 1 / 29, 0.18, 0.55) },
     wSkyRef: { value: new THREE.Color() },
   };
@@ -426,11 +426,11 @@ export function createWorld(renderer, mission, quality = 'high', debugOpts = nul
     // height range of the ground in view
     let lo = 1e9, hi = -1e9;
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const h = heightAt(ctr.x + i * R * 0.5, ctr.z + j * R * 0.5); if (h < lo) lo = h; if (h > hi) hi = h; }
-    lo = Math.min(lo, gy) - 1; hi = Math.max(hi, gy) + 14;
+    lo = Math.floor((Math.min(lo, gy) - 1) / 6) * 6; hi = Math.ceil((Math.max(hi, gy) + 14) / 6) * 6;      // (in steps: over hills the shadow map would change its scale with every move and shimmer)
     const halfW = R, halfH = R * sinEl + (hi - lo) * 0.5 * cosEl + 2;
     ctr.y = (lo + hi) * 0.5;
     const S = tier.shadow, tx = 2 * halfW / S, ty = 2 * halfH / S;
-    const cx = Math.round(ctr.dot(lightX) / tx) * tx, cy = Math.round(ctr.dot(lightY) / ty) * ty, cz = ctr.dot(sunDir);
+    const cx = Math.round(ctr.dot(lightX) / tx / 2) * tx * 2, cy = Math.round(ctr.dot(lightY) / ty / 2) * ty * 2, cz = ctr.dot(sunDir);
     v2.set(0, 0, 0).addScaledVector(lightX, cx).addScaledVector(lightY, cy).addScaledVector(sunDir, cz);
     sun.target.position.copy(v2); sun.position.copy(v2).addScaledVector(sunDir, far);
     sun.target.updateMatrixWorld(); sun.updateMatrixWorld();

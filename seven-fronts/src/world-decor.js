@@ -118,6 +118,7 @@ const IMP_DEPTH_ALPHA = /* glsl */`
 		float wRow = step( 0.5, vImp.z );
 		vec2 wq = vec2( vQ.x, vQ.y - mix( vBas.z, vBas.w, wRow ) );
 		if ( texture( wPA, wImpUV( wq, wRow ) ).a * wImpIn( wq ) < 0.4 ) discard;
+		ivec2 q = ivec2( gl_FragCoord.xy ) & 1; if ( q.x + q.y == 0 ) discard;      // a crown lets light through: one texel in four stays open, the soft filter makes a lighter shade of it
 	}
 `;
 function impostorKit(PL, U, tier) {

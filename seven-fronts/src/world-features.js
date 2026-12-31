@@ -456,7 +456,7 @@ export function placeFeatures(G, F) {
   for (let cz = 0; cz < NAV; cz++) for (let cx = 0; cx < NAV; cx++) {
     const c = cz * NAV + cx; if (resv[c] || protect[c] === 1 || protect[c] === 2 || G.hN[c] < 0.5 || (geo && (G.zoneDepth(cx * 2 + 1, cz * 2 + 1) > 1 || G.onBeach(cx * 2 + 1, cz * 2 + 1)))) continue;
     const xm = cx * 2 + 1, zm = cz * 2 + 1, veg = cbil(vegC, xm, zm) * (1 - cbil(sandC, xm, zm)) * (1 - 0.8 * cbil(Mc, xm, zm)); if (veg < 0.16) continue;
-    const fa = farmAt(xm, zm) > 0.5, wi = wIdx(xm, zm), n = fa ? 0 : (hash2f(cx, cz, seed + 950) < veg * 0.7 ? 1 : 0) + (hash2f(cx, cz, seed + 951) < veg * 0.3 ? 1 : 0);
+    const fa = farmAt(xm, zm) > 0.5, wi = wIdx(xm, zm), n = fa || gnoise(xm / 17, zm / 17, seed + 949) < 0.15 ? 0 : hash2f(cx, cz, seed + 950) < veg * 0.3 ? 1 : 0;      // (a few patches of tufts, not a speck on every step)
     for (let q = 0; q < n; q++) { const x = cx * 2 + hash2f(c, q, seed + 952) * 2, z = cz * 2 + hash2f(c, q + 3, seed + 952) * 2, w2 = wIdx(x, z); if (rDist[w2] < rHw[w2] + 0.8 || padW[w2] > 0.6) continue; emit('tuft', x, z, hash2f(c, q + 6, seed + 952) * TAU, { s: 0.8 + 0.9 * hash2f(c, q + 9, seed + 952), tint: [veg, 0.85 + 0.3 * hash2f(c, q + 12, seed + 952), 0], rank: hash2f(c, q + 15, seed + 952) }); }
     if (wad[wi] > 0.3 && G.B.veg > 0.25 && veg > 0.3 && hash2f(cx, cz, seed + 953) < 0.3) emit('reed', xm + hash2f(c, 1, seed + 954) - 0.5, zm + hash2f(c, 2, seed + 954) - 0.5, 0, { s: 0.7 + 0.5 * hash2f(c, 3, seed + 954), tint: [0.75, 0.9, 0.55] });
   }
@@ -713,7 +713,7 @@ function placeYards(G, F, A) {
         const wood = smoothstep(0.08, 0.34, w) * (1 - 0.5 * clamp(far, 0, 1)); if (r < 0.42 * wood) { const t = rng(), p2 = gnoise(px / 26, pz / 26, seed + 773); put(p2 > 0.1 ? (t < 0.75 ? 0 : t < 0.88 ? 1 : 4) : t < 0.42 ? 2 : t < 0.62 ? 0 : t < 0.8 ? 1 : 4, px, pz, 0.8 + 0.45 * rng(), rng() * TAU, [0.86 + 0.14 * rng(), 0.92 + 0.1 * rng(), 0.8], 0.55 * rng(), 0); } else if (r < 0.42 * wood + 0.04) put(4, px, pz, 0.6 + 0.8 * rng(), rng() * TAU, [0.9 + 0.2 * rng(), 0.95, 0.8], 0.6 * rng(), 0);
       }
     }
-    for (let k = 0; k < 5200; k++) { const x = s.x + (rng() * 2 - 1) * (s.hx + 34), z = s.z + (rng() * 2 - 1) * (s.hz + 34), inn = Math.max(Math.abs(x - s.x) - s.hx, Math.abs(z - s.z) - s.hz) < 1; if (inn ? !grass(x, z, 0.3) : !(offRoad(x, z, 0.4) && heightAt(x, z) > 0.5 && zoneDepth(x, z) < 0 && country(x, z) === 0)) continue;
+    for (let k = 0; k < 1500; k++) { const x = s.x + (rng() * 2 - 1) * (s.hx + 34), z = s.z + (rng() * 2 - 1) * (s.hz + 34), inn = Math.max(Math.abs(x - s.x) - s.hx, Math.abs(z - s.z) - s.hz) < 1; if (inn ? !grass(x, z, 0.3) : !(offRoad(x, z, 0.4) && heightAt(x, z) > 0.5 && zoneDepth(x, z) < 0 && country(x, z) === 0)) continue;
       const w = gnoise(x / 9, z / 9, seed + 775), d = clamp(0.5 + 1.4 * gnoise(x / 21, z / 21, seed + 776) + dryK, 0, 1); if (rng() > 0.55 + w * 1.5) continue; const q = (0.5 + 0.55 * rng()) * (inn ? 0.62 : 1); emit('tuft', x, z, rng() * TAU, { s: q, tint: [clamp(1.15 - d, 0.2, 1), 0.62 + 0.4 * rng(), 0], rank: 0.62 * rng() }); }
   }
 }

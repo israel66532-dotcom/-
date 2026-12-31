@@ -222,14 +222,15 @@ const TERRAIN_COLOR = /* glsl */`
 			float st = sin( ph ) * fadeF;
 			float furrow = 0.1;
 			if ( ty == 0 ) { cc *= 1.0 + 0.08 * st + 0.2 * ( nC.g - 0.5 ); furrow = 0.1; }
-			else if ( ty == 1 ) { cc *= 1.0 + 0.14 * st + 0.16 * ( nB.r - 0.5 ); furrow = 0.36; }
+			else if ( ty == 1 ) { cc *= 1.0 + 0.14 * st + 0.16 * ( nB.r - 0.5 ); furrow = 0.18; }
 			else if ( ty == 2 ) { cc *= 1.0 + 0.06 * st + 0.22 * ( nC.b - 0.5 ); furrow = 0.08; }
 			else if ( ty == 3 ) { cc = mix( cDry * 0.9, cSoil, 0.35 + 0.3 * nC.r ) * tintK; furrow = 0.0; }
 			else if ( ty == 4 ) { cc = mix( cc, cDry, 0.5 * nB.a ) * ( 0.9 + 0.25 * nC.g ); furrow = 0.0; }
 			else {                                                             // crop rows on bare soil
-				float rowK = smoothstep( - 0.2, 0.4, st );
-				cc = mix( cSoil * 0.92 * tintK, wCrops[ 5 ] * tintK, rowK ); furrow = 0.3;
+				float rowK = mix( 0.6, smoothstep( - 0.2, 0.4, st ), 0.4 );
+				cc = mix( cSoil * 0.92 * tintK, wCrops[ 5 ] * tintK, rowK ); furrow = 0.15;
 			}
+			cc = mix( cc, cSoil * tintK, 0.3 );                                    // fields are quiet areas: rows show from near, the colour stays close to the land
 			farmK = smoothstep( 0.0, 0.25, z1.a ) * ( 1.0 - smoothstep( 0.1, 0.2, wSlope ) ) * ( 1.0 - sandK );
 			C[ 9 ] = cc;
 			W_TO( 9, farmK )
