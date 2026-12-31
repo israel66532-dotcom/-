@@ -47,14 +47,22 @@ export class Hud {
     this.econ = new EconPanel(this, root); this.plate = new CardPlate(this);
     const B = game.sim.m.geo?.bases; if (B?.length > 1) { const j = el(`<div class="jump" aria-label="מעבר בין הבסיסים">${B.map((b, i) => `<button type="button" data-i="${i}" title="${esc(b[0])} (V)">${esc(b[0].replace(/^בסיס ה|^ה/, ''))}</button>`).join('')}</div>`); j.onclick = e => { const b = e.target.closest('button'); if (b) G.base(+b.dataset.i); }; root.append(j); }
   }
-  /** A power of the commander has just become available: a banner with its picture for a few seconds, one at a time. A click on it uses the power at once. */
+  /** A power of the commander has just become available: a small card with its picture above the powers button for four seconds, one
+   *  at a time. A click on it uses the power at once. It waits while the alert panel or a unit of ours is where it would stand. */
   offer(s) {
     if (s.op || s.ended) return; const t = performance.now(), O = this.off ||= { was: {}, q: [], end: 0, el: null };
     for (const k in POWERS) { const st = s.powerState(k), r = st === 0; if (r && !O.was[k] && !O.q.includes(k)) O.q.push(k); if (!r) { O.q = O.q.filter(x => x !== k); if (O.k === k) O.end = 0; } O.was[k] = r; }
+    if (O.el && !(this.root.classList.contains('flip'))) { const A = this.g.news?.box?.(); if (A && A[3] > innerHeight - (this.low ? 328 : 346) * (this.g.uiZ || 1)) O.end = 0; }
     if (O.el && t > O.end) { const e = O.el; O.el = O.k = null; O.next = t + 700; e.classList.add('out'); setTimeout(() => e.remove(), 350); }
     if (O.el || !O.q.length || s.t < 12 || t < (O.next || 0) || !this.pwin.hidden || this.g.mode) return;
+    if (t < (O.look || 0)) return; O.look = t + 250; if (this.offerHidden(s, O.since ||= t)) return; O.since = 0;
     const k = O.k = O.q.shift(), p = POWERS[k], n = O.el = el(`<button type="button" class="pban"><img src="${this.ic[p.icon]}" alt=""><span><b>${keep(p.n)}</b><small>${p.instant ? 'זמין עכשיו. לחץ כדי להזמין' : 'זמין עכשיו. לחץ ובחר מקום'}</small></span><i></i></button>`);
-    n.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); O.end = 0; this.g.armPower(k); }; this.root.append(n); O.end = t + 8000; this.g.audio.sfx('ready');
+    n.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); O.end = 0; this.g.armPower(k); }; this.root.append(n); O.end = t + 4000; this.g.audio.sfx('ready');
+  }
+  /** Is something in the place of the card? The alert panel always counts, units of ours for six seconds at most. */
+  offerHidden(s, since) {
+    const Z = this.g.uiZ || 1, w = 262 * Z, y1 = innerHeight - (this.low ? 278 : 296) * Z, y0 = y1 - 50 * Z, A = this.g.news?.box?.(), flip = this.root.classList.contains('flip'), x0 = flip ? 0 : innerWidth - w, x1 = x0 + w; if (!flip && A && A[3] > y0 && A[1] < y1) return true; if (performance.now() - since > 6000) return false;
+    for (const e of s.ents) if (e.team === 0 && !e.isB && !e.dead && !e.def.trade) { const p = this.g.proj(e.x, e.y + 1, e.z); if (p && p[0] > x0 - 14 * Z && p[0] < x1 + 14 * Z && p[1] > y0 - 14 * Z && p[1] < y1 + 14 * Z) return true; } return false;
   }
   /** A click beside an open window (powers, economy) only closes it. */
   closeWindows() { const a = !this.pwin.hidden, b = this.econ.open; if (a) this.powers(false); if (b) this.econ.toggle(false); return a || b; }
