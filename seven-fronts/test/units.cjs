@@ -16,6 +16,8 @@ const LIMIT = () => {
   for (const m of maps.split(',')) { const p = await b.newPage({ viewport: { width: 480, height: 270 } }); p.setDefaultTimeout(300000); p.on('console', c => { if (c.type() === 'error') { ok = false; console.log('  error:', c.text().slice(0, 300)); } }); p.on('pageerror', e => { ok = false; console.log('  error:', e.message.slice(0, 300)); });
     await p.addInitScript(LIMIT); await p.addInitScript(q => { window.__dev = 1; localStorage.setItem('sf-cfg', JSON.stringify({ q, edge: false, auto: false })); }, q);
     await p.goto('file://' + path.resolve(dir) + '/index.html'); await p.waitForFunction('window.__ready'); await p.evaluate(m => __start(m, 'normal'), m); await p.waitForFunction('window.__g'); await p.waitForTimeout(3000);
+    // the stage of the film inside the battle has programs of its own: two pictures of every shot
+    if (m === 'irn') console.log('     shots drawn: ' + await p.evaluate(async () => { window.__hold = 1; const g = __g, c = g.cine; g.cine.play({ T: g.sim.ents.find(e => e.k === 'tunnel') }); for (let i = 0; i < 300 && !c.S; i++) { c.frame(.03); await new Promise(r => setTimeout(r, 20)); } const L = c.S.list.length; for (let i = 0; i < L; i++) { c.i = i - 1; c.next(); c.frame(.03); } const e = c.err; c.stop('stop'); window.__hold = 0; return e ? 'ERROR ' + e.message : L; }));
     const r = await p.evaluate(() => __units); if (r.over.length) ok = false; console.log(r.over.length ? 'BAD ' : 'ok  ', m, q, r.n + ' programs, most textures ' + r.max, r.over.length ? r.over.join(' | ') : r.max > 14 ? r.name : ''); await p.close(); }
   await b.close(); console.log(ok ? 'all passed' : 'FAILED'); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log('FAILED', e.message.slice(0, 300)); process.exit(1); });
