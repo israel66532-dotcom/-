@@ -81,7 +81,7 @@ export function createFx(scene, world, quality) {
   const dustCol = new THREE.Color(0.40, 0.33, 0.24), dirtCol = new THREE.Color(0.085, 0.068, 0.05);
   // dust has the colour of the land it comes from: red earth in the north, black basalt in the east, sand in the south
   { const L = world && world.env && world.env.look; if (L && L.track && L.soil) { const t = L.track, o = L.soil, q = 0.5 * (0.4 + 0.33 + 0.24) / Math.max(0.2, t[0] + t[1] + t[2]) + 0.5; dustCol.lerp(new THREE.Color(t[0] * q, t[1] * q, t[2] * q), 0.65); dirtCol.lerp(new THREE.Color(o[0] * 0.4, o[1] * 0.4, o[2] * 0.4), 0.6);
-    const m = (dustCol.r + dustCol.g + dustCol.b) / 3; for (const k of ['r', 'g', 'b']) dustCol[k] = Math.max(0.02, m + (dustCol[k] - m) * 1.45); }      // (the blue of the sky takes away much of it again) }
+    const m = (dustCol.r + dustCol.g + dustCol.b) / 3; for (const k of ['r', 'g', 'b']) dustCol[k] = Math.max(0.02, m + (dustCol[k] - m) * 1.45); } }      // (the blue of the sky takes away much of it again)
   if (world && world.wind) common.uWind.value.set(world.wind.x * 1.8, 0, world.wind.y * 1.8);
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4();
   // scalar state lives in typed arrays: numbers kept in closure variables are boxed on the heap at every write
@@ -1161,6 +1161,7 @@ export function createFx(scene, world, quality) {
     common.uBookA.value = null; common.uBookB.value = null; common.uStrip.value = null;       // owned by the asset registry
   }
 
+  const shaft = (x, y, z) => { if (disposed || !ok(x, y, z)) return; if (lib && seen(x, y, z, 20, WIDE)) lib.shaft(x, y, z); else if (!lib) explosion(x, y + 0.5, z, 2.4, 'ground'); };
   const torch = (x, y, z, size) => { if (disposed || !ok(x, y, z) || !seen(x, y, z, 14, WIDE)) return; if (lib) lib.torch(x, y, z, size); else fire(x, y, z, size); };
   const collapse = (x, y, z, half, phase = 1, step = 0) => { if (disposed || !ok(x, y, z) || !lib || !seen(x, y, z, 30, WIDE)) return; lib.stage(phase ? 3 : 2, x, y, z, Math.min(9, Math.max(2, half)), Math.min(2, step)); };
   const api = {

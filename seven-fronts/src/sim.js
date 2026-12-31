@@ -1,5 +1,6 @@
 // Game rules. No three.js in here: visuals go through this.fx / this.snd / events, so it also runs headless in node.
 import { mouth, leave, trace } from './flight.js';
+import { places, pace, there, coast } from './march.js';
 import { CREW, onHull, UNITS, BLDS, VS, UPGRADES, POWERS, RANKS, DIFF } from './data.js';
 import { Nav, CELL } from './nav.js';
 import { cityPlans, cityZones, homeKind, houseTargets, inZone, zoneGap } from './cities.js';
@@ -25,7 +26,7 @@ const LAUNCH_CRUISE = { cls: 'cruise', n: 1, dmg: 420, splash: 5, speed: 24, sca
 const CAPTURE = new Set(['ehq', 'ecamp', 'eworkshop', 'erocket', 'edrone', 'eballistic']);
 const MARCH = new Set(['boat', 'grad', 'bomber', 'carbomb', 'moto']);      // never guards of a site
 const TR = { k: 1, side: 0 };      // the answer of traffic(), one for all: nothing is made anew a hundred times a frame
-const BLANK = Object.fromEntries('rope fv lift fly b2 hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE blow extra sb leg wt'.split(' ').map(k => [k, undefined]));
+const BLANK = Object.fromEntries('rope fv lift fly b2 hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE blow extra sb leg wt cv fT pace room nrT nrFor nrD nrS'.split(' ').map(k => [k, undefined]));
 
 export class Sim {
   constructor({ mission, diff = 'normal', world, fx = nullFx, snd = () => {}, on = () => {}, seed = 1 }) {
@@ -147,9 +148,8 @@ export class Sim {
   outside(x, z, gap = 0) { if (!this.zoneAt(x, z)) return [x, z]; const p = this.nav.near(x, z); if (!p) return [x, z]; const d = hyp(p[0] - x, p[1] - z) || 1, X = p[0] + (p[0] - x) / d * gap, Z = p[1] + (p[1] - z) / d * gap; return this.nav.free(X, Z) ? [X, Z] : p; }
   move(us, x, z, o = 'move', add = false) {
     us = us.filter(u => !u.dead && !u.isB && !u.def.trade); if (!us.length) return; this.sea?.free(us);
-    us = [...us].sort((a, b) => (b.def.w?.range || 0) < (a.def.w?.range || 0) ? 1 : -1);
-    if (us.some(u => !u.def.alt && u.lay === 'land')) [x, z] = this.outside(x, z, Math.min(8, Math.sqrt(us.length) * 1.6)); const s = this.slots(us, x, z);
-    us.forEach((u, i) => { let p = [clamp(s[i][0], 2, this.size - 2), clamp(s[i][1], 2, this.size - 2)]; if (this.fence && !u.def.alt && u.lay === 'land') p = this.beside(x, z, p); if (add && u.o !== 'idle' && u.o !== 'hold') (u.wq ||= []).push([o, ...p]); else { u.wq = null; this.go(u, p[0], p[1], o); } });
+    if (us.some(u => !u.def.alt && u.lay === 'land')) [x, z] = this.outside(x, z, Math.min(8, Math.sqrt(us.length) * 1.6)); const s = places(us, this.slots(us, x, z), x, z), room = Math.max(9, 3 * Math.sqrt(us.length)); pace(us, o);
+    us.forEach((u, i) => { u.room = room; let p = [clamp(s[i][0], 2, this.size - 2), clamp(s[i][1], 2, this.size - 2)]; if (this.fence && !u.def.alt && u.lay === 'land') p = this.beside(x, z, p); if (add && u.o !== 'idle' && u.o !== 'hold') (u.wq ||= []).push([o, ...p]); else { u.wq = null; this.go(u, p[0], p[1], o); } });
   }
   // a place of a formation: on the same side of the fence as the point of the order, and not in the lane of a gate
   beside(x, z, p) { const F = this.fence; let q = F.same(x, z, ...p) || [x, z]; const g = F.gateAt(...q, 1); if (!g) return q; const s = F.at(x, z) ? -1 : 1, k = 11 + Math.abs((q[0] - g.x) * g.nx + (q[1] - g.z) * g.nz) * .5; return F.same(x, z, q[0] + g.nx * s * k, q[1] + g.nz * s * k) || q; }
@@ -511,14 +511,17 @@ export class Sim {
     if (u.path && copter(u)) return this.fly(u, dt); if (!u.path) { u.sp *= .8; return u.pend ? false : true; } const p = u.path[u.pi]; if (!p) { u.path = null; u.sp = 0; return true; }
     const dx = p[0] - u.x, dz = p[1] - u.z, d = hyp(dx, dz), last = u.pi === u.path.length - 1, a = Math.atan2(dx, dz);
     const n = last ? null : u.path[u.pi + 1];   // a corner counts as passed also a little beside it: in a column not everybody can drive over the same point
-    if (d < (last ? .5 + u.sp * dt : p[2] || 1.4) || n && u.kind === 'veh' && d < 7 && (n[0] - p[0]) * dx + (n[1] - p[1]) * dz < 0 && this.clear(u, n[0], n[1])) { u.pi++; if (last) { u.path = null; u.sp = 0; return true; } return false; }
+    if (last && there(this, u, p, d)) { u.path = null; return this.rest(u); }
+    if (d < (last ? .5 + u.sp * dt : p[2] || 1.4) || n && u.kind === 'veh' && d < 7 && (n[0] - p[0]) * dx + (n[1] - p[1]) * dz < 0 && this.clear(u, n[0], n[1])) { u.pi++; if (last) { u.path = null; return this.rest(u); } return false; }
     const inf = u.kind === 'inf', rate = inf ? 9 : u.kind === 'ship' ? .8 : u.def.alt ? 2.4 : 2.9; const veh = u.kind === 'veh', w = veh ? this.traffic(u, a, d, last) : null; u.h = turn(u.h, w ? a + w.side : a, rate * dt);
-    const al = Math.max(0, Math.cos(angd(u.h, w ? a + w.side : a))), max = (w ? w.k : 1) * (u.slT > this.t ? u.slK : 1) * u.def.sp * (last && d < 4 && !inf ? .45 + d * .14 : 1) * (inf || u.def.alt ? 1 : al * al), acc = u.def.sp * (inf ? 6 : u.def.alt ? 1.5 : 1.8) * dt; u.sp += clamp(max - u.sp, -acc * 2, acc);
-    const dir = inf || u.def.alt ? a : u.h, st = Math.min(u.sp * dt, d), nx = u.x + Math.sin(dir) * st, nz = u.z + Math.cos(dir) * st;
+    const al = Math.max(0, Math.cos(angd(u.h, w ? a + w.side : a))), max = (w ? w.k : 1) * (u.slT > this.t ? u.slK : 1) * u.def.sp * (u.o === 'amove' && u.pace || 1) * (last && d < 4 && !inf ? .45 + d * .14 : 1) * (inf || u.def.alt ? 1 : al * al), acc = u.def.sp * (inf ? 6 : u.def.alt ? 1.5 : 1.8) * dt; u.sp += clamp(max - u.sp, -acc * 2, acc);
+    const dir = inf || u.def.alt ? a : u.h, st = Math.min(u.sp * dt, d), ox = u.x, oz = u.z, nx = u.x + Math.sin(dir) * st, nz = u.z + Math.cos(dir) * st;
     if (u.def.alt || this.layerOk(u, nx, nz) || !this.layerOk(u, u.x, u.z) && (u.lay !== 'land' || !this.walled(u, nx, nz) && (!this.zoneAt(nx, nz) || this.zoneAt(u.x, u.z)))) { u.x = nx; u.z = nz; } else if (this.layerOk(u, nx, u.z)) u.x = nx; else if (this.layerOk(u, u.x, nz)) u.z = nz; else u.stuck += dt * 2;
-    u.pd = (u.pd ?? d); u.pc = (u.pc || 0) + dt; if (u.pc > 1.2) { const moved = hyp(u.x - (u.px ?? -99), u.z - (u.pz ?? -99)); u.px = u.x; u.pz = u.z; u.pc = 0; if (moved < u.def.sp * .15) { u.stuck += u.wait ? .2 : 1; const e = u.path[u.path.length - 1]; if (u.stuck > 1 && hyp(e[0] - u.x, e[1] - u.z) < 7 || u.stuck > (this.fence && u.gt && this.fence.at(u.x, u.z) !== this.fence.at(e[0], e[1]) ? 60 : u.kind === 'veh' ? 16 : 10)) { u.path = null; u.sp = 0; u.stuck = 0; return true; } if (u.stuck > 1) this.ask(u, ...e); } else u.stuck = 0; }
+    u.cv = Math.min(u.sp, hyp(u.x - ox, u.z - oz) / dt); u.fT = this.t; u.pd = (u.pd ?? d); u.pc = (u.pc || 0) + dt; if (u.pc > 1.2) { const moved = hyp(u.x - (u.px ?? -99), u.z - (u.pz ?? -99)); u.px = u.x; u.pz = u.z; u.pc = 0; if (moved < u.def.sp * .15) { u.stuck += u.wait ? .2 : 1; const e = u.path[u.path.length - 1]; if (u.stuck > 1 && hyp(e[0] - u.x, e[1] - u.z) < 7 || u.stuck > (this.fence && u.gt && this.fence.at(u.x, u.z) !== this.fence.at(e[0], e[1]) ? 60 : u.kind === 'veh' ? 16 : 10)) { u.path = null; u.sp = 0; u.stuck = 0; return true; } if (u.stuck > 1) this.ask(u, ...e); } else u.stuck = 0; }
     return false;
   }
+  // the way is at its end: on land the rest of the speed rolls out (coast), all others stand
+  rest(u) { if (u.lay !== 'land' || u.def.alt) u.sp = 0; return true; }
   clear(u, x, z) { const n = Math.ceil(hyp(x - u.x, z - u.z) / 1.2); for (let i = 1; i <= n; i++) if (!this.layerOk(u, u.x + (x - u.x) * i / n, u.z + (z - u.z) * i / n)) return false; return true; }
   /** What a vehicle does about the others in front of it: k, how much of its speed it keeps, and side, how far it turns out (to the right for whoever comes towards it). */
   traffic(u, a, d, last) {
@@ -577,6 +580,7 @@ export class Sim {
     if (d.suicide && !d.alt) this.lurk(u); else if (d.suicide && (u.o === 'idle' || u.o === 'amove') && (u.acq -= dt) <= 0) { u.acq = .5; if (u.o === 'amove') { const t = this.acquire(u, { range: 22, gnd: 1, vs: 'atgm' }); if (t) { u.o = 'attack'; u.tgt = t; } } }
     if (u.kind === 'uav' && !u.path) { const a = u.oa = (u.oa ?? u.h) + dt * .55; u.oc ||= [u.x - Math.sin(a) * 7, u.z - Math.cos(a) * 7]; const tx = u.oc[0] + Math.sin(a) * 7, tz = u.oc[1] + Math.cos(a) * 7; u.h = turn(u.h, a + Math.PI / 2, 2 * dt); u.x += (tx - u.x) * Math.min(1, dt * 2); u.z += (tz - u.z) * Math.min(1, dt * 2); } else u.oc = null;
     if (w && !u.tgt && u.th !== undefined) u.th = turn(u.th, u.h, 1.4 * dt);
+    if (u.cv > 0 && u.fT !== this.t && u.lay === 'land' && !d.alt) coast(this, u, dt);
     this.separate(u, dt); if (u.kind === 'veh' && !this.op) this.crush(u); if (!d.alt) { u.x = clamp(u.x, 1, this.size - 1); u.z = clamp(u.z, 1, this.size - 1); }
     if (H) {
       if (u.fly !== this.t && u.sp > 0) this.glide(u, dt); if (!(u.lift > 0)) { const v = u.fv, g = Math.max(this.H(u.x, u.z), this.world.waterY, v ? this.H(u.x + v[0] * .6, u.z + v[1] * .6) : -99); u.y += clamp((g + d.alt - u.y) * 1.6, -4.5, 9) * dt; }
