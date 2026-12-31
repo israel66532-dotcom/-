@@ -200,33 +200,8 @@ class Game {
     this.news.update(this.paused ? 0 : dt); this.cues.update(this.paused ? 0 : dt); if (this.spk) this.spk.calm = s.heat < .3 && !s.alerts?.length; this.world.render(this.cam); this.overlay();
     if ((this.tt -= dt) <= 0) { this.tt = .12; const st = !(s.hq?.dead && !s.ents.some(u => u.team === 0 && !u.dead && u.jobs)) && this.steps.find(q => !q[1]()); this.tut = s.op ? s.op.hint : st ? st[0] : ''; this.sel = this.sel.filter(e => !e.dead && this.view.visible(e)); this.hud.refresh(); this.hud.minimap([[0, 0], [W, 0], [W, H - this.hud.deck * Z], [0, H - this.hud.deck * Z]].map(p => this.sight(p[0], p[1]))); this.fix = repairs(s); this.hover = this.mouse.over ? this.pick(this.mouse.x, this.mouse.y) : null; const u = this.own(), hv = this.hover, cap = hv && u.length && (!this.mode || this.mode.t === 'cap') && s.canCapture?.(u, hv); canvas.style.cursor = cap || hv && this.mode?.t === 'guard' ? CURS.cap : this.mode ? this.mode.t === 'place' || this.mode.t === 'cap' ? CURS.n : this.mode.t === 'amove' ? CURS.atk : CURS.tgt : hv ? hv.team === 1 && u.length ? CURS.atk : hv.team === 0 && (kindOf(hv) === 'idf' || s.sea?.canGuard(u, hv)) ? CURS.sel : CURS.n : CURS.n; }
   }
-<<<<<<< ours
   /** Engine sounds: the units nearest to the middle of the view, eight times a second (src/engines.js). */
   engines(dt) { if ((this.engT = (this.engT || 0) - dt) > 0) return; this.engT = .12; audio.engines(running(this.sim, this.c, e => this.view.visible(e), this.t)); }
-||||||| base
-  /** Engine sounds: every 0.6 s the nearest moving unit of each kind that the player can see, within 90 units of the view. */
-  engines(dt) {
-    if ((this.engT = (this.engT || 0) - dt) > 0) return; this.engT = .6; const near = {}, d2 = {};
-    for (const u of this.sim.ents) {
-      if (u.isB || u.dead) continue; const k = u.kind, air = k === 'heli' || k === 'uav'; if (!air && k !== 'veh') continue; if (!air && !(u.sp > .4)) continue;   // helicopters and drones run while they hover
-      const d = (u.x - this.c.x) ** 2 + (u.z - this.c.z) ** 2, n = u.k === 'd9' ? 'dozer' : k === 'uav' || u.def.swarm ? 'uav' : k === 'heli' ? 'heli' : u.def.ar === 'heavy' ? 'tank' : 'truck';
-      if (d < 8100 && !(d >= d2[n]) && this.view.visible(u)) { d2[n] = d; near[n] = u; }
-    }
-    for (const n in near) audio.sfx(n, near[n].x, near[n].z);
-  }
-=======
-  /** Engine sounds: every 0.6 s the nearest moving unit of each kind that the player can see, within 90 units of the view. */
-  engines(dt) {
-    if ((this.engT = (this.engT || 0) - dt) > 0) return; this.engT = .6; const near = {}, d2 = {};
-    for (const u of this.sim.ents) {
-      if (u.isB || u.dead) continue; const k = u.kind, air = k === 'heli' || k === 'uav'; if (!air && k !== 'veh') continue; if (!air && !(u.sp > .4)) continue;   // helicopters and drones run while they hover
-      const d = (u.x - this.c.x) ** 2 + (u.z - this.c.z) ** 2, n = u.k === 'd9' ? 'dozer' : k === 'uav' || u.def.swarm ? 'uav' : k === 'heli' ? 'heli' : u.def.ar === 'heavy' ? 'tank' : 'truck';
-      if (d < 8100 && !(d >= d2[n]) && this.view.visible(u)) { d2[n] = d; near[n] = u; }
-    }
-    for (const f of this.sim.flys) if (f.rope && !(f.t < 0)) { const d = (f.x - this.c.x) ** 2 + (f.z - this.c.z) ** 2; if (d < 8100 && !(d >= d2.heli)) { d2.heli = d; near.heli = f; } }
-    for (const n in near) audio.sfx(n, near[n].x, near[n].z);
-  }
->>>>>>> theirs
   camera(dt) {
     const g = this.goal, c = this.c, k = this.keys; let mx = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0), mz = (k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0); const m = this.mouse;
     if (cfg.edge && m.in && !this.orb && !this.paused && document.hasFocus()) { if (m.x < 4) mx = -1; if (m.x > W - 5) mx = 1; if (m.y < 4) mz = -1; if (m.y > H - 5) mz = 1; } if (this.paused) mx = mz = 0;

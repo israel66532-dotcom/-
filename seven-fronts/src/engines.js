@@ -13,6 +13,7 @@ export function running(sim, c, seen, t) {
     else if (k === 'ship') near('ship', d, u, (u.r > 3.5 ? .85 : u.r > 2.2 ? 1 : 1.35) * (.9 + .15 * v), go ? 1 : .4);
     else if (u.k === 'd9') near('dozer', d, u, rate, gain); else if (u.def.ar === 'heavy') heavies.push([d, u, rate, gain]); else near('light', d, u, u.k === 'moto' ? rate * 1.5 : rate, gain);
   }
+  for (const f of sim.flys || []) if (f.rope && !(f.t < 0)) { const d = (f.x - c.x) ** 2 + (f.z - c.z) ** 2; if (d < 110 * 110) near('heli', d, f, .92); }      // the transports that bring men by rope
   // the two nearest tanks that do not stand side by side; a platoon is a little louder than one
   if (heavies.length) {
     heavies.sort((a, b) => a[0] - b[0]); const A = heavies[0], pack = heavies.filter(q => Math.hypot(q[1].x - A[1].x, q[1].z - A[1].z) < 25).length > 2 ? 1.26 : 1, B = heavies.find(q => Math.hypot(q[1].x - A[1].x, q[1].z - A[1].z) > 8);
