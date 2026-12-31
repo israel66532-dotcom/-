@@ -101,3 +101,4 @@ Road charges (`src/charges.js`, `test/charges.mjs`) and no empty button in the t
 - Weak: gun crews hardly move while waiting; olive terraces hardly read; a building lost in one hit stands for some tenths of a second; the enemy in Gaza is close to the ground in brightness; 1.42M triangles in one base view (limit 1.4M).
 - Not built: `eitan` with carried squads, choice of US help before a battle, a better D9 model, study items 8, 9, 11-19 (selection marks).
 - Never checked: real Windows graphics and frame rate, sound by ear, Arabic by a native speaker. The browser version is still 0.11.0.
+- `test/society.mjs`, trade escort against diversion: the result hangs on the moment of counting (a load of 405 more or less). The bound was widened to one load; the real balance of the two answers over a whole battle is still to be measured.
