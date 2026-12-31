@@ -77,3 +77,7 @@ No base and no economy. A mission with an `op` block in `src/data.js` is run by 
 ## State after version 0.10.0 (30 December)
 New files: `src/borders.js`, `src/losses.js`, `src/sea.js`, `src/sealights.js`, `src/headlamps.js`, `src/men.js`, `src/men-rig.js`, `src/street.js`, `src/archive.js`, `src/score.js`, `src/world-towns.js`, `src/world-border.js`, `src/world-land.js`, `src/life-air.js`. Tests: `borders`, `divide`, `crush`, `sea`, `men`, `music`.
 The binding decisions are in CONTRACT.md, "Round 0.10.0". Never checked: a real graphics card's frame rate, real Windows, sound and voices by a human ear, the Arabic by a native speaker.
+
+## State after version 0.10.5 (31 December)
+New files: `src/models-bext-sign.js` (signs and flags on army buildings), `src/myclips.js` (the player's own clips, stored in the browser store of his computer only, never shipped). `sim.aims` marks strikes, `flares` and `stepWrecks` in `view.js`. CONTRACT.md, "Round 0.10.5". Balance normal, 4 seeds on 5 maps: 13 of 20.
+Look is judged from play height (camera distance 46 to 90), never from close up.

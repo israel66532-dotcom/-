@@ -918,6 +918,11 @@ export function createFx(scene, world, quality) {
       debris.spawn(x, y, z, Math.cos(a) * c, Math.sin(el) * sp, Math.sin(a) * c, wheel ? 0.7 : s * 1.3, wheel ? 0.7 : s * 0.22, wheel ? 0.3 : s, k, k * 0.96, k * 0.9, 6 + 4 * rnd(), i % 3 ? 0 : 1, i % 3 ? -1 : ribbons.begin(trailKindIdx.debris, 14), 0.8 + rnd() * 0.8);
     }
   }
+  // a burning flare: small, white-hot, with a short warm halo
+  function decoy(x, y, z, k) {
+    if (disposed || !ok(x, y, z) || !seen(x, y, z, 4, WIDE)) return;
+    glow(x, y, z, 0.95, 1, 0.92, 0.78, 26 * k, 0.09, 1, 0, 44); glow(x, y, z, 1.7, 1, 0.55, 0.2, 2.4 * k, 0.09, 2, 0, 10);
+  }
   // the bright point at the head of a guided missile, drawn anew every frame
   function glint(x, y, z, size) {
     if (disposed || !ok(x, y, z) || !seen(x, y, z, 4, WIDE)) return;
@@ -1061,7 +1066,7 @@ export function createFx(scene, world, quality) {
 
   return {
     explosion, intercept, muzzle, tracer, impact, laser, smokePuff, fire, dust, trail,
-    debris: debrisBurst, scrap, glint, ring, wake, weld,
+    debris: debrisBurst, scrap, glint, decoy, ring, wake, weld,
     shake: () => st[SHAKE] * config.shake,
     update, dispose,
     // extras

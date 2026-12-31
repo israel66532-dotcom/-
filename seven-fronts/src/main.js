@@ -210,6 +210,8 @@ class Game {
   wakes() { const L = [], c = this.c; for (const e of this.sim.ents) if (!e.dead && (e.kind === 'ship' ? e.sp > .8 && this.view.visible(e) : e.def.sea && e.isB)) L.push([(e.x - c.x) ** 2 + (e.z - c.z) ** 2, e]); L.sort((a, b) => a[0] - b[0]); this.world.setWakes?.(L.slice(0, 8).map(([, e]) => [e.x, e.z, e.h, e.isB ? -e.r : (e.def.len || e.r * 2.4) / 2])); }
   marks() {
     const v = this.view, s = this.sim, C = (this.col ||= { g: new THREE.Color(0x7dff8a), r: new THREE.Color(0xff5040), b: new THREE.Color(0x58c8ff), o: new THREE.Color(0xff8a30), y: new THREE.Color(0xffe08a), w: new THREE.Color(0xffffff) }); v.begin();
+    // a strike on its way: its place on the ground pulses, faster and tighter, until it comes down (transport: calm and blue)
+    if (s.aims.length) { s.aims = s.aims.filter(q => q.until > s.t); for (const q of s.aims) { const u = (s.t - q.t0) / (q.until - q.t0), c = q.k === 'para' ? C.b : C.o, r = q.r, w = (s.t - q.t0) * (.8 + 1.8 * u) % 1; v.ring(q.x, q.z, r, .4, c, .85, 6); v.ring(q.x, q.z, r * (1 - w * .85), .32, c, .75 * Math.sin(w * Math.PI)); for (let i = 0; i < 4; i++) { const S = Math.sin(i * 1.5708), K = Math.cos(i * 1.5708); v.line(q.x + S * r * .7, q.z + K * r * .7, q.x + S * r * 1.25, q.z + K * r * 1.25, .4, c, .9, 0); } } }
     if (s.op) opMarks(this, v, C);
     const own = e => kindOf(e) === 'civ' ? C.w : (this.sideCol ||= {})[sideOf(e).c] ||= new THREE.Color(sideOf(e).c);
     const rng = (k, x, z) => { const d = BLDS[k], r = (d.ad?.range || d.laser?.range || 0) * (s.m.reach || 1) || d.w?.range; if (r) v.ring(x, z, r, .5, C.b, .55, 3); };

@@ -88,6 +88,8 @@ export function makeLibraryFx(c) {
       sheet(EX[(first + 1 + i) % 3], x + Math.cos(w) * o, cy + (ground ? h * 0.1 * i : (rnd() - 0.5) * o), z + Math.sin(w) * o, Math.cos(w) * R * 0.6, ground ? R * 0.5 : 0, Math.sin(w) * R * 0.6, 0.04 + 0.1 * rnd() + 0.07 * i, dur * (0.75 + 0.3 * rnd()), h * 0.9, h * 1.1, 1.6, ground ? 0.8 : 0.2,
         tint, tint * 0.95, tint * 0.9, (fuel ? 0.88 : 0.5) * (0.5 + 0.5 * k), fuel ? 0.82 : 0.76, fuel ? 0.12 : 1.2, 1);
     }
+    // a vehicle or a store going up: the black cloud stands behind the fire from the start, so that the fire looks bright by day
+    if (fuel && !air && size < 11 && k > 0.62) for (let i = 0; i < 2; i++) sheet(SM[i], x + (rnd() - 0.5) * R * 0.7, cy + R * (0.7 + 0.5 * i), z - R * 0.5, (rnd() - 0.5) * R * 0.4, R * 0.95, 0, 0.1 + 0.12 * i, (2.6 + 0.8 * rnd()) * LIFE, R * 0.8, R * (1.7 + 0.35 * rnd()), 1.1, 1.0, 0.035, 0.033, 0.03, 0.85 * (0.6 + 0.4 * k), 0, 0, 0);
     // smoke that stays behind, thin and grey
     const ns = Math.max(fuel ? 2 : 1, cnt((fuel ? 2.4 + 0.3 * size : 1.2) * k));
     for (let i = 0; i < ns; i++) {
@@ -105,6 +107,7 @@ export function makeLibraryFx(c) {
       if (solid) bits(x, cy, z, stone ? 5 + size : 3 + size * 0.6, stone, 6 + 1.6 * sq); else dirtSpray(x, surf, z, R, size < 1.6 ? 1 : 2, 0.9);
       skirt(x, surf, z, R, Math.max(2, cnt((3 + 0.5 * size) * k)), 0.7 * k, (1.3 + 0.3 * sq) * LIFE, 0, 0);
       mark(x, z, R, size, !solid && size >= 2.2 && size < 8);
+      if (size >= 2 && !wet) decals.spawn(D_GLOW, false, x, z, R * 1.5, R * 1.1, 0, 1.7 + 0.12 * size, 0, 1, 0.2, 0.04, 0.55 * fk, DRAPE, 1.6, 0);      // the ground stays hot for a moment
       if (size >= 1.5) dustRing(x, surf, z, R, 3.6, 0.42, 0.36 + 0.035 * size);
       decals.spawn(D_GLOW, false, x, z, R * 4.8, R * 4.8, 0, 0.3 + 0.5 * dur, 0, 1, 0.55, 0.24, 0.72 * fk, DRAPE, 2.4, 0);
     }
@@ -210,8 +213,8 @@ export function makeLibraryFx(c) {
     // the light: at once at its full strength, then it only fades, round and soft
     glow(x + dx * 1.5 * s, y + dy * 1.5 * s, z + dz * 1.5 * s, 2.5 * s, 1, 0.7, 0.36, 3.2, 0.3, 1.8, 0, 6);
     for (let q = -1; q <= 1; q += 2) jet(BOOK.mz0, x, y, z, jx * q + dx * 0.25, 0.05, jz * q + dz * 0.25, 0, 0.07, 0.34 * s, 0.48 * s, 1.8, 0.9, 2, 1.1);
-    sheet(BOOK.sm1, x + dx * 1.1 * s, y + dy * 1.1 * s, z + dz * 1.1 * s, dx * 8, dy * 8 + 0.3, dz * 8, 0, (1.3 + 0.3 * rnd()) * LIFE, 0.8 * s, 1.9 * s, 4, 0.5, 0.42, 0.41, 0.4, 0.75 * (0.4 + 0.6 * k), 0, 0, 0);
-    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.5 * s, 3.4, 0.5, 0.42, 0.42, 0.42, 0.62 * k, 0, 0, 0);
+    sheet(BOOK.sm1, x + dx * 1.1 * s, y + dy * 1.1 * s, z + dz * 1.1 * s, dx * 8, dy * 8 + 0.3, dz * 8, 0, (0.95 + 0.25 * rnd()) * LIFE, 0.8 * s, 1.9 * s, 4, 0.5, 0.1, 0.095, 0.09, 0.78 * (0.4 + 0.6 * k), 0, 0, 0);      // dark behind the flash
+    sheet(SM[(rnd() * 2) | 0], x + dx * 2.4 * s, y + dy * 2 * s, z + dz * 2.4 * s, dx * 9, dy * 9 + 0.3, dz * 9, 0.04, (1.5 + 0.6 * rnd()) * LIFE, 0.9 * s, 2.4 * s, 3.4, 0.5, 0.36, 0.35, 0.34, 0.4 * k, 0, 0, 0);
     glow(x + dx * 0.6, y + dy * 0.6, z + dz * 0.6, 1.9 * s, 1, 0.8, 0.5, 9, 0.14, 2, 0, 26);
     const n = cnt(4);
     for (let i = 0; i < n; i++) { const sp = 14 + 24 * rnd(), j = 0.25; streaks.spawn(S_SPARK, x, y, z, (dx + (rnd() - 0.5) * j) * sp, (dy + (rnd() - 0.5) * j) * sp, (dz + (rnd() - 0.5) * j) * sp, 0, 0.08 + rnd() * 0.15, 2.5, -6, 0.03, 0.03, 1, 0.9, 0.78, 1, 1.2, 0); }

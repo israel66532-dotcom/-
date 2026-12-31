@@ -10,8 +10,8 @@ import { RAMP_N, RAMP_TMAX } from './fx-view.js';
 //        short particles can never evict lingering smoke
 // ------------------------------------------------------------------------------------------
 export const TIERS = {
-  low:   { part: [500, 1000, 1000, 1400],  streak: 900,  seg: 2400,  trails: 64,  decalLong: 110, decalTrack: 90,  decalGrid: 6,  decalShort: 72,  debris: 40,  lights: 1, nfl: 3, noise: 32, detail: 0, dens: 0.5,  ribK: 3, life: 0.7,  spacing: 1.5 },
-  med:   { part: [1100, 2000, 2100, 2900],  streak: 1800, seg: 5000,  trails: 80,  decalLong: 180, decalTrack: 160, decalGrid: 8,  decalShort: 128, debris: 90,  lights: 2, nfl: 4, noise: 48, detail: 1, dens: 0.75, ribK: 4, life: 0.85, spacing: 1.2 },
+  low:   { part: [500, 1000, 1000, 1400],  streak: 900,  seg: 2400,  trails: 64,  decalLong: 200, decalTrack: 220,  decalGrid: 6,  decalShort: 72,  debris: 40,  lights: 1, nfl: 3, noise: 32, detail: 0, dens: 0.5,  ribK: 3, life: 0.7,  spacing: 1.5 },
+  med:   { part: [1100, 2000, 2100, 2900],  streak: 1800, seg: 5000,  trails: 80,  decalLong: 240, decalTrack: 260, decalGrid: 8,  decalShort: 128, debris: 90,  lights: 2, nfl: 4, noise: 48, detail: 1, dens: 0.75, ribK: 4, life: 0.85, spacing: 1.2 },
   high:  { part: [2000, 3400, 3600, 5000],  streak: 3000, seg: 9000,  trails: 96,  decalLong: 260, decalTrack: 240, decalGrid: 10, decalShort: 192, debris: 160, lights: 3, nfl: 6, noise: 64, detail: 1, dens: 1.0,  ribK: 5, life: 1.0,  spacing: 1.0 },
   ultra: { part: [3000, 5000, 5600, 8400], streak: 4400, seg: 16000, trails: 128, decalLong: 360, decalTrack: 340, decalGrid: 10, decalShort: 288, debris: 260, lights: 4, nfl: 6, noise: 64, detail: 1, dens: 1.3,  ribK: 6, life: 1.15, spacing: 0.85 },
 };

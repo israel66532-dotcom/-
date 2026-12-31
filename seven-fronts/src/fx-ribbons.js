@@ -27,6 +27,7 @@ export const TRAIL_KINDS = {
   drone:       { w0: 0.05, w1: 0.36, grow: 0.9,  life: 1.7, hot: 0.0,  hotI: 0.0, hotC: [1.0, 0.7, 0.4],    op: 0.14, alb: [0.5, 0.5, 0.52],    turb: 0.25, rise: 0.1,  wind: 1.0, space: 1.2 },
   cruise:      { w0: 0.07, w1: 0.54, grow: 0.8,  life: 2.8, hot: 0.18, hotI: 1.0, hotC: [1.0, 0.7, 0.45],   op: 0.26, alb: [0.7, 0.7, 0.72],    turb: 0.4,  rise: 0.15, wind: 1.0, space: 2.0 },
   jet:         { w0: 0.09, w1: 0.75, grow: 0.5,  life: 4.6, hot: 0.14, hotI: 1.1, hotC: [1.0, 0.62, 0.36],  op: 0.24, alb: [0.86, 0.87, 0.9],   turb: 0.5,  rise: 0.0,  wind: 1.0, space: 3.0 },
+  shell:       { w0: 0.05, w1: 0.17, grow: 0.5,  life: 0.85, hot: 0.13, hotI: 1.6, hotC: [1.0, 0.72, 0.36], op: 0.62, alb: [0.7, 0.67, 0.62],   turb: 0.12, rise: 0.05, wind: 0.6, space: 2.2 },      // the line a tank shell leaves: who shot whom
   // internal kinds
   debris:      { w0: 0.04, w1: 0.36, grow: 1.1,  life: 1.7, hot: 0.1,  hotI: 0.9, hotC: [1.0, 0.6, 0.3],    op: 0.42, alb: [0.10, 0.095, 0.09], turb: 0.3, rise: 0.4,  wind: 0.8, space: 0.6 },
   debris2:     { w0: 0.07, w1: 0.8,  grow: 0.8,  life: 2.8, hot: 0.14, hotI: 1.0, hotC: [1.0, 0.6, 0.3],    op: 0.46, alb: [0.11, 0.105, 0.10], turb: 0.6, rise: 0.5,  wind: 0.9, space: 1.1 },

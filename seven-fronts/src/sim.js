@@ -27,7 +27,7 @@ export class Sim {
     if (mission.by?.[diff]) mission = { ...mission, ...mission.by[diff] };   // map values of one level only
     Object.assign(this, { m: mission, world, fx, snd, on, D: { ...DIFF[diff], ...mission.lv?.[diff] }, diff });
     this.rs = seed * 7919 + mission.seed; this.size = mission.size || 240; this.nav = new Nav(world.land, world.sea, this.size); const N = this.nav.N; this.HN = Math.ceil(this.size / HC);
-    this.t = 0; this.id = 1; this.ents = []; this.byId = new Map(); this.proj = []; this.flys = []; this.scans = []; this.zones = []; this.jobs = [];
+    this.t = 0; this.id = 1; this.ents = []; this.byId = new Map(); this.proj = []; this.flys = []; this.scans = []; this.aims = []; this.zones = []; this.jobs = [];
     this.hash = Array.from({ length: this.HN * this.HN }, () => []); this.uhash = this.hash.map(() => []); this.pathQ = [];
     this.money = Math.round(mission.money * this.D.money); this.pwUse = 0; this.pwGen = 0; this.lowPower = false; const B = borders(mission); this.fence = B && new Fence(B, this.nav);   // null on maps without a border
     this.up = {}; this.xp = 0; this.rank = 1; this.pcd = {}; this.heat = 0; this.fogT = 0; this.goalT = 0;
@@ -332,8 +332,9 @@ export class Sim {
     }
     if (vis) this.fx.muzzle(fx, fy, fz, a, w.type === 'shell' ? w.arty ? 3.4 : 2.6 : 1.2);
     const p = { team: e.team, pal: e.pal, src: e, x: mx, y: my, z: mz, dmg: w.dmg * m, vs: w.vs, splash: w.splash || 0, model: w.model || null, t: 0 };
-    if (w.type === 'missile' || w.type === 'sam') { p.type = 'homing'; p.tgt = t; p.sp = w.speed; const up = w.type === 'sam' ? .9 : .25; p.vx = Math.sin(a) * p.sp * .6; p.vz = Math.cos(a) * p.sp * .6; p.vy = p.sp * up; p.tr = this.fx.trail(w.type === 'sam' ? 'interceptor' : 'missile', e.team); p.sam = w.type === 'sam'; }
-    else { const s = (w.scatter || 0), q = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * s; this.arc(p, t.x + Math.cos(q) * r + (w.arty ? 0 : 0), ty - .6, t.z + Math.sin(q) * r, w.speed, w.arc || .012); if (!s) p.hitE = t; if (w.type === 'rocket') p.tr = this.fx.trail('rocket', e.team); if (w.threat) this.threat(p, w.threat); }
+    if (w.type === 'missile' || w.type === 'sam') { p.type = 'homing'; p.tgt = t; p.sp = w.speed; const up = w.type === 'sam' ? .9 : .25; p.vx = Math.sin(a) * p.sp * .6; p.vz = Math.cos(a) * p.sp * .6; p.vy = p.sp * up; p.tr = this.fx.trail(w.type === 'sam' ? 'interceptor' : 'missile', e.team); p.sam = w.type === 'sam';
+      e.fan = e.fan > 0 ? -1 : 1; const f = e.fan * p.sp * (e.kind === 'inf' ? .12 : .34); p.vx += Math.cos(a) * f; p.vz -= Math.sin(a) * f; }      // one to the left, one to the right: a salvo fans out and closes on the target
+    else { const s = (w.scatter || 0), q = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * s; this.arc(p, t.x + Math.cos(q) * r + (w.arty ? 0 : 0), ty - .6, t.z + Math.sin(q) * r, w.speed, w.arc || .012); if (!s) p.hitE = t; if (w.type === 'rocket') p.tr = this.fx.trail('rocket', e.team); else if (w.type === 'shell' && !w.arty && vis) p.tr = this.fx.trail('shell', e.team); if (w.threat) this.threat(p, w.threat); }
     this.proj.push(p);
   }
   arc(p, tx, ty, tz, speed, arc) { p.type = 'arc'; p.x0 = p.x; p.y0 = p.y; p.z0 = p.z; p.tx = tx; p.ty = ty; p.tz = tz; const d = hyp(tx - p.x, tz - p.z); p.T = Math.max(.12, d / speed); p.arc = d * arc; }
@@ -451,6 +452,8 @@ export class Sim {
     if (best) this.go(o, best[0], best[1], 'move');
   }
   // everybody has a place of his own. Vehicles never stand or drive in one another: what is too close is moved apart at once, whoever has no way to go makes room for the one who has
+  /** bow or stern of a ship on dry land at this place */
+  aground(u, x, z) { const L = (u.def.len || u.r * 2) * .42, s = Math.sin(u.h) * L, c = Math.cos(u.h) * L, W = this.world.land, dry = (x, z) => x > 0 && z > 0 && x < this.size && z < this.size && W[this.nav.cell(x, z)]; return !!(dry(x + s, z + c) || dry(x - s, z - c)); }
   separate(u, dt) {
     let px = 0, pz = 0, hx = 0, hz = 0; const V = u.kind === 'veh'; this.near(u.x, u.z, u.r + 1, o => {
       if (o === u || o.isB || !!o.def.alt !== !!u.def.alt || o.kind === 'jet' || o.lay !== u.lay || o.team !== u.team && o.team + u.team === 1 && (o.kind === 'veh' && u.kind === 'inf' && o.sp > 1 || V && o.kind === 'inf' && u.sp > 1)) return; let dx = u.x - o.x, dz = u.z - o.z, d = hyp(dx, dz); const both = V && o.kind === 'veh', m = (u.r + o.r) * (both ? o.team !== u.team && (u.stuck > 1 || o.stuck > 1) ? .4 : .97 : .92); if (d >= m) return;   /* enemies locked nose to nose for seconds squeeze past each other */ if (d < .01) { dx = u.id < o.id ? .5 : -.5; dz = this.rnd() - .5; d = hyp(dx, dz); }
@@ -459,7 +462,7 @@ export class Sim {
       if (both) { const um = u.path && u.sp > .3, om = o.path && o.sp > .3, busy = u.o === 'attack' || u.tgt || u.o === 'build', w = um === om ? .5 : um ? (o.o === 'idle' && !o.tgt ? .3 : .75) : busy ? .25 : .7, q = (m - d) * w; hx += dx / d * q; hz += dz / d * q; if (um && om && Math.cos(u.h - o.h) < 0) { hx -= Math.cos(u.h) * .04; hz += Math.sin(u.h) * .04; } return; }
       const f = (m - d) / m * (o.sp < .3 && u.sp > .5 ? .6 : 1) * (o.r > u.r * 1.4 ? 1.5 : 1) * (V ? .35 : 1); px += dx / d * f; pz += dz / d * f; }, this.uhash);
     if (px || pz) { const k = Math.min(7 * dt, .9 / hyp(px, pz)); hx += px * k; hz += pz * k; }
-    if (hx || hz) { const l = hyp(hx, hz), top = V || u.kind === 'inf' ? 9 * dt : 1, k = l > top ? top / l : 1, nx = u.x + hx * k, nz = u.z + hz * k; if (this.fence && !u.def.alt && this.fence.at(nx, nz) !== this.fence.at(u.x, u.z) && !this.fence.gateAt(nx, nz)) return; if (u.def.alt || this.layerOk(u, nx, nz)) { u.x = nx; u.z = nz; } else if (V && this.layerOk(u, nx, u.z)) u.x = nx; else if (V && this.layerOk(u, u.x, nz)) u.z = nz; }
+    if (hx || hz) { const l = hyp(hx, hz), top = V || u.kind === 'inf' ? 9 * dt : 1, k = l > top ? top / l : 1, nx = u.x + hx * k, nz = u.z + hz * k; if (u.kind === 'ship' && this.aground(u, nx, nz) && !this.aground(u, u.x, u.z)) return; if (this.fence && !u.def.alt && this.fence.at(nx, nz) !== this.fence.at(u.x, u.z) && !this.fence.gateAt(nx, nz)) return; if (u.def.alt || this.layerOk(u, nx, nz)) { u.x = nx; u.z = nz; } else if (V && this.layerOk(u, nx, u.z)) u.x = nx; else if (V && this.layerOk(u, u.x, nz)) u.z = nz; }
   }
   unit(u, dt) {
     if (u.ctl) return this.op.unit(u, dt); const d = u.def, w = d.w; if (u.aps > 0) u.aps -= dt; if (u.drop > 0) { u.drop -= dt * 6; u.y = this.H(u.x, u.z) + Math.max(0, u.drop); return; }
@@ -537,6 +540,7 @@ export class Sim {
   // ---------- commander powers ----------
   powerState(k) { const p = POWERS[k]; if (k === 'strike' && this.gift) return 0; if (this.rank < p.rank) return -1; return Math.max(0, (this.pcd[k] || 0) - this.t); }
   power(k, x, z) {
+    const L0 = 190;
     if (this.powerState(k) !== 0) return 'עוד לא זמין'; const p = POWERS[k]; if (k === 'strike' && this.gift) this.gift--; else this.pcd[k] = this.t + p.cd; const [bx, bz] = this.m.player, a = Math.atan2(x - bx, z - bz), fly = (model, sp, alt, off, drops, pal = 'il') => { const s = Math.sin(a), c = Math.cos(a), L = 190; this.flys.push({ model, pal, x: x - s * L + c * off, z: z - c * L - s * off, h: a, sp, alt, t: 0, T: L * 2 / sp, L, drops, y: alt + this.H(x, z), tr: this.fx.trail('jet') }); this.later(L / sp - 2.2, () => this.snd('jet', x, z)); };
     const bomb = (dmg, spl, boom, pal = 'il') => (f) => { const v = f.sp; this.proj.push({ type: 'bomb', team: 0, pal, src: null, x: f.x, y: f.y - 1, z: f.z, vx: Math.sin(f.h) * v, vy: 0, vz: Math.cos(f.h) * v, dmg: dmg * (this.up.ammo ? 1.25 : 1), vs: 'bomb', splash: spl, boom, model: 'bomb', t: 0 }); };
     const lead = (v, alt) => v * Math.sqrt(2 * alt / 22);
@@ -547,6 +551,7 @@ export class Sim {
     if (k === 'tlam') for (let i = 0; i < 8; i++) this.later(i * .35, () => { const q = i / 8 * TAU, r = i ? 5 + (i % 3) * 3 : 0, X = this.m.sea ? 1 : clamp(bx - Math.sin(a) * 200, 1, this.size - 1), Z = clamp(bz + (i - 4) * 7, 1, this.size - 1), s = { type: 'cruise', team: 0, pal: 'us', src: null, x: X, y: this.H(X, Z) + 16, z: Z, tx: x + Math.cos(q) * r, tz: z + Math.sin(q) * r, sp: 46, alt: 15, h: Math.atan2(x - X, z - Z), wob: i, dmg: 430, vs: 'bomb', splash: 6, boom: 5, model: 'tomahawk', t: 0, tr: this.fx.trail('cruise', 0) }; this.proj.push(s); if (!(i % 3)) this.snd('rocket', x, z, .5); });
     if (k === 'b2') fly('b2', 44, 32, 0, [[190 - lead(44, 32), bomb(4600, 13, 14, 'us')]], 'us');
     if (k === 'abrams') { const e = this.exitOf(this.hq.dead ? this.ents.find(q => q.team === 0) : this.hq); for (let i = 0; i < 3; i++) { const u = this.addU('abrams', e[0] + i * 5 - 5, e[1] + 6, 0); this.fx.dust(u.x, u.y, u.z, 4); } }
+    const eta = { strike: L0 / 60 + .4, para: L0 / 34, b2: L0 / 44 + .6, tlam: hyp(x - bx, z - bz) / 46 + 5 }[k]; if (eta) this.aims.push({ k, x, z, r: p.r || (k === 'b2' ? 13 : 12), t0: this.t, until: this.t + eta });
     this.on('power', k, x, z); return null;
   }
 

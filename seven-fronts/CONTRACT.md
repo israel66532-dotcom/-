@@ -230,3 +230,11 @@ Reference: pictures and timings of the user's other session; only principles and
 - Archive: 21 authentic clips, one speaker in the picture, unaltered, with date and place, only in the menu. Clips the player adds from the own computer (`src/myclips.js`) stay there, are marked as archive and appear in battle only in quiet moments. No footage of a broadcaster is shipped.
 - Enemies locked nose to nose in a gate squeeze past each other, and a unit on its way through a gate does not give its order up (`separate`, `follow` in `src/sim.js`).
 - Approved for later rounds: 17 new units in steps, suicide attackers of armed organisations against the army only, every front fights in its own way, few and detectable road charges, Syria keeps tanks, choice of US help, barrages on small maps stay at 5 minutes.
+
+### 0.10.5, effects that answer "who, where, what"
+- A building gives way on one side, leans, then drops faster and faster behind a wall of dust along its foot (`stepWrecks` in `view.js`); larger ones take longer. Rubble stays.
+- Missiles of one salvo leave alternately to the left and the right (`e.fan` in `shoot`) and close on the target. Soldiers' missiles fan less.
+- A tank shell leaves a thin line for under a second (trail kind `shell`); rifles never do. Gun smoke is dark behind the flash.
+- An air strike or a drop marks its place on the ground from the order until it arrives (`sim.aims`, drawn in `main.js`): orange and ever faster for strikes, calm blue for transport.
+- Aircraft of both sides throw out flares when an anti-air missile comes near (`flares` in `view.js`). Picture only, no effect on the hit.
+- Marks of battle last: more burn marks and tracks on low and medium.

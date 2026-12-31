@@ -287,7 +287,7 @@ export class View {
       }
     }
     for (const [id, o] of this.obs) if (!s.byId.has(id)) this.obs.delete(id); this.sweepHolos();
-    this.projectiles(s.proj); this.projectiles(s.flys); this.after.draw(dt); this.fallen.draw(dt); this.stepWrecks(dt);
+    this.projectiles(s.proj); this.projectiles(s.flys); this.flares(dt); this.after.draw(dt); this.fallen.draw(dt); this.stepWrecks(dt);
     for (const [, l] of this.pool) for (const m of l) { if (m.used) { const g = m.g; if (this.inView(g.position, m.rm.radius)) { g.updateMatrixWorld(true); m.lod = this.lodOf(m.rm, g.position, m.lod); this.drawHolder(m, m.rm.tint); } } m.used = false; }
     for (const w of this.wrecks) this.draw(w.o, BURNT, w.o.rm.paint ? BURNT_SIDE : null); for (const r of this.ruins) if (r.t < s.t) this.draw(r, SOOT);
     this.bat.end(); this.bones.end(); if (this.dark) { if (this.world.env.lights > .02) this.lights(); else this.hl.flush(0); } if (this.dark && this.sim.sea) (this.seaL ||= new SeaLights(this.scene)).update(this.sim, this.world.env.lights, e => this.visible(e), this.time);
@@ -309,6 +309,13 @@ export class View {
       const n = m.n; if (n.rotor) n.rotor.rotation.y = this.time * 30; if (m.props) for (const q of m.props) q.rotation.z = this.time * 38 % 6.283;
     }
     for (const [, l] of this.pool) for (const m of l) if (m.own?.dead) m.own = null;
+  }
+  // flares: an aircraft a missile is after throws out two rows of them. Only a picture, the missile decides for itself
+  flares(dt) {
+    const F = this.flr ||= []; for (const p of this.sim.proj) if (p.sam && !p.dead && p.type === 'homing' && p.tgt?.def?.alt && !p.tgt.dead && !p.tgt.def.suicide && Math.hypot(p.x - p.tgt.x, p.z - p.tgt.z) < 34) { const e = p.tgt; if (!(e.flrT > this.time) && this.visible(e)) { e.flrT = this.time + 5; e.flrN = 10; } }
+    for (const e of this.sim.ents) if (e.flrN > 0 && !e.dead && (e.flrW = (e.flrW || 0) - dt) <= 0) { e.flrW = .11; const q = e.flrN-- & 1 ? 1 : -1, v = (e.sp || 0) * .5; F.push({ x: e.x, y: e.y - .4, z: e.z, vx: Math.cos(e.h) * q * 12 + Math.sin(e.h) * v, vy: 1.5, vz: -Math.sin(e.h) * q * 12 + Math.cos(e.h) * v, t: 0, f: 0 }); }
+    if (!F.length) return; for (const f of F) { f.t += dt; const k = Math.exp(-1.3 * dt); f.vx *= k; f.vz *= k; f.vy -= 6.5 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; this.fx.decoy?.(f.x, f.y, f.z, Math.min(1, (2.1 - f.t) * 1.4)); if ((f.f -= dt) < 0) { f.f = .09; this.fx.smokePuff(f.x, f.y, f.z, .5, .12, 1.1, .3); } }
+    this.flr = F.filter(f => f.t < 2.1 && f.y > this.world.heightAt(f.x, f.z));
   }
   die(e) {
     this.after.fall(e);
@@ -367,7 +374,14 @@ export class View {
     for (let i = Math.max(0, this.ruins.length - 6); i < this.ruins.length; i++) { const r = this.ruins[i], left = r.burn - this.sim.t; if (left <= 0 || (r.f -= dt) > 0) continue; r.f = .3 + Math.random() * .12; const k = Math.min(1, left / 18), a = Math.random() * 6.3, q = r.r * .35 * Math.random(), x = r.x + Math.cos(a) * q, z = r.z + Math.sin(a) * q, y = r.g.position.y + .8; this.fx.smokePuff(x, y, z, (1.8 + r.r * .32) * (.5 + .5 * k), .85, 4.6, 3.1); if (left > 16) this.fx.fire(x, y - .4, z, 1 + r.r * .12); }
     for (const w of this.wrecks) {
       w.t += dt; const g = w.g, p = g.position; if (w.end) { this.stepEnd(w, dt); continue; } if (w.air) { w.v[1] -= 14 * dt; p.x += w.v[0] * dt; p.y += w.v[1] * dt; p.z += w.v[2] * dt; g.rotation.z += w.sx * dt; g.rotation.x += dt * .8; if ((w.f -= dt) < 0) { w.f = .05; this.fx.smokePuff(p.x, p.y, p.z, 1.5, .8, 1.8, .6); this.fx.fire(p.x, p.y, p.z, 1); } if (p.y < Math.max(this.world.heightAt(p.x, p.z), this.world.waterY)) { this.fx.explosion(p.x, p.y + .5, p.z, 3.6, 'ground'); w.done = true; } continue; }
-      if (w.e.isB) { const k = Math.min(1, w.t / 2.6); p.y = w.y0 - k * k * (w.h * (w.ruin ? 1.05 : .82) + (w.ruin ? .5 : 0)); g.rotation.z = w.tilt * k * .5; g.rotation.x = w.tilt * k * .35; if (w.t < 2.6 && Math.random() < dt * 26) this.fx.smokePuff(p.x + (Math.random() - .5) * (w.e.fw || w.e.def.s[0]), w.y0 + .6, p.z + (Math.random() - .5) * (w.e.fd || w.e.def.s[1]), 4, .35, 3.4, 1); if (w.t > 24) p.y -= dt * .3; if (w.t > 34) w.done = true; if (w.t < 20 && (w.f -= dt) < 0) { w.f = .22; this.fx.smokePuff(p.x, w.y0 + 1, p.z, 3, .8, 4, 2.4); if (w.t < 11) this.fx.fire(p.x + (Math.random() - .5) * 4, w.y0 + .6, p.z + (Math.random() - .5) * 4, 1.8); } }
+      if (w.e.isB) {
+        // A house does not sink straight down: the walls give way on one side, it shudders and leans there, then the floors crash into each other while it drops,
+        // faster and faster, behind a wall of dust that runs along its foot; the larger it is the longer it takes
+        const F = w.F ||= { d: Math.random() < .5 ? 1 : -1, ax: Math.random() < .5, T: 1.5 + Math.min(1.1, w.e.r * .06), W: w.e.fw || w.e.def.s[0], D: w.e.fd || w.e.def.s[1], sy: g.scale.y, n: 0, q: g.quaternion.clone() }, T = F.T, a = Math.min(1, w.t / .55), k = Math.max(0, Math.min(1, (w.t - .4) / (T - .4))), k2 = k * k;
+        const lean = F.d * (.035 * a * a + .27 * k2), side = (F.ax ? F.W : F.D) * .5, shiver = w.t < T ? Math.sin(w.t * 47) * .06 * (1 - k) * a : 0; g.scale.y = F.sy * (1 - .5 * k2); g.quaternion.copy(F.q); if (F.ax) g.rotateZ(-lean); else g.rotateX(lean); g.rotateY(F.d * .06 * k2);
+        p.x = w.e.x + shiver; p.z = w.e.z - shiver; p.y = w.y0 - k2 * (w.h * (w.ruin ? .62 : .5) + (w.ruin ? side * .2 + .5 : 0));
+        if (w.t < T + .3 && (F.n -= dt) < 0) { F.n = .03; const e = Math.random() * 4 | 0, u = Math.random() - .5, X = (e < 2 ? (e ? .52 : -.52) : u) * F.W, Z = (e < 2 ? u : e === 2 ? .52 : -.52) * F.D, c = Math.cos(w.e.h), S = Math.sin(w.e.h), up = Math.random() < .4 ? w.h * (1 - k) * .75 : 0; this.fx.smokePuff(w.e.x + X * c + Z * S, w.y0 + .7 + up, w.e.z - X * S + Z * c, 3.4 + side * .3, .3, 3.2, 1); if (Math.random() < .3) this.fx.debris(w.e.x + X * c + Z * S, w.y0 + 1 + up, w.e.z - X * S + Z * c, 4, 0x9a9284, 7); }
+        if (w.t > 24) p.y -= dt * .3; if (w.t > 34) w.done = true; if (w.t < 20 && (w.f -= dt) < 0) { w.f = .22; this.fx.smokePuff(p.x, w.y0 + 1, p.z, 3, .8, 4, 2.4); if (w.t < 11) this.fx.fire(p.x + (Math.random() - .5) * 4, w.y0 + .6, p.z + (Math.random() - .5) * 4, 1.8); } }
       else { if (w.e.kind === 'ship') { p.y -= dt * .7; g.rotation.x -= dt * .04; if (w.t > 9) w.done = true; } if (w.t > 13) p.y -= dt * .4; if (w.t > 18) w.done = true; if (w.t < 10 && (w.f -= dt) < 0) { w.f = .15; this.fx.smokePuff(p.x, p.y + 1.2, p.z, 1.5, .85, 2.6, 2.4); if (w.t < 6) this.fx.fire(p.x, p.y + 1, p.z, 1.1); } }
     }
     this.wrecks = this.wrecks.filter(w => !w.done);
