@@ -1,3 +1,4 @@
+import { lane } from './flight.js';
 import * as THREE from 'three';
 import { Governor } from './governor.js';
 import credits from '../public/CREDITS.txt';
@@ -103,7 +104,7 @@ class Game {
     this.feel = new Feel(this); this.S = m.size || 240; this.big = this.S / 240;   // map size in world units, and how many times larger than a classic theatre
     this.f = new THREE.Vector3(m.player[0], 0, m.player[1]); this.goal = { x: m.player[0], z: m.player[1], d: m.op ? 60 : 46, yaw: Math.PI / 4 }; if (m.op?.look) [this.goal.x, this.goal.z] = m.op.look; this.c = { ...this.goal, d: 66 };
     this.sim = new Sim({ mission: m, diff, world: this.world, fx: this.fx, snd: (n, x, z, g, o) => { audio.sfx(n, x, z, g, o); this.feel.heard(n, x, z); }, on: (n, ...a) => this.event(n, ...a), seed: this.seed = saved ? saved.seed : Date.now() % 9973 }); this.diff = diff; this.savedAt = 0;
-    if (saved) { unpack(this.sim, saved.data); for (const e of this.sim.ents) if (e.isB && !e.dead) this.world.clearDecor?.(e.x, e.z, e.def.r + 2.5, e); Object.assign(this.goal, saved.look); Object.assign(this.c, this.goal); this.savedAt = this.sim.t; this.speed = 1; } this.S = this.sim.size || this.S; this.big = this.S / 240; this.sim.econCmd('cards', cfg.cards);
+    if (saved) { unpack(this.sim, saved.data); for (const e of this.sim.ents) if (e.isB && !e.dead) { this.world.clearDecor?.(e.x, e.z, e.def.r + 2.5, e); if (e.def.pads) lane(this.world, e); } Object.assign(this.goal, saved.look); Object.assign(this.c, this.goal); this.savedAt = this.sim.t; this.speed = 1; } this.S = this.sim.size || this.S; this.big = this.S / 240; this.sim.econCmd('cards', cfg.cards);
     this.view = new View(this.sim, this.world, this.fx); this.hud = new Hud(ui, this, icons); this.world.setFog(this.sim.vis); this.world.resize(W, H); this.bind();
     this.news = part('news', () => createNews(ui, this)); this.cues = part('cues', () => createCues(this, this.spk = new Speakers(ui, { volume: cfg.master * cfg.speech, muted: !cfg.speech, enabled: cfg.speakers, onDuck: on => { duck = on; vol(); }, onMute: q => { cfg.speech = q ? 0 : .9; store.set('cfg', cfg); } }))); this.life = part('life', () => createLife?.(this.world.scene, this.world, this.sim, cfg.q)); this.cine = new Cine(this, { ui, ov, hush: k => { hush = k; vol(); } });
     audio.music('game'); audio.ambient(m.weather === 'rain' ? 'rain' : m.time === 'night' ? 'night' : m.sea && m.id === 'yem' ? 'sea' : m.biome.includes('desert') || m.biome === 'redsand' ? 'desert' : 'day'); this.hud.msg('ברוך הבא, מפקד', 'good'); this.steps = this.tutorial(); if (window.__dev) window.__g = this;

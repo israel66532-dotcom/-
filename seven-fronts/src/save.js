@@ -38,7 +38,7 @@ export function unpack(sim, data) {
     if (n.m) { for (const [k, v] of n.m) o.set(val(k), val(v)); return; } if (n.e) { for (const v of n.e) o.add(val(v)); return; }
     if (n.c) for (const k of Object.keys(o)) if (!(k in n.o) && !SIM.has(k) && typeof o[k] !== 'function') delete o[k];
     for (const k in n.o) if (k !== 'trail') { const v = val(n.o[k]), old = o[k]; if (n.c && old && typeof old === 'object' && v && plain(v) && !Array.isArray(v)) for (const f of Object.keys(old)) if (typeof old[f] === 'function') v[f] = old[f]; o[k] = v; }
-    if (n.o.trail) o.tr = sim.fx.trail(o.type === 'int' ? 'interceptor' : o.cls === 'drone' ? 'drone' : o.cls === 'cruise' ? 'cruise' : o.cls === 'ballistic' ? 'ballistic' : o.sam ? 'interceptor' : o.cls === 'rocket' ? 'rocket' : 'missile', o.team);
+    if (n.o.trail) o.tr = sim.fx.trail(o.type === 'bomb' ? 'bomb' : o.type === 'int' ? 'interceptor' : o.cls === 'drone' ? 'drone' : o.cls === 'cruise' ? 'cruise' : o.cls === 'ballistic' ? 'ballistic' : o.sam ? 'interceptor' : o.cls === 'rocket' ? 'rocket' : 'missile', o.team);
   });
   sim.jobs.length = 0; sim.flys.length = 0; return sim;
 }

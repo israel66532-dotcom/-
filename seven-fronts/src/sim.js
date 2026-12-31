@@ -10,7 +10,7 @@ import { borders } from './borders.js';
 import { Fence } from './fence.js';
 import { Losses, INCOME } from './losses.js';
 import { Sea } from './sea.js';
-import { Tactics } from './tactics.js'; import { Charges } from './charges.js'; import { transport, fly, ARRIVE } from './transport.js';
+import * as FLY from './flight.js'; import { Tactics } from './tactics.js'; import { Charges } from './charges.js'; import { transport, fly, ARRIVE } from './transport.js';
 import { sightOf, notice } from './sight.js'; import { FoeWorks } from './foe-works.js';
 
 const TAU = Math.PI * 2, hyp = Math.hypot;
@@ -26,7 +26,7 @@ const LAUNCH_CRUISE = { cls: 'cruise', n: 1, dmg: 420, splash: 5, speed: 24, sca
 const CAPTURE = new Set(['ehq', 'ecamp', 'eworkshop', 'erocket', 'edrone', 'eballistic']);
 const MARCH = new Set(['boat', 'grad', 'bomber', 'carbomb', 'moto']);      // never guards of a site
 const TR = { k: 1, side: 0 };      // the answer of traffic(), one for all: nothing is made anew a hundred times a frame
-const BLANK = Object.fromEntries('rope fv lift fly b2 hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE blow extra sb leg wt cv fT pace room nrT nrFor nrD nrS'.split(' ').map(k => [k, undefined]));
+const BLANK = Object.fromEntries('rope fv lift fly b2 hitBy blast wait by byL byT gvT dead th burst bt bTgt ammo rl gap built q prog jets rally front city turned fw fd o path pi sp tgt stuck lay load ht aps jobs home res arr want pend dest sub wq rp was pd pc px pz rz drop chute tries near0 skip acqT oa oc jt mt bt2 idleT src dep fireT next spot rep call raid aim2 wrk shut city2 st base pad arm am loit bank bgap jt0 lt dw y0 ctl hid sus hot mark look eye job lift left gt gtT guard post duty lame told flee way wd tgtE blow extra sb leg wt cv fT pace room nrT nrFor nrD nrS up run fin gs gT vy upT pitch'.split(' ').map(k => [k, undefined]));
 
 export class Sim {
   constructor({ mission, diff = 'normal', world, fx = nullFx, snd = () => {}, on = () => {}, seed = 1 }) {
@@ -103,7 +103,7 @@ export class Sim {
     e.q = []; e.prog = 0; if (def.civ || def.neutral) e.h = Math.floor(this.rnd() * 4) * Math.PI / 2; else if (team === 1 && !def.w) e.h = 0;
     if (def.pads) e.jets = [null, null, null, null];
     if (team === 0 && def.prod) e.rally = null;
-    this.nav.block(x, z, def.s[0], def.s[1], true); this.world.clearDecor?.(x, z, def.r + 2.5, e); this.on('add', e); return e;
+    this.nav.block(x, z, def.s[0], def.s[1], true); this.world.clearDecor?.(x, z, def.r + 2.5, e); if (def.pads) FLY.lane(this.world, e); this.on('add', e); return e;
   }
   // a building of a city or of the economy: stands exactly at x, z, turned by h
   addT(k, x, z, h, team) {
@@ -157,7 +157,7 @@ export class Sim {
     u.back = null; u.auto = 0;
     if (u.jobs) u.jobs.length = 0;
     if (!u.def.alt && u.lay === 'land') [x, z] = this.outside(x, z); u.o = o; u.tgt = null; u.dest = [x, z]; u.sub = null; u.stuck = 0;
-    if (u.kind === 'jet') { if (u.st === 'park' && u.arm > 0) { u.o = 'idle'; return; } u.st = u.st === 'park' ? 'out' : 'out'; u.loit = 14; return; }
+    if (u.kind === 'jet') { if (u.st === 'park' && u.arm > 0) { u.o = 'idle'; return; } u.st = u.st === 'park' ? 'out' : 'out'; u.loit = 24; return; }
     if (u.def.alt) { u.path = [[x, z]]; u.pi = 0; return; }
     this.ask(u, x, z);
   }
@@ -403,7 +403,7 @@ export class Sim {
   // enemy (or edge) launch at the home front
   launch(l, x, y, z, tx, tz, pal) {
     const q = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * l.scatter, p = { team: 1, pal: pal || this.m.pal, x, y, z, dmg: l.dmg * this.D.dmg, vs: 'he', splash: l.splash, model: l.model, look: l.look, boom: l.boom, t: 0, src: null }; tx += Math.cos(q) * r; tz += Math.sin(q) * r;
-    if (l.cls === 'drone' || l.cls === 'cruise') { p.type = 'cruise'; p.tx = tx; p.tz = tz; p.sp = l.speed; p.alt = l.cls === 'drone' ? 9 : 7; p.h = Math.atan2(tx - x, tz - z); p.vy = 0; p.wob = this.rnd() * 9; p.tr = this.fx.trail(l.cls, 1); }
+    if (l.cls === 'drone' || l.cls === 'cruise') { p.type = 'cruise'; p.tx = tx; p.tz = tz; p.sp = l.speed; p.alt = l.cls === 'drone' ? 9 : 7; p.h = Math.atan2(tx - x, tz - z); p.vy = 0; p.wob = this.rnd() * 9; p.cls = l.cls; FLY.railed(this, p); }
     else { this.arc(p, tx, this.H(tx, tz), tz, l.speed * (.94 + this.rnd() * .12), l.arc); p.tr = this.fx.trail(l.cls, 1); }
     this.threat(p, l.cls); this.proj.push(p); if (p.danger) this.danger = this.t + 3; return p;
   }
@@ -444,12 +444,13 @@ export class Sim {
     p.t += dt; const ox = p.x, oy = p.y, oz = p.z;
     if (p.type === 'arc') { const k = Math.min(1, p.t / p.T); p.x = p.x0 + (p.tx - p.x0) * k; p.z = p.z0 + (p.tz - p.z0) * k; p.y = p.y0 + (p.ty - p.y0) * k + p.arc * 4 * k * (1 - k); p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt; p.vz = (p.z - oz) / dt; if (k >= 1) this.boom(p); }
     else if (p.type === 'cruise') {
-      const d = hyp(p.tx - p.x, p.tz - p.z), g = Math.max(this.H(p.x, p.z), this.world.waterY); p.h = turn(p.h, Math.atan2(p.tx - p.x, p.tz - p.z) + (d > 25 ? Math.sin(p.t * .7 + p.wob) * .25 : 0), 1.4 * dt);
-      const want = d < 14 ? g + d * .5 : g + p.alt, vy = clamp((want - p.y) * 1.6, -p.sp, 9); p.vx = Math.sin(p.h) * p.sp; p.vz = Math.cos(p.h) * p.sp; p.vy = vy; p.x += p.vx * dt; p.y += vy * dt; p.z += p.vz * dt; if (d < 1.6 || p.y < g + .3 || p.t > 60) this.boom(p);
+      const d = hyp(p.tx - p.x, p.tz - p.z), g = Math.max(this.H(p.x, p.z), this.world.waterY); p.h = turn(p.h, Math.atan2(p.tx - p.x, p.tz - p.z) + (d > 25 && !(p.boost > 0) ? Math.sin(p.t * .7 + p.wob) * .25 : 0), 1.4 * dt);
+      const vy = FLY.cruise(this, p, d, g, dt); p.vx = Math.sin(p.h) * p.sp; p.vz = Math.cos(p.h) * p.sp; p.vy = vy; p.x += p.vx * dt; p.y += vy * dt; p.z += p.vz * dt; if (d < 1.6 || p.y < g + .3 || p.t > 60) this.boom(p);
     }
     else if (p.type === 'bomb') { p.vy -= 22 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y <= this.H(p.x, p.z) + .4) this.boom(p); }
     else { // homing & interceptors
       const t = p.tgt; if (!t || t.dead) { if (p.type === 'int') { p.dead = true; p.tr?.end(); return; } p.lost = (p.lost || 0) + dt; if (p.lost > .6 || p.y < this.H(p.x, p.z) + .5) { p.dead = true; p.tr?.end?.(); return; } }
+      else if (p.over) FLY.overTop(p, t, dt);
       else {
         const ty = this.aim(t); let dx = t.x - p.x, dy = ty - p.y, dz = t.z - p.z; const d = Math.hypot(dx, dy, dz), eta = d / p.sp; if (t.vx !== undefined) { dx += t.vx * eta; dy += t.vy * eta; dz += t.vz * eta; }
         const L = Math.hypot(dx, dy, dz) || 1, k = Math.min(1, (p.type === 'int' ? 2.2 + p.t * 5 : 3 + p.t * 5) * dt); p.vx += (dx / L * p.sp - p.vx) * k; p.vy += (dy / L * p.sp - p.vy) * k; p.vz += (dz / L * p.sp - p.vz) * k;
@@ -511,11 +512,11 @@ export class Sim {
     if (u.path && copter(u)) return this.fly(u, dt); if (!u.path) { u.sp *= .8; return u.pend ? false : true; } const p = u.path[u.pi]; if (!p) { u.path = null; u.sp = 0; return true; }
     const dx = p[0] - u.x, dz = p[1] - u.z, d = hyp(dx, dz), last = u.pi === u.path.length - 1, a = Math.atan2(dx, dz);
     const n = last ? null : u.path[u.pi + 1];   // a corner counts as passed also a little beside it: in a column not everybody can drive over the same point
-    if (last && there(this, u, p, d)) { u.path = null; return this.rest(u); }
-    if (d < (last ? .5 + u.sp * dt : p[2] || 1.4) || n && u.kind === 'veh' && d < 7 && (n[0] - p[0]) * dx + (n[1] - p[1]) * dz < 0 && this.clear(u, n[0], n[1])) { u.pi++; if (last) { u.path = null; return this.rest(u); } return false; }
-    const inf = u.kind === 'inf', rate = inf ? 9 : u.kind === 'ship' ? .8 : u.def.alt ? 2.4 : 2.9; const veh = u.kind === 'veh', w = veh ? this.traffic(u, a, d, last) : null; u.h = turn(u.h, w ? a + w.side : a, rate * dt);
-    const al = Math.max(0, Math.cos(angd(u.h, w ? a + w.side : a))), max = (w ? w.k : 1) * (u.slT > this.t ? u.slK : 1) * u.def.sp * (u.o === 'amove' && u.pace || 1) * (last && d < 4 && !inf ? .45 + d * .14 : 1) * (inf || u.def.alt ? 1 : al * al), acc = u.def.sp * (inf ? 6 : u.def.alt ? 1.5 : 1.8) * dt; u.sp += clamp(max - u.sp, -acc * 2, acc);
-    const dir = inf || u.def.alt ? a : u.h, st = Math.min(u.sp * dt, d), ox = u.x, oz = u.z, nx = u.x + Math.sin(dir) * st, nz = u.z + Math.cos(dir) * st;
+    if (last && u.kind !== 'uav' && there(this, u, p, d)) { u.path = null; return this.rest(u); }
+    if (d < (u.kind === 'uav' ? 2.5 : last ? .5 + u.sp * dt : p[2] || 1.4) || n && u.kind === 'veh' && d < 7 && (n[0] - p[0]) * dx + (n[1] - p[1]) * dz < 0 && this.clear(u, n[0], n[1])) { u.pi++; if (last) { u.path = null; return u.kind === 'uav' || this.rest(u); } return false; }
+    const inf = u.kind === 'inf', rate = inf ? 9 : u.kind === 'ship' ? .8 : u.kind === 'uav' ? 1.5 : u.def.alt ? 2.4 : 2.9; const veh = u.kind === 'veh', w = veh ? this.traffic(u, a, d, last) : null; u.h = turn(u.h, w ? a + w.side : a, rate * dt);
+    const al = Math.max(0, Math.cos(angd(u.h, w ? a + w.side : a))), max = (w ? w.k : 1) * (u.slT > this.t ? u.slK : 1) * u.def.sp * (u.o === 'amove' && u.pace || 1) * (last && d < 4 && !inf && u.kind !== 'uav' ? .45 + d * .14 : 1) * (inf || u.def.alt ? 1 : al * al), acc = u.def.sp * (inf ? 6 : u.def.alt ? 1.5 : 1.8) * dt; u.sp += clamp(max - u.sp, -acc * 2, acc);
+    const dir = u.kind === 'uav' ? d > 16 ? u.h : u.h + angd(u.h, a) * (1 - d / 16) : inf || u.def.alt ? a : u.h, st = Math.min(u.sp * dt, d), ox = u.x, oz = u.z, nx = u.x + Math.sin(dir) * st, nz = u.z + Math.cos(dir) * st;
     if (u.def.alt || this.layerOk(u, nx, nz) || !this.layerOk(u, u.x, u.z) && (u.lay !== 'land' || !this.walled(u, nx, nz) && (!this.zoneAt(nx, nz) || this.zoneAt(u.x, u.z)))) { u.x = nx; u.z = nz; } else if (this.layerOk(u, nx, u.z)) u.x = nx; else if (this.layerOk(u, u.x, nz)) u.z = nz; else u.stuck += dt * 2;
     u.cv = Math.min(u.sp, hyp(u.x - ox, u.z - oz) / dt); u.fT = this.t; u.pd = (u.pd ?? d); u.pc = (u.pc || 0) + dt; if (u.pc > 1.2) { const moved = hyp(u.x - (u.px ?? -99), u.z - (u.pz ?? -99)); u.px = u.x; u.pz = u.z; u.pc = 0; if (moved < u.def.sp * .15) { u.stuck += u.wait ? .2 : 1; const e = u.path[u.path.length - 1]; if (u.stuck > 1 && hyp(e[0] - u.x, e[1] - u.z) < 7 || u.stuck > (this.fence && u.gt && this.fence.at(u.x, u.z) !== this.fence.at(e[0], e[1]) ? 60 : u.kind === 'veh' ? 16 : 10)) { u.path = null; u.sp = 0; u.stuck = 0; return true; } if (u.stuck > 1) this.ask(u, ...e); } else u.stuck = 0; }
     return false;
@@ -562,7 +563,7 @@ export class Sim {
     this.gun(u, dt);
     if (w && (u.acq -= dt) <= 0 && u.o !== 'attack') { u.acq = .35 + this.rnd() * .2; u.tgt = this.acquire(u, w, notice(u.k, d, u.team, u.o)); }
     if (u.tgt && w && u.o !== 'attack' && !this.okTgt(u, u.tgt)) u.tgt = null;
-    let mv = false;
+    let mv = false; const h0 = u.h;
     switch (u.o) {
       case 'idle': case 'hold': if (u.back && !u.tgt && u.o === 'idle' && this.t - u.hitT > 4) { const b = u.back; u.back = null; u.auto = 0; if (hyp(u.x - b[0], u.z - b[1]) > 5) { this.go(u, b[0], b[1], 'move'); break; } } if (u.home && (this.m.grand || u.rz) && !u.tgt && hyp(u.x - u.home[0], u.z - u.home[1]) > 12) { this.go(u, u.home[0], u.home[1], 'move'); break; } if (u.tgt) { if (!this.engage(u, u.tgt, dt) && u.o === 'idle' && u.team === 1 && !u.path && !u.tgt.isP && !this.apart(u, u.tgt)) this.go(u, u.tgt.x, u.tgt.z, 'amove'); else if (u.team === 0 && u.o === 'idle' && u.tgt && !u.tgt.isP && !d.alt && !w.min && !u.path && this.dist(u, u.tgt) > w.range && (u.kind === 'inf' || u.kind === 'veh')) { if (this.apart(u, u.tgt)) u.tgt = null; else { u.back ||= [u.x, u.z]; u.o = 'attack'; u.path = null; u.rp = 0; u.stuck = 0; u.auto = 1; } } } if (d.role === 'builder') this.idleBuilder(u); if (d.role === 'truck' && this.t - (u.idleT ||= this.t) > 6) { u.idleT = 0; u.o = 'harvest'; } break;
       case 'move': if (u.tgt && w && !['inf'].includes(u.kind)) this.engage(u, u.tgt, dt); mv = true; break;
@@ -578,11 +579,11 @@ export class Sim {
     }
     if (mv && this.follow(u, dt) && !u.pend) { const n = u.wq?.shift(); if (n) { const q = u.wq; this.go(u, n[1], n[2], n[0]); u.wq = q; } else { u.o = 'idle'; if (u.team === 1 && !u.raid) u.arr = 1; } }
     if (d.suicide && !d.alt) this.lurk(u); else if (d.suicide && (u.o === 'idle' || u.o === 'amove') && (u.acq -= dt) <= 0) { u.acq = .5; if (u.o === 'amove') { const t = this.acquire(u, { range: 22, gnd: 1, vs: 'atgm' }); if (t) { u.o = 'attack'; u.tgt = t; } } }
-    if (u.kind === 'uav' && !u.path) { const a = u.oa = (u.oa ?? u.h) + dt * .55; u.oc ||= [u.x - Math.sin(a) * 7, u.z - Math.cos(a) * 7]; const tx = u.oc[0] + Math.sin(a) * 7, tz = u.oc[1] + Math.cos(a) * 7; u.h = turn(u.h, a + Math.PI / 2, 2 * dt); u.x += (tx - u.x) * Math.min(1, dt * 2); u.z += (tz - u.z) * Math.min(1, dt * 2); } else u.oc = null;
+    if (u.kind === 'uav') FLY.drift(this, u, dt);
     if (w && !u.tgt && u.th !== undefined) u.th = turn(u.th, u.h, 1.4 * dt);
     if (u.cv > 0 && u.sp > 0 && u.fT !== this.t && u.lay === 'land' && !d.alt) coast(this, u, dt);
     this.separate(u, dt); if (u.kind === 'veh' && !this.op) this.crush(u); if (!d.alt) { u.x = clamp(u.x, 1, this.size - 1); u.z = clamp(u.z, 1, this.size - 1); }
-    if (H) {
+    if (u.kind === 'uav') FLY.hang(this, u, d.alt, h0, dt); else if (H) {
       if (u.fly !== this.t && u.sp > 0) this.glide(u, dt); if (!(u.lift > 0)) { const v = u.fv, g = Math.max(this.H(u.x, u.z), this.world.waterY, v ? this.H(u.x + v[0] * .6, u.z + v[1] * .6) : -99); u.y += clamp((g + d.alt - u.y) * 1.6, -4.5, 9) * dt; }
     } else if (d.alt) { const g = Math.max(this.H(u.x, u.z), this.world.waterY); u.y += (g + d.alt - u.y) * Math.min(1, dt * 1.5); } else if (u.lay === 'sea') u.y = this.world.waterY; else u.y = this.H(u.x, u.z);
     if (d.jam && !(u.jt > this.t)) { u.jt = this.t + .4; let n = 0; for (const p of this.proj) if (p.cls === 'drone' && p.team !== u.team && !p.dead && hyp(p.x - u.x, p.z - u.z) < d.jam) { p.hp -= 14; n++; if (p.hp <= 0) this.popThreat(p); } if (n) this.fx.ring(u.x, u.y + .5, u.z, d.jam * .5, 0x7fd0ff, .9); }
@@ -594,7 +595,7 @@ export class Sim {
   // men without a weapon stay behind those who are fighting
   behind(u) { if (!(u.bhT > this.t)) { u.bhT = this.t + .5; u.bh = false; this.near(u.x, u.z, 16, e => { if (e.team === u.team && !e.isB && e.def.w && e.tgt && !e.tgt.dead) u.bh = true; }); } return u.bh; }
   route(u, x, z) { if (u.def.alt) { u.path = [[x, z]]; u.pi = 0; } else this.ask(u, x, z); }
-  harop(u, t) { const s = u.def.suicide; this.remove(u); this.on('gone', u); const p = { type: 'homing', team: u.team, pal: u.pal, src: u, tgt: t, x: u.x, y: u.y, z: u.z, vx: Math.sin(u.h) * 12, vy: 0, vz: Math.cos(u.h) * 12, sp: 30, dmg: s.dmg * this.mult(u), vs: s.vs, splash: s.splash, look: s.look, boom: s.boom, model: 'harop', t: 0, sam: true, tr: this.fx.trail('missile', u.team) }; this.proj.push(p); this.snd('drone', u.x, u.z); }
+  harop(u, t) { const s = u.def.suicide; this.remove(u); this.on('gone', u); const p = { type: 'homing', team: u.team, pal: u.pal, src: u, tgt: t, x: u.x, y: u.y, z: u.z, vx: Math.sin(u.h) * 12, vy: 0, vz: Math.cos(u.h) * 12, sp: 30, dmg: s.dmg * this.mult(u), vs: s.vs, splash: s.splash, look: s.look, boom: s.boom, model: 'harop', t: 0, sam: true, over: 1, tr: this.fx.trail('drone', u.team) }; this.proj.push(p); this.snd('drone', u.x, u.z); }
   // ---------- attackers with a charge: against the army only ----------
   // never a home, a site of the economy, a merchant ship, an aircraft or anything inside a residential zone
   prey(t) { return !!t && !t.dead && t.team === 0 && !t.def.civ && !t.def.econ && !t.def.trade && !t.def.neutral && !t.def.alt && t.kind !== 'jet' && t.kind !== 'ship' && !t.def.sea && !t.hid && !this.zoneAt(t.x, t.z); }
@@ -625,19 +626,26 @@ export class Sim {
   jet(u, dt) {
     const d = u.def, b = u.base; if (!b || b.dead) { const nb = this.ents.find(e => !e.dead && e.jets && e.team === u.team && e.built >= 1 && this.padsFree(e) > 0); if (nb) { u.base = nb; u.pad = nb.jets.findIndex(j => !j || j.dead); nb.jets[u.pad] = u; } else if (u.st === 'rtb') { u.hp -= 14 * dt; if (u.hp <= 0) return this.kill(u); } }
     const pad = u.base && !u.base.dead ? [u.base.x + u.base.def.pads[u.pad][0], u.base.z + u.base.def.pads[u.pad][1]] : [u.x + 40, u.z];
-    if (u.st === 'park') { u.x = pad[0]; u.z = pad[1]; u.h = turn(u.h, 0, dt); u.sp = 0; u.y = this.H(...pad) + .3; if (u.arm > 0) { u.arm -= dt; if (u.arm <= 0) u.am = d.w.n; } u.hp = Math.min(u.mhp, u.hp + 14 * dt); if (u.o === 'attack' && u.arm <= 0 && u.tgt && !u.tgt.dead) u.st = 'out'; return; }
-    let tx, tz; if (u.st === 'out' && u.jt0 === undefined) { u.jt0 = this.t; this.snd('jet', u.x, u.z); }
+    if (u.st === 'park') { u.x = pad[0]; u.z = pad[1]; u.h = FLY.swing(u.h, 0, dt); u.sp = 0; u.y = this.H(...pad) + .3; if (u.arm > 0) { u.arm -= dt; if (u.arm <= 0) u.am = d.w.n; } u.hp = Math.min(u.mhp, u.hp + 14 * dt); if (u.o === 'attack' && u.arm <= 0 && u.tgt && !u.tgt.dead) u.st = 'out'; return; }
+    let tx, tz, way = null, cruise = d.sp; if (u.st === 'out' && u.jt0 === undefined) { u.jt0 = this.t; this.snd('jet', u.x, u.z); }
+    if (u.fin > 2) u.st = 'rtb'; else if (u.st === 'out') u.fin = u.gs = u.gT = undefined;      // on the ground a landing is finished first; before that a new order means going round
+    if (u.st === 'rtb' && !u.up && !(u.sp > 0) && u.y < this.H(u.x, u.z) + 1) { FLY.landed(u); u.st = 'park'; u.o = 'idle'; u.jt0 = undefined; return; }      // called off before it has rolled
+    if (FLY.climbOut(this, u, dt)) return;
     if (u.st === 'out') {
       let t = u.tgt; if (u.o === 'attack' && (!t || t.dead)) { t = u.tgt = null; this.near(u.x, u.z, 30, e => { if (!t && e.team === 1 && e.isB && this.see(e.x, e.z)) t = e; }); if (t) u.tgt = t; else u.st = 'rtb'; }
       if (u.o === 'amove' && !t) { let bd = 28; this.near(u.dest[0], u.dest[1], 28, (e, D) => { if (this.hostile(u, e) && !e.def.alt && this.see(e.x, e.z) && D < bd) { bd = D; t = e; } }); if (t) u.tgt = t; }
-      if (t && !t.dead) { tx = t.x; tz = t.z; const D = hyp(tx - u.x, tz - u.z), a = Math.atan2(tx - u.x, tz - u.z), lead = u.sp * Math.sqrt(2 * Math.max(2, u.y - t.y) / 22); const go = u.am > 0 && (u.am < d.w.n && this.t - u.bgap < .3 || D - lead < (d.w.n - 1) * .065 * u.sp + u.sp * dt && D - lead > -4 && Math.abs(angd(u.h, a)) < .22); if (go && !(u.bgap > this.t)) { u.bgap = this.t + .13; u.am--; const s = (this.rnd() - .5) * 2; this.proj.push({ type: 'bomb', team: u.team, src: u, x: u.x, y: u.y - .8, z: u.z, vx: Math.sin(u.h) * u.sp + s, vy: 0, vz: Math.cos(u.h) * u.sp + s, dmg: d.w.dmg * this.mult(u), vs: 'bomb', splash: d.w.splash, boom: d.w.boom, look: d.w.look, model: 'bomb', t: 0 }); }
+      if (t && !t.dead) { tx = t.x; tz = t.z; const D = hyp(tx - u.x, tz - u.z), a = Math.atan2(tx - u.x, tz - u.z), lead = u.sp * Math.sqrt(2 * Math.max(2, u.y - t.y) / 22); const go = u.am > 0 && (u.am < d.w.n && this.t - u.bgap < .3 || D - lead < (d.w.n - 1) * .065 * u.sp + u.sp * dt && D - lead > -4 && Math.abs(angd(u.h, a)) < .22); if (go && !(u.bgap > this.t)) { u.bgap = this.t + .13; u.am--; const s = (this.rnd() - .5) * 2; this.proj.push({ type: 'bomb', team: u.team, src: u, x: u.x, y: u.y - .8, z: u.z, vx: Math.sin(u.h) * u.sp + s, vy: 0, vz: Math.cos(u.h) * u.sp + s, dmg: d.w.dmg * this.mult(u), vs: 'bomb', splash: d.w.splash, boom: d.w.boom, look: d.w.look, model: 'bomb', t: 0, tr: this.fx.trail('bomb', u.team) }); }
         if (u.am > 0 && D < 30 && Math.abs(angd(u.h, a)) > 1) { tx = u.x + Math.sin(u.h) * 40; tz = u.z + Math.cos(u.h) * 40; } if (u.am <= 0) { u.st = 'rtb'; u.o = 'idle'; u.tgt = null; } }
-      else if (u.dest) { [tx, tz] = u.dest; if (hyp(tx - u.x, tz - u.z) < 16) { u.loit -= dt; tx = u.x + Math.cos(u.h) * 12 + Math.sin(u.h) * 12; tz = u.z - Math.sin(u.h) * 12 + Math.cos(u.h) * 12; } if (u.loit < 0) u.st = 'rtb'; }
+      else if (u.dest) { [tx, tz] = u.dest; const D = hyp(tx - u.x, tz - u.z); if (D < 90) cruise *= .78 + .22 * clamp((D - 40) / 50, 0, 1); if (D < FLY.near) { u.loit -= dt; [tx, tz] = FLY.patrol(u, tx, tz); } if (u.loit < 0) u.st = 'rtb'; }
     }
-    let alt = d.alt; if (u.st === 'rtb') { [tx, tz] = pad; const D = hyp(tx - u.x, tz - u.z); alt = Math.min(d.alt, 1 + D * .35); if (D < 5) { u.st = 'park'; u.arm = u.am < d.w.n ? 25 : 0; u.o = 'idle'; u.jt0 = undefined; u.bank = 0; return; } }
+    let alt = d.alt; if (u.st === 'rtb') {
+      if (!u.base || u.base.dead) { [tx, tz] = pad; alt = Math.min(d.alt, 15); }
+      else { way = FLY.comeHome(this, u, pad, dt); if (way === 1) return; if (way === 2) { const T = Math.max(0, this.t - (u.gT ?? this.t)); FLY.landed(u); u.st = 'park'; u.arm = u.am < d.w.n ? Math.max(12, 25 - T) : 0; u.o = 'idle'; u.jt0 = undefined; return; } tx = way.x; tz = way.z; alt = Math.min(d.alt, way.alt); cruise = Math.min(d.sp, way.sp); }      // the time of the landing counts as rearming: no fewer sorties than before
+    }
     if (tx === undefined) { tx = u.x + Math.sin(u.h) * 9; tz = u.z + Math.cos(u.h) * 9; }
-    const a = Math.atan2(tx - u.x, tz - u.z), da = angd(u.h, a), D = hyp(tx - u.x, tz - u.z), slow = u.st === 'rtb' && D < 45, rate = (slow ? 3.4 : 1.5) * dt; u.h = turn(u.h, a, rate); u.bank = (u.bank || 0) + (clamp(-da * 1.4, -1, 1) - (u.bank || 0)) * Math.min(1, dt * 3);
-    u.sp += clamp((slow ? 15 + D * .4 : d.sp) - u.sp, -40 * dt, 26 * dt); u.x += Math.sin(u.h) * u.sp * dt; u.z += Math.cos(u.h) * u.sp * dt; const g = Math.max(this.H(u.x, u.z), this.world.waterY); u.y += clamp(g + alt - u.y, -16 * dt, (u.sp > 14 ? 13 : 0) * dt);
+    const a = Math.atan2(tx - u.x, tz - u.z), da = angd(u.h, a), D = hyp(tx - u.x, tz - u.z), h0 = u.h, up = u.upT = Math.min(1, (u.upT ?? 1) + dt / .8), rate = way ? way.rate || 1.5 : .4 + 1.1 * up; u.h = turn(u.h, a, rate * dt); const w = -angd(h0, u.h) / (dt || 1) / rate, B = -da * 1.4 * up; u.bank = (u.bank || 0) + (clamp(Math.abs(B) > Math.abs(w) ? B : w, -1, 1) - (u.bank || 0)) * Math.min(1, dt * 3);
+    if (u.st === 'out' && D > 75 && this.t - u.jt0 < 11) cruise *= 1.3;      // on the burner it makes good what the take-off took
+    u.sp += clamp(cruise - u.sp, -(way ? 22 : 40) * dt, 26 * dt); u.x += Math.sin(u.h) * u.sp * dt; u.z += Math.cos(u.h) * u.sp * dt; FLY.level(this, u, alt, dt);
   }
   // homes and sites inside a town are mended by its own people (src/econ.js); the army's bulldozer cannot get there
   selfHeals(b) { return !!b.def.sea || !!(b.def.civ || b.def.econ) && !!this.zoneAt(b.x, b.z); }
@@ -668,28 +676,28 @@ export class Sim {
   powerState(k) { const p = POWERS[k]; if (k === 'strike' && this.gift) return 0; if (this.rank < p.rank) return -1; return Math.max(0, (this.pcd[k] || 0) - this.t); }
   power(k, x, z) {
     const L0 = 190;
-    if (this.powerState(k) !== 0) return 'עוד לא זמין'; const p = POWERS[k]; if (k === 'strike' && this.gift) this.gift--; else this.pcd[k] = this.t + p.cd; const [bx, bz] = this.m.player, a = Math.atan2(x - bx, z - bz), fly = (model, sp, alt, off, drops, pal = 'il') => { const s = Math.sin(a), c = Math.cos(a), L = 190; this.flys.push({ model, pal, x: x - s * L + c * off, z: z - c * L - s * off, h: a, sp, alt, t: 0, T: L * 2 / sp, L, drops, y: alt + this.H(x, z), tr: this.fx.trail('jet') }); this.later(L / sp - 2.2, () => this.snd('jet', x, z, 1, { pass: 2.2, vx: s * sp, vz: c * sp, burner: model === 'f15' })); };
-    const bomb = (dmg, spl, boom, pal = 'il') => (f) => { const v = f.sp; this.proj.push({ type: 'bomb', team: 0, pal, src: null, x: f.x, y: f.y - 1, z: f.z, vx: Math.sin(f.h) * v, vy: 0, vz: Math.cos(f.h) * v, dmg: dmg * (this.up.ammo ? 1.25 : 1), vs: 'bomb', splash: spl, boom, look: boom > 12 ? 'deep' : 'he', model: 'bomb', t: 0 }); };
+    if (this.powerState(k) !== 0) return 'עוד לא זמין'; const p = POWERS[k]; if (k === 'strike' && this.gift) this.gift--; else this.pcd[k] = this.t + p.cd; const [bx, bz] = this.m.player, a = Math.atan2(x - bx, z - bz), fly = (model, sp, alt, off, drops, pal, away) => { const s = Math.sin(a), c = Math.cos(a), L = 190; this.flys.push({ model, pal: pal || 'il', away, bank: 0, pitch: 0, brk: false, x: x - s * L + c * off, z: z - c * L - s * off, h: a, sp, alt, t: 0, T: L * 2 / sp + 1, L, drops, y: alt + this.H(x, z), tr: model === 'f15' ? this.fx.trail('jet') : null }); this.later(L / sp - 2.2, () => this.snd('jet', x, z, 1, { pass: 2.2, vx: s * sp, vz: c * sp, burner: model === 'f15' })); };
+    const bomb = (dmg, spl, boom, pal = 'il') => (f) => { const v = f.sp; this.proj.push({ type: 'bomb', team: 0, pal, src: null, x: f.x, y: f.y - 1, z: f.z, vx: Math.sin(f.h) * v, vy: 0, vz: Math.cos(f.h) * v, dmg: dmg * (this.up.ammo ? 1.25 : 1), vs: 'bomb', splash: spl, boom, look: boom > 12 ? 'deep' : 'he', model: 'bomb', t: 0, tr: this.fx.trail('bomb', 0) }); };
     const lead = (v, alt) => v * Math.sqrt(2 * alt / 22);
     if (k === 'sat') { this.scans.push({ x, z, r: p.r, until: this.t + 20 }); this.fx.ring(x, this.H(x, z) + .5, z, p.r, 0x9fe0ff, 1.6); }
-    if (k === 'strike') for (let i = -1; i <= 1; i++) { const d = []; for (let j = 0; j < 4; j++) d.push([190 - lead(60, 26) + (j - 1.5) * 5, bomb(260, 6, 5)]); fly('f15', 60, 26, i * 8, d); }
+    if (k === 'strike') for (let i = -1; i <= 1; i++) { const d = []; for (let j = 0; j < 4; j++) d.push([190 - lead(60, 26) + (j - 1.5) * 5, bomb(260, 6, 5)]); fly('f15', 60, 26, i * 8, d, 'il', { at: -4, side: i, rate: 1.3, bank: 1.15, time: 1.2, climb: i ? 3 : 14 }); }
     if (k === 'para') { const c = Math.cos(a), S = Math.sin(a), set = n => (X, Z) => { const p = this.nav.joined(X, Z, [this.hq.x, this.hq.z + 13]); return this.addU(n, p[0], p[1], 0); }; for (const i of [1, -1]) transport(this, x + c * 7 * i - S * (i < 0 ? 5 : 0), z - S * 7 * i - c * (i < 0 ? 5 : 0), a, i < 0 ? .3 : 0, [set('rifle'), set('spike')]); }
     if (k === 'cyber') { this.fx.ring(x, this.H(x, z) + .5, z, p.r, 0x58ffc8, 1.6); this.near(x, z, p.r, e => { if (e.team === 1 && (e.isB || e.kind === 'veh')) { e.off = this.t + 30; this.fx.ring(e.x, e.y + 1, e.z, e.r + 1, 0x58ffc8, 1.2); } }); for (const q of this.proj) if (q.cls === 'drone' && hyp(q.x - x, q.z - z) < p.r) this.popThreat(q); }
     if (k === 'tlam') for (let i = 0; i < 8; i++) this.later(i * .35, () => { const q = i / 8 * TAU, r = i ? 5 + (i % 3) * 3 : 0, X = this.m.sea ? 1 : clamp(bx - Math.sin(a) * 200, 1, this.size - 1), Z = clamp(bz + (i - 4) * 7, 1, this.size - 1), s = { type: 'cruise', team: 0, pal: 'us', src: null, x: X, y: this.H(X, Z) + 16, z: Z, tx: x + Math.cos(q) * r, tz: z + Math.sin(q) * r, sp: 46, alt: 15, h: Math.atan2(x - X, z - Z), wob: i, dmg: 430, vs: 'bomb', splash: 6, boom: 5.2, look: 'he', model: 'tomahawk', t: 0, tr: this.fx.trail('cruise', 0) }; this.proj.push(s); if (!(i % 3)) this.snd('rocket', x, z, .5); });
-    if (k === 'b2') fly('b2', 44, 32, 0, [[190 - lead(44, 32), bomb(4600, 13, 14, 'us')]], 'us');
+    if (k === 'b2') fly('b2', 44, 32, 0, [[190 - lead(44, 32), bomb(4600, 13, 14, 'us')]], 'us', { at: 6, side: 1, rate: .3, bank: .5, time: 3.2, climb: 0 });
     if (k === 'abrams') { const e = this.exitOf(this.hq.dead ? this.ents.find(q => q.team === 0) : this.hq); for (let i = 0; i < 3; i++) { const u = this.addU('abrams', e[0] + i * 5 - 5, e[1] + 6, 0); this.fx.dust(u.x, u.y, u.z, 4); } }
     const eta = { strike: L0 / 60 + .4, para: ARRIVE, b2: L0 / 44 + .6, tlam: hyp(x - bx, z - bz) / 46 + 5 }[k]; if (eta) this.aims.push({ k, x, z, r: p.r || (k === 'b2' ? 13 : 12), t0: this.t, until: this.t + eta });
     this.on('power', k, x, z); return null;
   }
 
   /** A transport lands along heading h at x, z, stands while it is unloaded, and leaves again. */
-  landing(model, x, z, h, i, done) { this.flys.push({ model, pal: 'il', land: { x, z, i, done }, s: -230, wait: 8, x: x - Math.sin(h) * 230, z: z - Math.cos(h) * 230, y: 30 + this.H(x, z), h, L: 1, drops: [] }); }
+  landing(model, x, z, h, i, done) { this.flys.push({ model, pal: 'il', land: { x, z, i, done }, s: -230, pitch: 0, bank: 0, v: 0, down: 0, out: 0, wait: 8, x: x - Math.sin(h) * 230, z: z - Math.cos(h) * 230, y: 30 + this.H(x, z), h, L: 1, drops: [] }); }
   lander(f, dt) {
     const l = f.land, k = Math.abs(f.s);
-    if (f.s < 0) { f.s = Math.min(0, f.s + Math.max(1.5, Math.min(30, Math.sqrt(26 * k))) * dt); if (f.s >= -20 && !f.down) { f.down = 1; for (const q of [-1.5, 1.5]) this.fx.dust(f.x + q, f.y, f.z, 2.4); this.snd('jet', f.x, f.z, .5); } }
+    if (f.s < 0) { f.s = Math.min(0, f.s + Math.max(1.5, Math.min(30, Math.sqrt(26 * k))) * dt); if (f.s >= -20 && !f.down) { f.down = 1; this.snd('jet', f.x, f.z, .5); } }
     else if (f.wait > 0) { f.wait -= dt; if (f.wait < 4.5 && !f.out) { f.out = 1; for (let n = 0; n < 4; n++) (this.pallets ||= []).push({ x: l.x - 7 - n * 2.2, z: l.z + 2.5 + l.i * 2.3, until: this.t + 90 }); l.done(); } }
-    else { f.v = Math.min(34, (f.v || 0) + 9 * dt); f.s += f.v * dt; if (f.s > 230) f.dead = true; }
-    f.x = l.x + Math.sin(f.h) * f.s; f.z = l.z + Math.cos(f.h) * f.s; const g = this.H(clamp(f.x, 1, this.size - 1), clamp(f.z, 1, this.size - 1)); f.y = f.s < 0 ? Math.max(g, this.H(l.x, l.z) + Math.max(0, (k - 20) * .13)) : g + Math.max(0, f.s - 26) * .18;
+    else { f.v = Math.min(34, (f.v || 0) + 7 * dt); f.s += f.v * dt; if (f.s > 230) f.dead = true; }
+    f.x = l.x + Math.sin(f.h) * f.s; f.z = l.z + Math.cos(f.h) * f.s; const g = this.H(clamp(f.x, 1, this.size - 1), clamp(f.z, 1, this.size - 1)); const up = FLY.strip(f, dt); f.y = f.s < 0 ? Math.max(g, (Math.min(1, k / 20) * (this.H(l.x, l.z) - g)) + g + up) : g + up;
   }
 
   // ---------- enemy ----------
@@ -810,7 +818,7 @@ export class Sim {
     for (const e of this.ents) if (!e.dead && !e.isB && e.def.ad) this.defend(e, e.def.ad, dt);
     for (let i = 0; i < this.proj.length; i++) if (!this.proj[i].dead) this.stepProj(this.proj[i], dt);
     let j = 0; for (const p of this.proj) if (!p.dead) this.proj[j++] = p; this.proj.length = j; j = 0; for (const e of this.ents) if (!e.dead) this.ents[j++] = e; this.ents.length = j;
-    for (const f of this.flys) { if (f.land) { this.lander(f, dt); continue; } if (f.rope) { fly(f, dt, this); continue; } f.t += dt; f.x += Math.sin(f.h) * f.sp * dt; f.z += Math.cos(f.h) * f.sp * dt; f.tr?.add(f.x, f.y, f.z); while (f.drops.length && f.t * f.sp >= f.drops[0][0]) f.drops.shift()[1](f); if (f.t > f.T) { f.dead = true; f.tr?.end(); } } this.flys = this.flys.filter(f => !f.dead); if (this.pallets?.length && this.pallets[0].until < this.t) this.pallets.shift();
+    for (const f of this.flys) { if (f.land) { this.lander(f, dt); continue; } if (f.rope) { fly(f, dt, this); continue; } f.t += dt; FLY.pass(f, dt); while (f.drops.length && f.t * f.sp >= f.drops[0][0]) f.drops.shift()[1](f); if (f.t > f.T) { f.dead = true; f.tr?.end(); } } this.flys = this.flys.filter(f => !f.dead); if (this.pallets?.length && this.pallets[0].until < this.t) this.pallets.shift();
     if (!this.ended) { if (this.op) this.op.step(dt); else { this.enemy(dt); this.tac.step(dt); this.chg?.step(dt); this.works?.step(dt); } this.econ ? this.econ.step(dt) : this.loss?.step(dt); this.sea?.step(dt); } this.alert.step(dt); this.siren = this.proj.some(p => p.cls && p.danger && p.team === 1 && (p.cls !== 'drone' || p.t < 10)) && this.danger > this.t - 6 || !!this.op && this.op.siren > this.t;
     if ((this.fogT -= dt) <= 0) { this.fogT = .25; this.fog(); this.on('fog'); } if ((this.goalT -= dt) <= 0) { this.goalT = .5; this.goals(); }
   }

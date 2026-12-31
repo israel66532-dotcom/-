@@ -2,7 +2,7 @@
 // refuelling aircraft come from the western edge, air defence covers the sites, and mobile launchers fire at the home front.
 // Everything here is active only for a mission with an `op` block (src/data.js); sim.js calls it through a few hooks. No three.js, no DOM.
 import { mouth, leave } from './flight.js';
-import { UNITS, BLDS } from './data.js';
+import { UNITS, BLDS } from './data.js'; import { PLANE, leanOf } from './planes.js';
 const TAU = Math.PI * 2, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const turn = (a, b, m) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return Math.abs(d) <= m ? b : a + Math.sign(d) * m; };
 const off = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
@@ -146,17 +146,17 @@ export class Op {
   // ---------- aircraft ----------
   takeoff(k, x, z, T, i, n) {
     const s = this.s, key = k === 'tanker' ? k : 'o' + k, d = UNITS[key]; this.t0[k] = (this.t0[k] || 0) + 1;
-    s.later(3 + i * .5, () => { this.t0[k]--; const z0 = k === 'tanker' ? z : this.lane(z) + (i - (n - 1) / 2) * 7, u = s.addU(key, -70, z0, 0); u.st = 'out'; u.ctl = 'air'; u.h = Math.atan2(x + 70, z - z0); u.sp = d.sp; u.am = { f35: 2, f15: 4, b2: 2 }[k] || 0; u.job = { k, x, z, T, st: 'go', loit: 0, side: i ? 1 : -1, gap: 0, look: 0 }; u.tr = s.fx.trail('jet', 0); if (k !== 'herm') s.snd('jet', 0, z); });
+    s.later(3 + i * .5, () => { this.t0[k]--; const z0 = k === 'tanker' ? z : this.lane(z) + (i - (n - 1) / 2) * 7, u = s.addU(key, -70, z0, 0); u.st = 'out'; u.ctl = 'air'; u.h = Math.atan2(x + 70, z - z0); u.sp = d.sp; u.am = { f35: 2, f15: 4, b2: 2 }[k] || 0; u.job = { k, x, z, T, st: 'go', loit: 0, side: i ? 1 : -1, gap: 0, look: 0 }; u.tr = PLANE[d.model]?.jets.length ? s.fx.trail('jet', 0) : null; if (k !== 'herm') s.snd('jet', 0, z); });
   }
-  drop(x, z, f) { const s = this.s; s.flys.push({ model: 'c130', pal: 'il', x: -70, z, h: Math.PI / 2, sp: 34, alt: 26, t: 0, T: (x + 200) / 34, L: 1, drops: [[x + 70, f]], y: 26 + s.H(x, z), tr: s.fx.trail('jet') }); }
+  drop(x, z, f) { const s = this.s; s.flys.push({ model: 'c130', pal: 'il', x: -70, z, h: Math.PI / 2, sp: 34, alt: 26, t: 0, T: (x + 200) / 34, L: 1, drops: [[x + 70, f]], y: 26 + s.H(x, z), tr: null }); }
   /** One frame of anything this file moves by itself (sim.unit hands it over). */
   unit(u, dt) {
     const s = this.s; if (u.ctl === 'air') return u.k === 'efight' ? this.foeJet(u, dt) : this.jet(u, dt);
     if (u.drop > 0) { u.drop -= dt * 6; u.y = s.H(u.x, u.z) + Math.max(0, u.drop); return; } u.y = s.H(u.x, u.z);
   }
   steer(u, x, z, dt, rate = 1.5) {
-    const s = this.s, d = u.def, a = Math.atan2(x - u.x, z - u.z), h = turn(u.h, a, rate * dt), da = (h - u.h) / (dt || 1) / rate; u.h = h; u.bank = (u.bank || 0) + (-da - (u.bank || 0)) * Math.min(1, dt * 3); u.sp = d.sp;
-    u.x += Math.sin(u.h) * u.sp * dt; u.z += Math.cos(u.h) * u.sp * dt; const g = s.H(u.x, u.z) + d.alt; if (u.x < 0) u.y = Math.max(u.y, g); u.y += clamp(g - u.y, -8 * dt, 14 * dt); u.tr?.add(u.x, u.y, u.z);
+    const s = this.s, d = u.def, a = Math.atan2(x - u.x, z - u.z), h = turn(u.h, a, rate * dt), da = (h - u.h) / (dt || 1) / rate; u.h = h; u.bank = (u.bank || 0) + (-da * leanOf(d.model || u.k.slice(1)) - (u.bank || 0)) * Math.min(1, dt * 3); u.sp = d.sp;
+    u.x += Math.sin(u.h) * u.sp * dt; u.z += Math.cos(u.h) * u.sp * dt; const g = s.H(u.x, u.z) + d.alt; if (u.x < 0) u.y = Math.max(u.y, g); const vy = clamp((g - u.y) * 2, -8, 14); u.y += vy * dt; u.pitch = (u.pitch || 0) + (-Math.atan2(vy, d.sp) * .9 - Math.abs(u.bank) * .07 - (u.pitch || 0)) * Math.min(1, dt * 4); if (u.tr) { const b = PLANE[d.model]?.jets[0]?.[2] ?? -2; u.tr.add(u.x + Math.sin(u.h) * b, u.y + .5, u.z + Math.cos(u.h) * b); }
   }
   round(u, x, z, r, dt) { const a = Math.atan2(u.x - x, u.z - z) + (r > 15 ? .7 : 1); this.steer(u, x + Math.sin(a) * r, z + Math.cos(a) * r, dt, 1.9); }
   gone(u) { const s = this.s, k = u.k.slice(1); u.tr?.end(); s.remove(u); s.on('gone', u); if (this.sq[k]) this.sq[k].back.push(k === 'f35' ? 38 : 46); }
@@ -184,7 +184,7 @@ export class Op {
   }
   bomb(u, T) {
     const s = this.s, k = u.job.k, sure = this.marked(T) || k === 'f35' && (T.k === 'esam' || !T.isB), q = s.rnd() * TAU, r = sure ? s.rnd() * 1.6 : 4 + s.rnd() * 7, x = T.x + Math.cos(q) * r + (T.isB || !sure ? 0 : Math.sin(T.h) * T.sp), z = T.z + Math.sin(q) * r, g = s.H(x, z), t = Math.sqrt(2 * Math.max(4, u.y - 1 - g) / 22), D = { f35: 330, f15: 330, b2: 3300 }[k];
-    s.proj.push({ type: 'bomb', team: 0, pal: u.pal, src: u, x: u.x, y: u.y - .9, z: u.z, vx: (x - u.x) / t, vy: 0, vz: (z - u.z) / t, dmg: D * (sure ? 1 : .4), vs: 'bomb', splash: k === 'b2' ? 13 : 6, boom: k === 'b2' ? 14 : 5, look: k === 'b2' ? 'deep' : 'he', model: 'bomb', t: 0 });
+    s.proj.push({ type: 'bomb', team: 0, pal: u.pal, src: u, x: u.x, y: u.y - .9, z: u.z, vx: (x - u.x) / t, vy: 0, vz: (z - u.z) / t, dmg: D * (sure ? 1 : .4), vs: 'bomb', splash: k === 'b2' ? 13 : 6, boom: k === 'b2' ? 14 : 5, look: k === 'b2' ? 'deep' : 'he', model: 'bomb', t: 0, tr: s.fx.trail('bomb', 0) });
   }
   airMissile(u, T) { const s = this.s; s.proj.push({ type: 'homing', team: u.team, pal: u.pal, src: u, tgt: T, x: u.x, y: u.y - .6, z: u.z, vx: Math.sin(u.h) * 34, vy: 0, vz: Math.cos(u.h) * 34, sp: 48, dmg: 150, vs: 'sam', splash: 0, model: 'interceptor', sam: true, t: 0, tr: s.fx.trail('interceptor', u.team) }); s.snd('missile', u.x, u.z); }
   // enemy interceptors: from the east to the refuelling aircraft, or to any jet of ours
