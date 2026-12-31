@@ -261,3 +261,11 @@ Numbers in `src/data.js`; models in `assets/models/<key>.bin`, squads baked by `
 
 ## Road charges
 `src/charges.js`, on the ways into Gaza and Lebanon (2, 4 or 6 by level; both fronts on the large map). Only vehicles of our army set one off, 324 to a tank, never civil traffic. Never within 17 of a gate, 14 of a residential zone, 16 of a home, plant or neutral village, and never on our side of the fence. `def.finds` sees them, `def.clears: [radius, seconds]` takes them away; a known one is marked (`nav.risk`) and drivers go round it. Enemy vehicles know where they lie. Test: `test/charges.mjs`.
+
+## Questions from the home front (src/society.js, src/card-ui.js, src/life-scenes.js)
+- Only on the country map (`sim.econ`). State: one plain object, `econ.soc`; end times, never `sim.later`; its own random row, never `s.rnd()` before an answer. A battle without answers is identical to one without cards (test/society.mjs).
+- An unanswered card is postponed: no effect, no reproach. At most four a battle, 360 s apart, none in the first four minutes, none under an alert, an early warning or a large attack; an open one folds and its clock stands still.
+- Every answer is a position that people really hold, in its own words, with a gain and a price on the button. No party, person, organisation or newspaper by name, no holy place, no hostages. Nobody is hurt at a demonstration, and no answer breaks one up.
+- The meter "חוסן העורף" moves only by answers, changes the income from people at work by 6% at most and can never lose a battle.
+- `econ.rally` is a demonstration in the rules, `econ.demo` the crowd that is seen (`city`: 1 Haifa, 2 Tel Aviv, 3 Jerusalem). The call "מרי אזרחי" and its recorded clips belong to Kaplan alone.
+- Pictures: `soc.scenes = [{ id, k, x, z, c, t0, until }]`, read by src/life-scenes.js. Buses stop on the road; nobody of these scenes enters a base.
