@@ -246,7 +246,7 @@ const TERRAIN_COLOR = /* glsl */`
 	// W_YARD_LAND
 	// --- settlements: trodden earth around buildings; worn paths and pale debris from the mark map
 	float padK = max( rd.a * wRoadFade, 0.0 ) * ( 1.0 - yin ); mk.ba *= 1.0 - yin;
-	float trod = smoothstep( 0.2, 1.1, padK * 0.8 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.6 + ( nC.g - 0.5 ) * 0.25 ) * 0.56 * ( 1.0 - farmK * 0.5 );
+	float trod = smoothstep( 0.2, 1.1, padK * 0.8 + z2.r * 0.6 + ( nB.b - 0.5 ) * 0.6 + ( nC.g - 0.5 ) * 0.25 ) * 0.56 * ( 1.0 - farmK * 0.5 ) * ( 1.0 - 0.8 * hl.b * ( 1.0 - smoothstep( 0.1, 0.4, z2.r ) ) );
 	trod = max( trod, mk.b * ( 0.55 + 0.45 * nC.b ) );
 	C[ 7 ] = mix( C[ 7 ], mix( mix( cTrack, cGrav, nC.g * 0.6 ), mix( cDry, cSoil, 0.4 ), 0.6 ) * ( 0.9 + 0.2 * nB.r ), trod );      // worn ground is the land itself, trodden: a soft patch, no disc
 	W_TO( 7, trod )
@@ -432,14 +432,18 @@ const TERRAIN_COLOR = /* glsl */`
 		// hill country: pale limestone and grey-green scrub instead of the warm earth of the plain; crests lighter, valley floors deeper, slopes turned
 		// to the sun lighter than those turned away (as on a relief map: from high above the shape shows only by this); terrace walls follow the height lines
 		float hs = hl.b * ( 1.0 - farmK ) * ( 1.0 - 0.7 * sandK ), hOpen = nK * ( 1.0 - farmK ) * smoothstep( 0.02, 0.12, hl.r + hl.b * 0.3 );
-		float hF = 1.0 + hOpen * ( clamp( dot( wForm, normalize( wSunDir.xz + 1e-4 ) ), - 0.6, 0.6 ) * 1.0 + 0.3 * ( smoothstep( 0.05, 0.75, hl.r ) - 0.4 ) );
-		float tS = length( wForm ) / wN0y, tV = ( wHgt + 0.35 * ( nB.r - 0.5 ) ) / 0.95, tA = clamp( tS * wPx / 0.95, 0.0, 1.0 );      // walls about two and a half units apart on a middle slope
-		float tK = hl.g * hOpen * smoothstep( 0.16, 0.3, tS ) * ( 1.0 - smoothstep( 0.9, 1.3, tS ) ) * ( 1.0 - smoothstep( 0.12, 0.3, tA ) ) * smoothstep( 0.3, 0.6, nA.b * 0.7 + nB.g * 0.3 ) * ( 1.0 - kRock * 0.4 );
-		float tF = fract( tV ), tW = smoothstep( 0.0, 0.1 + tA, tF ) * ( 1.0 - smoothstep( 0.24, 0.36 + tA, tF ) );
-		hF *= 1.0 + tK * ( 0.16 * smoothstep( 0.4, 0.55, tF ) * ( 1.0 - smoothstep( 0.8, 1.0, tF ) ) - 0.24 * tW );      // the wall in its shade, a pale band of stone above it
-		hF *= 1.0 + nK * ( 1.0 - 0.5 * farmK ) * 0.95 * ( hl.a - 0.502 );      // the lit and the shaded side of a whole ridge
-		hF *= 1.0 - 0.3 * nK * smoothstep( 0.03, 0.2, 0.5 - tN.a ) * smoothstep( 0.02, 0.3, hl.r + hl.b );      // the foot of a steep slope lies dark
-		vec3 nT = mix( mix( wNatA, mix( vec3( 0.31, 0.262, 0.155 ), vec3( 0.40, 0.325, 0.19 ), arid ), hs * 0.95 ), mix( wNatB, vec3( 0.14, 0.155, 0.068 ), hs * 0.8 ), nG ); float nM = wNatP.x * pow( max( nL, 0.004 ) / wNatP.x, wNatP.y ) * wNatP.z * hF;
+		float hF = 1.0 + hOpen * ( clamp( dot( wForm, normalize( wSunDir.xz + 1e-4 ) ), - 0.6, 0.6 ) - 0.12 * smoothstep( 0.3, 0.9, hl.r ) );
+		float tS = length( wForm ) / wN0y, tV = ( wHgt + 0.2 * ( nB.r - 0.5 ) ) / 1.25, tA = clamp( tS * wPx / 1.25, 0.0, 1.0 ), tG = smoothstep( 0.62, 0.9, hl.g );      // the same steps as the terraces of world-terrain.js; tG: a slope kept as a grove
+		float tK = min( hl.g * 1.7, 1.0 ) * hOpen * smoothstep( 0.16, 0.3, tS ) * ( 1.0 - smoothstep( 0.9, 1.3, tS ) ) * ( 1.0 - smoothstep( 0.2, 0.42, tA ) ) * max( tG, 0.75 * smoothstep( 0.42, 0.66, nA.b * 0.6 + nB.g * 0.4 ) ) * ( 1.0 - 0.8 * arid );
+		float tF = fract( tV ), tW = smoothstep( 0.05, 0.14 + tA, tF ) * ( 1.0 - smoothstep( 0.34, 0.46 + tA, tF ) );
+		hF *= 1.0 + tK * ( 0.34 * smoothstep( 0.45, 0.58, tF ) * ( 1.0 - smoothstep( 0.72, 0.9, tF ) ) * smoothstep( 0.35, 0.65, nC.r * 0.6 + nB.b * 0.4 ) - 0.32 * tW );      // the wall in its shade, a pale band of stone above it
+		hF *= 1.0 + nK * ( 1.0 - 0.5 * farmK ) * 0.7 * ( hl.a - 0.502 );      // the lit and the shaded side of a whole ridge
+		hF *= 1.0 - 0.3 * nK * smoothstep( 0.03, 0.2, 0.5 - tN.a ) * smoothstep( 0.02, 0.3, hl.r + hl.b ) * ( 1.0 - padK );      // the foot of a steep slope lies dark
+		// never white on the sunny side, never black on the other: the light itself does the rest; bare stone only as broken outcrops
+		hF = mix( hF, clamp( hF, 0.74, 1.04 ), 0.9 ) * ( 1.0 - 0.14 * hs * nK );
+		hF *= 1.0 + 0.3 * hs * nK * smoothstep( 0.62, 0.74, nC.a * 0.55 + nB.b * 0.45 ) * smoothstep( 0.2, 0.4, tS );
+		nG = max( nG, hs * ( 1.0 - smoothstep( 0.3, 0.6, arid ) ) * ( 1.0 - kRock * 0.5 ) * clamp( 0.42 + 0.5 * ( nB.g - 0.5 ) - 0.9 * dot( wForm, normalize( wSunDir.xz + 1e-4 ) ), 0.12, 0.85 ) );      // scrub on the shaded slopes
+		vec3 nT = mix( mix( wNatA, mix( vec3( 0.31, 0.262, 0.155 ), vec3( 0.37, 0.29, 0.165 ), arid ), hs * 0.95 ), mix( wNatB, vec3( 0.14, 0.155, 0.068 ), hs * 0.8 ), nG ); float nM = wNatP.x * pow( max( nL, 0.004 ) / wNatP.x, wNatP.y ) * wNatP.z * hF;
 		col = mix( col, mix( vec3( 1.0 ), nT / dot( nT, vec3( 0.2126, 0.7152, 0.0722 ) ), wNatP.w ) * mix( vec3( 1.0 ), col / max( nL, 0.004 ), 0.45 ) * nM, nK );
 	}
 

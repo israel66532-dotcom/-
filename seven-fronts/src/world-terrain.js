@@ -1327,6 +1327,16 @@ export function generateTerrain(mission, sunDir) {
     }
     const P0 = q.poly; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 3.6); for (let s = 0; s < n; s++) { const x = a[0] + (b[0] - a[0]) * s / n, z = a[1] + (b[1] - a[1]) * s / n; const g3 = gnoise(x / 11, z / 11, seed + 7733); if (hash2f(i, s, seed + 7734) < (dry ? 0.2 : 0.55) && free(x, z, 2.4)) put(dry ? 3 : g3 > 0.16 ? 1 : g3 > -0.14 ? 0 : 2, x + (g3 > 0.16 ? 0 : 1.6 * g3), z, dry ? 0.6 : 0.74 + 0.14 * hash2f(i, s, seed + 7730), hash2f(i, s, seed + 7731) * 6.283, tintOf(k++, 0.88, 1.05), 0.5 * hash2f(i, s, seed + 7732), 0); } }
   }
+  // olives on the terraces: rows along the height lines, one to every second wall; no obstacles
+  if (HILL) for (const [gx, gz, gr] of LAND[mission.id].groves || []) {
+    const P = [];
+    for (let z = gz - gr; z <= gz + gr; z += 0.8) for (let x = gx - gr; x <= gx + gr; x += 0.8) {
+      if (Math.hypot(x - gx, z - gz) > gr * (0.85 + 0.25 * gnoise(x / 7, z / 7, seed + 7801))) continue;
+      const h = heightAt(x, z), sl = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2, q = h / 2.5; if (sl < 0.12 || sl > 0.95 || Math.abs(q - Math.floor(q) - 0.18) * 2.5 > 0.55 * sl) continue;
+      const wi = Math.round((z + FMARG) / HS) * WN + Math.round((x + FMARG) / HS), k = P.length; if (rDist[wi] < rHw[wi] + 2 || padW[wi] > 0.4 || P.some((p) => Math.hypot(p[0] - x, p[1] - z) < 2.7)) continue;
+      P.push([x, z]); put(2, x, z, 0.62 + 0.16 * hash2f(k, gx, seed + 7802), 6.28 * hash2f(k, gz, seed + 7803), tintOf(k, 0.9, 1.04), 0.1 + 0.5 * hash2f(k, gx, seed + 7804), 0);
+    }
+  }
   // decor outside the map (backdrop only, thins out with distance)
   const M0 = 28 / CS; for (let j = M0; j < CN - M0; j += 1) for (let i = M0; i < CN - M0; i += 1) {
     const x = C0 + i * CS, z = C0 + j * CS; if (x >= 0 && x < MAP && z >= 0 && z < MAP) continue;
@@ -1384,7 +1394,8 @@ export function generateTerrain(mission, sunDir) {
     for (let c = 0; c < CN2; c++) {
       const i0 = c % CN, j0 = (c / CN) | 0, gx = (a[j0 * CN + cl(i0 + 1)] - a[j0 * CN + cl(i0 - 1)]) / (2 * CS), gz = (a[cl(j0 + 1) * CN + i0] - a[cl(j0 - 1) * CN + i0]) / (2 * CS);
       const x = C0 + (c % CN) * CS, z = C0 + ((c / CN) | 0) * CS, q = HILL(x, z), k = hillK[c], ar = geo ? geo.arid(x, z) : 0, up = smoothstep(0.3, 2.5, q[0] + q[1]);
-      hillTex[c * 4] = Math.round(255 * clamp(q[1] * k / 13, 0, 1)); hillTex[c * 4 + 1] = Math.round(255 * clamp(geo ? terrC[c] : L.terrace, 0, 1));
+      hillTex[c * 4] = Math.round(255 * clamp(q[1] * k / 13, 0, 1)); let gv = 0; for (const s of L.groves || []) gv = Math.max(gv, 1 - smoothstep(s[2] - 2, s[2] + 4, Math.hypot(x - s[0], z - s[1])));      // 200 and more: the slopes that are kept as groves
+      hillTex[c * 4 + 1] = Math.round(Math.max(150 * clamp(geo ? terrC[c] : L.terrace, 0, 1), 255 * gv));
       hillTex[c * 4 + 2] = Math.round(255 * up * clamp(geo ? (0.95 - 0.3 * ar) * (1 - geo.biome4(x, z)[1]) * (1 - geo.biome4(x, z)[2]) : L.stone, 0, 1)); hillTex[c * 4 + 3] = Math.round(128 + 127 * clamp(-1.6 * (gx * sx + gz * sz), -1, 1));
     }
   }

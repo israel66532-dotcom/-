@@ -2,6 +2,7 @@
 // country: [x, z, half axes of an ellipse, its turn in degrees, rise of the whole country, height of the hills, distance from valley to valley, options]
 //   options: long = hills drawn out into ridges along `dir` (degrees from +x towards +z), floor = width of the valley floors, rock = bare rock on the crests
 // forms: [kind, x, z, radius, height]
+// groves: [x, z, radius] slopes with stone terraces and rows of olives along them
 // wadis: [width, x, z, x, z ...] from the head on the crest to the mouth
 // stone: how pale and limy the hills are, terrace: how far their slopes are terraced (0..1; isr takes both from its region map)
 export const LAND = {
@@ -18,6 +19,7 @@ export const LAND = {
       [290, 640, 90, 62, 0, 2.5, 6, 27, { long: 1.9, dir: 30, rock: 0.35 }],                  // Negev
       [400, 640, 50, 60, 0, 1, 5.5, 22, { rock: 0.4 }],
     ],
+    groves: [[401, 327, 13], [395, 350, 11], [453, 338, 13], [414, 252, 12], [385, 408, 13], [409, 457, 13], [437, 479, 13], [385, 488, 12]],
     wadis: [[13, 456, 326, 480, 346, 503, 364], [12, 458, 396, 482, 388, 505, 392], [11, 416, 350, 392, 340, 364, 344], [12, 412, 456, 390, 448, 366, 446], [10, 398, 502, 376, 510, 362, 520]],      // Far'a, Qelt, Kana, Soreq, Lachish
     forms: [['cone', 662, 190, 15, 6], ['cone', 703, 128, 16, 6.5], ['cone', 628, 200, 12, 4.5], ['cone', 700, 208, 14, 5.5], ['cone', 660, 100, 13, 5]],
   },

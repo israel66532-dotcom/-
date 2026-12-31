@@ -159,7 +159,10 @@ export function makeGeo(mission, seed, size = 240) {
     a = Math.max(a, 0.55 * smoothstep(golan[0] - 28, golan[0] - 20, x) * smoothstep(70, 92, z));
     a = Math.max(a, 0.7 * smoothstep(206, 240, x) * smoothstep(20, 80, z));                                // steppe east of the plateau
     const t = tintAt(x * K, z * K), bright = smoothstep(105, 185, 0.3 * t[0] + 0.59 * t[1] + 0.11 * t[2]);           // pale ground in the satellite picture is bare ground
-    return clamp(0.5 * a + 0.5 * bright + 0.05 * gnoise(x / 23, z / 23, seed + 607), 0, 1);
+    const v = clamp(0.5 * a + 0.5 * bright + 0.05 * gnoise(x / 23, z / 23, seed + 607), 0, 1);
+    // Samaria and Judea are pale from above because of their stone, not because they are desert: scrub, olives and terraces up to the crest, bare only beyond it
+    const X = x * K + 7 * gnoise(x / 11, z / 11, seed + 608), Z = z * K, crest = 480 - 22 * smoothstep(350, 405, Z), m = smoothstep(362, 384, X) * (1 - smoothstep(crest - 8, crest + 10, X)) * smoothstep(222, 246, Z) * (1 - smoothstep(545, 580, Z));
+    return v + (Math.min(v, 0.2 + 0.1 * smoothstep(300, 540, Z)) - v) * m;
   };
   const veg = (x, z) => clamp(0.86 - 0.84 * arid(x, z), 0, 1);
   const sand = (x, z) => clamp(0.85 * smoothstep(176, 204, z) * (1 - smoothstep(92, 112, x)) + 0.8 * bl(x, z, 56, 184, 22, 14, 0.7) + 0.5 * bl(x, z, 20, 200, 40, 26, 0.3), 0, 1);
