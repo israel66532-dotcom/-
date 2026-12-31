@@ -27,12 +27,12 @@ export function makeHeliFx(c) {
       decals.spawn(D_FOAM, false, x, z, R * 0.8, R * (1.55 + 0.35 * k), 0, 1.5, rnd() * TAU, 0.9, 0.95, 0.98, 0.05 + 0.11 * k, waterY + 0.02, 1, 0);
       for (let m = small ? 2 : 4, i = m, o = rnd() * TAU; i > 0; i--) {      // a low veil of fine spray that runs outwards
         const w = o + (i + 0.6 * rnd()) / m * TAU, u = Math.cos(w), v = Math.sin(w), r = R * (0.95 + 0.35 * rnd()), sp = (4 + 3 * rnd()) * (0.7 + 0.5 * k), s = (1.9 + 1.1 * rnd()) * (0.8 + 0.4 * k);
-        parts.spawn(P_MIST, x + u * r, waterY + 0.3 * s, z + v * r, u * sp - v, 0.3, v * sp + u, 0.2 * rnd(), 1.2 + 0.6 * rnd(), s * 0.8, s * 2.2, 1.5, 0.1, 0.84, 0.9, 0.93, 0.07 + 0.11 * k, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.5);
+        parts.spawn(P_MIST, x + u * r, waterY + 0.3 * s, z + v * r, u * sp - v, 0.3, v * sp + u, 0.2 * rnd(), 1.2 + 0.6 * rnd(), s * 0.8, s * 2.2, 1.5, 0.1, 0.84, 0.9, 0.93, 0.055 + 0.07 * k, 0, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.5);
       }
       const n = cnt(3 + 6 * k);
       for (let i = 0; i < n; i++) {      // spray curls up where the wind leaves the disc
         const w = rnd() * TAU, u = Math.cos(w), v = Math.sin(w), r = R * (1.0 + 0.35 * rnd()), sp = 4 + 3 * rnd();
-        parts.spawn(P_MIST, x + u * r, waterY + 0.15, z + v * r, u * sp, (1.4 + 1.8 * rnd()) * (0.6 + k), v * sp, 0.2 * rnd(), 0.5 + 0.4 * rnd(), 0.12, 0.5 + 0.3 * k, 1.6, -5.5, 0.86, 0.91, 0.94, 0.14 + 0.2 * k, 0, 0, 0, 0, rnd() * TAU, 0);
+        parts.spawn(P_MIST, x + u * r, waterY + 0.15, z + v * r, u * sp, (1.4 + 1.8 * rnd()) * (0.6 + k), v * sp, 0.2 * rnd(), 0.55 + 0.4 * rnd(), 0.35, 1.3 + 0.6 * k, 1.6, -3.5, 0.86, 0.91, 0.94, 0.06 + 0.08 * k, 0, 0, 0.6, 0, 0, 0);
       }
       return;
     }
@@ -40,7 +40,13 @@ export function makeHeliFx(c) {
     for (let i = 0; i < n; i++) {
       const w = o + (i + rnd() * 0.8) / n * TAU, u = Math.cos(w), v = Math.sin(w), r = R * (0.95 + 0.3 * rnd()), sp = (4.5 + 3 * rnd()) * (0.7 + 0.8 * k), X = x + u * r, Z = z + v * r, gy = groundAt(X, Z); if (gy < waterY) continue;
       const t = 1.05 + 0.2 * rnd(), s = (1.7 + 0.9 * rnd()) * (0.8 + 0.45 * k + 0.45 * low);
-      sheet(X, gy + 0.32 * s, Z, u * sp - v * 1.2, 0.15 + 0.5 * low, v * sp + u * 1.2, 0.22 * rnd() - 0.1, (1.1 + 0.6 * rnd()) * (1 + 0.5 * low), s * 0.4, s, 1.5, 0.12 + 0.2 * low, dustCol.r * t, dustCol.g * t, dustCol.b * t * 1.04, a);
+      sheet(X, gy + 0.32 * s, Z, u * sp - v * 1.2, 0.15 + 0.5 * low, v * sp + u * 1.2, 0.22 * rnd() - 0.1, (1.1 + 0.6 * rnd()) * (1 + 0.5 * low), s * 0.4, s, 1.5, 0.12 + 0.2 * low, dustCol.r * t, dustCol.g * t, dustCol.b * t * 1.04, a * 0.5);
+    }
+    // between and above the rolls hangs an even veil: from the side real rotor dust has no lumps, it is one pale curtain
+    for (let i = small ? 1 : Math.round((2 + 4 * low) * load()); i > 0; i--) {
+      const w = rnd() * TAU, u = Math.cos(w), v = Math.sin(w), r = R * (0.75 + 0.7 * rnd()), X = x + u * r, Z = z + v * r, gy = groundAt(X, Z); if (gy < waterY) continue;
+      const t = 1.12 + 0.15 * rnd(), s = (2.6 + 1.4 * rnd()) * (0.8 + 0.4 * k + 0.5 * low);
+      parts.spawn(P_MIST, X, gy + 0.35 * s, Z, u * 4 - v, 0.3 + 0.7 * low, v * 4 + u, 0.2 * rnd(), 1.5 + 0.8 * rnd() + low, s * 0.7, s * 1.7, 1.3, 0.1, dustCol.r * t, dustCol.g * t, dustCol.b * t * 1.05, a * 0.42, -1, 0, 0, 0, rnd() * TAU, (rnd() - 0.5) * 0.4);
     }
     // the gusts themselves, running outwards over the ground
     if (rnd() < 0.55) decals.spawn(D_SHOCK, false, x, z, R * 0.7, R * (1.7 + 0.8 * k), 0, 0.95, rnd() * TAU, dustCol.r * 1.2, dustCol.g * 1.2, dustCol.b * 1.2, a * 1.1, DRAPE, 0, 1);
